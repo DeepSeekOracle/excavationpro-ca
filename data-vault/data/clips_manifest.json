@@ -1189,10 +1189,24 @@
       "width": 720,
       "height": 1280,
       "duration": 27.7
+    },
+    {
+      "id": "be657bf047e1342e",
+      "title": "Testing Signal",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Testing Signal.mp4",
+      "file": "assets/gallery/clips/be657bf047e1342e.mp4",
+      "poster": "assets/gallery/clips/be657bf047e1342e.jpg",
+      "bytes": 14328204,
+      "width": 1080,
+      "height": 1080,
+      "duration": 177.73
     }
   ],
-  "count": 85,
-  "generated_utc": "2026-11-28T12:25:53.229090+00:00",
-  "cache_bust": "85-clips-202611280625",
+  "count": 86,
+  "generated_utc": "2026-11-28T21:43:30.787808+00:00",
+  "cache_bust": "86-clips-202611281543",
   "signature": "short clips"
 }
