@@ -1245,10 +1245,122 @@
       "width": 1080,
       "height": 1080,
       "duration": 98.84
+    },
+    {
+      "id": "811a3c4001cf0097",
+      "title": "Made of Salt Water",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Made of Salt Water.mp4",
+      "file": "assets/gallery/clips/811a3c4001cf0097.mp4",
+      "poster": "assets/gallery/clips/811a3c4001cf0097.jpg",
+      "bytes": 8147704,
+      "width": 1080,
+      "height": 1080,
+      "duration": 171.37
+    },
+    {
+      "id": "a7d44a69dad81b79",
+      "title": "Magic Thoughts",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Magic Thoughts.mp4",
+      "file": "assets/gallery/clips/a7d44a69dad81b79.mp4",
+      "poster": "assets/gallery/clips/a7d44a69dad81b79.jpg",
+      "bytes": 9481961,
+      "width": 1080,
+      "height": 1080,
+      "duration": 120.9
+    },
+    {
+      "id": "fdab625512d4cc5d",
+      "title": "Mask on Skin (1)",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Mask on Skin (1).mp4",
+      "file": "assets/gallery/clips/fdab625512d4cc5d.mp4",
+      "poster": "assets/gallery/clips/fdab625512d4cc5d.jpg",
+      "bytes": 9345589,
+      "width": 1080,
+      "height": 1080,
+      "duration": 178.5
+    },
+    {
+      "id": "fd169ca335a5ca72",
+      "title": "Mask on Skin",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Mask on Skin.mp4",
+      "file": "assets/gallery/clips/fd169ca335a5ca72.mp4",
+      "poster": "assets/gallery/clips/fd169ca335a5ca72.jpg",
+      "bytes": 9374695,
+      "width": 1080,
+      "height": 1080,
+      "duration": 178.5
+    },
+    {
+      "id": "fc018b3bc2b16a0c",
+      "title": "Mirror Does Not Love Me",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Mirror Does Not Love Me.mp4",
+      "file": "assets/gallery/clips/fc018b3bc2b16a0c.mp4",
+      "poster": "assets/gallery/clips/fc018b3bc2b16a0c.jpg",
+      "bytes": 6039897,
+      "width": 1080,
+      "height": 1080,
+      "duration": 166.31
+    },
+    {
+      "id": "1de3d7ca2b728c29",
+      "title": "Mirror Enemy feat Justin Helmer",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Mirror Enemy feat Justin Helmer.mp4",
+      "file": "assets/gallery/clips/1de3d7ca2b728c29.mp4",
+      "poster": "assets/gallery/clips/1de3d7ca2b728c29.jpg",
+      "bytes": 41477255,
+      "width": 1080,
+      "height": 1080,
+      "duration": 159.43
+    },
+    {
+      "id": "fda223f77fb3d7b8",
+      "title": "Mirror Speaks",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Mirror Speaks.mp4",
+      "file": "assets/gallery/clips/fda223f77fb3d7b8.mp4",
+      "poster": "assets/gallery/clips/fda223f77fb3d7b8.jpg",
+      "bytes": 47305079,
+      "width": 1080,
+      "height": 1080,
+      "duration": 178.65
+    },
+    {
+      "id": "6e80706d29b2fcb4",
+      "title": "Missed Call",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Missed Call.mp4",
+      "file": "assets/gallery/clips/6e80706d29b2fcb4.mp4",
+      "poster": "assets/gallery/clips/6e80706d29b2fcb4.jpg",
+      "bytes": 10447559,
+      "width": 1080,
+      "height": 1080,
+      "duration": 158.97
     }
   ],
-  "count": 89,
-  "generated_utc": "2026-11-28T21:44:22.835746+00:00",
-  "cache_bust": "89-clips-202611281544",
+  "count": 97,
+  "generated_utc": "2026-11-28T22:18:17.849985+00:00",
+  "cache_bust": "97-clips-202611281618",
   "signature": "short clips"
 }
