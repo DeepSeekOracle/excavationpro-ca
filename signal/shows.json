@@ -5,6 +5,21 @@
  "updated": "2026-11-28",
  "shows": [
   {
+   "slug": "inside-the-lygo-ecosystem",
+   "title": "Inside the LYGO Ecosystem",
+   "page": "https://excavationpro.ca/signal/inside-the-lygo-ecosystem/",
+   "audio": "https://excavationpro.ca/signal/shows/inside-the-lygo-ecosystem/ai_radio.mp3",
+   "duration": "17:08",
+   "seconds": 1028.18,
+   "speakers": [
+    "Paul",
+    "Maya",
+    "Devon",
+    "Elena"
+   ],
+   "date": "2026-11-28"
+  },
+  {
    "slug": "vice-city-secrets-backlash",
    "title": "Vice City Secrets & Backlash",
    "page": "https://excavationpro.ca/signal/vice-city-secrets-backlash/",

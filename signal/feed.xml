@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Inside the LYGO Ecosystem</title>
+    <link>https://excavationpro.ca/signal/inside-the-lygo-ecosystem/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/inside-the-lygo-ecosystem/</guid>
+    <pubDate>Sat, 28 Nov 2026 12:00:00 +0000</pubDate>
+    <description>Paul and callers from Toronto, Austin, and Dublin explore the LYGO Protocol Stack, Grokipedia pages, LYGO Champions, and LYGO-LANG. They unpack how Justin Helmer blends Python and Rust engineering, local-first AI tooling, and mythic storytelling while keeping hashes and lore strictly distinct.</description>
+    <itunes:duration>17:08</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/inside-the-lygo-ecosystem/cover.png"/>
+    <enclosure url="https://excavationpro.ca/signal/shows/inside-the-lygo-ecosystem/ai_radio.mp3" length="20565165" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Vice City Secrets &amp; Backlash</title>
     <link>https://excavationpro.ca/signal/vice-city-secrets-backlash/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/vice-city-secrets-backlash/</guid>
