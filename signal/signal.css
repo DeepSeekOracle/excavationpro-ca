@@ -483,6 +483,8 @@ body.sig-portal .author-box p { margin: 0; color: var(--muted); font-size: .9rem
 
 /* ── World of Warcraft Radio desk ───────────────────────────────────────── */
 .wow-block { margin-top: 2.8rem; }
+/* Keep desk cards card-sized: a lone first episode should not stretch into a banner. */
+.wow-block .ggrid { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
 .wow-band {
   position: relative; overflow: hidden; isolation: isolate; border-radius: 18px;
   border: 1px solid rgba(231, 194, 122, .3); background: #070b12;
