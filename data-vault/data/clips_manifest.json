@@ -1371,10 +1371,24 @@
       "width": 720,
       "height": 720,
       "duration": 183.97
+    },
+    {
+      "id": "15c931128725b7b2",
+      "title": "Road To Nowhere",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Road To Nowhere.mp4",
+      "file": "assets/gallery/clips/15c931128725b7b2.mp4",
+      "poster": "assets/gallery/clips/15c931128725b7b2.jpg",
+      "bytes": 69166921,
+      "width": 540,
+      "height": 540,
+      "duration": 181.03
     }
   ],
-  "count": 98,
-  "generated_utc": "2026-11-29T07:01:36.027717+00:00",
-  "cache_bust": "98-clips-202611290101",
+  "count": 99,
+  "generated_utc": "2026-11-29T07:02:18.743341+00:00",
+  "cache_bust": "99-clips-202611290102",
   "signature": "short clips"
 }
