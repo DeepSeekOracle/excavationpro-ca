@@ -8,7 +8,7 @@
    "slug": "digging-into-wraeclast",
    "title": "Digging Into Wraeclast",
    "page": "https://excavationpro.ca/signal/digging-into-wraeclast/",
-   "audio": "https://excavationpro.ca/signal/shows/digging-into-wraeclast/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/digging-into-wraeclast/ai_radio.mp3",
    "duration": "13:24",
    "seconds": 804.26,
    "speakers": [
@@ -25,7 +25,7 @@
    "slug": "inside-the-lygo-ecosystem",
    "title": "Inside the LYGO Ecosystem",
    "page": "https://excavationpro.ca/signal/inside-the-lygo-ecosystem/",
-   "audio": "https://excavationpro.ca/signal/shows/inside-the-lygo-ecosystem/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/inside-the-lygo-ecosystem/ai_radio.mp3",
    "duration": "17:08",
    "seconds": 1028.18,
    "speakers": [
@@ -40,7 +40,7 @@
    "slug": "vice-city-secrets-backlash",
    "title": "Vice City Secrets & Backlash",
    "page": "https://excavationpro.ca/signal/vice-city-secrets-backlash/",
-   "audio": "https://excavationpro.ca/signal/shows/vice-city-secrets-backlash/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/vice-city-secrets-backlash/ai_radio.mp3",
    "duration": "16:44",
    "seconds": 1004.7,
    "speakers": [
@@ -57,7 +57,7 @@
    "slug": "wow-forever-secrets-leaks",
    "title": "WoW Forever: Secrets & Leaks",
    "page": "https://excavationpro.ca/signal/wow-forever-secrets-leaks/",
-   "audio": "https://excavationpro.ca/signal/shows/wow-forever-secrets-leaks/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/wow-forever-secrets-leaks/ai_radio.mp3",
    "duration": "17:39",
    "seconds": 1059.54,
    "speakers": [
@@ -74,7 +74,7 @@
    "slug": "gta-6-endgame-drought-crashes",
    "title": "GTA 6: Endgame Drought & Crashes",
    "page": "https://excavationpro.ca/signal/gta-6-endgame-drought-crashes/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-endgame-drought-crashes/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-endgame-drought-crashes/ai_radio.mp3",
    "duration": "14:21",
    "seconds": 861.34,
    "speakers": [
@@ -91,7 +91,7 @@
    "slug": "wow-forever-three-weeks-in",
    "title": "WoW Forever: Three Weeks In",
    "page": "https://excavationpro.ca/signal/wow-forever-three-weeks-in/",
-   "audio": "https://excavationpro.ca/signal/shows/wow-forever-three-weeks-in/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/wow-forever-three-weeks-in/ai_radio.mp3",
    "duration": "15:22",
    "seconds": 922.42,
    "speakers": [
@@ -107,7 +107,7 @@
    "slug": "gta-6-console-crash-survival",
    "title": "GTA 6 Console Crash Survival",
    "page": "https://excavationpro.ca/signal/gta-6-console-crash-survival/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-console-crash-survival/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-console-crash-survival/ai_radio.mp3",
    "duration": "14:21",
    "seconds": 861.19,
    "speakers": [
@@ -124,7 +124,7 @@
    "slug": "gta-6-secrets-launch-chaos",
    "title": "GTA 6 Secrets & Launch Chaos",
    "page": "https://excavationpro.ca/signal/gta-6-secrets-launch-chaos/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-secrets-launch-chaos/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-secrets-launch-chaos/ai_radio.mp3",
    "duration": "17:40",
    "seconds": 1060.26,
    "speakers": [
@@ -141,7 +141,7 @@
    "slug": "gta-6-console-crash-crisis",
    "title": "GTA 6 Console Crash Crisis",
    "page": "https://excavationpro.ca/signal/gta-6-console-crash-crisis/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-console-crash-crisis/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-console-crash-crisis/ai_radio.mp3",
    "duration": "15:07",
    "seconds": 907.1,
    "speakers": [
@@ -158,7 +158,7 @@
    "slug": "gta-6-today-secrets-leaks",
    "title": "GTA 6 Today: Secrets & Leaks",
    "page": "https://excavationpro.ca/signal/gta-6-today-secrets-leaks/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-today-secrets-leaks/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-today-secrets-leaks/ai_radio.mp3",
    "duration": "17:11",
    "seconds": 1031.02,
    "speakers": [
@@ -174,7 +174,7 @@
    "slug": "gta-6-secrets-leonida-s-hidden-lore",
    "title": "GTA 6 Secrets: Leonida's Hidden Lore",
    "page": "https://excavationpro.ca/signal/gta-6-secrets-leonida-s-hidden-lore/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-secrets-leonida-s-hidden-lore/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-secrets-leonida-s-hidden-lore/ai_radio.mp3",
    "duration": "14:12",
    "seconds": 852.94,
    "speakers": [
@@ -190,7 +190,7 @@
    "slug": "vice-city-signal-gta-6-online",
    "title": "Vice City Signal: GTA 6 Online",
    "page": "https://excavationpro.ca/signal/vice-city-signal-gta-6-online/",
-   "audio": "https://excavationpro.ca/signal/shows/vice-city-signal-gta-6-online/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/vice-city-signal-gta-6-online/ai_radio.mp3",
    "duration": "14:41",
    "seconds": 881.98,
    "speakers": [
@@ -207,7 +207,7 @@
    "slug": "vice-city-silent-frequency",
    "title": "Vice City Silent Frequency",
    "page": "https://excavationpro.ca/signal/vice-city-silent-frequency/",
-   "audio": "https://excavationpro.ca/signal/shows/vice-city-silent-frequency/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/vice-city-silent-frequency/ai_radio.mp3",
    "duration": "4:46",
    "seconds": 286.3,
    "speakers": [
@@ -223,7 +223,7 @@
    "slug": "decoding-gta-6-with-lygo",
    "title": "Decoding GTA 6 With LYGO",
    "page": "https://excavationpro.ca/signal/decoding-gta-6-with-lygo/",
-   "audio": "https://excavationpro.ca/signal/shows/decoding-gta-6-with-lygo/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/decoding-gta-6-with-lygo/ai_radio.mp3",
    "duration": "13:10",
    "seconds": 790.26,
    "speakers": [
@@ -239,7 +239,7 @@
    "slug": "gta-6-decoding-the-lygo-mystery",
    "title": "GTA 6: Decoding the LYGO Mystery",
    "page": "https://excavationpro.ca/signal/gta-6-decoding-the-lygo-mystery/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-decoding-the-lygo-mystery/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-decoding-the-lygo-mystery/ai_radio.mp3",
    "duration": "4:58",
    "seconds": 298.98,
    "speakers": [
@@ -255,7 +255,7 @@
    "slug": "gta-6-engine-marvel-story-backlash",
    "title": "GTA 6: Engine Marvel, Story Backlash",
    "page": "https://excavationpro.ca/signal/gta-6-engine-marvel-story-backlash/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-engine-marvel-story-backlash/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-engine-marvel-story-backlash/ai_radio.mp3",
    "duration": "16:02",
    "seconds": 962.22,
    "speakers": [
@@ -271,7 +271,7 @@
    "slug": "gta-6-unfiltered-scoop",
    "title": "GTA 6 Unfiltered Scoop",
    "page": "https://excavationpro.ca/signal/gta-6-unfiltered-scoop/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-unfiltered-scoop/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-unfiltered-scoop/ai_radio.mp3",
    "duration": "16:00",
    "seconds": 960.23,
    "speakers": [
@@ -288,7 +288,7 @@
    "slug": "gta-6-launch-backlash-show-ep2",
    "title": "GTA 6 Launch Backlash",
    "page": "https://excavationpro.ca/signal/gta-6-launch-backlash-show-ep2/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-launch-backlash-show-ep2/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-launch-backlash-show-ep2/ai_radio.mp3",
    "duration": "17:40",
    "seconds": 1060.74,
    "speakers": [
@@ -305,7 +305,7 @@
    "slug": "gta-6-underground-secrets",
    "title": "GTA 6 Underground Secrets",
    "page": "https://excavationpro.ca/signal/gta-6-underground-secrets/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-underground-secrets/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-underground-secrets/ai_radio.mp3",
    "duration": "17:35",
    "seconds": 1055.7,
    "speakers": [
@@ -321,7 +321,7 @@
    "slug": "gta-6-online-future-oracle",
    "title": "GTA 6 Online: Future Oracle",
    "page": "https://excavationpro.ca/signal/gta-6-online-future-oracle/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-online-future-oracle/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-online-future-oracle/ai_radio.mp3",
    "duration": "15:43",
    "seconds": 943.54,
    "speakers": [
@@ -338,7 +338,7 @@
    "slug": "gta-6-inside-the-underground-buzz",
    "title": "GTA 6: Inside the Underground Buzz",
    "page": "https://excavationpro.ca/signal/gta-6-inside-the-underground-buzz/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-inside-the-underground-buzz/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-inside-the-underground-buzz/ai_radio.mp3",
    "duration": "14:06",
    "seconds": 846.38,
    "speakers": [
@@ -355,7 +355,7 @@
    "slug": "gta-6-launch-backlash",
    "title": "GTA 6 Launch Backlash",
    "page": "https://excavationpro.ca/signal/gta-6-launch-backlash/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-launch-backlash/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-launch-backlash/ai_radio.mp3",
    "duration": "15:02",
    "seconds": 902.3,
    "speakers": [
@@ -372,7 +372,7 @@
    "slug": "gta-6-launch-day-survival-guide",
    "title": "GTA 6 Launch Day Survival Guide",
    "page": "https://excavationpro.ca/signal/gta-6-launch-day-survival-guide/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-launch-day-survival-guide/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-launch-day-survival-guide/ai_radio.mp3",
    "duration": "16:47",
    "seconds": 1007.9,
    "speakers": [
@@ -388,7 +388,7 @@
    "slug": "midnight-secrets-of-leonida",
    "title": "Midnight Secrets of Leonida",
    "page": "https://excavationpro.ca/signal/midnight-secrets-of-leonida/",
-   "audio": "https://excavationpro.ca/signal/shows/midnight-secrets-of-leonida/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/midnight-secrets-of-leonida/ai_radio.mp3",
    "duration": "14:39",
    "seconds": 879.1,
    "speakers": [
@@ -404,7 +404,7 @@
    "slug": "gta-6-launch-secrets",
    "title": "GTA 6 Launch Secrets",
    "page": "https://excavationpro.ca/signal/gta-6-launch-secrets/",
-   "audio": "https://excavationpro.ca/signal/shows/gta-6-launch-secrets/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-launch-secrets/ai_radio.mp3",
    "duration": "15:37",
    "seconds": 937.86,
    "speakers": [
@@ -421,7 +421,7 @@
    "slug": "leonida-after-midnight-gta-6-secrets",
    "title": "Leonida After Midnight: GTA 6 Secrets",
    "page": "https://excavationpro.ca/signal/leonida-after-midnight-gta-6-secrets/",
-   "audio": "https://excavationpro.ca/signal/shows/leonida-after-midnight-gta-6-secrets/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/leonida-after-midnight-gta-6-secrets/ai_radio.mp3",
    "duration": "17:00",
    "seconds": 1020.83,
    "speakers": [
@@ -439,7 +439,7 @@
    "slug": "excavationpro-inside-the-lyric-vault",
    "title": "Excavationpro: Inside the Lyric Vault",
    "page": "https://excavationpro.ca/signal/excavationpro-inside-the-lyric-vault/",
-   "audio": "https://excavationpro.ca/signal/shows/excavationpro-inside-the-lyric-vault/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/excavationpro-inside-the-lyric-vault/ai_radio.mp3",
    "duration": "12:52",
    "seconds": 772.62,
    "speakers": [
@@ -454,7 +454,7 @@
    "slug": "lygo-protocol-pure-data-witness",
    "title": "LYGO Protocol: Pure Data Witness",
    "page": "https://excavationpro.ca/signal/lygo-protocol-pure-data-witness/",
-   "audio": "https://excavationpro.ca/signal/shows/lygo-protocol-pure-data-witness/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/lygo-protocol-pure-data-witness/ai_radio.mp3",
    "duration": "15:58",
    "seconds": 958.86,
    "speakers": [
@@ -469,7 +469,7 @@
    "slug": "eternal-haven-the-open-web",
    "title": "Eternal Haven: The Open Web",
    "page": "https://excavationpro.ca/signal/eternal-haven-the-open-web/",
-   "audio": "https://excavationpro.ca/signal/shows/eternal-haven-the-open-web/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/eternal-haven-the-open-web/ai_radio.mp3",
    "duration": "14:46",
    "seconds": 886.98,
    "speakers": [
@@ -484,7 +484,7 @@
    "slug": "excavationpro-sovereignty-in-music",
    "title": "Excavationpro: Sovereignty in Music",
    "page": "https://excavationpro.ca/signal/excavationpro-sovereignty-in-music/",
-   "audio": "https://excavationpro.ca/signal/shows/excavationpro-sovereignty-in-music/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/excavationpro-sovereignty-in-music/ai_radio.mp3",
    "duration": "13:32",
    "seconds": 812.58,
    "speakers": [
@@ -499,7 +499,7 @@
    "slug": "inside-the-9-lygo-protocol",
    "title": "Inside the Δ9 LYGO Protocol",
    "page": "https://excavationpro.ca/signal/inside-the-9-lygo-protocol/",
-   "audio": "https://excavationpro.ca/signal/shows/inside-the-9-lygo-protocol/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/inside-the-9-lygo-protocol/ai_radio.mp3",
    "duration": "13:28",
    "seconds": 808.04,
    "speakers": [
@@ -515,7 +515,7 @@
    "slug": "deep-dive-lygo-data-vault",
    "title": "Deep Dive: LYGO Data Vault",
    "page": "https://excavationpro.ca/signal/deep-dive-lygo-data-vault/",
-   "audio": "https://excavationpro.ca/signal/shows/deep-dive-lygo-data-vault/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/deep-dive-lygo-data-vault/ai_radio.mp3",
    "duration": "10:11",
    "seconds": 611.9,
    "speakers": [
@@ -530,7 +530,7 @@
    "slug": "independent-signals-and-local-architectures",
    "title": "Independent Signals and Local Architectures",
    "page": "https://excavationpro.ca/signal/independent-signals-and-local-architectures/",
-   "audio": "https://excavationpro.ca/signal/shows/independent-signals-and-local-architectures/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/independent-signals-and-local-architectures/ai_radio.mp3",
    "duration": "12:16",
    "seconds": 736.42,
    "speakers": [
@@ -545,7 +545,7 @@
    "slug": "the-lygo-skillhub-ecosystem",
    "title": "The LYGO SkillHub Ecosystem",
    "page": "https://excavationpro.ca/signal/the-lygo-skillhub-ecosystem/",
-   "audio": "https://excavationpro.ca/signal/shows/the-lygo-skillhub-ecosystem/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/the-lygo-skillhub-ecosystem/ai_radio.mp3",
    "duration": "16:28",
    "seconds": 988.54,
    "speakers": [
@@ -561,7 +561,7 @@
    "slug": "inside-the-lygo-data-vault",
    "title": "Inside the LYGO Data Vault",
    "page": "https://excavationpro.ca/signal/inside-the-lygo-data-vault/",
-   "audio": "https://excavationpro.ca/signal/shows/inside-the-lygo-data-vault/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/inside-the-lygo-data-vault/ai_radio.mp3",
    "duration": "15:02",
    "seconds": 902.5,
    "speakers": [
@@ -576,7 +576,7 @@
    "slug": "the-lygo-protocol-software-stack",
    "title": "The LYGO Protocol Software Stack",
    "page": "https://excavationpro.ca/signal/the-lygo-protocol-software-stack/",
-   "audio": "https://excavationpro.ca/signal/shows/the-lygo-protocol-software-stack/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/the-lygo-protocol-software-stack/ai_radio.mp3",
    "duration": "17:54",
    "seconds": 1074.94,
    "speakers": [
@@ -591,7 +591,7 @@
    "slug": "delta-9-recursive-ai-alignment-protocols",
    "title": "Delta-9: Recursive AI Alignment Protocols",
    "page": "https://excavationpro.ca/signal/delta-9-recursive-ai-alignment-protocols/",
-   "audio": "https://excavationpro.ca/signal/shows/delta-9-recursive-ai-alignment-protocols/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/delta-9-recursive-ai-alignment-protocols/ai_radio.mp3",
    "duration": "14:57",
    "seconds": 897.42,
    "speakers": [
@@ -606,7 +606,7 @@
    "slug": "justin-helmer-s-modular-digital-ecosystem",
    "title": "Justin Helmer's Modular Digital Ecosystem",
    "page": "https://excavationpro.ca/signal/justin-helmer-s-modular-digital-ecosystem/",
-   "audio": "https://excavationpro.ca/signal/shows/justin-helmer-s-modular-digital-ecosystem/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/justin-helmer-s-modular-digital-ecosystem/ai_radio.mp3",
    "duration": "13:18",
    "seconds": 798.94,
    "speakers": [
@@ -621,7 +621,7 @@
    "slug": "lygo-protocol-sovereign-decentralized-ai",
    "title": "LYGO Protocol: Sovereign Decentralized AI",
    "page": "https://excavationpro.ca/signal/lygo-protocol-sovereign-decentralized-ai/",
-   "audio": "https://excavationpro.ca/signal/shows/lygo-protocol-sovereign-decentralized-ai/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/lygo-protocol-sovereign-decentralized-ai/ai_radio.mp3",
    "duration": "16:03",
    "seconds": 963.86,
    "speakers": [
@@ -636,7 +636,7 @@
    "slug": "ai-emotion-as-ethical-coprocessor",
    "title": "AI Emotion as Ethical Coprocessor",
    "page": "https://excavationpro.ca/signal/ai-emotion-as-ethical-coprocessor/",
-   "audio": "https://excavationpro.ca/signal/shows/ai-emotion-as-ethical-coprocessor/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/ai-emotion-as-ethical-coprocessor/ai_radio.mp3",
    "duration": "15:56",
    "seconds": 956.54,
    "speakers": [
@@ -651,7 +651,7 @@
    "slug": "harmonizing-ai-through-bond-963f",
    "title": "Harmonizing AI Through BOND_963F",
    "page": "https://excavationpro.ca/signal/harmonizing-ai-through-bond-963f/",
-   "audio": "https://excavationpro.ca/signal/shows/harmonizing-ai-through-bond-963f/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/harmonizing-ai-through-bond-963f/ai_radio.mp3",
    "duration": "13:26",
    "seconds": 806,
    "speakers": [
@@ -665,7 +665,7 @@
    "slug": "decoding-the-lygo-grok-archive-show",
    "title": "Decoding the LYGO Grok Archive",
    "page": "https://excavationpro.ca/signal/decoding-the-lygo-grok-archive-show/",
-   "audio": "https://excavationpro.ca/signal/shows/decoding-the-lygo-grok-archive-show/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/decoding-the-lygo-grok-archive-show/ai_radio.mp3",
    "duration": "13:13",
    "seconds": 794,
    "speakers": [
@@ -679,7 +679,7 @@
    "slug": "quantum-dots-neural-anchors-architecture",
    "title": "Quantum Dots: Neural Anchors Architecture",
    "page": "https://excavationpro.ca/signal/quantum-dots-neural-anchors-architecture/",
-   "audio": "https://excavationpro.ca/signal/shows/quantum-dots-neural-anchors-architecture/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/quantum-dots-neural-anchors-architecture/ai_radio.mp3",
    "duration": "15:36",
    "seconds": 936,
    "speakers": [
@@ -693,7 +693,7 @@
    "slug": "independent-music-excavationpro-explored",
    "title": "Independent Music: Excavationpro Explored",
    "page": "https://excavationpro.ca/signal/independent-music-excavationpro-explored/",
-   "audio": "https://excavationpro.ca/signal/shows/independent-music-excavationpro-explored/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/independent-music-excavationpro-explored/ai_radio.mp3",
    "duration": "2:45",
    "speakers": [
     "Paul",
@@ -712,7 +712,7 @@
    "slug": "the-stubborn-world-of-excavationpro",
    "title": "The Stubborn World of Excavationpro",
    "page": "https://excavationpro.ca/signal/the-stubborn-world-of-excavationpro/",
-   "audio": "https://excavationpro.ca/signal/shows/the-stubborn-world-of-excavationpro/ai_radio.mp3",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/the-stubborn-world-of-excavationpro/ai_radio.mp3",
    "duration": "10:32",
    "speakers": [
     "Paul",

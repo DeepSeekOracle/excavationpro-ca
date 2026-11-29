@@ -6,7 +6,7 @@
  "duration": "13:26",
  "seconds": 806,
  "date": "2026-10-21",
- "audio": "https://excavationpro.ca/signal/shows/harmonizing-ai-through-bond-963f/ai_radio.mp3",
+ "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/harmonizing-ai-through-bond-963f/ai_radio.mp3",
  "cover": "/signal/shows/harmonizing-ai-through-bond-963f/cover.png",
  "speakers": [
   "Paul",

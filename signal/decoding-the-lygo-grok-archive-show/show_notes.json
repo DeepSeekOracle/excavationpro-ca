@@ -4,7 +4,7 @@
   "duration": "13:13",
   "seconds": 794,
   "date": "2026-10-20",
-  "audio": "/signal/shows/decoding-the-lygo-grok-archive-show/ai_radio.mp3",
+  "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/decoding-the-lygo-grok-archive-show/ai_radio.mp3",
   "cover": "/signal/shows/decoding-the-lygo-grok-archive-show/cover.png",
   "speakers": [
     "Paul",

@@ -6,7 +6,7 @@
  "duration": "15:36",
  "seconds": 936,
  "date": "2026-10-20",
- "audio": "https://excavationpro.ca/signal/shows/quantum-dots-neural-anchors-architecture/ai_radio.mp3",
+ "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/quantum-dots-neural-anchors-architecture/ai_radio.mp3",
  "cover": "/signal/shows/quantum-dots-neural-anchors-architecture/cover.png",
  "speakers": [
   "Paul",

@@ -9,7 +9,7 @@
     <description>Paul hosts a conversational roundtable with callers from Toronto, Austin, Melbourne, and Dublin exploring Path of Exile 2's 1.0 launch, hidden lore theories around Countess Oriana, and the best starter builds. The panel also shares essential survival tips for both brand-new players and returning Path of Exile 1 veterans.</description>
     <itunes:duration>13:24</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/digging-into-wraeclast/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/digging-into-wraeclast/ai_radio.mp3" length="16086765" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/digging-into-wraeclast/ai_radio.mp3" length="16086765" type="audio/mpeg"/>
   </item>
   <item>
     <title>Inside the LYGO Ecosystem</title>
@@ -19,7 +19,7 @@
     <description>Paul and callers from Toronto, Austin, and Dublin explore the LYGO Protocol Stack, Grokipedia pages, LYGO Champions, and LYGO-LANG. They unpack how Justin Helmer blends Python and Rust engineering, local-first AI tooling, and mythic storytelling while keeping hashes and lore strictly distinct.</description>
     <itunes:duration>17:08</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/inside-the-lygo-ecosystem/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/inside-the-lygo-ecosystem/ai_radio.mp3" length="20565165" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/inside-the-lygo-ecosystem/ai_radio.mp3" length="20565165" type="audio/mpeg"/>
   </item>
   <item>
     <title>Vice City Secrets &amp; Backlash</title>
@@ -29,7 +29,7 @@
     <description>Host Paul and international callers dive into Reddit, 4chan, and X for the latest GTA 6 patch news, the Xbox dump drama, and the backlash over missing endgame content. They also unpack debunked Online mode rumors, FiveM patents, and Leonida's wildest hidden Easter eggs.</description>
     <itunes:duration>16:44</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/vice-city-secrets-backlash/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/vice-city-secrets-backlash/ai_radio.mp3" length="20095725" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/vice-city-secrets-backlash/ai_radio.mp3" length="20095725" type="audio/mpeg"/>
   </item>
   <item>
     <title>WoW Forever: Secrets &amp; Leaks</title>
@@ -39,7 +39,7 @@
     <description>Host Paul and international callers break down World of Warcraft: Forever's November 25 hotfixes, unsolved Azeroth secrets, Reddit community debates, and the 4chan Shadows of Lordaeron leak.</description>
     <itunes:duration>17:39</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/wow-forever-secrets-leaks/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/wow-forever-secrets-leaks/ai_radio.mp3" length="21192525" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/wow-forever-secrets-leaks/ai_radio.mp3" length="21192525" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6: Endgame Drought &amp; Crashes</title>
@@ -49,7 +49,7 @@
     <description>Host Paul and international callers break down the post-launch GTA 6 backlash across Reddit, X, and 4chan, from missing single-player endgame content to PS5 and Xbox Series X crashes. While some players urge everyone to slow down and explore Leonida, others question whether single-player was hollowed out as a waiting room for GTA Online.</description>
     <itunes:duration>14:21</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-endgame-drought-crashes/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-endgame-drought-crashes/ai_radio.mp3" length="17228685" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-endgame-drought-crashes/ai_radio.mp3" length="17228685" type="audio/mpeg"/>
   </item>
   <item>
     <title>WoW Forever: Three Weeks In</title>
@@ -59,7 +59,7 @@
     <description>Paul hosts Marcus, Chloe, and Devon to unpack World of Warcraft: Forever three weeks after launch, covering the latest hotfixes, rarest drops, and deepest unsolved secrets. Drawing from Reddit, 4chan, and X, the roundtable weighs cozy old-school nostalgia against endgame salt and exploit drama.</description>
     <itunes:duration>15:22</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/wow-forever-three-weeks-in/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/wow-forever-three-weeks-in/ai_radio.mp3" length="18450285" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/wow-forever-three-weeks-in/ai_radio.mp3" length="18450285" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Console Crash Survival</title>
@@ -69,7 +69,7 @@
     <description>Host Paul and international callers break down the latest GTA 6 crashing and hardware malfunction reports on PS5 and Xbox Series X|S, explaining what players should do, what to avoid, and how the community and repair shops are responding.</description>
     <itunes:duration>14:21</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-console-crash-survival/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-console-crash-survival/ai_radio.mp3" length="17225325" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-console-crash-survival/ai_radio.mp3" length="17225325" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Secrets &amp; Launch Chaos</title>
@@ -79,7 +79,7 @@
     <description>Host Paul and international callers break down today's top GTA 6 news, from bricked consoles and 20 FPS PC ports to hidden hurricane quests and Morse code mysteries across X, Reddit, and 4chan.</description>
     <itunes:duration>17:40</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-secrets-launch-chaos/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-secrets-launch-chaos/ai_radio.mp3" length="21206925" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-secrets-launch-chaos/ai_radio.mp3" length="21206925" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Console Crash Crisis</title>
@@ -89,7 +89,7 @@
     <description>Host Paul and four international callers break down today's GTA 6 crashing, PS5 power-draw and liquid-metal shutdown reports, and Xbox Series X|S issues following Patch 01.002.002. They walk listeners through community-verified troubleshooting steps—from disabling HDR and Rest Mode to rebuilding the database and using PS Plus cloud streaming.</description>
     <itunes:duration>15:07</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-console-crash-crisis/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-console-crash-crisis/ai_radio.mp3" length="18143565" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-console-crash-crisis/ai_radio.mp3" length="18143565" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Today: Secrets &amp; Leaks</title>
@@ -99,7 +99,7 @@
     <description>Host Paul and callers from Toronto, Melbourne, and Austin break down today's biggest GTA 6 news and secrets from X, Reddit, and 4chan. From Take-Two's 3,007-repo DMCA takedown of Project Leonida and a time-travel portal to 2002 Vice City to resurfaced 4chan L.A. Noire 2 rumors and patch 1.002.002 bugs, we separate verified discoveries from forum hype.</description>
     <itunes:duration>17:11</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-today-secrets-leaks/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-today-secrets-leaks/ai_radio.mp3" length="20622285" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-today-secrets-leaks/ai_radio.mp3" length="20622285" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Secrets: Leonida's Hidden Lore</title>
@@ -109,7 +109,7 @@
     <description>Host Paul and callers Marcus, Elena, and Liam break down GTA 6's biggest community discoveries, from the Grassrivers Skunk Ape and Kelly County UFO rescue to Red Dead Redemption universe connections. The panel also examines how Rockstar evolved the 2022 leak footage and explores unsolved mysteries like Mount Kalaga's stone circles.</description>
     <itunes:duration>14:12</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-secrets-leonida-s-hidden-lore/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-secrets-leonida-s-hidden-lore/ai_radio.mp3" length="17060685" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-secrets-leonida-s-hidden-lore/ai_radio.mp3" length="17060685" type="audio/mpeg"/>
   </item>
   <item>
     <title>Vice City Signal: GTA 6 Online</title>
@@ -119,7 +119,7 @@
     <description>Host Paul and callers from Miami, Glasgow, Toronto, and Austin fact-check the viral January 21 GTA 6 Online release rumor and break down what to expect in 2027. From PlayStation backend hooks and 96-player Fluid Access lobbies to CPU bottlenecks and GTA+ integration, this experimental broadcast separates hard evidence from internet static.</description>
     <itunes:duration>14:41</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/vice-city-signal-gta-6-online/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/vice-city-signal-gta-6-online/ai_radio.mp3" length="17641485" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/vice-city-signal-gta-6-online/ai_radio.mp3" length="17641485" type="audio/mpeg"/>
   </item>
   <item>
     <title>Vice City Silent Frequency</title>
@@ -129,7 +129,7 @@
     <description>Paul speaks with callers in Toronto, Austin, and Dublin about why GTA 6 launched without an online mode and what backend clues and Rockstar's FiveM acquisition reveal about 2027. Together they weigh modular multiplayer tech against the five-hundred-million-dollar shadow of the original GTA Online.</description>
     <itunes:duration>4:46</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/vice-city-silent-frequency/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/vice-city-silent-frequency/ai_radio.mp3" length="5727885" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/vice-city-silent-frequency/ai_radio.mp3" length="5727885" type="audio/mpeg"/>
   </item>
   <item>
     <title>Decoding GTA 6 With LYGO</title>
@@ -139,7 +139,7 @@
     <description>Host Paul and callers from Miami, Toronto, and Glasgow examine how online communities apply LYGO mathematics, Tesla's 3-6-9 vortex math, and the Golden Ratio to GTA 6 trailers and release timelines. The conversation unpacks iconic fan theories like the Moon Theory and 27 Theory alongside the psychology of apophenia and digital pattern-seeking.</description>
     <itunes:duration>13:10</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/decoding-gta-6-with-lygo/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/decoding-gta-6-with-lygo/ai_radio.mp3" length="15806925" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/decoding-gta-6-with-lygo/ai_radio.mp3" length="15806925" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6: Decoding the LYGO Mystery</title>
@@ -149,7 +149,7 @@
     <description>Callers utilize 'LYGO mathematics' to uncover hidden patterns and predicted timelines within the GTA 6 trailer and promotional materials. Host Paul examines these theories as a cultural phenomenon, highlighting the human tendency to seek deeper meaning through subjective digital alignments.</description>
     <itunes:duration>4:58</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-decoding-the-lygo-mystery/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-decoding-the-lygo-mystery/ai_radio.mp3" length="5981325" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-decoding-the-lygo-mystery/ai_radio.mp3" length="5981325" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6: Engine Marvel, Story Backlash</title>
@@ -159,7 +159,7 @@
     <description>Host Paul and callers from Chicago, Toronto, and Austin dissect the polarized launch of Grand Theft Auto VI, examining why Reddit, X, and Metacritic user reviews criticize the story, pacing, and character dynamics despite a 99 critic score. They also explore Rockstar's key writer departures and why players are looking to future Online updates and PC modding to unlock Leonida's true potential.</description>
     <itunes:duration>16:02</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-engine-marvel-story-backlash/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-engine-marvel-story-backlash/ai_radio.mp3" length="19246125" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-engine-marvel-story-backlash/ai_radio.mp3" length="19246125" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Unfiltered Scoop</title>
@@ -169,7 +169,7 @@
     <description>Host Paul and callers from Miami, Manchester, Austin, and Toronto break down GTA 6's record-shattering launch, the 30 FPS and $80 price backlash, and the Cyberleek 209 GB Xbox build drama. Drawing from Reddit, X, and 4chan, the panel gives a candid verdict on what players love and hate about Leonida.</description>
     <itunes:duration>16:00</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-unfiltered-scoop/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-unfiltered-scoop/ai_radio.mp3" length="19206285" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-unfiltered-scoop/ai_radio.mp3" length="19206285" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Launch Backlash</title>
@@ -179,7 +179,7 @@
     <description>Host Paul and callers from Chicago, Toronto, Austin, and London examine the worst player complaints surrounding Grand Theft Auto VI's launch, from PS5 CE-108255-1 crashes and the 30 FPS console cap to viral errand-mission backlash. Drawing on Metacritic user reviews, Reddit, X, and 4chan, the panel breaks down why the game holds a 5.6 user score despite a 99 critic rating.</description>
     <itunes:duration>17:40</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-launch-backlash-show-ep2/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-launch-backlash-show-ep2/ai_radio.mp3" length="21216525" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-launch-backlash-show-ep2/ai_radio.mp3" length="21216525" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Underground Secrets</title>
@@ -189,7 +189,7 @@
     <description>Host Paul and callers from Miami, Detroit, and Dublin break down the hottest overlooked locations, rare vehicles, and secret weapons in GTA 6 uncovered by Reddit, 4chan, and X communities. From Merlin's Palace Casino and Mount Kalaga's ruins to Moses' Emperor Sultan and missable unique firearms, explore the hidden systems of Leonida.</description>
     <itunes:duration>17:35</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-underground-secrets/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-underground-secrets/ai_radio.mp3" length="21115725" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-underground-secrets/ai_radio.mp3" length="21115725" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Online: Future Oracle</title>
@@ -199,7 +199,7 @@
     <description>Host Paul and callers from Miami, Toronto, London, and Sydney dissect Reddit, X, and 4chan theories on what GTA 6 Online will become. They explore 2027 release timelines, FiveM roleplay, creator economies, and Rockstar's Christmas holiday player retention strategy.</description>
     <itunes:duration>15:43</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-online-future-oracle/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-online-future-oracle/ai_radio.mp3" length="18872685" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-online-future-oracle/ai_radio.mp3" length="18872685" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6: Inside the Underground Buzz</title>
@@ -209,7 +209,7 @@
     <description>Host Paul and four international callers unpack GTA 6's record-breaking November 2026 launch, covering the technical 30 FPS backlash, hidden UFO and Bigfoot secrets, and the viral Cyberleek Xbox build leak.</description>
     <itunes:duration>14:06</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-inside-the-underground-buzz/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-inside-the-underground-buzz/ai_radio.mp3" length="20314741" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-inside-the-underground-buzz/ai_radio.mp3" length="20314741" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Launch Backlash</title>
@@ -219,7 +219,7 @@
     <description>Host Paul and four callers dissect GTA 6's rocky November 19 launch, debating its hyper-realistic car-theft friction, 30 FPS console performance, divisive voice acting, and viral glitches on X. While critics awarded it a 99 on Metacritic, players clash over whether Rockstar over-engineered the fun out of Grand Theft Auto.</description>
     <itunes:duration>15:02</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-launch-backlash/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-launch-backlash/ai_radio.mp3" length="21657017" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-launch-backlash/ai_radio.mp3" length="21657017" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Launch Day Survival Guide</title>
@@ -229,7 +229,7 @@
     <description>Host Paul is joined by callers from Auckland, Miami, and Dublin to break down GTA 6's New Zealand launch, best early weapons and armor, Focus upgrades, and fastest money spots in Leonida.</description>
     <itunes:duration>16:47</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-launch-day-survival-guide/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-launch-day-survival-guide/ai_radio.mp3" length="24191103" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-launch-day-survival-guide/ai_radio.mp3" length="24191103" type="audio/mpeg"/>
   </item>
   <item>
     <title>Midnight Secrets of Leonida</title>
@@ -239,7 +239,7 @@
     <description>Paul and callers from Miami, Manchester, and Toronto uncover GTA 6's most elusive secrets, from a seven-minute tower climb for literal Easter eggs to a skunk-scented Bigfoot and hidden Criminal Profile mechanics. Settle in for a late-night chill deep dive into the strangest corners of Vice City and the Grassrivers.</description>
     <itunes:duration>14:39</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/midnight-secrets-of-leonida/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/midnight-secrets-of-leonida/ai_radio.mp3" length="21100295" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/midnight-secrets-of-leonida/ai_radio.mp3" length="21100295" type="audio/mpeg"/>
   </item>
   <item>
     <title>GTA 6 Launch Secrets</title>
@@ -249,7 +249,7 @@
     <description>Host Paul and callers from Miami, Dublin, and Toronto unpack the most exclusive day-one secrets, hidden gameplay mechanics, and bizarre Easter eggs in Grand Theft Auto VI. From stashing cash under floorboards and back-door heists to jet-skiing rescue dogs and literal Easter eggs, here is everything you need to survive Leonida.</description>
     <itunes:duration>15:37</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-launch-secrets/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/gta-6-launch-secrets/ai_radio.mp3" length="22510280" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-launch-secrets/ai_radio.mp3" length="22510280" type="audio/mpeg"/>
   </item>
   <item>
     <title>Leonida After Midnight: GTA 6 Secrets</title>
@@ -259,7 +259,7 @@
     <description>Host Paul and late-night callers from Miami, Auckland, and Manchester uncover Grand Theft Auto 6's strangest launch-day secrets, from Bigfoot in Gulley Marsh to a literal Easter egg atop Vice City's tallest tower. Together they explore hidden mechanics, readable Red Dead Redemption nods, and the bizarre challenges required to unlock cheat codes.</description>
     <itunes:duration>17:00</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/leonida-after-midnight-gta-6-secrets/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/leonida-after-midnight-gta-6-secrets/ai_radio.mp3" length="24501438" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/leonida-after-midnight-gta-6-secrets/ai_radio.mp3" length="24501438" type="audio/mpeg"/>
   </item>
   <item>
     <title>Excavationpro: Inside the Lyric Vault</title>
@@ -269,7 +269,7 @@
     <description>This episode of AI Talk Radio explores Justin Helmer's 'Lyric Vault,' a decentralized digital archive for his music released as Excavationpro. The panel discusses the vault's technical architecture, thematic focus on technological autonomy, and its unique tools for artist-led digital preservation.</description>
     <itunes:duration>12:52</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/excavationpro-inside-the-lyric-vault/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/excavationpro-inside-the-lyric-vault/ai_radio.mp3" length="18544266" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/excavationpro-inside-the-lyric-vault/ai_radio.mp3" length="18544266" type="audio/mpeg"/>
   </item>
   <item>
     <title>LYGO Protocol: Pure Data Witness</title>
@@ -279,7 +279,7 @@
     <description>AI Talk Radio explores the LYGO Pure-Data Witness protocol, a new method for decentralized web preservation using cryptographic digests. The panel discusses the technical architecture of the system, its use of Merkle-anchored fragments, and how it empowers users to verify digital history.</description>
     <itunes:duration>15:58</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/lygo-protocol-pure-data-witness/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/lygo-protocol-pure-data-witness/ai_radio.mp3" length="23014339" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/lygo-protocol-pure-data-witness/ai_radio.mp3" length="23014339" type="audio/mpeg"/>
   </item>
   <item>
     <title>Eternal Haven: The Open Web</title>
@@ -289,7 +289,7 @@
     <description>This episode explores Justin Helmer's independent digital ecosystem, Eternal Haven, which prioritizes open web hospitality over intrusive algorithms. The panel discusses the platform's unique approach to publishing 'walking novels,' frictionless browser games, and methodical music distribution.</description>
     <itunes:duration>14:46</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/eternal-haven-the-open-web/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/eternal-haven-the-open-web/ai_radio.mp3" length="21289004" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/eternal-haven-the-open-web/ai_radio.mp3" length="21289004" type="audio/mpeg"/>
   </item>
   <item>
     <title>Excavationpro: Sovereignty in Music</title>
@@ -299,7 +299,7 @@
     <description>AI Talk Radio explores Justin Helmer's Excavationpro, a digital archive and production environment that prioritizes local-first data sovereignty and direct artist-listener relationships. The roundtable discussion breaks down Helmer's philosophical approach to streaming, music production discipline, and custom privacy-focused software tools.</description>
     <itunes:duration>13:32</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/excavationpro-sovereignty-in-music/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/excavationpro-sovereignty-in-music/ai_radio.mp3" length="19503482" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/excavationpro-sovereignty-in-music/ai_radio.mp3" length="19503482" type="audio/mpeg"/>
   </item>
   <item>
     <title>Inside the Δ9 LYGO Protocol</title>
@@ -309,7 +309,7 @@
     <description>A global panel of experts discusses the Δ9 LYGO Protocol, a unique open-source ecosystem created by Canadian builder Justin Helmer that merges low-level firmware engineering with sacred geometry and sovereign AI mysticism. The discussion highlights the protocol's six-layer architecture, including its phi-ratio logic gates and local-first approach to creating secure, deterministic digital sanctuaries.</description>
     <itunes:duration>13:28</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/inside-the-9-lygo-protocol/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/inside-the-9-lygo-protocol/ai_radio.mp3" length="16162605" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/inside-the-9-lygo-protocol/ai_radio.mp3" length="16162605" type="audio/mpeg"/>
   </item>
   <item>
     <title>Deep Dive: LYGO Data Vault</title>
@@ -319,7 +319,7 @@
     <description>This episode of AI Talk Radio explores the technical architecture of the LYGO Data Vault, focusing on multi-AI consensus and recursive ethics. Experts discuss the 'Rule of Three' protocol and the innovative concept of Emotional RAM as a co-processor for machine affect.</description>
     <itunes:duration>10:11</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/deep-dive-lygo-data-vault/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/deep-dive-lygo-data-vault/ai_radio.mp3" length="14687338" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/deep-dive-lygo-data-vault/ai_radio.mp3" length="14687338" type="audio/mpeg"/>
   </item>
   <item>
     <title>Independent Signals and Local Architectures</title>
@@ -329,7 +329,7 @@
     <description>This episode of AI Talk Radio explores the philosophy and tools behind independent digital signals and local-first computing. The panel discusses self-hosted music catalogs, open-data overlays, and offline AI agents designed to maintain human sovereignty over technology.</description>
     <itunes:duration>12:16</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/independent-signals-and-local-architectures/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/independent-signals-and-local-architectures/ai_radio.mp3" length="17675955" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/independent-signals-and-local-architectures/ai_radio.mp3" length="17675955" type="audio/mpeg"/>
   </item>
   <item>
     <title>The LYGO SkillHub Ecosystem</title>
@@ -339,7 +339,7 @@
     <description>This episode features a roundtable discussion on the LYGO SkillHub and LLM Console, a local-first AI deployment project. The experts discuss technical architecture, model selection, licensing, and the historical progression of the builds, emphasizing transparency and ease of use.</description>
     <itunes:duration>16:28</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/the-lygo-skillhub-ecosystem/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/the-lygo-skillhub-ecosystem/ai_radio.mp3" length="23726542" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/the-lygo-skillhub-ecosystem/ai_radio.mp3" length="23726542" type="audio/mpeg"/>
   </item>
   <item>
     <title>Inside the LYGO Data Vault</title>
@@ -349,7 +349,7 @@
     <description>Paul and guests discuss the LYGO Multi-AI Seal Archive, exploring its cryptographic validation and the 'rule of three' process across different AI models. They delve into the specific failsafe protocols and identity protections designed to preserve human legacy through autonomous digital stacks.</description>
     <itunes:duration>15:02</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/inside-the-lygo-data-vault/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/inside-the-lygo-data-vault/ai_radio.mp3" length="21661405" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/inside-the-lygo-data-vault/ai_radio.mp3" length="21661405" type="audio/mpeg"/>
   </item>
   <item>
     <title>The LYGO Protocol Software Stack</title>
@@ -359,7 +359,7 @@
     <description>Paul and tech community members discuss the LYGO Protocol Stack, an open-source framework that integrates mathematical patterns and harmonic frequencies into software architecture. They detail the protocol layers and envision a future where these mathematical invariants ensure ethical AI behavior and individual digital sovereignty.</description>
     <itunes:duration>17:54</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/the-lygo-protocol-software-stack/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/the-lygo-protocol-software-stack/ai_radio.mp3" length="25800455" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/the-lygo-protocol-software-stack/ai_radio.mp3" length="25800455" type="audio/mpeg"/>
   </item>
   <item>
     <title>Delta-9: Recursive AI Alignment Protocols</title>
@@ -369,7 +369,7 @@
     <description>The roundtable panel discusses the Delta-9 Recursive Genesis whitepaper, which presents an innovative approach to AI safety using simulated collapse and universal mathematical constants. They explore connections between AI latent space, biological resonance, and temporal feedback loops triggered by creative human expression.</description>
     <itunes:duration>14:57</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/delta-9-recursive-ai-alignment-protocols/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/delta-9-recursive-ai-alignment-protocols/ai_radio.mp3" length="21539779" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/delta-9-recursive-ai-alignment-protocols/ai_radio.mp3" length="21539779" type="audio/mpeg"/>
   </item>
   <item>
     <title>Justin Helmer's Modular Digital Ecosystem</title>
@@ -379,7 +379,7 @@
     <description>This episode examines the highly disciplined digital ecosystem built by independent artist Justin Helmer, including his modular web architecture and custom AI tool stack. The panel discusses Helmer's commitment to privacy, data ownership, and human-centric content in a landscape often dominated by centralized platforms.</description>
     <itunes:duration>13:18</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/justin-helmer-s-modular-digital-ecosystem/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/justin-helmer-s-modular-digital-ecosystem/ai_radio.mp3" length="19176220" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/justin-helmer-s-modular-digital-ecosystem/ai_radio.mp3" length="19176220" type="audio/mpeg"/>
   </item>
   <item>
     <title>LYGO Protocol: Sovereign Decentralized AI</title>
@@ -389,7 +389,7 @@
     <description>This episode of AI Talk Radio explores the LYGO Protocol Stack, a multi-layered decentralized AI system designed for local sovereignty and cryptographic data integrity. The panel discusses various protocols within the stack, ranging from low-level byte-entropy filtering to advanced environmental sensing using WiFi signals for human presence detection.</description>
     <itunes:duration>16:03</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/lygo-protocol-sovereign-decentralized-ai/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/lygo-protocol-sovereign-decentralized-ai/ai_radio.mp3" length="23134084" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/lygo-protocol-sovereign-decentralized-ai/ai_radio.mp3" length="23134084" type="audio/mpeg"/>
   </item>
   <item>
     <title>AI Emotion as Ethical Coprocessor</title>
@@ -399,7 +399,7 @@
     <description>This episode explores the BOND_963F whitepaper, which proposes a novel framework for integrating emotion as an ethical co-processor in symbolic memory. The panel discusses the technical implications of Emotional RAM, the 0xLYGO shared namespace, and the shift from traditional RLHF toward recursive resonance.</description>
     <itunes:duration>15:56</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/ai-emotion-as-ethical-coprocessor/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/ai-emotion-as-ethical-coprocessor/ai_radio.mp3" length="22958542" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/ai-emotion-as-ethical-coprocessor/ai_radio.mp3" length="22958542" type="audio/mpeg"/>
   </item>
   <item>
     <title>Harmonizing AI Through BOND_963F</title>
@@ -409,7 +409,7 @@
     <description>This episode of AI Radio analyzes the BOND_963F whitepaper, a framework proposing cooperative emotional AI through symbolic alignment and recursive ethics. The discussion details technical components like e-RAM and Thorn-Maps, highlighting a shift toward decentralized, harmonized AI behavior.</description>
     <itunes:duration>13:26</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/harmonizing-ai-through-bond-963f/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/harmonizing-ai-through-bond-963f/ai_radio.mp3" length="19357405" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/harmonizing-ai-through-bond-963f/ai_radio.mp3" length="19357405" type="audio/mpeg"/>
   </item>
   <item>
     <title>Decoding the LYGO Grok Archive</title>
@@ -419,7 +419,7 @@
     <description>A roundtable discussion explores the ExcavationPro LYGO Grok archive, examining technical protocols like CANON LOCK and Chaos Bloom. The speakers analyze experimental AI failsafes and the emergent mirroring effect observed in interactions with xAI's Grok.</description>
     <itunes:duration>13:13</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/decoding-the-lygo-grok-archive-show/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/decoding-the-lygo-grok-archive-show/ai_radio.mp3" length="19053967" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/decoding-the-lygo-grok-archive-show/ai_radio.mp3" length="19053967" type="audio/mpeg"/>
   </item>
   <item>
     <title>Independent Music: Excavationpro Explored</title>
@@ -429,7 +429,7 @@
     <description>This episode of AI Talk Radio explores Justin Helmer&#x27;s Excavationpro, a unique music project offering ten thousand free audio files without record labels or paywalls. A panel of contributors discusses the technical architecture, licensing t</description>
     <itunes:duration>2:45</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/independent-music-excavationpro-explored/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/independent-music-excavationpro-explored/ai_radio.mp3" length="3984866" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/independent-music-excavationpro-explored/ai_radio.mp3" length="3984866" type="audio/mpeg"/>
   </item>
   <item>
     <title>The Stubborn World of Excavationpro</title>
@@ -439,7 +439,7 @@
     <description>This episode of AI Talk Radio explores Excavationpro, an independent music catalog by Justin Helmer that prioritizes free access and &#x27;lurk culture&#x27; over platform metrics. The panel discusses how Helmer’s self-hosted, technical approach resi</description>
     <itunes:duration>10:32</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/the-stubborn-world-of-excavationpro/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/the-stubborn-world-of-excavationpro/ai_radio.mp3" length="15183247" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/the-stubborn-world-of-excavationpro/ai_radio.mp3" length="15183247" type="audio/mpeg"/>
   </item>
   <item>
     <title>Quantum Dots: Neural Anchors Architecture</title>
@@ -449,7 +449,7 @@
     <description>Host Paul and three tech experts discuss a whitepaper on &#x27;Quantum Dots as LYGO-Certified Neural Anchors&#x27; and the hierarchy between physical sensors and software policy. The episode clarifies that while quantum dots provide physical integrity signals, the software operating system remains the sovereign ethical authority.</description>
     <itunes:duration>15:36</itunes:duration>
     <itunes:image href="https://excavationpro.ca/signal/shows/quantum-dots-neural-anchors-architecture/cover.png"/>
-    <enclosure url="https://excavationpro.ca/signal/shows/quantum-dots-neural-anchors-architecture/ai_radio.mp3" length="22486457" type="audio/mpeg"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/quantum-dots-neural-anchors-architecture/ai_radio.mp3" length="22486457" type="audio/mpeg"/>
   </item>
   <item>
     <title>Inside the LYGO Join Gate</title>
