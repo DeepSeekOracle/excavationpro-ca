@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>GTA 6 Secrets: What's Hot &amp; Online</title>
+    <link>https://excavationpro.ca/signal/gta-6-secrets-what-s-hot-online/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-secrets-what-s-hot-online/</guid>
+    <pubDate>Sun, 29 Nov 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and four international callers dive into Reddit, 4chan, and X for today's biggest GTA 6 Easter eggs, hidden gameplay tips, and unofficial PC port drama. The broadcast also separates fact from fiction on GTA 6 Online's 2027 timeline and fan-made multiplayer demos.</description>
+    <itunes:duration>14:49</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-secrets-what-s-hot-online/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-secrets-what-s-hot-online/ai_radio.mp3" length="17782125" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Path of Exile 101: PoE 2 Beginner Guide</title>
     <link>https://excavationpro.ca/signal/path-of-exile-101-poe-2-beginner-guide/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-101-poe-2-beginner-guide/</guid>

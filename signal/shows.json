@@ -5,6 +5,23 @@
  "updated": "2026-11-29",
  "shows": [
   {
+   "slug": "gta-6-secrets-what-s-hot-online",
+   "title": "GTA 6 Secrets: What's Hot & Online",
+   "page": "https://excavationpro.ca/signal/gta-6-secrets-what-s-hot-online/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-secrets-what-s-hot-online/ai_radio.mp3",
+   "duration": "14:49",
+   "seconds": 889.02,
+   "speakers": [
+    "Paul",
+    "Maya",
+    "Liam",
+    "Devon",
+    "Chloe"
+   ],
+   "date": "2026-11-29",
+   "desk": "gta-6"
+  },
+  {
    "slug": "path-of-exile-101-poe-2-beginner-guide",
    "title": "Path of Exile 101: PoE 2 Beginner Guide",
    "page": "https://excavationpro.ca/signal/path-of-exile-101-poe-2-beginner-guide/",
