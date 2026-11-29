@@ -1357,10 +1357,24 @@
       "width": 1080,
       "height": 1080,
       "duration": 158.97
+    },
+    {
+      "id": "a044d6b07f9d8571",
+      "title": "Circle and the Knot #excavationpro #music #newmusic",
+      "tags": [
+        "CLIP"
+      ],
+      "original_name": "Circle and the Knot #excavationpro #music #newmusic.mp4",
+      "file": "assets/gallery/clips/a044d6b07f9d8571.mp4",
+      "poster": "assets/gallery/clips/a044d6b07f9d8571.jpg",
+      "bytes": 29895607,
+      "width": 720,
+      "height": 720,
+      "duration": 183.97
     }
   ],
-  "count": 97,
-  "generated_utc": "2026-11-28T22:18:17.849985+00:00",
-  "cache_bust": "97-clips-202611281618",
+  "count": 98,
+  "generated_utc": "2026-11-29T07:01:36.027717+00:00",
+  "cache_bust": "98-clips-202611290101",
   "signature": "short clips"
 }
