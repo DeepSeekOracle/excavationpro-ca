@@ -1,0 +1,178 @@
+{
+  "show_title": "Digging Into Wraeclast",
+  "show_duration": "13:24",
+  "two_sentence_summary": "Paul hosts a conversational roundtable with callers from Toronto, Austin, Melbourne, and Dublin exploring Path of Exile 2's 1.0 launch, hidden lore theories around Countess Oriana, and the best starter builds. The panel also shares essential survival tips for both brand-new players and returning Path of Exile 1 veterans.",
+  "date_of_generation": "2026-11-29",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, everyone, and welcome to the very first episode of our brand-new Path of Exile 2 series here in the London studio. We're kicking off a show dedicated to digging up the content you can dig—from hidden lore theories and mysterious details left in plain sight, to the sharpest starting builds and survival tips as we count down the final weeks to Path of Exile 2's full 1.0 launch on December eleventh. Tonight's a conversational roundtable, and I've got four callers lined up from around the world who've been scouring Reddit, X, and the 4chan boards. First on the line, let's say hello to Maya in Toronto. Maya, welcome to the show."
+    },
+    {
+      "timecode": "0:45",
+      "speaker": "Maya",
+      "text": "Hey Paul! Uh, thanks for having me on, especially for episode one. I've been refreshing r/Wraeclast and the main subreddit non-stop this week, and honestly, the energy right now is unreal. Everyone's counting down to December eleventh, and there is just so much to unpack before Acts 5 and 6 finally drop."
+    },
+    {
+      "timecode": "1:05",
+      "speaker": "Paul",
+      "text": "That's what I love to hear. Before we even touch builds, you mentioned r/Wraeclast—and since this series is all about hidden theories and details left in plain sight, what's the biggest mystery keeping the lore community awake at night right now?"
+    },
+    {
+      "timecode": "1:24",
+      "speaker": "Maya",
+      "text": "Okay, so, if you've played through Early Access, you know Countess Oriana and the Twilight Order are front and center. On the surface, their whole dogma is wiping out divinity so humanity can rule itself. Pretty straightforward, right? Except, uh, at the end of Act 4, she drops this line about Sin—\"Do you even know what he is?\"—and suddenly half the lore subreddit is convinced Oriana isn't just some noblewoman."
+    },
+    {
+      "timecode": "1:56",
+      "speaker": "Paul",
+      "text": "Wait, so if she's not just a zealot noblewoman, what's the theory?"
+    },
+    {
+      "timecode": "2:02",
+      "speaker": "Maya",
+      "text": "People think she's actually a Precursor, or at least holding Precursor knowledge. Think about it—how else would she know about the Seed of Corruption, or how to grow a second Beast, or how to shepherd Sin toward Pharyll over the course of years? And there's a huge clue people noticed in the lore about the Third Edict, which is the weapon designed to kill the Beast. A mysterious woman tried to sabotage it by throwing the pieces into the ocean. If Oriana wants the Beast around to suppress the gods, or has her own agenda, that's her!"
+    },
+    {
+      "timecode": "2:37",
+      "speaker": "Paul",
+      "text": "Left right in plain sight, hidden in a single throwaway line about throwing pieces into the sea. Let's bring in our second caller to see how the mechanics side of the house is feeling. We've got Marcus calling in from Austin, Texas—a longtime Path of Exile 1 veteran. Marcus, are you ready for 1.0?"
+    },
+    {
+      "timecode": "2:59",
+      "speaker": "Marcus",
+      "text": "Man, I've got thousands of hours in PoE 1, and I'm still trying to unlearn ten years of muscle memory. Honestly, the biggest news for me in the 1.0 reveal isn't even the new acts—it's the Death Recap. Ten years, Paul! Over a decade of getting one-shot off-screen and wondering what hit me, and during the 1.0 livestream one of the lead devs literally died on stage and showed off the Death Recap. I nearly cheered at my monitor."
+    },
+    {
+      "timecode": "3:30",
+      "speaker": "Paul",
+      "text": "Nothing quite like a developer dying live on stream to sell a feature. Let's also bring in Chloe from Melbourne, Australia, who's coming at this from the newer ARPG player perspective, and Devon from Dublin, Ireland, who's been lurking in the theorycraft trenches and 4chan's /poeg/ threads. Chloe, Devon, welcome aboard."
+    },
+    {
+      "timecode": "3:54",
+      "speaker": "Chloe",
+      "text": "Hey Paul! Hey everyone! Yeah, I didn't play PoE 1 at all—it always looked like you needed a PhD just to open the skill tree. I jumped into PoE 2 Early Access, fell in love with WASD movement, and now I'm trying to figure out what to play on December eleventh when it goes free-to-play."
+    },
+    {
+      "timecode": "4:14",
+      "speaker": "Devon",
+      "text": "Top of the evening, Paul. And Chloe, don't let Marcus scare you—even the /poeg/ regulars on 4chan are half-terrified of the 1.0 patch notes right now because so much is changing. Plus, we've still got people hunting for those two undiscovered secrets GGG hinted at in interviews."
+    },
+    {
+      "timecode": "4:33",
+      "speaker": "Paul",
+      "text": "Hold on, Devon—undiscovered secrets? Tell us about that before we dive into starter builds."
+    },
+    {
+      "timecode": "4:40",
+      "speaker": "Devon",
+      "text": "Right, so GGG mentioned in an interview that there are still undiscovered secrets sitting in the game right now. On Reddit, someone trolled half the thread with a fake story about a one-in-ten-thousand zombie in Clearfell slowly chopping down a tree to open a secret path. People fell for it hook, line, and sinker! But the real theory—and /poeg/ has been poking at this too—is that there's something hidden tied to The Bloated Miller in Act 1, kind of like how you could farm Oni-Goroshi in PoE 1 if you were stubborn enough."
+    },
+    {
+      "timecode": "5:11",
+      "speaker": "Maya",
+      "text": "Oh, I saw that Clearfell tree-chopping post! Someone linked a Rickroll at the end of it and people still wanted to believe. And speaking of Act 1 and lore—Marcus, as a PoE 1 vet, are you excited we're finally going back to Oriath in Act 5?"
+    },
+    {
+      "timecode": "5:30",
+      "speaker": "Marcus",
+      "text": "Oh, huge. Act 5 takes us back to Oriath to open a massive gate so the Wraeclast army can storm the city, and GGG is keeping Act 6 completely under wraps until launch. Twenty-four new areas, eighteen multi-phase bosses. And the new Conquerors of Wraeclast league mechanic ties right into it—you rescue Varek in Clearfell, recruit troops with Gold and Supplies, and in the endgame you pick Karui, Ezomyte, or Maraketh to build your own castle and fight over a hundred contested castles on the Atlas. It's like Heroes of Might and Magic meets Total War inside an ARPG."
+    },
+    {
+      "timecode": "6:05",
+      "speaker": "Chloe",
+      "text": "Okay, that sounds awesome, especially for someone who likes seeing visual progression—like your little village turning into a full castle. But let's talk about the most important question everyone on Reddit and X is asking right now: what should we actually *play* on day one? Especially for new players versus returning veterans."
+    },
+    {
+      "timecode": "6:29",
+      "speaker": "Paul",
+      "text": "Yes, let's dig into the starter builds. Chloe, from what you've been seeing on r/pathofexile2builds and X, what are the safest, smoothest picks for someone brand new to Wraeclast?"
+    },
+    {
+      "timecode": "6:43",
+      "speaker": "Chloe",
+      "text": "So the consensus on Reddit for complete beginners really boils down to three super forgiving archetypes. First is Witch—either Essence Drain and Contagion for Chaos damage over time, or a Minion Witch using Skeletal Sniper and Flame Wall for bosses. The reason new players love it is simple: your skeletons or your dots keep ticking while you focus on dodge-rolling boss mechanics. You don't have to stand still and facetank."
+    },
+    {
+      "timecode": "7:12",
+      "speaker": "Devon",
+      "text": "And in 1.0, Infernalist Witch is getting a wild glow-up too. Loyal Pack lets you summon up to three Infernal Hounds, and they're adding a Reviving Demon Magus where you actually configure which spells your demon casts. Plus three new Covenant buffs—Beidat, Ghorr, and K'Tash—that trade mana, life, or energy shield for spell damage, DoT, or minion power. Just, uh, watch your Spirit reservation if you swap weapons!"
+    },
+    {
+      "timecode": "7:41",
+      "speaker": "Chloe",
+      "text": "Yeah, that's a massive trap for new Witch players—swapping to a new Sceptre and wondering why half your skeleton army suddenly vanished because you lost Spirit. The second big beginner pick everyone recommends on X is Ranger, specifically Deadeye with Lightning Arrow for packs and Lightning Rod for single-target bosses. You can attack while moving, your clear speed is ridiculous, and it's just super intuitive."
+    },
+    {
+      "timecode": "8:08",
+      "speaker": "Marcus",
+      "text": "Deadeye's been a staple through multiple Early Access patches, and for good reason. Though if you want that modern twin-stick shooter feel with WASD, Mercenary—either Grenades or Permafrost Witchhunter—is also huge for 1.0. Especially because GGG finally fixed the biggest Crossbow annoyance: Crossbow ammo now passively reloads even when it's not currently loaded. That makes weapon-swapping and ammo types feel ten times smoother."
+    },
+    {
+      "timecode": "8:38",
+      "speaker": "Paul",
+      "text": "What about melee? For a long time in Early Access, I remember seeing posts on Reddit saying \"just don't play melee as a starter.\" Has that changed for 1.0?"
+    },
+    {
+      "timecode": "8:50",
+      "speaker": "Marcus",
+      "text": "Oh, big time. First off, Warrior is getting a massive animation and responsiveness pass so it doesn't feel sluggish next to newer classes, plus new Passive Tree clusters for Fissures, Ancestral Boosting, and Totems. Titan with Earthquake or Sunder is already a Hardcore favorite, and Smith of Kitava makes capping your elemental resistances during the campaign almost effortless."
+    },
+    {
+      "timecode": "9:14",
+      "speaker": "Devon",
+      "text": "Plus we're getting the two brand-new classes in 1.0: Duelist and Shadow! Now, I'm not saying they're the easiest for a total beginner, because they definitely reward mechanical skill, but for returning PoE 1 players or anyone who wants something fresh, they look incredible."
+    },
+    {
+      "timecode": "9:32",
+      "speaker": "Chloe",
+      "text": "Wait, how does Duelist work in PoE 2? I saw clips of the Knight ascendancy and it looked wild."
+    },
+    {
+      "timecode": "9:41",
+      "speaker": "Devon",
+      "text": "So Duelist uses Swords and revolves around dynamic Blood and Sand stance-switching—not just static buffs like PoE 1, you actually weave stances between skills. You've got Parry to catch incoming hits and follow up with Bloodied Blade, and the Knight ascendancy lets you recruit a Squire companion and literally equip them with your own gear, plus drop War Banners. And if you want pure chaos, Master-at-Arms lets you wield Swords, Daggers, Crossbows, Spears, even Bows."
+    },
+    {
+      "timecode": "10:11",
+      "speaker": "Maya",
+      "text": "And what about Shadow? Because on X, everyone's hyping up the new Stealth mechanic."
+    },
+    {
+      "timecode": "10:18",
+      "speaker": "Devon",
+      "text": "Shadow is DEX/INT with Daggers and Traps, and the two ascendancies are Assassin and Infiltrator. You get a skill called Shroud—you dash into mist and go completely invisible outside enemy detection circles. Throw Shrapnel Trap to apply Impale, drop Freezing Trap to extract it into exploding Ice Fragments, then break stealth for massive burst! Or go dual-dagger Viper Strike and Pestilent Volley to spread poison clouds. Just one warning from the theorycrafters: Shroud's cooldown resets on kill, so don't expect to spam it endlessly in a solo boss fight with no adds!"
+    },
+    {
+      "timecode": "10:54",
+      "speaker": "Paul",
+      "text": "That is a classic league-starter trap—building around an on-kill mechanic and then hitting a brick wall on an Act boss. Now, before we wrap up, I want to do a rapid-fire round of crucial tips. Marcus, what's the number one thing returning PoE 1 veterans need to unlearn before December eleventh?"
+    },
+    {
+      "timecode": "11:17",
+      "speaker": "Marcus",
+      "text": "Two things, actually. First: gems do not go in your gear anymore, and you can't just buy every gem from a town vendor mid-campaign. You craft them from Uncut Skill and Spirit Gems that drop off monsters, and Support Gems in 1.0 adapt to whatever skill you socket them into. Second: there is no \"percent increased maximum Life\" on the Passive Tree! You cannot just path to a life wheel and call it a day. You need flat life on gear, Energy Shield, Armour, Evasion, and actual active dodging."
+    },
+    {
+      "timecode": "11:52",
+      "speaker": "Chloe",
+      "text": "And for brand-new players, my biggest tip from painful Early Access experience: focus on ONE main damage skill and load it up with Support Gems instead of trying to level six different attacks at once. Upgrade your weapon every act or two—especially at the end of Act 1 and start of Act 3—and don't hoard all your Regal and Exalted Orbs! Use them on good campaign bases, and use Gold to respec your tree cheaply if you want to experiment."
+    },
+    {
+      "timecode": "12:22",
+      "speaker": "Maya",
+      "text": "And my tip for the lore hunters: slow down just a little bit in Acts 5 and 6. Listen to Sin's dialogue, watch what Oriana's Twilight Order is doing, and keep an eye on the Arbiters' lines about the First Divine. GGG leaves huge foreshadowing right out in the open if you're paying attention."
+    },
+    {
+      "timecode": "12:45",
+      "speaker": "Devon",
+      "text": "And if you see a zombie chopping a tree in Clearfell, don't waste an hour waiting for him to finish! Just go hit The Bloated Miller and enjoy the launch."
+    },
+    {
+      "timecode": "12:55",
+      "speaker": "Paul",
+      "text": "Wise words all around. Maya in Toronto, Marcus in Austin, Chloe in Melbourne, and Devon in Dublin—thank you all so much for calling in and kicking off this Path of Exile 2 series with us. Whether you're rolling a safe Deadeye, an Infernalist summoner, or diving headfirst into Shadow and Duelist on December eleventh, stay sane, Exiles, and we'll see you in the next episode. Goodnight!"
+    }
+  ]
+}

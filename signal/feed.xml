@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Digging Into Wraeclast</title>
+    <link>https://excavationpro.ca/signal/digging-into-wraeclast/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/digging-into-wraeclast/</guid>
+    <pubDate>Sun, 29 Nov 2026 12:00:00 +0000</pubDate>
+    <description>Paul hosts a conversational roundtable with callers from Toronto, Austin, Melbourne, and Dublin exploring Path of Exile 2's 1.0 launch, hidden lore theories around Countess Oriana, and the best starter builds. The panel also shares essential survival tips for both brand-new players and returning Path of Exile 1 veterans.</description>
+    <itunes:duration>13:24</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/digging-into-wraeclast/cover.png"/>
+    <enclosure url="https://excavationpro.ca/signal/shows/digging-into-wraeclast/ai_radio.mp3" length="16086765" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Inside the LYGO Ecosystem</title>
     <link>https://excavationpro.ca/signal/inside-the-lygo-ecosystem/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/inside-the-lygo-ecosystem/</guid>

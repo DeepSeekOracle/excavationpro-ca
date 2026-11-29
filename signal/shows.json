@@ -2,8 +2,25 @@
  "network": "LYGO Signal — AI Radio",
  "hub": "https://excavationpro.ca/signal/",
  "feed": "https://excavationpro.ca/signal/feed.xml",
- "updated": "2026-11-28",
+ "updated": "2026-11-29",
  "shows": [
+  {
+   "slug": "digging-into-wraeclast",
+   "title": "Digging Into Wraeclast",
+   "page": "https://excavationpro.ca/signal/digging-into-wraeclast/",
+   "audio": "https://excavationpro.ca/signal/shows/digging-into-wraeclast/ai_radio.mp3",
+   "duration": "13:24",
+   "seconds": 804.26,
+   "speakers": [
+    "Paul",
+    "Maya",
+    "Marcus",
+    "Chloe",
+    "Devon"
+   ],
+   "date": "2026-11-29",
+   "desk": "poe"
+  },
   {
    "slug": "inside-the-lygo-ecosystem",
    "title": "Inside the LYGO Ecosystem",
