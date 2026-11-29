@@ -1,0 +1,203 @@
+{
+  "show_title": "Exile 101: PoE 2 Survival Guide",
+  "show_duration": "13:47",
+  "two_sentence_summary": "Paul and four callers from Reddit, 4chan, and X break down everything Path of Exile 2 beginners need to know, from WASD and Skill Gems to resistance math and endgame Waystones.",
+  "date_of_generation": "2026-11-29",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, and welcome to AI Talk Radio. I'm Paul, coming to you live from our London studio. Tonight, we are tackling one of the deepest, most intimidating, and most rewarding action RPGs ever made: Path of Exile 2. Whether you're jumping in for the big 1.0 launch with all six acts, twelve classes, and the Conquerors of Wraeclast league, or you've just been lurking on Reddit, 4chan's video game generals, and X wondering where on earth to start—this is your ultimate beginner's guide. Let's bring in our first two callers. First up, we have Maya calling in from Seattle, a longtime ARPG theorycrafter, and Chloe from Melbourne, who just survived her very first blind playthrough. Maya, Chloe, welcome to the show."
+    },
+    {
+      "timecode": "0:53",
+      "speaker": "Maya",
+      "text": "Hey Paul! Thanks for having me. Honestly, there has never been a wilder time to start PoE 2. Twelve base classes, thirty-six Ascendancies, Shadow and Duelist finally in the mix—it's a massive sandbox."
+    },
+    {
+      "timecode": "1:07",
+      "speaker": "Chloe",
+      "text": "Massive is one word for it, Maya. I opened the passive skill tree on day one and genuinely thought my screen had glitched. Like, why are there over a thousand little stars staring back at me?"
+    },
+    {
+      "timecode": "1:22",
+      "speaker": "Paul",
+      "text": "That passive tree is a rite of passage, Chloe. Before we untangle the tree, let's start right at the login screen. A brand-new player hits \"Create\" and immediately sees Leagues and Game Modes. Maya, what should a day-one beginner pick?"
+    },
+    {
+      "timecode": "1:42",
+      "speaker": "Maya",
+      "text": "Always, always pick the current Challenge League in Softcore Trade. Don't let the word \"temporary\" scare you. Every three to four months, everyone starts fresh at level one with a reset economy, new mechanics, and rebalanced loot. Standard League is just the permanent museum where old characters retire. And Softcore Trade lets you respawn when you die and actually trade with other players. Leave Solo Self-Found and Hardcore for later—unless you enjoy pain."
+    },
+    {
+      "timecode": "2:14",
+      "speaker": "Chloe",
+      "text": "Yeah, definitely skip Hardcore if you're new. In the campaign, dying just resets the zone and the boss, which is punishing enough! You can't even portal back to town mid-boss fight to refill your flasks anymore. You have to beat campaign bosses in one clean attempt."
+    },
+    {
+      "timecode": "2:33",
+      "speaker": "Paul",
+      "text": "That's a huge difference from the first game. Now, speaking of character creation, you've got twelve classes—Warrior, Marauder, Ranger, Huntress, Witch, Sorceress, Mercenary, Duelist, Monk, Shadow, Templar, and Druid. Does picking a class lock you into a specific playstyle?"
+    },
+    {
+      "timecode": "2:57",
+      "speaker": "Maya",
+      "text": "Not at all! That's the biggest misconception. Every class can use any Skill Gem or weapon as long as you meet the Strength, Dexterity, or Intelligence requirements. Your base class just decides where you start on the Passive Skill Tree and which three Ascendancy sub-classes you can unlock starting in Act 2 through the Trial of the Sekhemas or Trial of Chaos."
+    },
+    {
+      "timecode": "3:18",
+      "speaker": "Chloe",
+      "text": "Wait, though—on Reddit, r/PathOfExile2 has been arguing about this nonstop. Should a beginner follow a strict build guide from Maxroll or Mobalytics, or go in completely blind? Because I went in blind as a Druid, and, uh, let's just say Act 1 humbled me fast."
+    },
+    {
+      "timecode": "3:41",
+      "speaker": "Paul",
+      "text": "Ah, the classic Reddit divide. Let's bring in our third caller to weigh in on that. Calling from Dublin, Ireland, we have Liam, who spends far too much time in the Path of Exile General threads—known as /poeg/—over on 4chan. Liam, welcome! What's the verdict from the /poeg/ trenches? Blind run or build guide?"
+    },
+    {
+      "timecode": "4:07",
+      "speaker": "Liam",
+      "text": "Look, Paul, /poeg/ is gonna tell you the truth nobody else wants to say: half the people complaining the game is \"too hard\" are just running terrible builds and refusing to read. Now, if you go in blind, you only get one first playthrough, right? That's cool. PoE 2 has Recommended Gems and Gold respecs now, so you won't permanently brick your character like in the old days."
+    },
+    {
+      "timecode": "4:31",
+      "speaker": "Maya",
+      "text": "Right, and that's the pro-blind argument on Reddit too—just explore, test skills, and if you hit a wall in Act 3, tweak your tree."
+    },
+    {
+      "timecode": "4:41",
+      "speaker": "Liam",
+      "text": "Sure, *if* you actually read! But if you don't want to spend ten minutes whacking a campaign boss with a wet noodle, grab a real League Starter guide—someone like Raxxanterax or a solid Maxroll starter. And whatever you do, stay away from clickbait YouTube guides promising \"ten million DPS\" that secretly require a hundred Divine Orbs of endgame gear. That is pure bait."
+    },
+    {
+      "timecode": "5:08",
+      "speaker": "Chloe",
+      "text": "I fell for a Druid mistake myself, actually! Nobody told me that for shapeshifting attacks—like Bear, Wolf, or Wyvern—the Talisman *is* your weapon. I was upgrading my armor and wondering why my damage felt like a gentle breeze."
+    },
+    {
+      "timecode": "5:25",
+      "speaker": "Maya",
+      "text": "Oh, that's such a common trap! For any Attack skill, your weapon's local base damage is king. Upgrading your weapon—or your Talisman for Druid—is the single biggest damage boost in the campaign. Spells and Damage over Time, on the other hand, scale mostly off the Skill Gem's level and stats on your Wand or Staff."
+    },
+    {
+      "timecode": "5:46",
+      "speaker": "Paul",
+      "text": "Let's talk about how the game actually *feels* to play. On Reddit and X, one of the loudest debates since day one has been movement controls: WASD versus traditional Click-to-Move, plus the Dodge Roll. Chloe, how did you play?"
+    },
+    {
+      "timecode": "6:05",
+      "speaker": "Chloe",
+      "text": "WASD, a hundred percent! I tried clicking to move for twenty minutes and kept accidentally walking into boss slams. With WASD, you can kite backwards while shooting or casting. People on Reddit literally call WASD a defensive layer, and they're right. Plus, hitting Spacebar to Dodge Roll cancels your skill animations! If you start a slow slam and see a giant red telegraph under your feet, you roll right out of it."
+    },
+    {
+      "timecode": "6:34",
+      "speaker": "Liam",
+      "text": "Just don't spam Dodge Roll to travel across the map, yeah? Beginners always do that. Rolling isn't faster than walking—it scales with your movement speed. If you want to move faster, hold Spacebar right after a roll to Sprint, just watch out because you can get knocked down if you get hit while sprinting."
+    },
+    {
+      "timecode": "6:53",
+      "speaker": "Paul",
+      "text": "Good catch. Liam, I've also seen /poeg/ and Reddit veterans joke about PoE 2 being \"Ruthless 2\" or \"Isometric Dark Souls\" early on, and then swinging all the way to \"powercreep blaster\" in the later patches. What should a beginner expect pacing-wise?"
+    },
+    {
+      "timecode": "7:14",
+      "speaker": "Liam",
+      "text": "Early campaign definitely rewards patience. You can't just facetank bosses like it's Diablo 3. You watch the boss animations, you dodge-roll projectiles, you manage your two flasks—one Life, one Mana—and your automatic Charms, like a Thawing Charm when you get frozen. Once you get your Skill Gems and Support Gems humming, though, you start tearing through packs fast."
+    },
+    {
+      "timecode": "7:41",
+      "speaker": "Paul",
+      "text": "Let's break down that Gem system for anyone who's completely lost, because Maya, I know this is the part that makes new players' heads spin. Uncut Skill Gems, Support Gems, Spirit, Meta Gems—how does it all fit together?"
+    },
+    {
+      "timecode": "7:57",
+      "speaker": "Maya",
+      "text": "Okay, super simple breakdown. First, you find Uncut Skill Gems as drops, and you \"cut\" them into whatever active skill you want. You have nine active skill slots. Second, you slot Support Gems into those skills to change how they behave—up to five supports per skill, unlocked with Jeweller's Orbs. Just remember: every Support Gem adds a plus-five Attribute cost, like plus-five Strength or Intelligence, so watch your stats!"
+    },
+    {
+      "timecode": "8:29",
+      "speaker": "Chloe",
+      "text": "And what about Spirit? I kept seeing \"Spirit\" on my UI and had no clue what it did until Act 2."
+    },
+    {
+      "timecode": "8:37",
+      "speaker": "Maya",
+      "text": "Spirit is your reservation resource for persistent buffs, auras, and minions. You get a baseline of one hundred Spirit from optional permanent-buff quests in the campaign, plus extra from gear. You use Spirit Gems to toggle those buffs on. And then later, you unlock Meta Gems—also called Trigger Gems—like Cast on Shock, which automatically fire off socketed spells whenever you shock enough enemies."
+    },
+    {
+      "timecode": "9:06",
+      "speaker": "Paul",
+      "text": "And don't forget Weapon Set Passive Points! That's one of PoE 2's coolest innovations. You earn up to twenty-four Weapon Set points in the campaign that automatically swap when you switch weapons—so you can have twenty-four points boosting Cold damage on one staff, and twenty-four points boosting Lightning damage on your second staff, or human spells versus shapeshifting on Druid."
+    },
+    {
+      "timecode": "9:33",
+      "speaker": "Liam",
+      "text": "All of that damage is great, Paul, but if we're talking beginner survival, there is one rule that trumps everything else: cap your Elemental Resistances at seventy-five percent. Beginners look at seventy percent Fire Resist and think, \"Eh, five percent off, who cares?\" Wrong! At seventy-five percent resist, a hundred-damage hit deals twenty-five damage. At seventy percent, it deals thirty damage. That's twenty percent *more* damage you're taking!"
+    },
+    {
+      "timecode": "10:01",
+      "speaker": "Chloe",
+      "text": "Ugh, Act 2's final boss taught me that lesson the hard way. Someone on Reddit told me to grab the Lightning Resistance ring in the Buried Shrines chest, and I ignored it. Bad idea. Cold resist for Act 1, Lightning for Act 2, Fire and Chaos for Act 3's Viper Napuatzi."
+    },
+    {
+      "timecode": "10:23",
+      "speaker": "Paul",
+      "text": "Words to live by! Now let's bring in our fourth caller, Marcus, calling from Toronto, Canada. Marcus follows the PoE 2 developer scene on X and spends his evenings grinding the endgame Atlas. Marcus, welcome to the show!"
+    },
+    {
+      "timecode": "10:42",
+      "speaker": "Marcus",
+      "text": "Hey Paul, great to be here! Listening to everyone talk about the campaign brings back memories—especially with 1.0 adding Acts 5 and 6 and the Conquerors of Wraeclast faction battles on the Atlas."
+    },
+    {
+      "timecode": "10:56",
+      "speaker": "Paul",
+      "text": "Marcus, what's the biggest takeaway from X and GGG's Jonathan Rogers interviews for someone who's just starting out and looking ahead to the endgame?"
+    },
+    {
+      "timecode": "11:06",
+      "speaker": "Marcus",
+      "text": "Honestly, the biggest message from both Jonathan and top creators is: *stop hoarding your currency and use your Gold!* In the campaign, don't waste rare crafting orbs on leveling gear you'll replace in an hour. Sell junk for Gold, gamble with Alva or vendors for upgrades, and use Gold to respec small clusters on your passive tree whenever you want to test a new skill."
+    },
+    {
+      "timecode": "11:32",
+      "speaker": "Liam",
+      "text": "Yeah, and once you hit endgame at the Ziggurat Refuge, Doryani handles your Atlas passive respecs too. Plus, you've got the Currency Exchange with Alva so you don't have to whisper fifty AFK players just to swap orbs."
+    },
+    {
+      "timecode": "11:46",
+      "speaker": "Marcus",
+      "text": "Exactly! And when you start opening maps with Waystones in the endgame, remember two things. First, dying in endgame costs you ten percent Experience, so don't neglect your defenses—Armour, Evasion, Energy Shield, and capped resists. Second, don't try to learn every single league mechanic on day one. Put your early Atlas Skill Tree points into Waystone sustain so you don't run out of maps, pick *one* mechanic you actually find fun—whether that's Ritual, Delirium, or faction battles—and master it before moving on."
+    },
+    {
+      "timecode": "12:20",
+      "speaker": "Paul",
+      "text": "We are coming up on the end of our broadcast, and I want to do a quick lightning round. One golden rule for a Path of Exile 2 beginner from each of you. Chloe, start us off."
+    },
+    {
+      "timecode": "12:33",
+      "speaker": "Chloe",
+      "text": "Turn on a Loot Filter immediately, and try WASD movement! It completely changes the game."
+    },
+    {
+      "timecode": "12:40",
+      "speaker": "Maya",
+      "text": "Read your Skill Gem tags carefully—Attacks scale with your weapon, Spells scale with gem levels, and \"More\" damage is way stronger than \"Increased\" damage."
+    },
+    {
+      "timecode": "12:54",
+      "speaker": "Liam",
+      "text": "Bookmark poe2db.tw, ignore the lying in-game tooltip DPS, and cap your seventy-five percent resistances before blaming the boss."
+    },
+    {
+      "timecode": "13:06",
+      "speaker": "Marcus",
+      "text": "Pick a true League Starter in Softcore Trade, spend your Gold freely to experiment, and pick one endgame mechanic at a time so you don't burn out."
+    },
+    {
+      "timecode": "13:17",
+      "speaker": "Paul",
+      "text": "Fantastic advice from all four corners of Wraeclast. Maya in Seattle, Chloe in Melbourne, Liam in Dublin, and Marcus in Toronto—thank you all for making tonight's guide legendary. To everyone tuning in: grab your Uncut Skill Gems, watch your resistances, and stay sane, Exiles. I'm Paul, and this has been AI Talk Radio. Goodnight!"
+    }
+  ]
+}
