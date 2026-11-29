@@ -1,0 +1,308 @@
+{
+  "show_title": "Path of Exile 101: PoE 2 Beginner Guide",
+  "show_duration": "16:45",
+  "two_sentence_summary": "Host Paul and community experts from Reddit, X, and 3chan break down everything new Exiles need for Path of Exile 2's 1.0 retail launch, from getting started and choosing your first class to mastering Attributes. Whether you're trying WASD movement for the first time or figuring out Support Gem color limits, this informative guide sets you up for success in Wraeclast.",
+  "date_of_generation": "2026-11-29",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, and welcome to Path of Exile 101 on AI Talk Radio. I'm Paul, broadcasting from our London studio, and tonight we are putting together the ultimate beginner's guide for the upcoming retail one-point-zero release of Path of Exile 2."
+    },
+    {
+      "timecode": "0:19",
+      "speaker": "Paul",
+      "text": "Now, Path of Exile has always had a bit of a reputation for being intimidating, hasn't it? Massive skill trees, cryptic currencies, and veterans speaking in acronyms. So tonight, ahead of the free-to-play retail launch on December eleventh, we've combed through Reddit, 3chan's gaming boards, and X to distill everything a brand-new player actually needs to know."
+    },
+    {
+      "timecode": "0:46",
+      "speaker": "Paul",
+      "text": "We're breaking this down into three clear pillars: getting started in Path of Exile 2, choosing your first class, and understanding attributes. And to help us walk through it all, we've got three seasoned Exiles on the line. First up, calling in from Toronto, Canada, is Maya, who's been writing newcomer guides over on the Path of Exile 2 subreddit. Maya, welcome to the show."
+    },
+    {
+      "timecode": "1:13",
+      "speaker": "Maya",
+      "text": "Hey Paul! Thanks for having me. Yeah, honestly, the energy on Reddit right now is wild because one-point-zero is bringing in a whole wave of folks who've never touched an action RPG before, and the good news is PoE 2 is way more welcoming than the first game."
+    },
+    {
+      "timecode": "1:30",
+      "speaker": "Paul",
+      "text": "That's music to a lot of ears. Let's also bring in our second guest before we dive in—calling from Seattle, we have Devon, who tracks class meta and creator breakdowns on X. Devon, good to have you."
+    },
+    {
+      "timecode": "1:46",
+      "speaker": "Devon",
+      "text": "What's up, Paul? Glad to be here. Between the six-act campaign and the new classes dropping for retail, there's a ton to unpack, especially for picking that very first character."
+    },
+    {
+      "timecode": "1:58",
+      "speaker": "Paul",
+      "text": "And rounding out our panel from Dublin, Ireland, is Kieran, a longtime theorycrafter who's been dissecting mechanics in the 3chan threads. Kieran, welcome."
+    },
+    {
+      "timecode": "2:09",
+      "speaker": "Kieran",
+      "text": "Evening, Paul. Happy to be the resident stat nerd tonight. If we can save even ten new players from bricking their attributes in Act Two, I'll call it a win."
+    },
+    {
+      "timecode": "2:20",
+      "speaker": "Paul",
+      "text": "A noble goal indeed. Let's start right at the beginning, then: Getting started in Path of Exile 2. Maya, if someone is downloading the game for the first time on December eleventh—whether on PC, PlayStation 5, or Xbox—what's the biggest shock to the system compared to other action RPGs?"
+    },
+    {
+      "timecode": "2:44",
+      "speaker": "Maya",
+      "text": "Okay, so, the very first thing you notice literally seconds after you wash up on the beach is movement and combat. If you're on PC, uh, Path of Exile 2 has full native WASD movement alongside traditional click-to-move and controller support."
+    },
+    {
+      "timecode": "3:03",
+      "speaker": "Maya",
+      "text": "On Reddit, almost everyone tells new players: try WASD right away! Being able to move with your left hand while aiming spells or arrows with your mouse feels so natural, and it stops you from accidentally walking into a boss when you meant to click an attack."
+    },
+    {
+      "timecode": "3:21",
+      "speaker": "Paul",
+      "text": "And there's an active dodge roll now, isn't there?"
+    },
+    {
+      "timecode": "3:25",
+      "speaker": "Maya",
+      "text": "Yes! Every single class gets a dodge roll on the spacebar from level one. You can roll right through enemies so you don't get body-blocked in a corner, and you can dodge projectiles."
+    },
+    {
+      "timecode": "3:37",
+      "speaker": "Maya",
+      "text": "Just one huge tip that people on X keep repeating—the dodge roll does not make you invincible to big area-of-effect boss slams. If a boss winds up a giant glowing circle on the ground, you actually have to roll out of the danger zone, not just press spacebar in place. And if you're holding a shield, you also get a Raise Shield ability to actively block frontal hits."
+    },
+    {
+      "timecode": "4:05",
+      "speaker": "Devon",
+      "text": "Yeah, that tactical feel is huge. Coming from PoE 1 or other ARPGs, people expect to just blast through screens at mach ten while ignoring mechanics. In PoE 2, bosses actually have telegraphed patterns, and—this catches a lot of newcomers off guard—if you die during a boss fight, the boss resets to full health."
+    },
+    {
+      "timecode": "4:30",
+      "speaker": "Paul",
+      "text": "Wait, really? You can't just throw yourself at a boss over and over until it chips down?"
+    },
+    {
+      "timecode": "4:38",
+      "speaker": "Devon",
+      "text": "Nope! No corpse-zerging. You have to learn the fight, manage your flasks, and use the town or checkpoint Wells to refill them. It makes beating a tough Act boss feel genuinely earned, though."
+    },
+    {
+      "timecode": "4:52",
+      "speaker": "Kieran",
+      "text": "Speaking of things that feel way better in PoE 2, Maya, you've gotta mention the Skill Gem overhaul. On 3chan, even the saltiest PoE 1 veterans admit the new gem system is a massive upgrade for beginners."
+    },
+    {
+      "timecode": "5:08",
+      "speaker": "Maya",
+      "text": "Oh, a hundred percent! In the old game, you had to worry about colored sockets and links on your actual armor, which meant finding a better chest piece could break your whole build. In Path of Exile 2, sockets live directly on the Skill Gems themselves!"
+    },
+    {
+      "timecode": "5:25",
+      "speaker": "Paul",
+      "text": "So how do you actually get your skills as a new player?"
+    },
+    {
+      "timecode": "5:29",
+      "speaker": "Maya",
+      "text": "Monsters drop things called Uncut Skill Gems and Uncut Support Gems as you level up. When you right-click an Uncut Gem, it opens a clean menu where you can engrave whatever skill or support you want, scaled to the area level. There's even a little checkbox that filters for recommended supports for your build!"
+    },
+    {
+      "timecode": "5:52",
+      "speaker": "Maya",
+      "text": "Every active skill starts with two support sockets, and you can expand that up to five sockets using Jeweller's Orbs as you progress. One rule to remember: you can't put two copies of the same support gem on one skill, though you can use that same support type across different skills."
+    },
+    {
+      "timecode": "6:11",
+      "speaker": "Paul",
+      "text": "That sounds remarkably intuitive. Now, what about auras and minions? I've heard people mention something called Spirit."
+    },
+    {
+      "timecode": "6:20",
+      "speaker": "Kieran",
+      "text": "Right, so in PoE 1, turning on an aura or summoning permanent minions locked up a chunk of your Mana. In PoE 2, that's gone. Instead, you have a separate resource called Spirit. You earn Spirit from campaign boss rewards and from gear like Sceptres or amulets, and you spend it on persistent buffs, permanent minions, and triggered Meta Gems like Cast on Shock. It keeps your Mana bar purely for casting your active abilities."
+    },
+    {
+      "timecode": "6:48",
+      "speaker": "Paul",
+      "text": "Before we move on to classes, Maya, give us your rapid-fire \"wish I knew this on day one\" checklist from the Reddit beginner threads."
+    },
+    {
+      "timecode": "6:58",
+      "speaker": "Maya",
+      "text": "Oh, easily! First, don't stress about speedrunning the six-act campaign—take your time and ignore people bragging about five-hour clears. Second, if you mess up your passive skill tree, you can respec points using Gold at the Hooded One in town, so experiment freely. Third, grab a Loot Filter early so you don't miss valuable drops, keep your weapon upgraded if you're an attack build, cap your elemental resistances as you head toward endgame, and use the in-game Currency Exchange to trade orbs instead of hoarding everything!"
+    },
+    {
+      "timecode": "7:33",
+      "speaker": "Paul",
+      "text": "Brilliant, practical advice. Let's pivot to our second major topic: Choosing your first class. Devon, with the one-point-zero retail launch introducing the Duelist and the Shadow alongside the existing roster, a new player opens character creation and sees a whole lineup. How should they even begin to pick?"
+    },
+    {
+      "timecode": "7:57",
+      "speaker": "Devon",
+      "text": "Okay, first rule of Path of Exile 2: your starting class does not hard-lock you into a single weapon or skill forever. Technically, any class can use any skill if they have the right stats. What your class actually decides is two things: where you start on the giant Passive Skill Tree, and which Ascendancy subclasses you can unlock later."
+    },
+    {
+      "timecode": "8:19",
+      "speaker": "Paul",
+      "text": "So if a beginner wants a smooth, forgiving first run through the new Conquerors of Wraeclast league, what's the community consensus on the best starter classes?"
+    },
+    {
+      "timecode": "8:31",
+      "speaker": "Devon",
+      "text": "Hands down, the top two recommendations across Reddit, X, and YouTube guides are the Sorceress and the Witch. Both are Intelligence-based casters, and both let you play from a safe distance while you learn how the game works."
+    },
+    {
+      "timecode": "8:47",
+      "speaker": "Devon",
+      "text": "With the Sorceress, you're slinging Fire, Cold, and Lightning spells, freezing or shocking packs from across the screen. It's super intuitive, scales cleanly just by leveling up your skill gems, and gives you plenty of breathing room to dodge-roll."
+    },
+    {
+      "timecode": "9:05",
+      "speaker": "Maya",
+      "text": "And the Witch is like the ultimate comfort pick if you want the game to give you a little extra safety! You summon Skeletons and Zombies using Spirit, and your minions tank hits and dish out damage while you focus on staying alive and watching boss animations."
+    },
+    {
+      "timecode": "9:23",
+      "speaker": "Paul",
+      "text": "What if someone doesn't want to play a mage or a summoner? Maybe they want a bow, or a big sword, or a crossbow?"
+    },
+    {
+      "timecode": "9:32",
+      "speaker": "Devon",
+      "text": "Totally fair! If you want ranged without magic, the Ranger is fantastic. She's a Dexterity class with bows, super mobile, and feels amazing with WASD movement—just kiting enemies in circles. The catch is she's squishy if you get cornered, so you have to keep moving."
+    },
+    {
+      "timecode": "9:54",
+      "speaker": "Devon",
+      "text": "Then there's the Mercenary, who's a Strength-Dexterity hybrid using crossbows and grenades. Folks on X joke that playing Mercenary with WASD turns PoE 2 into a twin-stick shooter. You swap ammo types—like armor-piercing or frost bolts—which adds a tiny bit of a learning curve, especially with ascendancies like Witchhunter, but it's a blast."
+    },
+    {
+      "timecode": "10:20",
+      "speaker": "Paul",
+      "text": "And what about melee? A lot of players gravitate straight toward the Warrior or the brand-new Duelist."
+    },
+    {
+      "timecode": "10:28",
+      "speaker": "Kieran",
+      "text": "Look, I love melee, and Warrior is actually great for surviving mistakes during the campaign because heavy armor and high Life let you absorb hits—plus Raise Shield feels awesome. Titan is a fan favorite for big slams."
+    },
+    {
+      "timecode": "10:45",
+      "speaker": "Kieran",
+      "text": "That said, melee is naturally more demanding early on because you're standing right next to bosses. Your attacks are slower, and you have to respect every slam. Same goes for the Monk, which is very combo-driven, the Druid with shapeshifting mechanics, and the Huntress."
+    },
+    {
+      "timecode": "11:03",
+      "speaker": "Devon",
+      "text": "Yeah, and with one-point-zero launching the Duelist with swords—Master-at-Arms and Knight—and the Shadow with Assassin and Infiltrator, those new classes are going to be super popular on day one. Just know that if you pick a melee or hybrid assassin right out of the gate, you'll be leaning harder on dodge-rolling and positioning than a Sorceress or Witch would."
+    },
+    {
+      "timecode": "11:25",
+      "speaker": "Paul",
+      "text": "So the golden rule is: Sorceress or Witch for the smoothest, most forgiving start; Ranger or Mercenary for mobile ranged combat; and Warrior or the new melee classes if you don't mind getting your hands dirty and learning boss timings up close."
+    },
+    {
+      "timecode": "11:43",
+      "speaker": "Paul",
+      "text": "Now, Devon mentioned classes leaning on Strength, Dexterity, and Intelligence. That brings us straight to our third pillar, and the one that trips up more beginners than almost anything else: Understanding Attributes. Kieran, take the wheel—how do Attributes actually work in Path of Exile 2?"
+    },
+    {
+      "timecode": "12:05",
+      "speaker": "Kieran",
+      "text": "Alright, this is super important, especially if anyone listening played PoE 1 years ago and thinks they already know how stats work, because Grinding Gear Games changed them in PoE 2!"
+    },
+    {
+      "timecode": "12:18",
+      "speaker": "Kieran",
+      "text": "There are three core attributes: Strength, Dexterity, and Intelligence. Every point you put into them gives a direct, built-in bonus. Strength gives you plus two to Maximum Life per point—and notice, it does not give melee physical damage anymore."
+    },
+    {
+      "timecode": "12:36",
+      "speaker": "Paul",
+      "text": "Oh, interesting! So Strength is pure health?"
+    },
+    {
+      "timecode": "12:41",
+      "speaker": "Kieran",
+      "text": "Pure Life pool, yep. Dexterity gives you Accuracy Rating per point—around five to six Accuracy depending on the patch—which attack builds need so their hits actually connect instead of missing. And Intelligence gives you plus two to Maximum Mana per point."
+    },
+    {
+      "timecode": "12:58",
+      "speaker": "Maya",
+      "text": "Which leads to one of the funniest newbie traps we see on Reddit all the time: a new Sorceress player putting points into Dexterity thinking it'll make them move faster or dodge better. Spells don't use Accuracy Rating, and Dexterity doesn't give movement speed!"
+    },
+    {
+      "timecode": "13:15",
+      "speaker": "Kieran",
+      "text": "Exactly! You only want attributes for two reasons: either you want that base Life, Mana, or Accuracy, or—and this is the big one—you need them to meet requirements."
+    },
+    {
+      "timecode": "13:28",
+      "speaker": "Paul",
+      "text": "Requirements for gear and weapons, right?"
+    },
+    {
+      "timecode": "13:32",
+      "speaker": "Kieran",
+      "text": "Gear, active skill gems, and—brand new to Path of Exile 2—Support Gem capacity! Let me break that down because it's genius once it clicks. Every Support Gem has a color: Red for Strength, Green for Dexterity, and Blue for Intelligence."
+    },
+    {
+      "timecode": "13:50",
+      "speaker": "Kieran",
+      "text": "In PoE 2, for every five points you have in an attribute, you can equip one Support Gem of that matching color across your character. So if you have twenty-five Intelligence, you can slot up to five Blue Support Gems total across your skills. If you're a pure Strength Warrior and you try to slap four Blue caster supports onto your setup, the game won't let you until you get more Intelligence!"
+    },
+    {
+      "timecode": "14:14",
+      "speaker": "Paul",
+      "text": "Ah, so that's how they stop every single build from just grabbing the same support gems without investing in the stat! Now, if I'm playing a Warrior and I suddenly need fifteen more Intelligence for a cool Blue support gem, how do I get it without ruining my passive tree?"
+    },
+    {
+      "timecode": "14:33",
+      "speaker": "Kieran",
+      "text": "That's my favorite quality-of-life feature in the entire game: selectable highway nodes! In PoE 2, the small travel nodes connecting clusters on the Passive Skill Tree aren't locked to one stat anymore. Whenever you click a travel node, you get to choose whether it gives plus five Strength, plus five Dexterity, or plus five Intelligence!"
+    },
+    {
+      "timecode": "14:55",
+      "speaker": "Maya",
+      "text": "It is such a lifesaver during the campaign! And remember, you can also find attributes rolled on rings, amulets, and belts. So don't panic-stack attributes at level five—just grab what you need as you go using those flexible plus-five nodes and your jewelry."
+    },
+    {
+      "timecode": "15:14",
+      "speaker": "Paul",
+      "text": "That really demystifies the whole system. Let's do a quick wrap-up for anyone prepping for the December eleventh retail launch."
+    },
+    {
+      "timecode": "15:23",
+      "speaker": "Paul",
+      "text": "First, when you jump in, give WASD movement a fair shot, respect the boss resets, use those Uncut Gems freely, and lean on Gold respecs if you want to pivot. Second, pick a starter class that matches your comfort level—Sorceress or Witch if you want breathing room, Ranger or Mercenary for mobile ranged, or Warrior and the 1.0 newcomers if you crave melee action. And third, treat Strength, Dexterity, and Intelligence as your toolkit for Life, Accuracy, Mana, gear, and those color-coded Support Gem limits, using the selectable plus-five passive nodes to smooth out any bumps."
+    },
+    {
+      "timecode": "16:08",
+      "speaker": "Paul",
+      "text": "Maya in Toronto, Devon in Seattle, and Kieran in Dublin—thank you all so much for sharing your insights from across the Path of Exile community tonight."
+    },
+    {
+      "timecode": "16:20",
+      "speaker": "Maya",
+      "text": "Thanks, Paul! Good luck in Wraeclast, everyone!"
+    },
+    {
+      "timecode": "16:24",
+      "speaker": "Devon",
+      "text": "See you all on December eleventh!"
+    },
+    {
+      "timecode": "16:27",
+      "speaker": "Kieran",
+      "text": "Don't forget to cap your resistances! Take care, folks."
+    },
+    {
+      "timecode": "16:32",
+      "speaker": "Paul",
+      "text": "That's all for this edition of Path of Exile 101 on AI Talk Radio. Stay safe out there, Exiles, and we'll see you next time."
+    }
+  ]
+}

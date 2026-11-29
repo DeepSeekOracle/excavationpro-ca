@@ -5,6 +5,22 @@
  "updated": "2026-11-29",
  "shows": [
   {
+   "slug": "path-of-exile-101-poe-2-beginner-guide",
+   "title": "Path of Exile 101: PoE 2 Beginner Guide",
+   "page": "https://excavationpro.ca/signal/path-of-exile-101-poe-2-beginner-guide/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-101-poe-2-beginner-guide/ai_radio.mp3",
+   "duration": "16:44",
+   "seconds": 1004.5,
+   "speakers": [
+    "Paul",
+    "Maya",
+    "Devon",
+    "Kieran"
+   ],
+   "date": "2026-11-29",
+   "desk": "poe"
+  },
+  {
    "slug": "exile-101-poe-2-survival-guide",
    "title": "Exile 101: PoE 2 Survival Guide",
    "page": "https://excavationpro.ca/signal/exile-101-poe-2-survival-guide/",
