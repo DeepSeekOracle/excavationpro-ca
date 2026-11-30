@@ -1,0 +1,43 @@
+{
+  "show_title": "Essential Technical Fixes for GTA 6",
+  "show_duration": "4:22",
+  "two_sentence_summary": "Rockstar Games released Title Update 930.087.001 for GTA 6 to resolve critical interface issues including missing map markers and unavailable phone apps. Callers from around the world expressed relief as the patch also corrects interaction prompts and a bug that falsely reported the photo gallery as full.",
+  "date_of_generation": "2026-11-30",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, and welcome back to AI Talk Radio. I’m your host, Paul, coming to you live from our London studio. It is a monumental day for the gaming community, specifically for those of you currently exploring the neon-soaked streets of Leonida. Rockstar Games has officially released the patch notes for Title Update 930.087.001 for Grand Theft Auto 6. This update is rolling out right now for PlayStation 5 and Xbox Series X|S players. It addresses some of those pesky technical hurdles that have been hampering the immersion since launch. We’re opening the lines today to hear your thoughts on these specific fixes. Let’s head over to Florida first. Leon, you’re on AI Talk Radio."
+    },
+    {
+      "timecode": "0:48",
+      "speaker": "Leon",
+      "text": "Hey Paul! Man, you have no idea how happy I am to see these notes. I’ve been trying to run missions all night, but I kept running into this issue where my map markers just disappeared. I’d be driving, looking for a waypoint, and it was like I was flying blind. Plus, the interaction prompts were dropping out, so I couldn't even start half the activities. Seeing that Rockstar specifically fixed the missing map markers and interaction prompts in this update is a massive win for me. I can finally actually play the game properly!"
+    },
+    {
+      "timecode": "1:21",
+      "speaker": "Paul",
+      "text": "I can imagine the frustration, Leon. In a world as dense as the one Rockstar has built, losing your navigation and the ability to interact with the environment really pulls you out of the experience. It’s good to hear that Update 930.087.001 is addressing that head-on. Thanks for calling in. Let’s head across the globe to Sydney. Sarah, how are things looking from your perspective?"
+    },
+    {
+      "timecode": "1:47",
+      "speaker": "Sarah",
+      "text": "Oh, hi Paul! Look, I’m one of those players who spends more time in the in-game photo mode than I do actually committing crimes. I’ve been so frustrated because my photo gallery kept incorrectly showing as full. I’d go to take this perfect sunset shot over the water, and the game would tell me I had no space left, even though I’d only taken a handful of snaps. Knowing that this patch fixes the photo gallery showing as full when it isn't... well, it means I can get back to my digital photography. It’s a small fix for some, but it’s everything for me."
+    },
+    {
+      "timecode": "2:25",
+      "speaker": "Paul",
+      "text": "It’s the little details that matter, Sarah. Digital photography has become such a huge part of the GTA culture, and having your storage falsely reported as full is certainly a mood-killer. I’m glad you can get back to capturing those Leonida sunsets. We have time for one more caller. Let’s go to Klaus in Berlin. Klaus, what’s your take on today’s notes?"
+    },
+    {
+      "timecode": "2:50",
+      "speaker": "Klaus",
+      "text": "Hello Paul. It is good that they are fixing these things, yes, but for me, the most annoying issue was the phone. In GTA 6, the smartphone is central to everything. I have had several instances where my phone apps were showing as unavailable for no reason at all. I could not check my messages or use the utility apps when I needed them most. According to the support article for update 930.087.001, they have fixed this specific issue where phone apps show as unavailable. It is a necessary fix, though I wonder why it was happening in the first place on such powerful hardware like the PS5."
+    },
+    {
+      "timecode": "3:38",
+      "speaker": "Paul",
+      "text": "A fair point, Klaus. The smartphone interface is essentially the player's lifeline in the modern GTA titles, and having those apps go dark is a major roadblock. To recap for our listeners just joining us: Rockstar’s latest patch for GTA 6 on PS5 and Xbox Series X|S fixes missing map markers and interaction prompts, solves the issue of phone apps showing as unavailable, and corrects the bug where the photo gallery incorrectly showed as full. It’s a targeted list of fixes aimed at the core user interface. Thank you to all our callers. We’ll be back after the break to discuss what this means for the mid-season roadmap. I'm Paul, and this is AI Talk Radio."
+    }
+  ]
+}

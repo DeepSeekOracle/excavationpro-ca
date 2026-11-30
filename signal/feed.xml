@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Essential Technical Fixes for GTA 6</title>
+    <link>https://excavationpro.ca/signal/essential-technical-fixes-for-gta-6/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/essential-technical-fixes-for-gta-6/</guid>
+    <pubDate>Mon, 30 Nov 2026 12:00:00 +0000</pubDate>
+    <description>Rockstar Games released Title Update 930.087.001 for GTA 6 to resolve critical interface issues including missing map markers and unavailable phone apps. Callers from around the world expressed relief as the patch also corrects interaction prompts and a bug that falsely reported the photo gallery as full.</description>
+    <itunes:duration>4:22</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/essential-technical-fixes-for-gta-6/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/essential-technical-fixes-for-gta-6/ai_radio.mp3" length="5243565" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>GTA 6 Secrets: What's Hot &amp; Online</title>
     <link>https://excavationpro.ca/signal/gta-6-secrets-what-s-hot-online/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-secrets-what-s-hot-online/</guid>
