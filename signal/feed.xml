@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>GTA VI Patch 930.087.001 Deep Dive</title>
+    <link>https://excavationpro.ca/signal/gta-vi-patch-930-087-001-deep-dive/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/gta-vi-patch-930-087-001-deep-dive/</guid>
+    <pubDate>Mon, 30 Nov 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and callers from Miami, Manchester, Toronto, and Austin break down Rockstar's massive GTA VI Title Update 930.087.001 (v01.003.000). From fixing Chapter 3 softlocks and 17 rendering bugs to patching Xbox's 60 FPS Quick Resume glitch and turbo kayaks, they cover all 117+ fixes.</description>
+    <itunes:duration>15:08</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/gta-vi-patch-930-087-001-deep-dive/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-vi-patch-930-087-001-deep-dive/ai_radio.mp3" length="18170925" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Essential Technical Fixes for GTA 6</title>
     <link>https://excavationpro.ca/signal/essential-technical-fixes-for-gta-6/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/essential-technical-fixes-for-gta-6/</guid>

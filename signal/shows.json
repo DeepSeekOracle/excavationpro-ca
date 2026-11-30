@@ -5,6 +5,23 @@
  "updated": "2026-11-30",
  "shows": [
   {
+   "slug": "gta-vi-patch-930-087-001-deep-dive",
+   "title": "GTA VI Patch 930.087.001 Deep Dive",
+   "page": "https://excavationpro.ca/signal/gta-vi-patch-930-087-001-deep-dive/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-vi-patch-930-087-001-deep-dive/ai_radio.mp3",
+   "duration": "15:08",
+   "seconds": 908.46,
+   "speakers": [
+    "Paul",
+    "Elena",
+    "Marcus",
+    "Priya",
+    "Devon"
+   ],
+   "date": "2026-11-30",
+   "desk": "gta-6"
+  },
+  {
    "slug": "essential-technical-fixes-for-gta-6",
    "title": "Essential Technical Fixes for GTA 6",
    "page": "https://excavationpro.ca/signal/essential-technical-fixes-for-gta-6/",
