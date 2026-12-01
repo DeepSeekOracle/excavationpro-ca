@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Wraeclast 101: PoE 2 Guide</title>
+    <link>https://excavationpro.ca/signal/wraeclast-101-poe-2-guide/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/wraeclast-101-poe-2-guide/</guid>
+    <pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and four international players break down everything new Exiles need for Path of Exile 2's 1.0 launch on December 11, 2026. From additive currency crafting and layered defences to damage types, ailments, and boss combat fundamentals, this conversational roundtable gets beginners ready for Wraeclast.</description>
+    <itunes:duration>18:31</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/wraeclast-101-poe-2-guide/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/wraeclast-101-poe-2-guide/ai_radio.mp3" length="22224525" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Path of Exile 2 Survival Guide</title>
     <link>https://excavationpro.ca/signal/path-of-exile-2-survival-guide/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-survival-guide/</guid>

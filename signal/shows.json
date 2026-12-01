@@ -5,6 +5,23 @@
  "updated": "2026-12-01",
  "shows": [
   {
+   "slug": "wraeclast-101-poe-2-guide",
+   "title": "Wraeclast 101: PoE 2 Guide",
+   "page": "https://excavationpro.ca/signal/wraeclast-101-poe-2-guide/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/wraeclast-101-poe-2-guide/ai_radio.mp3",
+   "duration": "18:31",
+   "seconds": 1111.15,
+   "speakers": [
+    "Paul",
+    "Maya",
+    "Liam",
+    "Elena",
+    "Marcus"
+   ],
+   "date": "2026-12-01",
+   "desk": "poe"
+  },
+  {
    "slug": "path-of-exile-2-survival-guide",
    "title": "Path of Exile 2 Survival Guide",
    "page": "https://excavationpro.ca/signal/path-of-exile-2-survival-guide/",

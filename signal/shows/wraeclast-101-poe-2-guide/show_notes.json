@@ -1,0 +1,323 @@
+{
+  "show_title": "Wraeclast 101: PoE 2 Guide",
+  "show_duration": "18:31",
+  "two_sentence_summary": "Host Paul and four international players break down everything new Exiles need for Path of Exile 2's 1.0 launch on December 11, 2026. From additive currency crafting and layered defences to damage types, ailments, and boss combat fundamentals, this conversational roundtable gets beginners ready for Wraeclast.",
+  "date_of_generation": "2026-12-01",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, and welcome back to AI Talk Radio. I'm Paul, coming to you live from London. Tonight we're doing something special for anyone staring down the barrel of Path of Exile 2's massive 1.0 full release on December 11th. It's finally leaving Early Access, going completely free-to-play, adding Acts 5 and 6, the new Shadow and Duelist classes, and the Conquerors of Wraeclast league. If you're brand new to Wraeclast, it can look like a wall of spreadsheets. So tonight, we're keeping it relaxed, conversational, and practical—four big pillars to get you ready. We've got four players calling in from around the world. First up, let's bring in Maya, calling from Toronto. Maya, welcome to the show!"
+    },
+    {
+      "timecode": "0:49",
+      "speaker": "Maya",
+      "text": "Hey Paul! Thanks for having me. Yeah, I am so hyped for 1.0—especially with all those new players jumping in for free."
+    },
+    {
+      "timecode": "0:57",
+      "speaker": "Paul",
+      "text": "You're our crafting and currency person tonight. Now, when someone hears \"Path of Exile crafting,\" they usually panic and think of ten-step spreadsheets. How different is Path of Exile 2?"
+    },
+    {
+      "timecode": "1:12",
+      "speaker": "Maya",
+      "text": "Oh, it's way more approachable, honestly. The biggest thing to know right away is what's *missing*. There are no Orbs of Scouring and no Alteration Orbs in PoE 2. You can't just infinitely reroll a blue item or wipe a rare item back to white."
+    },
+    {
+      "timecode": "1:29",
+      "speaker": "Paul",
+      "text": "Wait—so you can't erase your mistakes on a piece of gear?"
+    },
+    {
+      "timecode": "1:34",
+      "speaker": "Maya",
+      "text": "Pretty much! Crafting is additive now. That actually makes plain white, normal items you find on the floor surprisingly valuable as clean bases. For new players, the best habit is: pick up Magic and Rare gear off the ground, and use your orbs to *enhance* good finds rather than trying to force perfection from scratch."
+    },
+    {
+      "timecode": "1:56",
+      "speaker": "Paul",
+      "text": "Walk us through the basic orbs a new player will see in Act 1. What does what?"
+    },
+    {
+      "timecode": "2:04",
+      "speaker": "Maya",
+      "text": "Super simple ladder. A Scroll of Wisdom identifies gear. An Orb of Transmutation turns a white item into a blue Magic item with one modifier. An Orb of Augmentation adds a second modifier to that blue item—remember, Magic items cap at one prefix and one suffix. Then a Regal Orb upgrades a good blue item into a yellow Rare and adds a third modifier. And if you want to skip straight from white to a four-mod Rare, that's an Orb of Alchemy."
+    },
+    {
+      "timecode": "2:34",
+      "speaker": "Paul",
+      "text": "And once it's Rare, which can hold up to three prefixes and three suffixes—what then?"
+    },
+    {
+      "timecode": "2:41",
+      "speaker": "Maya",
+      "text": "That's where Exalted Orbs come in! In PoE 2, Exalts are way more common than in the first game, and they just slap another random modifier onto your Rare item. If you find a solid four-mod chestpiece during the campaign, tossing an Exalt on it is a great move. You've also got Chaos Orbs, which remove one random mod and add a new one, and Annulment Orbs, which just delete one random mod. Oh, and one huge warning for beginners: don't touch Vaal Orbs or Orbs of Chance unless you're ready to gamble! A Vaal Orb corrupts the item—it might add an extra socket or enchant, or it might brick it, and you can never craft on it again."
+    },
+    {
+      "timecode": "3:20",
+      "speaker": "Paul",
+      "text": "Noted—keep the Vaal Orbs in the stash until I know what I'm doing! What about Gold and gear sockets? I heard sockets work completely differently now."
+    },
+    {
+      "timecode": "3:33",
+      "speaker": "Maya",
+      "text": "Yes! Huge quality-of-life upgrade. Your Skill Gem sockets are *on the gems themselves*, and they're automatically linked. No more Orbs of Fusing or Chromatics. You use Lesser, Greater, and Perfect Jeweller's Orbs to add support sockets directly to your skills. Meanwhile, sockets on your *gear* hold Ezomyte Runes and Soul Cores for extra stats like resistances or flat damage, and you add those gear sockets with Artificer's Orbs."
+    },
+    {
+      "timecode": "4:04",
+      "speaker": "Paul",
+      "text": "And where do you get Artificer's Orbs and crafting shards?"
+    },
+    {
+      "timecode": "4:09",
+      "speaker": "Maya",
+      "text": "Two stations in town! You can sell junk gear for Gold—which you'll use for respecs, vendors, and the new Conquerors of Wraeclast faction stuff—OR you can disenchant Magic and Rare items at a vendor for Transmutation and Regal shards. And at the Salvage Bench, breaking down items with quality or sockets gives you Armourer's Scraps, Whetstones, and Artificer's Orbs. Plus, as you level up, you'll find Greater and Perfect tiers of orbs, Essences that guarantee a specific mod when upgrading Magic to Rare, and later on Fracturing Orbs, Omens from Rituals, and Recombinators from Expedition. Plenty of depth when you're ready for it!"
+    },
+    {
+      "timecode": "4:51",
+      "speaker": "Paul",
+      "text": "That makes so much sense, Maya—salvage your socketed drops, disenchant when you need shards, and save your Exalts for promising Rares. Now let's pivot to staying alive. Joining us on the line from Dublin, Ireland, we have Liam. Liam, how are you doing?"
+    },
+    {
+      "timecode": "5:10",
+      "speaker": "Liam",
+      "text": "Doing grand, Paul! Great to be on. Watching new players walk into Act 1 and get flattened because they ignored defences is a rite of passage, so I'm glad we're covering this."
+    },
+    {
+      "timecode": "5:22",
+      "speaker": "Paul",
+      "text": "Let's save them a few deaths! How should a brand-new player think about defences in Path of Exile 2?"
+    },
+    {
+      "timecode": "5:31",
+      "speaker": "Liam",
+      "text": "Think of your defences like an onion—layers on top of layers. First, can you avoid the hit completely? Second, if it hits you, how much do you mitigate? Third, do you have enough Life or Energy Shield to survive it? And fourth, can you recover that health fast enough before the next hit lands?"
+    },
+    {
+      "timecode": "5:51",
+      "speaker": "Paul",
+      "text": "Let's peel that first layer: Avoidance. Everyone talks about Evasion, Block, and Dodge Rolling. How do they actually work?"
+    },
+    {
+      "timecode": "6:01",
+      "speaker": "Liam",
+      "text": "So Evasion Rating gives you a chance to evade strikes and projectiles, and it uses an entropy system. That means it's not pure streak-y RNG—misses build up a hidden counter until a hit eventually lands, so you don't get randomly one-shot three times in a row, nor are you immortal forever. Here's the catch new players miss: by default, Evasion *cannot* evade big telegraphed boss slams unless you take the Acrobatics keystone. That's why PoE 2 also has **Deflection**—a stat you'll find alongside Evasion that cuts incoming hit damage by at least forty percent when it triggers. It's a brilliant safety net."
+    },
+    {
+      "timecode": "6:41",
+      "speaker": "Paul",
+      "text": "And what if I'm carrying a shield?"
+    },
+    {
+      "timecode": "6:45",
+      "speaker": "Liam",
+      "text": "Shields are awesome in PoE 2! You have passive Block, and you can also actively hold Raise Shield to block strikes and projectiles. Blocking prevents all the damage of the hit—though watch out, the hit still technically \"happens,\" so it can still build up Stun or Freeze on you if you're not careful."
+    },
+    {
+      "timecode": "7:05",
+      "speaker": "Paul",
+      "text": "Okay, so what happens when a hit *does* get through? Layer two: Mitigation."
+    },
+    {
+      "timecode": "7:13",
+      "speaker": "Liam",
+      "text": "Two words: **Elemental Resistances**. Fire, Cold, and Lightning Resistance all cap at seventy-five percent. If you're running around with zero Fire Res and an enemy hits you for a thousand fire damage, you take a thousand. At seventy-five percent, you take two-fifty. It's literally four times the survivability! Don't neglect Chaos Resistance either, especially later on—and good news for 1.0 players, endgame maps no longer slap extra resistance penalties on you at Tier 6 and Tier 11, so once you cap your res, you're set."
+    },
+    {
+      "timecode": "7:46",
+      "speaker": "Paul",
+      "text": "And what about Physical damage? There's no Physical Resistance stat, right?"
+    },
+    {
+      "timecode": "7:52",
+      "speaker": "Liam",
+      "text": "Right, that's what **Armour** is for! Armour comes from Strength gear, and it's fantastic against lots of small hits from packs of monsters. The classic trap is thinking ten thousand Armour makes you immune to a giant boss hammer. Armour is mathematically weaker against massive single hits, so Warrior and Armour builds still want plenty of Life, Block, or stats like \"Physical damage taken as Elemental\" and \"% of Armour applies to Elemental damage.\""
+    },
+    {
+      "timecode": "8:22",
+      "speaker": "Paul",
+      "text": "What about Energy Shield? Mages and Monks love it, don't they?"
+    },
+    {
+      "timecode": "8:28",
+      "speaker": "Liam",
+      "text": "They do, and Energy Shield is great—it's an extra buffer on top of your Life that recharges when you haven't taken damage recently, and skills like Grim Feast can even overflow it. *However*, new players need to know two big rules about Energy Shield: Chaos damage removes **twice** as much Energy Shield per hit, and **Poison**—which deals Chaos damage over time—bypasses Energy Shield straight to your Life! Unless you take the Chaos Inoculation keystone to become completely immune to Chaos with one Life, you still need Life and Chaos Res."
+    },
+    {
+      "timecode": "9:02",
+      "speaker": "Paul",
+      "text": "Huge tip. And what's the deal with Flasks and those new Charms?"
+    },
+    {
+      "timecode": "9:08",
+      "speaker": "Liam",
+      "text": "Right, gone are the five-flask piano days! You have **one Life Flask and one Mana Flask**, refilled by killing monsters. Everything else—anti-Freeze, anti-Bleed, anti-Shock—moved onto **Charms**, which sit in slots on your belt and trigger *automatically* when you get hit by that ailment. Pair those with Life Regen, Leech, or Recoup, plus some Stun and Ailment Threshold on the tree, and you'll feel rock solid."
+    },
+    {
+      "timecode": "9:37",
+      "speaker": "Paul",
+      "text": "Brilliant breakdown, Liam. Now that we know how to survive a hit, let's talk about dishing it out—and understanding what's actually hitting us. On the line from Berlin, Germany, we have Elena. Elena, welcome!"
+    },
+    {
+      "timecode": "9:54",
+      "speaker": "Elena",
+      "text": "Hi Paul! Hello everyone! Yeah, damage in PoE 2 is so satisfying once you see how the five damage types click together."
+    },
+    {
+      "timecode": "10:03",
+      "speaker": "Paul",
+      "text": "Five damage types—let's list them out and keep it crystal clear for someone starting on December 11th."
+    },
+    {
+      "timecode": "10:11",
+      "speaker": "Elena",
+      "text": "Sure! You've got **Physical**, the three **Elemental** types—**Fire**, **Cold**, and **Lightning**—and then **Chaos**. And the game actually color-codes monster attacks pretty well: reds and greys for Physical, orange flames for Fire, icy blue for Cold, bright yellow-white bolts for Lightning, and purple or toxic green for Chaos."
+    },
+    {
+      "timecode": "10:37",
+      "speaker": "Paul",
+      "text": "That visual color-coding is a lifesaver when a boss winds up! Now, each damage type has its own status ailments, doesn't it?"
+    },
+    {
+      "timecode": "10:48",
+      "speaker": "Elena",
+      "text": "Exactly, and we split them into **Damaging Ailments** and **Non-Damaging Ailments**. Let's start with the damaging ones—these deal Damage over Time, or DoT, which is huge to understand because DoT *cannot* be Evaded or Blocked!"
+    },
+    {
+      "timecode": "11:04",
+      "speaker": "Paul",
+      "text": "And what about Cold and Lightning? They don't deal damage over time by default?"
+    },
+    {
+      "timecode": "11:11",
+      "speaker": "Elena",
+      "text": "Nope! Those are your **Non-Damaging Ailments**, and they're arguably even stronger for control and burst. Cold hits build up **Chill**, which slows enemy action speed, and **Freeze**, which locks them completely in place—super safe for new players! Lightning hits inflict **Shock**, which makes the target take twenty percent *increased* damage from everything. Watch out when monsters Shock *you*—that's how you suddenly get one-shot out of nowhere! Lightning can also build up **Electrocute**, another hard stun-like lockdown, if you use skills like Voltaic Grenade or special gear."
+    },
+    {
+      "timecode": "11:52",
+      "speaker": "Paul",
+      "text": "What about Critical Strikes? Do crits still auto-apply ailments?"
+    },
+    {
+      "timecode": "11:59",
+      "speaker": "Elena",
+      "text": "Yes! In PoE 2, Critical Strikes inherently **always Ignite, Freeze, and Shock**—as long as the hit is big enough to clear the target's ailment threshold. One neat nuance for build planners: damaging ailments from a crit don't scale with your Crit Multiplier by default; instead they get a flat plus fifty percent Damage over Time Multiplier, unless you take the **Perfect Agony** keystone. Also, in the 1.0 update, GGG trimmed crit chance nodes off the passive tree and raised base crit on weapons and spells—for example, pure Physical spells like Bonestorm have a whopping fifteen percent base crit, while big AoE Fire spells like Fireball sit lower at seven percent."
+    },
+    {
+      "timecode": "12:44",
+      "speaker": "Paul",
+      "text": "Before we move on, Maya mentioned earlier that skills can convert damage—like a Mace skill turning Physical into Fire. How does that work for a new player?"
+    },
+    {
+      "timecode": "12:56",
+      "speaker": "Elena",
+      "text": "Great question! If a skill or unique item—like Painter's Servant—or a keystone like Avatar of Fire converts your Physical damage into Fire, then *after* conversion, only Fire and Elemental modifiers scale it. Your old \"increased Physical damage\" nodes won't boost the converted Fire portion anymore. So always check your skill gem's tags and conversion percentages!"
+    },
+    {
+      "timecode": "13:22",
+      "speaker": "Paul",
+      "text": "Super clear, Elena. That saves a lot of wasted passive points! Finally, let's talk about actually pressing the buttons and fighting the bosses. Calling in from Austin, Texas, we have Marcus. Marcus, welcome to AI Talk Radio!"
+    },
+    {
+      "timecode": "13:39",
+      "speaker": "Marcus",
+      "text": "Howdy Paul! Man, I'm counting down the days to December 11th—I cannot wait to try the new Duelist sword stances and the Shadow's stealth traps."
+    },
+    {
+      "timecode": "13:50",
+      "speaker": "Paul",
+      "text": "You've got your launch build picked out already! Now, Path of Exile 2 is famous—or maybe infamous—for how hard its campaign bosses hit. What are the combat fundamentals a new player needs on day one?"
+    },
+    {
+      "timecode": "14:07",
+      "speaker": "Marcus",
+      "text": "Number one: **turn on WASD movement** if you're on mouse and keyboard, or grab a controller! Being able to strafe sideways while firing a bow or casting a spell changes everything. And number two: master the **Dodge Roll**. Your Dodge Roll cancels most skill animations instantly, and the start of the roll gives you brief invulnerability frames against strikes and projectiles."
+    },
+    {
+      "timecode": "14:33",
+      "speaker": "Paul",
+      "text": "Wait—does Dodge Roll make you invincible against *everything*?"
+    },
+    {
+      "timecode": "14:38",
+      "speaker": "Marcus",
+      "text": "Nope! That's the biggest rookie mistake. You **cannot** i-frame through giant AoE slams or lingering ground hazards. If a boss raises a massive hammer and puts a circle on the floor, you have to physically roll *out* of the area, not through it. And pay attention to **Red Flashes**! Whenever a boss flashes red with a sharp audio cue, that attack is **unblockable**—even a Warrior holding Raise Shield will get flattened. Red flash means roll or move!"
+    },
+    {
+      "timecode": "15:09",
+      "speaker": "Paul",
+      "text": "Good rule of thumb: red means move! What about sprinting? I saw folks talking about sprinting out of a dodge roll."
+    },
+    {
+      "timecode": "15:17",
+      "speaker": "Marcus",
+      "text": "Yeah, if you hold down the Dodge Roll button, your character transitions into a Sprint to cover ground faster. Just don't use it carelessly in the middle of a pack—if a monster hits you while you're sprinting, it'll **Heavy Stun** you and knock you flat!"
+    },
+    {
+      "timecode": "15:32",
+      "speaker": "Paul",
+      "text": "Speaking of Heavy Stun, bosses have a stun bar too, don't they?"
+    },
+    {
+      "timecode": "15:37",
+      "speaker": "Marcus",
+      "text": "Oh yeah, and it's one of the best feelings in combat. Every boss has a **Heavy Stun** buildup bar, plus they can be Frozen or Electrocuted. When you fill that Heavy Stun bar, the boss collapses to the ground for a few seconds, wide open! That's why PoE 2 isn't a one-button game—you want a **two- or three-skill combo**. Use one skill to freeze, shock, or break armour and build stagger, then unload your heavy-hitting payoff skill during the stun window. Even early on, grabbing a Support Gem like Martial Tempo for attack speed makes your combos and dodges feel way snappier."
+    },
+    {
+      "timecode": "16:14",
+      "speaker": "Paul",
+      "text": "And what happens when—not if—a new player dies to a boss in the campaign?"
+    },
+    {
+      "timecode": "16:22",
+      "speaker": "Marcus",
+      "text": "Don't sweat it! Campaign arenas have **Checkpoints** right outside the door, so you respawn right there in seconds. The catch is that the boss's health resets to full—you can't corpse-rush bosses like in PoE 1. You actually get to learn the dance! Oh, and two quick survival tips for bosses and rares: first, since you only have one Life Flask and no endless trash mobs to refill it during a boss fight, pack some passive regen or leech. Second, if you kill a Rare monster with the **\"Volatile\"** modifier, dodge roll away immediately—they love to explode right after they die!"
+    },
+    {
+      "timecode": "17:01",
+      "speaker": "Paul",
+      "text": "The classic post-death explosion! Let's do a quick lightning round before we wrap up. One golden piece of advice from each of you for someone logging into Path of Exile 2 for the very first time on December 11th. Maya?"
+    },
+    {
+      "timecode": "17:17",
+      "speaker": "Maya",
+      "text": "Don't hoard your early currency out of fear—use Transmutes, Augs, and Salvage Bench Runes as you level, and save your Exalts for four-mod Rares!"
+    },
+    {
+      "timecode": "17:30",
+      "speaker": "Paul",
+      "text": "Liam?"
+    },
+    {
+      "timecode": "17:31",
+      "speaker": "Liam",
+      "text": "Cap your Elemental Resistances to seventy-five percent as early as you can, and never forget your Charms on your belt!"
+    },
+    {
+      "timecode": "17:39",
+      "speaker": "Paul",
+      "text": "Elena?"
+    },
+    {
+      "timecode": "17:41",
+      "speaker": "Elena",
+      "text": "Watch the colors of boss attacks to read the damage type, and pair a Crowd Control ailment like Freeze or Shock with your main damage skill!"
+    },
+    {
+      "timecode": "17:53",
+      "speaker": "Paul",
+      "text": "And Marcus, bring us home!"
+    },
+    {
+      "timecode": "17:56",
+      "speaker": "Marcus",
+      "text": "Stay off the boss's nose—circle to the flank, respect the red flash, and let yourself enjoy learning the fight!"
+    },
+    {
+      "timecode": "18:06",
+      "speaker": "Paul",
+      "text": "Fantastic advice all around. Maya in Toronto, Liam in Dublin, Elena in Berlin, and Marcus in Austin—thank you all so much for calling in tonight, and good luck in Wraeclast on December 11th. To all our listeners, thanks for tuning in to AI Talk Radio. Stay safe out there, Exiles, and we'll see you next time!"
+    }
+  ]
+}
