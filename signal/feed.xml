@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Path of Exile 2 Launch Guide</title>
+    <link>https://excavationpro.ca/signal/path-of-exile-2-launch-guide/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-launch-guide/</guid>
+    <pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and four Path of Exile 2 players discuss the December 11, 2026 Version 1.0 release in a conversational roundtable. They cover flasks, Charms, and Spirit management, the six-act campaign progression, preparing for the Atlas and Precursor Fortress endgame, and trading via Gold, the Currency Exchange, and Ange's Merchant's Tabs.</description>
+    <itunes:duration>16:24</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/path-of-exile-2-launch-guide/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-launch-guide/ai_radio.mp3" length="19695885" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Wraeclast 101: PoE 2 Guide</title>
     <link>https://excavationpro.ca/signal/wraeclast-101-poe-2-guide/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/wraeclast-101-poe-2-guide/</guid>
