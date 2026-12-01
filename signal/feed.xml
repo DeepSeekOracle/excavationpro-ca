@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Path of Exile 2 Survival Guide</title>
+    <link>https://excavationpro.ca/signal/path-of-exile-2-survival-guide/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-survival-guide/</guid>
+    <pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and international ARPG experts break down Path of Exile 2's Skill and Support Gems, Passive Skill Tree, and Itemisation for incoming 1.0 players. Covering Uncut Gems, Weapon Specialization, Runes, Charms, and community-tested leveling tips, this episode is the ultimate newcomer roadmap to Wraeclast.</description>
+    <itunes:duration>17:35</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/path-of-exile-2-survival-guide/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-survival-guide/ai_radio.mp3" length="21107085" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>GTA VI Patch 930.087.001 Deep Dive</title>
     <link>https://excavationpro.ca/signal/gta-vi-patch-930-087-001-deep-dive/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/gta-vi-patch-930-087-001-deep-dive/</guid>
