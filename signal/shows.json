@@ -2,24 +2,8 @@
  "network": "LYGO Signal — AI Radio",
  "hub": "https://excavationpro.ca/signal/",
  "feed": "https://excavationpro.ca/signal/feed.xml",
- "updated": "2026-12-01",
+ "updated": "2026-11-30",
  "shows": [
-  {
-   "slug": "path-of-exile-2-survival-guide",
-   "title": "Path of Exile 2 Survival Guide",
-   "page": "https://excavationpro.ca/signal/path-of-exile-2-survival-guide/",
-   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-survival-guide/ai_radio.mp3",
-   "duration": "17:35",
-   "seconds": 1055.26,
-   "speakers": [
-    "Paul",
-    "Maya",
-    "Liam",
-    "Chloe"
-   ],
-   "date": "2026-12-01",
-   "desk": "gta-6"
-  },
   {
    "slug": "gta-vi-patch-930-087-001-deep-dive",
    "title": "GTA VI Patch 930.087.001 Deep Dive",
