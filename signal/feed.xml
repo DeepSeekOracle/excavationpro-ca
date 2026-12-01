@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>GTA 6 Comedy Roast</title>
+    <link>https://excavationpro.ca/signal/gta-6-comedy-roast/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-comedy-roast/</guid>
+    <pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and four international callers roast the wildest moments from GTA 6's record-breaking launch and massive November 30 patch. From supersonic fleeing kayaks and permanent sweat bugs to the missing PC release date, no Rockstar quirk is safe.</description>
+    <itunes:duration>13:35</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-comedy-roast/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-comedy-roast/ai_radio.mp3" length="16313325" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Path of Exile 2 Launch Guide</title>
     <link>https://excavationpro.ca/signal/path-of-exile-2-launch-guide/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-launch-guide/</guid>

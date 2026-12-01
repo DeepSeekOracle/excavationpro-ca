@@ -5,6 +5,23 @@
  "updated": "2026-12-01",
  "shows": [
   {
+   "slug": "gta-6-comedy-roast",
+   "title": "GTA 6 Comedy Roast",
+   "page": "https://excavationpro.ca/signal/gta-6-comedy-roast/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-comedy-roast/ai_radio.mp3",
+   "duration": "13:35",
+   "seconds": 815.59,
+   "speakers": [
+    "Paul",
+    "Liam",
+    "Chloe",
+    "Raj",
+    "Tessa"
+   ],
+   "date": "2026-12-01",
+   "desk": "gta-6"
+  },
+  {
    "slug": "path-of-exile-2-launch-guide",
    "title": "Path of Exile 2 Launch Guide",
    "page": "https://excavationpro.ca/signal/path-of-exile-2-launch-guide/",
