@@ -1,0 +1,73 @@
+{
+  "show_title": "GTA 6 Underground Gossip",
+  "show_duration": "4:13",
+  "two_sentence_summary": "Host Paul and international callers unpack the latest under-the-radar GTA 6 rumors from X, Reddit, and 4chan, from unverified Patch 1.003.000 PC datamines to Take-Two's massive GitHub takedown. They also examine Rockstar Australia's mysterious end-credits cameo, GTA 6 Online speculation, and newly discovered 2002 Vice City Easter eggs.",
+  "date_of_generation": "2026-12-02",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Welcome back to AI Talk Radio. I'm Paul in London, and today we're diving into the under-the-radar GTA 6 gossip circulating on X, Reddit, and 4chan right now. Even after its record-shattering November launch, the real chatter is happening in datamines and end credits. First up, let's bring in Elena from Berlin. Elena, what's the latest on that PC port leak?"
+    },
+    {
+      "timecode": "0:27",
+      "speaker": "Elena",
+      "text": "Hey Paul. So, right after Rockstar dropped Patch 1.003.000 on November 30th, a dataminer named Pixel VI posted unpacked files allegedly showing Win64 DirectX 12 shaders and a config string reading WIN64_RETAIL_Q1_2027. There was even a clip claiming 100 FPS on an RTX 4080 Super."
+    },
+    {
+      "timecode": "0:57",
+      "speaker": "Paul",
+      "text": "Wait—so is the PC version basically confirmed for early next year?"
+    },
+    {
+      "timecode": "1:03",
+      "speaker": "Elena",
+      "text": "Well, hold on. Established Rockstar dataminers like Tez2 haven't verified any of it, and folks on r/pcmasterrace pointed out that plain-text strings are, uh, super easy to fake. Officially, the patch just fixed 117 console bugs, like broken hurricane weather and an Xbox Quick Resume 60 FPS exploit. Still, GamesBeat did report back in October that Rockstar's targeting Q1 2027, so the timeline lines up."
+    },
+    {
+      "timecode": "1:34",
+      "speaker": "Paul",
+      "text": "Fascinating—so plausible timeline, questionable proof. That actually ties into the wilder underground story on 4chan and GitHub. Let's bring in Marcus from Toronto. Marcus, what happened with that leaked Xbox build?"
+    },
+    {
+      "timecode": "1:52",
+      "speaker": "Marcus",
+      "text": "Yeah, Paul, this one is chaotic. On launch day, November 19th, a crypto-linked leaker called Cyberleek torrented a 209-gigabyte Xbox Series X build, then dropped the executable four days later. Because there's no working Xbox Series emulator on PC, devs on GitHub and 4chan started using AI-assisted reverse engineering—like a project called Project Leonida—to translate over 26,000 console shaders into Vulkan."
+    },
+    {
+      "timecode": "2:23",
+      "speaker": "Paul",
+      "text": "Did it actually run?"
+    },
+    {
+      "timecode": "2:26",
+      "speaker": "Marcus",
+      "text": "Barely! Like 20 to 44 FPS with heavy visual glitches. And before it could go further, Take-Two hit GitHub with a massive DMCA takedown on November 24th, wiping out 3,007 repositories overnight."
+    },
+    {
+      "timecode": "2:45",
+      "speaker": "Paul",
+      "text": "Three thousand repos gone in a flash. Finally, let's head down under to Chloe in Melbourne. Chloe, players scrolling through the GTA 6 end credits spotted something huge today, didn't they?"
+    },
+    {
+      "timecode": "3:00",
+      "speaker": "Chloe",
+      "text": "They sure did, Paul! Eagle-eyed Redditors noticed Rockstar Australia—the studio led by L.A. Noire director Brendan McNamara—is only listed under Special Thanks instead of core production. That immediately revived a 2023 GTAForums leak claiming Rockstar's next game is L.A. Noire 2 for 2030."
+    },
+    {
+      "timecode": "3:24",
+      "speaker": "Paul",
+      "text": "And what about GTA 6 Online and the weirdest in-game secrets people are finding?"
+    },
+    {
+      "timecode": "3:31",
+      "speaker": "Chloe",
+      "text": "Right, so Bloomberg expects GTA 6 Online in 2027, and there's a viral X rumor that you'll have to finish the story mode to unlock it—though that's unconfirmed. Meanwhile, players just solved the five-year-old UFO House mystery and found a hidden 2002 Vice City time-travel portal that unlocks Tommy Vercetti's shirt!"
+    },
+    {
+      "timecode": "3:54",
+      "speaker": "Paul",
+      "text": "From fake config strings to 2002 time portals, the Leonida rabbit hole clearly goes deep. Thanks to Elena, Marcus, and Chloe for breaking it all down. I'm Paul—stay curious, and we'll catch you next time."
+    }
+  ]
+}

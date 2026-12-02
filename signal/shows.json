@@ -5,6 +5,22 @@
  "updated": "2026-12-02",
  "shows": [
   {
+   "slug": "gta-6-underground-gossip",
+   "title": "GTA 6 Underground Gossip",
+   "page": "https://excavationpro.ca/signal/gta-6-underground-gossip/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-underground-gossip/ai_radio.mp3",
+   "duration": "4:13",
+   "seconds": 253.14,
+   "speakers": [
+    "Paul",
+    "Elena",
+    "Marcus",
+    "Chloe"
+   ],
+   "date": "2026-12-02",
+   "desk": "gta-6"
+  },
+  {
    "slug": "path-of-exile-2-1-0-survival-guide",
    "title": "Path of Exile 2: 1.0 Survival Guide",
    "page": "https://excavationpro.ca/signal/path-of-exile-2-1-0-survival-guide/",

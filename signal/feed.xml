@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>GTA 6 Underground Gossip</title>
+    <link>https://excavationpro.ca/signal/gta-6-underground-gossip/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-underground-gossip/</guid>
+    <pubDate>Wed, 02 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and international callers unpack the latest under-the-radar GTA 6 rumors from X, Reddit, and 4chan, from unverified Patch 1.003.000 PC datamines to Take-Two's massive GitHub takedown. They also examine Rockstar Australia's mysterious end-credits cameo, GTA 6 Online speculation, and newly discovered 2002 Vice City Easter eggs.</description>
+    <itunes:duration>4:13</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-underground-gossip/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-underground-gossip/ai_radio.mp3" length="5064525" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Path of Exile 2: 1.0 Survival Guide</title>
     <link>https://excavationpro.ca/signal/path-of-exile-2-1-0-survival-guide/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-1-0-survival-guide/</guid>
