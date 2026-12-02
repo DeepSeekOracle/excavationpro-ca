@@ -2,8 +2,25 @@
  "network": "LYGO Signal — AI Radio",
  "hub": "https://excavationpro.ca/signal/",
  "feed": "https://excavationpro.ca/signal/feed.xml",
- "updated": "2026-12-01",
+ "updated": "2026-12-02",
  "shows": [
+  {
+   "slug": "path-of-exile-2-1-0-survival-guide",
+   "title": "Path of Exile 2: 1.0 Survival Guide",
+   "page": "https://excavationpro.ca/signal/path-of-exile-2-1-0-survival-guide/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-1-0-survival-guide/ai_radio.mp3",
+   "duration": "16:41",
+   "seconds": 1001.94,
+   "speakers": [
+    "Paul",
+    "Liam",
+    "Maya",
+    "Marcus",
+    "Chloe"
+   ],
+   "date": "2026-12-02",
+   "desk": "poe"
+  },
   {
    "slug": "gta-6-comedy-roast",
    "title": "GTA 6 Comedy Roast",

@@ -1,0 +1,233 @@
+{
+  "show_title": "Path of Exile 2: 1.0 Survival Guide",
+  "show_duration": "16:42",
+  "two_sentence_summary": "Host Paul and four international players break down Path of Exile 2's December 11 free-to-play 1.0 launch, common beginner mistakes, and essential settings and shortcuts. They also share the safest league-starter archetypes and top lessons every new Exile should know before entering Wraeclast.",
+  "date_of_generation": "2026-12-02",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, and welcome to AI Talk Radio from our London studio. Tonight, we have a special fifteen-minute briefing for anyone preparing to set foot in Wraeclast. Path of Exile 2 is finally leaving Early Access and launching its massive 1.0 full release on December 11th, 2026—and for the first time, it is going completely free-to-play. With a huge wave of new Exiles expected on PC, PlayStation 5, and Xbox, we've gathered players who've been tracking every update on Reddit, X, and the community boards to help you prepare. Let's bring in our first caller, Liam, calling in from Dublin. Liam, welcome to the show!"
+    },
+    {
+      "timecode": "0:47",
+      "speaker": "Liam",
+      "text": "Cheers, Paul! Great to be here. Honestly, the hype right now is unreal. After two years in Early Access since December 2024, Grinding Gear Games is finally dropping the full 1.0 launch on December 11th, and Jonathan Rogers even mentioned in a Busan interview they're targeting over a million Steam players alone."
+    },
+    {
+      "timecode": "1:09",
+      "speaker": "Paul",
+      "text": "A million players is massive. For someone who hasn't touched Early Access at all, what's actually landing in 1.0?"
+    },
+    {
+      "timecode": "1:19",
+      "speaker": "Liam",
+      "text": "Oh, it's gargantuan. First off, the campaign is finally complete—Acts 5 and 6 are arriving, adding twenty-four new areas, eighteen new unique bosses, and over twenty Champion Rare encounters. Then you've got two brand-new classes joining the eight from Early Access: the Shadow, who's all about daggers, traps, and a new Stealth mechanic, and the Duelist, who brings swords and a Stance system. That brings the roster to ten classes and twenty-six Ascendancies."
+    },
+    {
+      "timecode": "1:47",
+      "speaker": "Paul",
+      "text": "And I saw a lot of chatter on Reddit and 4chan's /vg/ board about the new challenge league—Conquerors of Wraeclast. How does that work?"
+    },
+    {
+      "timecode": "1:58",
+      "speaker": "Liam",
+      "text": "Right, so Conquerors of Wraeclast is the 1.0 league. During the campaign you meet Varek and his mercenary army across more than seventy Points of Interest. You pick one of three factions, build up a Stronghold, capture castles, and use new reforging crafting mechanics. The most important thing for returning Early Access players—and new folks listening—is that 1.0 triggers a complete economy reset. All those Divine Orbs and Exalted Orbs from Early Access stay in Standard. On December 11th, everyone starts from zero."
+    },
+    {
+      "timecode": "2:33",
+      "speaker": "Paul",
+      "text": "That's a great equalizer for newcomers. Anything else from the latest dev announcements?"
+    },
+    {
+      "timecode": "2:40",
+      "speaker": "Liam",
+      "text": "Yes! Just on December 1st, GGG revealed a long-awaited Death Recap system for 1.0. Instead of wondering what one-shot your character in a chaotic fight, it breaks down the incoming damage types, how much you mitigated, and which exact monster killed you. Plus, they're overhauling over one hundred and ten Unique items, reworking the Passive Skill Tree—including removing Critical Strike Chance from the tree—and adding guided Atlas questlines for endgame. One big warning from the forums, though: don't blindly copy an Early Access 0.5.5 meta build like Gemling Legionnaire, because GGG confirmed nerfs are coming. Wait for the 1.0 patch notes about a week before launch."
+    },
+    {
+      "timecode": "3:26",
+      "speaker": "Paul",
+      "text": "Brilliant overview, Liam. Stay on the line if you can—because now that we know what's coming on December 11th, let's talk about survival. Joining us from Seattle is Maya, who's been compiling the biggest traps new players fall into. Maya, welcome!"
+    },
+    {
+      "timecode": "3:44",
+      "speaker": "Maya",
+      "text": "Hey Paul! Glad to be on. Yeah, Path of Exile 2 is incredible, but it does not hold your hand, and watching new players hit a brick wall in Act 2 or Act 3 usually comes down to the exact same handful of mistakes."
+    },
+    {
+      "timecode": "4:00",
+      "speaker": "Paul",
+      "text": "Let's start with the number one killer. What's the biggest mistake beginners make?"
+    },
+    {
+      "timecode": "4:06",
+      "speaker": "Maya",
+      "text": "Neglecting Elemental Resistances. Hands down. The game is balanced around having seventy-five percent Fire, Cold, and Lightning resistance. Every time you finish an act, you suffer a minus ten percent penalty to all elemental resistances. If you're running around with twenty percent fire res, bosses will vaporize you. Chaos resistance can wait until later, so don't panic about that early, but keep your elemental resists capped using gear and Runes in your item sockets."
+    },
+    {
+      "timecode": "4:39",
+      "speaker": "Paul",
+      "text": "That's a huge difference from games where you just equip whatever has the highest green arrow. What about game modes when you first create a character?"
+    },
+    {
+      "timecode": "4:51",
+      "speaker": "Maya",
+      "text": "Do not pick Hardcore or Solo Self-Found on your first run! Hardcore kicks your character to Standard if you die, and Solo Self-Found turns off trading with other players. Start in the normal Softcore Challenge League—Conquerors of Wraeclast. Having access to trade is a massive safety net while you're learning."
+    },
+    {
+      "timecode": "5:14",
+      "speaker": "Paul",
+      "text": "Speaking of trade, what should new players do with the currency orbs they find during the campaign?"
+    },
+    {
+      "timecode": "5:22",
+      "speaker": "Maya",
+      "text": "Oh, this is such a classic trap. Do not waste your Exalted Orbs, Chaos Orbs, or Divine Orbs on random leveling gear! You'll only find a handful of Exalts during the campaign, and they're the main trading currency. Spending just one or two Exalted Orbs on the official trade site can buy you a massive weapon or resistance upgrade that carries you for acts. Save the rare orbs for trade or endgame, and instead use your common Orbs of Transmutation and Augmentation freely on white bases to roll decent leveling gear."
+    },
+    {
+      "timecode": "5:55",
+      "speaker": "Paul",
+      "text": "Makes total sense. What about loot itself? People see an orange Unique drop and assume it's automatically an upgrade."
+    },
+    {
+      "timecode": "6:05",
+      "speaker": "Maya",
+      "text": "Yeah, guilty of that myself! In PoE 2, rarity just tells you how many modifiers an item can have, not whether it's good for your build. A Magic blue pair of boots with movement speed and a good resistance roll is way better than a Rare yellow item with six useless stats. And Uniques? Many of them are super niche or have literal downsides written right on the item. Read every single line carefully—PoE is completely literal with its wording."
+    },
+    {
+      "timecode": "6:37",
+      "speaker": "Paul",
+      "text": "Any other campaign traps to watch out for?"
+    },
+    {
+      "timecode": "6:40",
+      "speaker": "Maya",
+      "text": "Two quick ones. First, don't skip optional bosses or side quests marked with a plus icon on your world map—those give permanent stat bonuses and resistances. Second, don't rush your Ascendancy trials the second you unlock them. Wait until you're a bit over-leveled and your build feels solid, otherwise you'll just burn time failing runs. And honestly, if it's your very first character, maybe think twice before starting Day 1 with the brand-new Shadow or Duelist unless you're okay with untested mechanics and have a backup plan."
+    },
+    {
+      "timecode": "7:15",
+      "speaker": "Paul",
+      "text": "Sound advice, Maya. Now let's bring in our third caller, Marcus from Toronto. Marcus, you've been digging into the settings, shortcuts, and quality-of-life tricks that the game doesn't always explain up front. Welcome!"
+    },
+    {
+      "timecode": "7:31",
+      "speaker": "Marcus",
+      "text": "Thanks, Paul! Yeah, there are so many little settings and keyboard tricks in Path of Exile 2 that completely transform how the game feels, and most new players don't discover them until they're forty hours in."
+    },
+    {
+      "timecode": "7:44",
+      "speaker": "Paul",
+      "text": "Let's start right at the beginning: controls. PoE 2 famously added WASD movement alongside traditional mouse click-to-move. What should a newcomer pick?"
+    },
+    {
+      "timecode": "7:58",
+      "speaker": "Marcus",
+      "text": "You actually have three great options on PC: classic mouse click-to-move, WASD movement, or a controller. My biggest tip is to test them in Act 1 and commit early, because switching mid-campaign feels awful. WASD is a game-changer—it lets you walk one direction while aiming skills in another, which makes kiting and boss dodging way smoother and saves your wrist. If you do stick with mouse click-to-move, unbind \"Default Attack\" from your Left Click immediately! Put Move Only on Left Click, or nothing at all if you're on WASD, so you never accidentally swing your weapon and animation-lock yourself when you were just trying to pick up loot or click a shrine."
+    },
+    {
+      "timecode": "8:42",
+      "speaker": "Paul",
+      "text": "Nothing worse than dying because you tried to loot a flask mid-fight. What about graphics settings for smoother performance when things get chaotic?"
+    },
+    {
+      "timecode": "8:54",
+      "speaker": "Marcus",
+      "text": "For the best balance of visuals and frame rate, set Textures to High, Shadows to Medium, Global Illumination to Medium, and turn Dynamic Resolution Off. If your FPS starts dipping during heavy boss encounters or dense endgame maps, drop Shadows and Volumetric Fog first—those eat the most performance."
+    },
+    {
+      "timecode": "9:17",
+      "speaker": "Paul",
+      "text": "Now, Path of Exile is famous for dropping mountains of loot. How do new players manage the screen clutter?"
+    },
+    {
+      "timecode": "9:26",
+      "speaker": "Marcus",
+      "text": "Get a loot filter! Even if you skip it in Act 1, by the time you hit endgame maps, loot will literally cover your entire screen without one. You can generate a clean filter in seconds on sites like poe2filter.com to highlight valuable currency and hide junk. On PC, community overlays like Sidekick, Scalpel, or PoE2 Overlay are also awesome for quick price-checking. Oh, and if you're playing on controller, Steam Input lets you bind keyboard shortcuts like Alt+E for price-checking right to a controller button. Also, keep an eye on the 1.0 patch notes—players at the recent Istanbul Q&A with Jonathan Rogers were buzzing about a possible opt-in \"nearest-filtered loot pickup\" hotkey to cut down on mouse clicking."
+    },
+    {
+      "timecode": "10:10",
+      "speaker": "Paul",
+      "text": "That would be a massive quality-of-life win. Give us your rapid-fire list of hidden shortcuts and UI tricks every Exile needs on Day 1."
+    },
+    {
+      "timecode": "10:23",
+      "speaker": "Marcus",
+      "text": "Alright, grab a pen! Number one: hold Shift while hovering over nodes in the Passive Skill Tree—it previews exactly how that node changes your skill DPS and stats before you spend a point. Number two: Ctrl plus Left Click fast-moves items between your inventory, stash, vendors, and trade windows. Number three: Ctrl plus Click on a waypoint or zone entrance lets you open the instance manager and create a fresh instance, which is amazing if you want to re-farm a boss or pack of monsters. Number four: hold Alt on items to see item level and modifier tiers, and Ctrl+C copies item data."
+    },
+    {
+      "timecode": "10:59",
+      "speaker": "Paul",
+      "text": "Those four alone save hours of clicking. Any sneaky town or gem window tricks?"
+    },
+    {
+      "timecode": "11:07",
+      "speaker": "Marcus",
+      "text": "Yes! In the Gem Cutting window, look at the bottom-left corner and uncheck \"Recommended Gems\"—that unlocks the full list so you can actually see every skill and support gem available. Also, town vendors refresh their inventory every single time you level up! Make a habit of checking them for Boots with Movement Speed—fifteen to twenty percent during the campaign feels amazing—and resistance gear. Finally, pick up any item with sockets and break it down at the Salvage Bench for crafting materials and runes, and click the Info button on your world map to track which bosses drop permanent rewards."
+    },
+    {
+      "timecode": "11:45",
+      "speaker": "Paul",
+      "text": "Absolute goldmine, Marcus. Now let's bring in our fourth caller, Chloe from Melbourne, to tie this all together with beginner-friendly builds and those \"things I wish I knew before playing\" lessons. Chloe, welcome to AI Talk Radio!"
+    },
+    {
+      "timecode": "12:02",
+      "speaker": "Chloe",
+      "text": "Hey Paul, lovely to be here! Look, when 1.0 launches on December 11th, everyone's starting in a fresh economy with zero gear, so picking the right archetype makes your first journey through Wraeclast ten times more enjoyable."
+    },
+    {
+      "timecode": "12:19",
+      "speaker": "Paul",
+      "text": "For someone who's brand new—maybe coming from Diablo or another ARPG—what makes a build \"beginner-friendly\" in PoE 2?"
+    },
+    {
+      "timecode": "12:30",
+      "speaker": "Chloe",
+      "text": "Two things: damage that scales off your skill gem levels rather than expensive weapons, and built-in defense so you aren't getting flattened while learning boss patterns. That's why Minion and Totem builds are hands-down the safest 1.0 league starters. Your minions or totems soak up hits and deal steady damage while you focus on positioning and dodging."
+    },
+    {
+      "timecode": "12:55",
+      "speaker": "Paul",
+      "text": "Which specific classes or Ascendancies fit that mold best?"
+    },
+    {
+      "timecode": "13:01",
+      "speaker": "Chloe",
+      "text": "You've got some awesome options. For Witch or Sorceress, Infernalist Minions with the Hellhound, or the Disciple of Varashta Djinn Minions, are super chill and carry the campaign effortlessly. Essence Drain Lich is another low-risk, smooth starter. If you prefer Druid, Grim Pillars or Entangle Oracle Totems are crowd favorites, and Bear Form Shaman is super sturdy. For players who want a classic tanky melee feel, Warrior—specifically Titan or Warbringer—gives you heavy armour and high life to absorb mistakes, though its endgame map clear is a bit slower. And if you want speed and ranged kiting, Ice Shot Deadeye on Ranger is a blast, just remember you're squishier so respect dangerous packs."
+    },
+    {
+      "timecode": "13:49",
+      "speaker": "Paul",
+      "text": "And of course, check the 1.0 patch notes when they drop just in case any numbers shift. Now, Chloe, let's hit the segment everyone loves: \"Things I wish I knew before playing Path of Exile 2.\" What's at the top of your list?"
+    },
+    {
+      "timecode": "14:06",
+      "speaker": "Chloe",
+      "text": "Oh, easily this: you actually move faster than you dodge-roll! New players panic-spam the dodge roll for everything, which can get you clipped. For chasing projectiles or glowing ground circles, just walking or running out of the way is faster and safer—save your dodge roll for the actual timed impact. Also, fun fact, you can dodge-roll straight through enemies if you're cornered."
+    },
+    {
+      "timecode": "14:31",
+      "speaker": "Paul",
+      "text": "That's a great tip—save the roll for the impact, don't spam it. What else?"
+    },
+    {
+      "timecode": "14:38",
+      "speaker": "Chloe",
+      "text": "Three big ones. First, look for skill combos! PoE 2 rewards setting up enemies—like priming a stun or applying exposure—and then detonating them with a big payoff skill, rather than spamming one button. Second, unlike PoE 1, you can use the exact same support gem on multiple different skills! You just can't put two copies of it on the same skill, and skills cap at five support sockets. Third, don't trust the in-game tooltip DPS—it often lies. Bookmark poe2db.tw and check out Path of Building to see how your damage actually scales, and remember the golden rule: \"More\" damage is multiplicative, while \"Increased\" damage is additive."
+    },
+    {
+      "timecode": "15:28",
+      "speaker": "Paul",
+      "text": "A huge distinction for anyone reading passive nodes. Any final words of wisdom before we wrap up?"
+    },
+    {
+      "timecode": "15:36",
+      "speaker": "Chloe",
+      "text": "Spend your Gold freely to respec and experiment during the campaign—you can't trade Gold to other players anyway, so use it! Don't be afraid to pop a Town Portal whenever your flasks run dry or your bag is full. And when you finally reach the endgame, follow the new 1.0 Atlas questlines and pick one mechanic at a time so you don't burn out. Take your time, enjoy the ride, and welcome to Wraeclast!"
+    },
+    {
+      "timecode": "16:04",
+      "speaker": "Paul",
+      "text": "Fantastic advice from all four corners of the globe—Liam in Dublin, Maya in Seattle, Marcus in Toronto, and Chloe in Melbourne. Thank you all for making tonight's 1.0 preparation guide so thorough. To everyone tuning in for the December 11th free-to-play launch: cap those 75% elemental resistances, save your Exalted Orbs, check your vendors every level, and stay sane, Exiles. I'm Paul, and this has been AI Talk Radio. Good night!"
+    }
+  ]
+}
