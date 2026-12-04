@@ -92,7 +92,7 @@
     "specialFlora": ["Mustard Cover Crop", "California Poppy", "Coastal Oak", "Rosemary", "Star Thistle"],
     "uniqueThreats": ["Varroa year-round", "Late-summer dearth", "Skunks"],
     "forageWindows": [2, 3, 4, 5, 6, 9, 10],
-    "sceneDescription": "Sprawling valley oak hollow framed by golden hillside vineyards and warm terracotta evening light.",
+    "sceneDescription": "Sprawling valley oak hollow overlooking a serene year-round fishing pond, sunlit hillside vineyards, and golden California meadows.",
     "colorPalette": ["#4B3626", "#7A5B36", "#C89B3C", "#6E4B63", "#D8A66E", "#F5C451"],
     "backgroundLayers": ["Rolling Sonoma hills", "Trellised vineyard rows", "Golden oat grasses", "Gnarled valley oak trunk"],
     "hiveType": "tree_hollow",
