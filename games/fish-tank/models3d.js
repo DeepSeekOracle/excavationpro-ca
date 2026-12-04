@@ -2,6 +2,8 @@
    The kit (CC0) owns the swim. This file only places each model where the sim already put that fish. */
 import * as THREE from "three";
 import { FishActor, createFish, loadFish } from "./vendor/nachat/fish-kit.js";
+import { createShrimp } from "./vendor/nachat/other/shrimp-kit.js";
+import { createSquid, loadSquids } from "./vendor/nachat/other/squid-kit.js";
 
 FishActor.softFins = false;
 
@@ -33,10 +35,15 @@ renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setPixelRatio(1);
 
+const OTHER_DIR = "./vendor/nachat/other/";
 const loaded = new Set();
 const loading = new Set();
 const failed = new Set();
 const actors = new Map();
+const otherDims = new Map();
+const pending = new Set();
+let squidsLoading = false;
+let squidsReady = false;
 const aspectOf = new Map();
 let lastMs = performance.now();
 let bufW = 0, bufH = 0;
@@ -74,10 +81,108 @@ function metresOf(row, f, z) {
 function measure(fish, cssW) {
   const row = rowOf(fish && fish.species);
   if (!row || !cssW) return null;
+  if (row.kind === "squid" || row.kind === "shrimp") {
+    const dims = otherDims.get(row.id);
+    const len = (dims ? dims.len : 0.2) * (row.scale || 1);
+    const w = len / TANK_W * cssW;
+    return { bw: w, bh: w * (dims ? dims.aspect : 0.5) };
+  }
   const z = fish.z == null ? 0.5 : fish.z;
   const w = metresOf(row, fish, z) / TANK_W * cssW;
   const aspect = aspectOf.get(row.id) || 0.42;
   return { bw: w, bh: w * aspect };
+}
+
+/* The squid and shrimp kits build their shapes in code and move themselves, so the tank
+   pins each one to the place the sim already gave that animal. */
+function ensureSquids() {
+  if (squidsReady || squidsLoading) return;
+  squidsLoading = true;
+  loadSquids(OTHER_DIR, ["aori", "kouika"]).then(() => {
+    squidsReady = true;
+    squidsLoading = false;
+  }).catch((err) => {
+    squidsLoading = false;
+    failed.add("squids");
+    console.warn("Squid kit failed", err);
+  });
+}
+
+function actorDims(actor, root) {
+  try {
+    const size = new THREE.Box3().setFromObject(root || actor.object).getSize(new THREE.Vector3());
+    return {
+      len: Math.max(0.01, size.z),
+      aspect: clamp(size.y / Math.max(1e-4, size.z), 0.2, 1.2)
+    };
+  } catch (_) {
+    return { len: 0.2, aspect: 0.5 };
+  }
+}
+
+function paintOther(f, row, tankH, dt, motionOn) {
+  const z = f.z == null ? 0.5 : f.z;
+  const pos = new THREE.Vector3((f.x - 0.5) * TANK_W, (0.5 - f.y) * tankH, (z - 0.5) * 1.15);
+  const right = f.vx > 0.004 ? true : f.vx < -0.004 ? false : (f.face || 1) !== -1;
+  let rec = actors.get(f.id);
+
+  if (row.kind === "squid") {
+    ensureSquids();
+    if (!squidsReady) return;
+    if (!rec || rec.kind !== "squid") {
+      if (rec && rec.actor) rec.actor.dispose();
+      let actor;
+      try {
+        actor = createSquid(row.id);
+      } catch (err) {
+        console.warn("createSquid", row.id, err);
+        return;
+      }
+      scene.add(actor.object);
+      /* the kit carries the lure, the fishing line and a 1 m water-surface panel for its
+         demo and ink effects; the tank has its own water, and that panel covered the glass */
+      if (actor.fx && actor.fx.group) actor.fx.group.visible = false;
+      if (actor.egi && actor.egi.obj) actor.egi.obj.visible = false;
+      if (actor.line) actor.line.visible = false;
+      otherDims.set(row.id, actorDims(actor, actor.squid && actor.squid.root));
+      rec = { kind: "squid", actor: actor };
+      actors.set(f.id, rec);
+    }
+    const a = rec.actor;
+    if (a.home && a.home.copy) a.home.copy(pos);
+    else if (a.home && a.home.set) a.home.set(pos.x, pos.y, pos.z);
+    a.setMotion(motionOn === false || f.state === "rest" ? "hover" : (Math.abs(f.vx || 0) > 0.05 ? "swim" : "hover"));
+    a.update(dt);
+    /* the brain swims the root around home; the tank already owns the position, so put the
+       root back at the group origin and let the pose (fins, arms) keep moving */
+    a.object.position.copy(pos);
+    if (a.squid && a.squid.root) {
+      a.squid.root.position.set(0, 0, 0);
+      a.squid.root.rotation.set(0, (right ? 1 : -1) * Math.PI / 2, 0);
+    }
+    return;
+  }
+
+  if (!rec) {
+    if (pending.has(f.id)) return;
+    pending.add(f.id);
+    createShrimp(row.id, { folder: OTHER_DIR, range: 0.03, floorY: -tankH / 2 }).then((a) => {
+      scene.add(a.object);
+      /* the kit builds in millimetres and carries its own 0.001; multiply, never replace */
+      const base = a.object.scale.clone();
+      a.object.scale.copy(base).multiplyScalar(row.scale || 1);
+      otherDims.set(row.id, { len: (a.length || 0.03) * (row.scale || 1), aspect: 0.42 });
+      actors.set(f.id, { kind: "shrimp", actor: a });
+    }).catch((err) => {
+      failed.add(row.id);
+      console.warn("createShrimp", row.id, err);
+    }).finally(() => pending.delete(f.id));
+    return;
+  }
+  const a = rec.actor;
+  if (a.setMotion) a.setMotion(motionOn === false ? "graze" : (Math.abs(f.vx || 0) > 0.05 ? "swim" : "graze"));
+  a.update(dt);
+  a.object.position.copy(pos);
 }
 
 function frameCamera(cssW, cssH) {
@@ -115,6 +220,10 @@ function paint(ctx, cssW, cssH, pixelW, pixelH, fish, motionOn) {
       const f = models[i];
       const row = rowOf(f.species);
       seen.add(f.id);
+      if (row.kind === "squid" || row.kind === "shrimp") {
+        paintOther(f, row, tankH, dt, motionOn);
+        continue;
+      }
       ensureLoaded(row.id);
       if (!loaded.has(row.id)) continue;
       let actor = actors.get(f.id);
@@ -158,7 +267,8 @@ function paint(ctx, cssW, cssH, pixelW, pixelH, fish, motionOn) {
   }
   for (const [id, actor] of actors) {
     if (seen.has(id)) continue;
-    actor.dispose();
+    if (actor && actor.actor) actor.actor.dispose();
+    else if (actor && actor.dispose) actor.dispose();
     actors.delete(id);
   }
 }

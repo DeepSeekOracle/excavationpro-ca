@@ -444,7 +444,7 @@ const models = fs.existsSync(modelsPath) ? fs.readFileSync(modelsPath, "utf8") :
 const catalogPath = path.join(root, "vendor", "nachat", "catalog.js");
 
 must("the tank loads the 3D fish kit and its own painter",
-  html.indexOf("./vendor/nachat/catalog.js?v=1") >= 0 &&
+  html.indexOf("vendor/nachat/catalog.js") >= 0 &&
   html.indexOf('<script type="module" src="./models3d.js') >= 0 &&
   models.indexOf("from \"./vendor/nachat/fish-kit.js\"") >= 0);
 
@@ -468,22 +468,44 @@ must("searching the starter list adds a fish instead of taking one back",
 
 let catalogCount = 0;
 const missingModel = [];
+const otherMissing = [];
+let otherCount = 0;
 if (fs.existsSync(catalogPath)) {
   const raw = fs.readFileSync(catalogPath, "utf8");
-  /* file comes before hasHead in every row; a jawless fish (the seahorse) has no pictures */
-  const re = /"file":"([^"]+)"[^}]*?"hasHead":(true|false)/g;
-  let m;
-  while ((m = re.exec(raw))) {
+  const rows = JSON.parse(raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1));
+  for (const row of rows) {
+    if (row.kind === "squid" || row.kind === "shrimp") {
+      otherCount += 1;
+      const where = row.kind === "squid" ? "squid" : (row.id === "tenaga" ? "tenaga" : "shrimp");
+      const parts = row.kind === "squid"
+        ? [row.file + ".json", row.file + "_dorsal.webp", row.file + "_ventral.webp", row.file + "_side.webp"]
+        : (where === "tenaga" ? ["body_oblique.webp", "body_top.webp"] : ["body_side.webp", "body_top.webp"]);
+      for (const f of parts) {
+        if (!fs.existsSync(path.join(root, "vendor", "nachat", "other", where, f))) otherMissing.push(row.id + " " + f);
+      }
+      continue;
+    }
     catalogCount += 1;
+    /* a jawless fish (the seahorse) has no head pictures */
     const files = [".glb", "_lo.glb"];
-    if (m[2] === "true") files.push("_head.webp", "_cover.webp");
+    if (row.hasHead) files.push("_head.webp", "_cover.webp");
     for (const suffix of files) {
-      if (!fs.existsSync(path.join(root, "vendor", "nachat", "fish", m[1] + suffix))) missingModel.push(m[1] + suffix);
+      if (!fs.existsSync(path.join(root, "vendor", "nachat", "fish", row.file + suffix))) missingModel.push(row.file + suffix);
     }
   }
 }
-must("all 177 catalog fish have a model, a light model and their pictures",
+must("all 177 fish have a model, a light model and their pictures",
   catalogCount === 177 && missingModel.length === 0);
+must("the squid and shrimp kit is vendored whole",
+  otherCount === 4 && otherMissing.length === 0 &&
+  fs.existsSync(path.join(root, "vendor", "nachat", "other", "squid-kit.js")) &&
+  fs.existsSync(path.join(root, "vendor", "nachat", "other", "shrimp-kit.js")) &&
+  fs.existsSync(path.join(root, "vendor", "nachat", "other", "egi", "egi.json")));
+must("the tank draws squid and shrimp with the fish",
+  models.indexOf('row.kind === "squid" || row.kind === "shrimp"') >= 0 &&
+  models.indexOf("createSquid(row.id)") >= 0 &&
+  models.indexOf("createShrimp(row.id") >= 0 &&
+  js.indexOf('["other", "Others"]') >= 0);
 
 console.log("");
 if (fails) {

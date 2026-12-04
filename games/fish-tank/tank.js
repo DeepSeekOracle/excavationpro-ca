@@ -5510,7 +5510,7 @@
     const sig = modelGroup + "|" + q + "|" + price() + "|" + list.length;
     if (sig === modelShopSig && box.childElementCount) return;
     modelShopSig = sig;
-    const groups = [["all", "All"], ["sea", "Salt"], ["reef", "Reef"], ["fresh", "Fresh"], ["tropical", "Tropical"], ["plush", "Plush"]];
+    const groups = [["all", "All"], ["sea", "Salt"], ["reef", "Reef"], ["fresh", "Fresh"], ["tropical", "Tropical"], ["plush", "Plush"], ["other", "Others"]];
     if (tabs && !tabs.childElementCount) {
       tabs.innerHTML = groups.map(function (g) {
         return "<button type='button' class='btn" + (modelGroup === g[0] ? " on" : "") + "' data-model-group='" + g[0] + "'>" + g[1] + "</button>";

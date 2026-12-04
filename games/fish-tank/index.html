@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fish Tank: real-time aquarium | Excavationpro</title>
-<meta name="description" content="Free real-time aquarium: eighteen painted species plus 177 searchable 3D fish, growing through six ages. Adult in a day, a week unless you use pellets. Local save, life hall, no account.">
+<meta name="description" content="Free real-time aquarium: eighteen painted species plus 177 3D fish, squid and shrimp, growing through six ages. Adult in a day, a week unless you use pellets. Local save, life hall, no account.">
 <meta name="author" content="Justin Helmer / Excavationpro">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="theme-color" content="#071018">
@@ -17,14 +17,14 @@
 <meta property="og:locale" content="en_CA">
 <meta property="og:url" content="https://excavationpro.ca/games/fish-tank/">
 <meta property="og:title" content="Fish Tank, real-time aquarium">
-<meta property="og:description" content="Name your fish, keep the water, and see who lasts. Eighteen painted species plus 177 3D fish. Six ages, day and night on the real clock. Life hall ranks the longest lives.">
+<meta property="og:description" content="Name your fish, keep the water, and see who lasts. Eighteen painted species plus 177 3D fish, squid and shrimp. Six ages, day and night on the real clock. Life hall ranks the longest lives.">
 <meta property="og:image" content="https://excavationpro.ca/games/fish-tank/assets/og.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Fish Tank title over a golden aquarium with a goldfish, a blue stripe, an octopus, and a gold-clawed lobster">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Fish Tank, real-time aquarium">
-<meta name="twitter:description" content="Eighteen painted species plus 177 3D fish. Six ages, real day and night. Local save. Life hall. No account.">
+<meta name="twitter:description" content="Eighteen painted species plus 177 3D fish, squid and shrimp. Six ages, real day and night. Local save. Life hall. No account.">
 <meta name="twitter:image" content="https://excavationpro.ca/games/fish-tank/assets/og.jpg?v=2">
 <meta name="twitter:image:alt" content="Fish Tank title over a golden aquarium with a goldfish, a blue stripe, an octopus, and a gold-clawed lobster">
 <script type="application/ld+json">
@@ -34,7 +34,7 @@
   "name": "Fish Tank",
   "url": "https://excavationpro.ca/games/fish-tank/",
   "image": "https://excavationpro.ca/games/fish-tank/assets/og.jpg?v=2",
-  "description": "Free real-time aquarium. Eighteen painted species plus 177 3D fish grow through six ages. Cleaners keep algae and water quality in check. Local save. Life hall ranks hours lived.",
+  "description": "Free real-time aquarium. Eighteen painted species plus 177 3D fish, squid and shrimp, grow through six ages. Cleaners keep algae and water quality in check. Local save. Life hall ranks hours lived.",
   "genre": ["Simulation", "Casual"],
   "playMode": "SinglePlayer",
   "applicationCategory": "Game",
@@ -53,7 +53,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Syne:wght@700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./tank.css?v=19">
+<link rel="stylesheet" href="./tank.css?v=20">
 <link rel="stylesheet" href="/games/lygo-gate.css?v=1">
 <script src="/games/lygo-gate.js?v=1" defer></script>
 </head>
@@ -114,7 +114,7 @@
         </div>
         <p class="kicker">Three starters</p>
         <div class="cast" id="menuCast"></div>
-        <p class="lore">Search the 3D fish and use one of the three picks.</p>
+        <p class="lore">Search the 3D fish, squid and shrimp, and use one of the three picks.</p>
         <input id="modelPickFind" class="manage-find model-find" type="search" placeholder="Search 3D fish" aria-label="Search 3D fish">
         <div class="cast" id="modelPick"></div>
         <p class="lore" id="menuNote">Choose three.</p>
@@ -245,7 +245,7 @@
       <h2 id="shopHead">Bring a baby</h2>
       <div class="row" id="shop"></div>
       <h2 id="modelHead">Model fish</h2>
-      <p class="lore" id="modelNote">Public-domain 3D fish. They swim as models in this glass.</p>
+      <p class="lore" id="modelNote">Public-domain 3D animals: fish, squid and shrimp. They live as models in this glass.</p>
       <input id="modelFind" class="manage-find model-find" type="search" placeholder="Find a model fish" aria-label="Find a model fish">
       <div class="row" id="modelTabs"></div>
       <div class="row model-shop" id="modelShop"></div>
@@ -321,14 +321,14 @@
 </div>
 <script src="/games/arcade-ledger.js?v=5"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./vendor/nachat/catalog.js?v=1"></script>
+<script src="./vendor/nachat/catalog.js?v=2"></script>
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three/three.module.min.js",
   "three/addons/": "./vendor/three/addons/"
 } }
 </script>
-<script type="module" src="./models3d.js?v=3"></script>
-<script src="./tank.js?v=68" defer></script>
+<script type="module" src="./models3d.js?v=4"></script>
+<script src="./tank.js?v=69" defer></script>
 </body>
 </html>
