@@ -532,7 +532,54 @@
   let hand = null;
   let last = performance.now();
 
-  function specOf(id) { return SPECIES.filter(function (s) { return s.id === id; })[0] || SPECIES[0]; }
+  let modelList = null;
+  const modelBy = {};
+  const modelMotion = {};
+  let modelGroup = "all";
+  let modelShopSig = "";
+  let modelPickSig = "";
+  function models() {
+    if (modelList) return modelList;
+    const raw = (typeof window !== "undefined" && window.NACHAT_CATALOG) || [];
+    modelList = [];
+    for (let i = 0; i < raw.length; i++) {
+      const row = raw[i];
+      if (!row || !row.id) continue;
+      const spec = {
+        id: "nf_" + row.id,
+        kit: row.id,
+        file: row.file || row.id,
+        name: row.en || row.id,
+        ja: row.ja || "",
+        group: row.group || "sea",
+        hasHead: !!row.hasHead,
+        temper: row.temper === "chill" ? "chill" : "lively",
+        social: row.social === "loner" ? "loner" : "school",
+        bulk: row.bulk || 1,
+        band: row.band || [0.22, 0.64],
+        cm: row.cm || [12, 28],
+        blurb: (row.ja ? row.ja + " · " : "") + "3D model",
+        play: "swim",
+        model: true
+      };
+      modelBy[spec.id] = spec;
+      modelList.push(spec);
+    }
+    return modelList;
+  }
+  function modelById(id) {
+    if (!id || String(id).indexOf("nf_") !== 0) return null;
+    if (!modelList) models();
+    return modelBy[id] || null;
+  }
+  function isModelSpecies(id) { return !!modelById(id); }
+  function specOf(id) {
+    const hit = SPECIES.filter(function (s) { return s.id === id; })[0];
+    if (hit) return hit;
+    const model = modelById(id);
+    if (model) return model;
+    return SPECIES[0];
+  }
   function cycleOf(species) { return LIFE_CYCLE[species] || [2, 6, 12, 24, 96, 168]; }
   function stageName(age, species) {
     const hours = age > 5000 ? age / HOUR : age;
@@ -985,7 +1032,8 @@
 
   function makeFish(species, name) {
     const now = Date.now();
-    const band = (MOTION[species] || MOTION.glimmer).band;
+    const model = modelById(species);
+    const band = (MOTION[species] || (model ? { band: model.band } : MOTION.glimmer)).band;
     const f = {
       id: uid(),
       species: species,
@@ -2392,7 +2440,22 @@
 
   function temperOf(f) { return specOf(f.species).temper === "chill" ? "chill" : "lively"; }
   function socialOf(f) { return specOf(f.species).social === "loner" ? "loner" : "school"; }
-  function motionOf(f) { return MOTION[f.species] || MOTION.glimmer; }
+  function motionOf(f) {
+    if (MOTION[f.species]) return MOTION[f.species];
+    if (modelMotion[f.species]) return modelMotion[f.species];
+    const model = modelById(f.species);
+    if (!model) return MOTION.glimmer;
+    modelMotion[f.species] = {
+      cruise: model.temper === "chill" ? 0.048 : 0.09,
+      burst: 0.28,
+      turn: 2.1,
+      vision: 0.2,
+      band: model.band,
+      tail: 14,
+      glide: 0.55
+    };
+    return modelMotion[f.species];
+  }
   function bandOf(f) { return motionOf(f).band; }
   function traits(f) {
     if (!f.traits) f.traits = { bold: 0.5, social: 0.5, appetite: 0.5, vigor: 0.5 };
@@ -3457,6 +3520,23 @@
       y = h * 0.18 - Math.sin((1 - u) * Math.PI) * h * 0.12;
     }
     hitBoxes[f.id] = { x: x, y: y, bw: bw, bh: bh, z: z, at: now };
+    if (isModelSpecies(f.species)) {
+      if (f.id === selected) {
+        ctx.strokeStyle = "#fbbf24";
+        ctx.strokeRect(x - bw / 2 - 4, y - bh / 2 - 4, bw + 8, bh + 8);
+      }
+      if (state.opts.names !== false) {
+        ctx.textAlign = "center";
+        ctx.font = "600 13px Syne, sans-serif";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(3,10,18,0.72)";
+        const label = f.name + (f.gen > 1 ? " ·" + f.gen : "");
+        ctx.strokeText(label, x, y - bh / 2 - 8);
+        ctx.fillStyle = moodOf(f, now) === "sad" ? "#fb7185" : "#e8eef5";
+        ctx.fillText(label, x, y - bh / 2 - 8);
+      }
+      return;
+    }
     if (motionOf(f).glow === true && phase() !== "day") {
       const pulse = state.opts.motion === false ? 0.6 : 0.55 + Math.sin(now / 700 + (f.wseed || 0)) * 0.2;
       const g = ctx.createRadialGradient(x, y, 1, x, y, Math.max(18, bh * 1.8));
@@ -3796,7 +3876,17 @@
     (state.predators || []).forEach(function (p) {
       if (!predClose(p, now)) drawPredator(p, w, h, now);
     });
-    order.forEach(function (f) { drawFish(f, w, h, now); });
+    order.forEach(function (f) {
+      const z = f.z == null ? 0.5 : f.z;
+      if (!isModelSpecies(f.species) && z < 0.5) drawFish(f, w, h, now);
+    });
+    if (window.FishTankModels && window.FishTankModels.paint) {
+      window.FishTankModels.paint(ctx, w, h, canvas.width, canvas.height, state.fish, motion);
+    }
+    order.forEach(function (f) {
+      const z = f.z == null ? 0.5 : f.z;
+      if (isModelSpecies(f.species) || z >= 0.5) drawFish(f, w, h, now);
+    });
     Object.keys(hitBoxes).forEach(function (k) { if (hitBoxes[k].at !== now) delete hitBoxes[k]; });
     drawInks(w, h, now);
     (state.crew || []).forEach(function (c) { drawCrew(c, w, h, now); });
@@ -4264,6 +4354,7 @@
         "<br><span class='lore'>" + esc(s.blurb) + "</span></button>";
     }).join("");
     shop.hidden = shelf;
+    paintModelShop();
     const f = state.fish.filter(function (x) { return x.id === selected; })[0];
     const name = document.getElementById("fishName");
     if (document.activeElement !== name) {
@@ -4430,6 +4521,8 @@
     }
   }
   function portraitSrc(id) {
+    const model = modelById(id);
+    if (model) return model.hasHead ? ("./vendor/nachat/fish/" + model.file + "_head.webp") : "";
     if (id === "octo" || id === "mandarin" || id === "pepper" || id === "tusk" || id === "dragon" || id === "mask") return "./assets/fish/" + id + "_r.png";
     if (id === "claw" || id === "crab") return "./assets/fish/" + id + "_r.png";
     return "./assets/fish/" + id + "_adult.png";
@@ -4506,10 +4599,14 @@
     const lifeH = cycle[5] + Math.round((f.bonus || 0) / HOUR);
     const left = Math.max(0, lifeH - grown);
     title.textContent = f.name;
-    latin.textContent = (card.latin ? card.latin + " · " : "") + spec.name;
-    niche.textContent = card.niche || "Fish";
+    latin.textContent = spec.model
+      ? ((spec.ja ? spec.ja + " · " : "") + spec.name)
+      : ((card.latin ? card.latin + " · " : "") + spec.name);
+    niche.textContent = spec.model ? "3D model" : (card.niche || "Fish");
     bio.textContent = card.text || spec.blurb;
-    pic.src = portraitSrc(f.species);
+    const face = portraitSrc(f.species);
+    if (face) pic.src = face;
+    else pic.removeAttribute("src");
     pic.alt = spec.name;
     const rows = [
       ["Born", bornStamp(f.born) + " · your clock"],
@@ -5224,7 +5321,7 @@
     save();
     renderRail();
   };
-  document.getElementById("shop").onclick = function (e) {
+  function buyFish(e) {
     const b = e.target.closest("[data-buy]");
     if (!b) return;
     const sp = b.getAttribute("data-buy");
@@ -5242,7 +5339,23 @@
     log(fish.name + " joins. A baby.");
     save();
     renderRail();
+  }
+  document.getElementById("shop").onclick = buyFish;
+  const modelShopEl = document.getElementById("modelShop");
+  if (modelShopEl) modelShopEl.onclick = buyFish;
+  const modelTabsEl = document.getElementById("modelTabs");
+  if (modelTabsEl) modelTabsEl.onclick = function (e) {
+    const b = e.target.closest("[data-model-group]");
+    if (!b) return;
+    modelGroup = b.getAttribute("data-model-group") || "all";
+    modelShopSig = "";
+    if (playing && state) renderRail();
   };
+  const modelFindEl = document.getElementById("modelFind");
+  if (modelFindEl) modelFindEl.addEventListener("input", function () {
+    modelShopSig = "";
+    if (playing && state) renderRail();
+  });
   document.getElementById("owner").addEventListener("change", function (e) {
     state.owner = String(e.target.value || "Keeper").slice(0, 18);
     save();
@@ -5368,6 +5481,70 @@
       const on = menuPicks.indexOf(s.id) >= 0;
       return "<button type='button' data-pick='" + s.id + "' class='" + (on ? "on" : "") + "'>" + esc(s.name) + "<br><span class='lore'>" + (s.temper === "chill" ? "Relaxed" : "Swims a lot") + " · " + (s.social === "loner" ? "Loner" : "School") + "</span></button>";
     }).join("");
+    paintModelPick();
+  }
+  function paintModelShop() {
+    const box = document.getElementById("modelShop");
+    const tabs = document.getElementById("modelTabs");
+    if (!box) return;
+    const shelf = RPG();
+    ["modelHead", "modelNote", "modelFind"].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.hidden = shelf;
+    });
+    if (tabs) tabs.hidden = shelf;
+    box.hidden = shelf;
+    if (shelf) return;
+    const find = document.getElementById("modelFind");
+    const q = (find && find.value || "").trim().toLowerCase();
+    const list = models().filter(function (s) {
+      if (modelGroup !== "all" && s.group !== modelGroup) return false;
+      if (!q) return true;
+      return (s.name + " " + s.ja + " " + s.kit).toLowerCase().indexOf(q) >= 0;
+    });
+    const sig = modelGroup + "|" + q + "|" + price() + "|" + list.length;
+    if (sig === modelShopSig && box.childElementCount) return;
+    modelShopSig = sig;
+    const groups = [["all", "All"], ["sea", "Salt"], ["reef", "Reef"], ["fresh", "Fresh"], ["tropical", "Tropical"], ["plush", "Plush"]];
+    if (tabs && !tabs.childElementCount) {
+      tabs.innerHTML = groups.map(function (g) {
+        return "<button type='button' class='btn" + (modelGroup === g[0] ? " on" : "") + "' data-model-group='" + g[0] + "'>" + g[1] + "</button>";
+      }).join("");
+    } else if (tabs) {
+      tabs.querySelectorAll("[data-model-group]").forEach(function (b) {
+        b.classList.toggle("on", b.getAttribute("data-model-group") === modelGroup);
+      });
+    }
+    const cost = price();
+    box.innerHTML = list.map(function (s) {
+      return "<button type='button' class='btn' data-buy='" + s.id + "'>" + esc(s.name) + " · " + cost +
+        "<br><span class='lore'>" + esc(s.ja || s.blurb) + "</span></button>";
+    }).join("") || "<p class='lore'>No model matches that.</p>";
+  }
+  function paintModelPick() {
+    const box = document.getElementById("modelPick");
+    const find = document.getElementById("modelPickFind");
+    if (!box) return;
+    const q = (find && find.value || "").trim().toLowerCase();
+    const picked = models().filter(function (s) { return menuPicks.indexOf(s.id) >= 0; });
+    const matches = q ? models().filter(function (s) {
+      return (s.name + " " + s.ja + " " + s.kit).toLowerCase().indexOf(q) >= 0;
+    }).slice(0, 18) : [];
+    const seen = {};
+    const rows = [];
+    picked.concat(matches).forEach(function (s) {
+      if (seen[s.id]) return;
+      seen[s.id] = 1;
+      rows.push(s);
+    });
+    const sig = q + "|" + menuPicks.join(",");
+    if (sig === modelPickSig && box.childElementCount) return;
+    modelPickSig = sig;
+    box.innerHTML = rows.map(function (s) {
+      const on = menuPicks.indexOf(s.id) >= 0;
+      return "<button type='button' data-pick='" + s.id + "' class='" + (on ? "on" : "") + "'>" + esc(s.name) +
+        "<br><span class='lore'>" + esc(s.ja || "3D model") + "</span></button>";
+    }).join("") || "<p class='lore'>Type a name to add a 3D fish as a starter.</p>";
   }
   function showPanel(which) {
     /* Home and the caretaker are one tab now, so the caretaker panel rides with the home
@@ -5432,16 +5609,30 @@
     syncOpt();
     document.getElementById("optLayer").classList.remove("hidden");
   };
-  document.getElementById("menuCast").onclick = function (e) {
-    const b = e.target.closest("[data-pick]");
-    if (!b) return;
-    const id = b.getAttribute("data-pick");
+  function pickStarter(id) {
     const ix = menuPicks.indexOf(id);
     if (ix >= 0) menuPicks.splice(ix, 1);
     else if (menuPicks.length < 3) menuPicks.push(id);
+    modelPickSig = "";
     paintCast();
     document.getElementById("menuNote").textContent = menuPicks.length === 3 ? "Three chosen." : ("Choose " + (3 - menuPicks.length) + " more.");
+  }
+  document.getElementById("menuCast").onclick = function (e) {
+    const b = e.target.closest("[data-pick]");
+    if (!b) return;
+    pickStarter(b.getAttribute("data-pick"));
   };
+  const modelPickEl = document.getElementById("modelPick");
+  if (modelPickEl) modelPickEl.onclick = function (e) {
+    const b = e.target.closest("[data-pick]");
+    if (!b) return;
+    pickStarter(b.getAttribute("data-pick"));
+  };
+  const modelPickFindEl = document.getElementById("modelPickFind");
+  if (modelPickFindEl) modelPickFindEl.addEventListener("input", function () {
+    modelPickSig = "";
+    paintModelPick();
+  });
   document.querySelectorAll("[data-theme]").forEach(function (btn) {
     btn.onclick = function () {
       menuTheme = btn.getAttribute("data-theme") || "river";
