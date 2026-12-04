@@ -3519,6 +3519,11 @@
       const u = Math.max(0, f.actionT / 1.1);
       y = h * 0.18 - Math.sin((1 - u) * Math.PI) * h * 0.12;
     }
+    if (isModelSpecies(f.species) && window.FishTankModels && window.FishTankModels.measure) {
+      /* the model was drawn at its own size, so its box and its outline use that size */
+      const box = window.FishTankModels.measure(f, w);
+      if (box) { bw = box.bw; bh = box.bh; }
+    }
     hitBoxes[f.id] = { x: x, y: y, bw: bw, bh: bh, z: z, at: now };
     if (isModelSpecies(f.species)) {
       if (f.id === selected) {
@@ -5530,13 +5535,9 @@
     const matches = q ? models().filter(function (s) {
       return (s.name + " " + s.ja + " " + s.kit).toLowerCase().indexOf(q) >= 0;
     }).slice(0, 18) : [];
-    const seen = {};
-    const rows = [];
-    picked.concat(matches).forEach(function (s) {
-      if (seen[s.id]) return;
-      seen[s.id] = 1;
-      rows.push(s);
-    });
+    /* while searching, the list is the result: keeping the already-picked fish on
+       top meant the next tap took one back off instead of adding the new one */
+    const rows = q ? matches : picked;
     const sig = q + "|" + menuPicks.join(",");
     if (sig === modelPickSig && box.childElementCount) return;
     modelPickSig = sig;
@@ -5613,6 +5614,10 @@
     const ix = menuPicks.indexOf(id);
     if (ix >= 0) menuPicks.splice(ix, 1);
     else if (menuPicks.length < 3) menuPicks.push(id);
+    else {
+      document.getElementById("menuNote").textContent = "Three already chosen. Tap one above to drop it first.";
+      return;
+    }
     modelPickSig = "";
     paintCast();
     document.getElementById("menuNote").textContent = menuPicks.length === 3 ? "Three chosen." : ("Choose " + (3 - menuPicks.length) + " more.");

@@ -438,6 +438,53 @@ must("the run shelf gives its buttons a column of their own",
 must("the shelf's notes fit their column", js.indexOf('"paired" : n ? "needs a mate" : "not here"') >= 0 &&
   js.indexOf("3 fish") < 0 && js.indexOf('k + " fish · " +') >= 0);
 
+/* ---- the Nachat 3D fish: 177 CC0 models that swim in the same glass ---- */
+const modelsPath = path.join(root, "models3d.js");
+const models = fs.existsSync(modelsPath) ? fs.readFileSync(modelsPath, "utf8") : "";
+const catalogPath = path.join(root, "vendor", "nachat", "catalog.js");
+
+must("the tank loads the 3D fish kit and its own painter",
+  html.indexOf("./vendor/nachat/catalog.js?v=1") >= 0 &&
+  html.indexOf('<script type="module" src="./models3d.js') >= 0 &&
+  models.indexOf("from \"./vendor/nachat/fish-kit.js\"") >= 0);
+
+must("three.js ships with the page instead of a CDN",
+  html.indexOf('"three": "./vendor/three/three.module.min.js"') >= 0 &&
+  html.indexOf('"three/addons/": "./vendor/three/addons/"') >= 0 &&
+  html.indexOf("cdn.jsdelivr.net") < 0 &&
+  fs.existsSync(path.join(root, "vendor", "three", "three.module.min.js")) &&
+  fs.existsSync(path.join(root, "vendor", "three", "three.core.js")) &&
+  fs.existsSync(path.join(root, "vendor", "three", "addons", "loaders", "GLTFLoader.js")));
+
+must("a model fish is clicked and outlined where it was drawn",
+  models.indexOf("function measure(fish, cssW)") >= 0 &&
+  models.indexOf("measure: measure") >= 0 &&
+  js.indexOf("window.FishTankModels.measure(f, w)") >= 0 &&
+  js.indexOf("window.FishTankModels.paint(ctx, w, h, canvas.width, canvas.height, state.fish, motion)") >= 0);
+
+must("searching the starter list adds a fish instead of taking one back",
+  js.indexOf("const rows = q ? matches : picked;") >= 0 &&
+  js.indexOf("Three already chosen. Tap one above to drop it first.") >= 0);
+
+let catalogCount = 0;
+const missingModel = [];
+if (fs.existsSync(catalogPath)) {
+  const raw = fs.readFileSync(catalogPath, "utf8");
+  /* file comes before hasHead in every row; a jawless fish (the seahorse) has no pictures */
+  const re = /"file":"([^"]+)"[^}]*?"hasHead":(true|false)/g;
+  let m;
+  while ((m = re.exec(raw))) {
+    catalogCount += 1;
+    const files = [".glb", "_lo.glb"];
+    if (m[2] === "true") files.push("_head.webp", "_cover.webp");
+    for (const suffix of files) {
+      if (!fs.existsSync(path.join(root, "vendor", "nachat", "fish", m[1] + suffix))) missingModel.push(m[1] + suffix);
+    }
+  }
+}
+must("all 177 catalog fish have a model, a light model and their pictures",
+  catalogCount === 177 && missingModel.length === 0);
+
 console.log("");
 if (fails) {
   console.log(fails + " smoke check(s) failed");

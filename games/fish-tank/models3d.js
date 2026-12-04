@@ -27,7 +27,6 @@ scene.add(hemi, sun, fill);
 const renderer = new THREE.WebGLRenderer({
   alpha: true,
   antialias: true,
-  preserveDrawingBuffer: true,
   powerPreference: "high-performance"
 });
 renderer.setClearColor(0x000000, 0);
@@ -38,7 +37,9 @@ const loaded = new Set();
 const loading = new Set();
 const failed = new Set();
 const actors = new Map();
+const aspectOf = new Map();
 let lastMs = performance.now();
+let bufW = 0, bufH = 0;
 
 function rowOf(speciesId) {
   if (!speciesId || speciesId.indexOf("nf_") !== 0) return null;
@@ -57,6 +58,26 @@ function ensureLoaded(kitId) {
     failed.add(kitId);
     console.warn("Fish model failed", kitId, err);
   });
+}
+
+/* How long a fish is drawn, in metres of tank. The sim's growth stage and the
+   catalog length both feed it, so a baby stays small and an adult fills its place. */
+function metresOf(row, f, z) {
+  const stage = stageScale(f);
+  const avg = ((row.cm && row.cm[0]) || 12) + ((row.cm && row.cm[1]) || 28);
+  const frac = clamp(0.17 + (avg / 2) / 460, 0.2, 0.44);
+  return TANK_W * frac * stage * (0.78 + z * 0.28);
+}
+
+/* The painted fish hand the click test a box; a model has to hand over the same
+   box it was drawn in, or the outline and the tap land somewhere the fish is not. */
+function measure(fish, cssW) {
+  const row = rowOf(fish && fish.species);
+  if (!row || !cssW) return null;
+  const z = fish.z == null ? 0.5 : fish.z;
+  const w = metresOf(row, fish, z) / TANK_W * cssW;
+  const aspect = aspectOf.get(row.id) || 0.42;
+  return { bw: w, bh: w * aspect };
 }
 
 function frameCamera(cssW, cssH) {
@@ -83,7 +104,13 @@ function paint(ctx, cssW, cssH, pixelW, pixelH, fish, motionOn) {
   const seen = new Set();
   if (models.length) {
     const tankH = frameCamera(cssW, cssH);
-    renderer.setSize(pixelW, pixelH, false);
+    /* Resizing the buffer clears it, so only do it when the canvas really changed.
+       Doing it every frame costs a full reallocation for nothing. */
+    if (pixelW !== bufW || pixelH !== bufH) {
+      bufW = pixelW;
+      bufH = pixelH;
+      renderer.setSize(pixelW, pixelH, false);
+    }
     for (let i = 0; i < models.length; i++) {
       const f = models[i];
       const row = rowOf(f.species);
@@ -101,12 +128,14 @@ function paint(ctx, cssW, cssH, pixelW, pixelH, fish, motionOn) {
         actor.object.rotation.order = "YXZ";
         scene.add(actor.object);
         actors.set(f.id, actor);
+        /* body depth against body length, for the click box */
+        try {
+          const size = new THREE.Box3().setFromObject(actor.object).getSize(new THREE.Vector3());
+          if (size.z > 1e-4 && size.y > 1e-4) aspectOf.set(row.id, clamp(size.y / size.z, 0.18, 0.9));
+        } catch (_) {}
       }
       const z = f.z == null ? 0.5 : f.z;
-      const stage = stageScale(f);
-      const avg = ((row.cm && row.cm[0]) || 12) + ((row.cm && row.cm[1]) || 28);
-      const frac = clamp(0.16 + (avg / 2) / 500, 0.18, 0.42);
-      const metres = TANK_W * frac * stage * (0.78 + z * 0.28);
+      const metres = metresOf(row, f, z);
       const sc = metres / Math.max(0.02, actor.length);
       actor.object.scale.setScalar(sc);
       actor.object.position.set((f.x - 0.5) * TANK_W, (0.5 - f.y) * tankH, (z - 0.5) * 1.15);
@@ -148,8 +177,12 @@ function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 
 window.FishTankModels = {
   paint: paint,
+  measure: measure,
   ready: function (speciesId) {
     const row = rowOf(speciesId);
     return !!(row && loaded.has(row.id));
+  },
+  status: function () {
+    return { loaded: loaded.size, loading: loading.size, failed: failed.size, actors: actors.size };
   }
 };
