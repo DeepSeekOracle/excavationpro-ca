@@ -447,6 +447,27 @@
       "players": "1",
       "version": "2.3.0",
       "links": []
+    },
+    {
+      "id": "bee-colony-sim",
+      "slug": "bee-colony-sim",
+      "title": "Bee Colony Sim",
+      "tagline": "Living real-time wild apiary",
+      "blurb": "A scientifically-grounded real-time bee colony idle simulation. Watch a solitary mated queen scout an empty hollow, form a wax festoon with pioneer workers, sculpt comb cell-by-cell from nothing, and grow across eight real-world biomes.",
+      "status": "live",
+      "featured": true,
+      "order": 91,
+      "href": "/games/bee-colony-sim/",
+      "cover": "/games/bee-colony-sim/og.jpg",
+      "coverAlt": "3D honeybees flying around an old-growth cedar tree hollow and golden hexagonal honeycomb with the Queen",
+      "genre": [
+        "sim",
+        "real time",
+        "idle"
+      ],
+      "players": "1",
+      "version": "1.0.0",
+      "links": []
     }
   ]
 }
