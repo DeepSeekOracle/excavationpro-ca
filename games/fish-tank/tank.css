@@ -242,7 +242,12 @@ canvas { width:100%; height:100%; display:block; }
 .log div { border-bottom:1px solid #1e2a3a; padding:.15rem 0; }
 .kicker { letter-spacing:.16em; text-transform:uppercase; color:var(--cyan); font-size:.68rem; }
 @media (max-width:900px) {
-  .stage { grid-template-columns:1fr; grid-template-rows:1fr auto; }
+  /* The page used to stay exactly one viewport tall with the tank on a 1fr row. Once the
+     header, the board and the dock were taller than the screen, that row measured 0 and the
+     canvas vanished. Let the page scroll and give the glass a real height instead. */
+  .app { height:auto; min-height:100%; }
+  .stage { grid-template-columns:1fr; grid-template-rows:auto auto; }
+  .tankwrap { height:clamp(240px, 75vw, 62vh); }
   .rail { max-height:38vh; border-left:0; border-top:1px solid var(--line); }
 }
 
