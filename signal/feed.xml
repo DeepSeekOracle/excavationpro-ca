@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>GTA 6: Hype Meets Reality</title>
+    <link>https://excavationpro.ca/signal/gta-6-hype-meets-reality/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-hype-meets-reality/</guid>
+    <pubDate>Sat, 05 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and callers from Chicago, Toronto, Manchester, and Austin break down the post-launch backlash surrounding Grand Theft Auto VI. They examine console crash reports and Rockstar's 117-fix patch, the 99-versus-5.7 Metacritic score divide, and player debates over story pacing and the in-game economy.</description>
+    <itunes:duration>12:04</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-hype-meets-reality/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-hype-meets-reality/ai_radio.mp3" length="14483565" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>GTA 6 Underground Gossip</title>
     <link>https://excavationpro.ca/signal/gta-6-underground-gossip/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-underground-gossip/</guid>
