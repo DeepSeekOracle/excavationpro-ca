@@ -1,47 +1,100 @@
-/* Flight: the sortie. Three.js renders the desert at 640x360, a 2D HUD canvas sits on top at the
-   same resolution, and the jet is the voxel Kestrel turned into a vertex-coloured mesh.
-   Input: keyboard and gamepad feed one control object; weapons live in combat.js. */
+/* Flight: Open-World Desert Sortie (64 KM x 64 KM, 4,096 KM²).
+   Three.js renders the 5-biome desert theater at 640x360 with streamed 512u chunks,
+   18 destructible towns/cities/refineries/bases, 3 regional command bunkers, 3 friendly
+   airfields, volatile chain-explosive fuel depots, dynamic regional enemy air patrols,
+   live unlock point economy, ATC 10 KM spinning radar, [C] 64 KM minimap, and [M] Full
+   Theater Tactical Map overlay. */
 
 import * as THREE from '../vendor/three.module.js';
-import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, mesasIn, ROADS, TOWNS, OASES, START, BUNKER } from './worldgen.js?v=20261206za';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206za';
-import { createCombat } from './combat.js?v=20261206za';
-import { createHomeBase } from './homebase.js?v=20261206za';
-import { createAirForce } from './enemies.js?v=20261206za';
-import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh, mesa as mesaMesh } from './structures.js?v=20261206za';
-import { sfx } from './sfx.js?v=20261206za';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206za';
-import { comms, drawCommsHUD } from './comms.js?v=20261206za';
+import {
+  WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
+  buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
+  biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
+} from './worldgen.js?v=20261206zb';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206zb';
+import { createCombat } from './combat.js?v=20261206zb';
+import { createHomeBase } from './homebase.js?v=20261206zb';
+import { createAirForce } from './enemies.js?v=20261206zb';
+import {
+  house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
+  flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh
+} from './structures.js?v=20261206zb';
+import { sfx } from './sfx.js?v=20261206zb';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206zb';
+import { comms, drawCommsHUD } from './comms.js?v=20261206zb';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
 
 const BANDS = [
-  { name: 'SLOW',  speed: 190, turn: 96, burn: 0.17, zoom: 1.06 },
-  { name: 'CRUISE',speed: 330, turn: 58, burn: 0.22, zoom: 1.00 },
-  { name: 'BURN',  speed: 540, turn: 30, burn: 0.50, zoom: 0.92 },
+  { name: 'SLOW',  speed: 195, turn: 96, burn: 0.10, zoom: 1.06 },
+  { name: 'CRUISE',speed: 350, turn: 58, burn: 0.14, zoom: 1.00 },
+  { name: 'BURN',  speed: 590, turn: 32, burn: 0.30, zoom: 0.92 },
 ];
-const ALT = [55, 110, 170];
-const BASE = { x: 2400, z: 11000 };
-const RUNWAY = { z1: 10300, z2: 11700 };  // north .. south
-const THRESHOLD = RUNWAY.z1;              // touchdown point (north end)
-const LAND_HEADING = 0;                   // land running south (+z)
+const ALT = [60, 118, 185];
+const LAND_HEADING = 0; // land running south (+z)
 const ALT_NAMES = ['LOW','MID','HIGH'];
+
+// Shared lightweight geometries & materials for shadows and crisp pixel scorched rubble (zero GPU leak)
+const SHARED_SHADOW_GEO = new THREE.PlaneGeometry(1, 1);
+const SHARED_SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x2A1C12, transparent: true, opacity: 0.34, depthWrite: false, fog: true });
+SHARED_SHADOW_MAT.userData.sharedMat = true;
+const SHARED_RUBBLE_GEO = new THREE.PlaneGeometry(1, 1);
+let SHARED_RUBBLE_MAT = null;
+function getRubbleMat(){
+  if (SHARED_RUBBLE_MAT) return SHARED_RUBBLE_MAT;
+  const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+  const g = c.getContext('2d');
+  // Scorched soot foundation & shattered concrete slabs
+  g.fillStyle = '#241D18'; g.fillRect(1, 1, 30, 30);
+  g.fillStyle = '#181310'; g.fillRect(5, 5, 22, 22);
+  g.fillStyle = '#100C0A'; g.fillRect(10, 10, 12, 12);
+  // Scattered concrete rubble blocks & ash specks
+  const blocks = [[3,4,5,3],[22,3,6,4],[4,22,7,4],[20,23,6,4],[12,5,4,3],[6,13,3,5],[23,13,4,4],[13,22,5,3]];
+  for (let i = 0; i < blocks.length; i++){
+    const [x,y,w,h] = blocks[i];
+    g.fillStyle = i % 2 ? '#5A5248' : '#463E36'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#7A7064'; g.fillRect(x, y, w, 1);
+  }
+  // Glowing hot embers inside the crater
+  const embers = [[12,14,'#FF7A28'],[18,16,'#FFB347'],[15,12,'#E04E24'],[14,19,'#FF9C38'],[19,11,'#D94420']];
+  for (const [x,y,col] of embers){ g.fillStyle = col; g.fillRect(x, y, 2, 2); }
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false; tex.colorSpace = THREE.NoColorSpace;
+  SHARED_RUBBLE_MAT = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.96, depthWrite: false, fog: true });
+  SHARED_RUBBLE_MAT.userData.sharedMat = true;
+  return SHARED_RUBBLE_MAT;
+}
+
+let activeBase = AIRFIELDS[0];
+function runwayOf(af){ return { z1: af.z - 700, z2: af.z + 700 }; }
+function nearestAirfield(x, z){
+  let best = AIRFIELDS[0], bestD = 1e18;
+  for (const af of AIRFIELDS){
+    const d = Math.hypot(x - af.x, z - af.z);
+    if (d < bestD){ bestD = d; best = af; }
+  }
+  return { af: best, d: bestD };
+}
 
 const S = {
   x: START.x, z: START.z, y: ALT[1],
   heading: Math.PI + 0.35, bank: 0, pitch: 0,
-  band: 1, speed: 330, altBand: 1,
+  band: 1, speed: 350, altBand: 1,
   fuel: 100, armour: 100, t: 0, dist: 0,
-  bombs: 10, missiles: 6, deaths: 0, bonus: 0, townsDone: 0, gunCd: 0, bombCd: 0, missileCd: 0,
+  bombs: 10, missiles: 6, deaths: 0, bonus: 0, townsDone: 0, bunkersDone: 0,
+  pts: 0,
+  gunCd: 0, bombCd: 0, missileCd: 0,
   lock: null, shake: 0, destroyed: 0, airKills: 0, frozen: false, shots: 0, bombsDropped: 0,
   burn: 1, hitFlash: 0, zoom: 1, zoomTarget: 1, zoomHud: 0,
   stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
-  scopeMode: 'radar',
-  mode: 'fly', seq: null, nearBase: false, refuel: 0,
+  scopeMode: 'radar', theaterMap: false,
+  mode: 'fly', seq: null, nearBase: false, nearBaseName: 'HOME BASE', refuel: 0,
 };
 
 let renderer, scene, camera, jet, hud, hctx, minimap, shadow, combat, airforce;
+let baseRigs = [];
 let jMissiles = [];
 let flames = [];
 let smokeT = 0;
@@ -72,7 +125,6 @@ function mountPlane(planeId){
   mountedPlaneId = spec.id;
   scene.add(jet.group);
 
-  // engine flames: flat planes trailing from each nozzle, scaled by throttle
   const ftex = flameTexture();
   const fgeo = new THREE.PlaneGeometry(9, 22);
   fgeo.translate(0, -11, 0);
@@ -90,14 +142,18 @@ function mountPlane(planeId){
   }
   fgeo.dispose();
 }
+
 let onRunEnd = null;
 let chunks = new Map(), queue = [], targets = [];
-let townAlive = [0,0,0], townCleared = [false,false,false];
-const townKeys = [new Set(), new Set(), new Set()];
+let townTotals = TOWNS.map((_, i) => townTotalBuildings(i));
+let townKeys = TOWNS.map((_, i) => new Set(townBuildingKeys(i)));
+let townDestroyed = TOWNS.map(() => 0);
+let townCleared = TOWNS.map(() => false);
 const destroyedKeys = new Set();
 let flaks = [];
-let bunker = null;                 // the command bunker: mission objective
+let bunkers = [];
 let extracted = false;
+let blastDepth = 0;
 let running = false, paused = false, raf = 0, last = 0, inited = false;
 let keys = Object.create(null);
 let padState = { connected: false, turn: 0, gun: false, bomb: false, missile: false,
@@ -131,6 +187,16 @@ function flameTexture(){
   return t;
 }
 
+function awardPts(base, x, y, z, labelCol){
+  const streakMult = 1 + Math.min(1.5, S.bonus / 100);
+  const gained = Math.max(1, Math.round(base * streakMult));
+  S.pts += gained;
+  if (x != null && y != null && z != null){
+    addDmg(x, y + 12, z, '+' + gained, labelCol || '#FFE08A');
+  }
+  return gained;
+}
+
 function init(){
   const gl = document.getElementById('gl');
   renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -141,16 +207,16 @@ function init(){
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
-  scene.fog = new THREE.Fog(HAZE, 700, 2000);
+  scene.fog = new THREE.Fog(HAZE, 920, 2550);
 
-  camera = new THREE.PerspectiveCamera(36, VW/VH, 6, 6000);
+  camera = new THREE.PerspectiveCamera(36, VW/VH, 6, 7200);
 
   const skirt = new THREE.Mesh(
-    new THREE.PlaneGeometry(WORLD*4, WORLD*4),
+    new THREE.PlaneGeometry(WORLD * 2, WORLD * 2),
     new THREE.MeshBasicMaterial({ color: HAZE, fog: false })
   );
   skirt.rotation.x = -Math.PI/2;
-  skirt.position.y = -6;
+  skirt.position.set(WORLD / 2, -6, WORLD / 2);
   scene.add(skirt);
 
   mountPlane(loadout.planeId);
@@ -169,32 +235,54 @@ function init(){
   shadow.rotation.x = -Math.PI/2;
   scene.add(shadow);
 
-  const home = createHomeBase(scene);
-  home.group.position.set(BASE.x, 0, BASE.z);
-  window.__baseGroup = home.group;
+  // Friendly airfields (Home Base + 2 Forward Operating Bases across the 64 KM theater)
+  baseRigs = [];
+  for (const af of AIRFIELDS){
+    const rig = createHomeBase(scene);
+    rig.group.position.set(af.x, 0, af.z);
+    baseRigs.push({ af, rig });
+  }
+  window.__baseGroup = baseRigs[0].rig.group;
 
   combat = createCombat(scene);
 
-  airforce = createAirForce(scene, { squads: [
-    { name: 'HAMLET', x: 3120, z: 8300, r: 1100 },
-    { name: 'DEPOT',  x: 6300, z: 7400, r: 1200 },
-    { name: 'MARKET', x: 9200, z: 5100, r: 1300 },
-    { name: 'BUNKER', x: 10300, z: 2200, r: 900 },
-    { name: 'MID',    x: 7600, z: 9200, r: 1000 }
-  ] });
+  // Build patrol squadrons for every settlement & command bunker across the 64 KM world
+  const squads = [];
+  for (const tw of TOWNS){
+    squads.push({
+      name: tw.name, x: tw.x, z: tw.z,
+      r: tw.tier === 'city' ? 1800 : 1200,
+      wanted: tw.tier === 'city' ? 2 : 1
+    });
+  }
+  for (const bk of BUNKERS){
+    squads.push({ name: bk.name, x: bk.x, z: bk.z, r: 1400, wanted: 2 });
+  }
+  airforce = createAirForce(scene, { worldSize: WORLD, squads });
   window.__airforce = airforce;
   spawnFlaks();
 
-  // command bunker out in the desert
-  const bmesh = bunkerMesh();
-  bmesh.position.set(BUNKER.x, 0, BUNKER.z);
-  bmesh.rotation.y = 0.35;
-  scene.add(bmesh);
-  bunker = {
-    mesh: bmesh, alive: true, isBunker: true, hp: 900, maxHp: 900,
-    x: BUNKER.x, z: BUNKER.z, center: new THREE.Vector3(BUNKER.x, 26, BUNKER.z),
-    box: { x0: BUNKER.x-78, x1: BUNKER.x+78, y0: 0, y1: 46, z0: BUNKER.z-70, z1: BUNKER.z+70 }
-  };
+  // Three Regional Command Bunkers + Central Plaza Monuments for Major Cities
+  for (const tw of TOWNS){
+    if (tw.tier !== 'city') continue;
+    const mon = monumentMesh(tw.seed);
+    mon.position.set(tw.x, 0, tw.z);
+    scene.add(mon);
+  }
+  bunkers = [];
+  for (const bk of BUNKERS){
+    const bmesh = bunkerMesh();
+    bmesh.position.set(bk.x, 0, bk.z);
+    bmesh.rotation.y = 0.35;
+    scene.add(bmesh);
+    bunkers.push({
+      id: bk.id, name: bk.name, region: bk.region, pts: bk.pts || 750,
+      mesh: bmesh, alive: true, isBunker: true, hp: 950, maxHp: 950,
+      x: bk.x, z: bk.z, h: 48, center: new THREE.Vector3(bk.x, 26, bk.z),
+      box: { x0: bk.x-78, x1: bk.x+78, y0: 0, y1: 48, z0: bk.z-70, z1: bk.z+70 }
+    });
+  }
+  window.__bunkers = bunkers;
   window.__flaks = flaks;
   window.__pickups = pickups;
   window.__targets = targets;
@@ -205,7 +293,7 @@ function init(){
 
   minimap = buildMinimap();
 
-  for (let dz=-1; dz<=1; dz++) for (let dx=-1; dx<=1; dx++) ensureChunk(null, dx, dz);
+  for (let dz=-2; dz<=2; dz++) for (let dx=-2; dx<=2; dx++) ensureChunk(null, dx, dz);
   bakeAll(true);
 
   camPos.set(S.x, S.y + 520, S.z - 300);
@@ -234,6 +322,12 @@ function toggleScopeMode(){
   return S.scopeMode;
 }
 
+export function toggleTheaterMap(){
+  S.theaterMap = !S.theaterMap;
+  sfx.lock();
+  return S.theaterMap;
+}
+
 function triggerFlightStealth(){
   if (!loadout.isChopper || S.mode !== 'fly' || S.stealthT > 0 || S.stealthCd > 0) return false;
   S.stealthT = (loadout.plane && loadout.plane.stealthDur) || 8.0;
@@ -256,7 +350,6 @@ function triggerFlightRoll(){
 function onKey(e){
   if (e.repeat) return;
   keys[e.code] = true;
-  // throttle and altitude are edge-triggered so a tap always registers
   if (e.code === 'KeyW' && S.band < 2) S.band++;
   if (e.code === 'KeyS' && S.band > 0) S.band--;
   if (e.code === 'Digit1') S.altBand = 0;
@@ -264,6 +357,7 @@ function onKey(e){
   if (e.code === 'Digit3') S.altBand = 2;
   if (e.code === 'KeyF') cycleLock();
   if (e.code === 'KeyC') toggleScopeMode();
+  if (e.code === 'KeyM') toggleTheaterMap();
   if (e.code === 'KeyR') triggerFlightStealth();
   if (e.code === 'KeyQ'){
     if (loadout.noBombs) triggerFlightRoll();
@@ -273,7 +367,10 @@ function onKey(e){
     fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6;
   }
   if (e.code === 'KeyZ' && S.nearBase) startLanding();
-  if (e.code === 'Escape'){ togglePause(); }
+  if (e.code === 'Escape'){
+    if (S.theaterMap){ S.theaterMap = false; sfx.lock(); }
+    else togglePause();
+  }
   if (e.code === 'KeyP'){ togglePause(); }
   if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)) e.preventDefault();
 }
@@ -293,7 +390,7 @@ function onWheel(e){
   if (!running || paused) return;
   e.preventDefault();
   const step = e.deltaY > 0 ? 0.09 : -0.09;
-  S.zoomTarget = Math.max(0.8, Math.min(1.45, S.zoomTarget + step));
+  S.zoomTarget = Math.max(0.8, Math.min(1.5, S.zoomTarget + step));
   S.zoomHud = 1.6;
 }
 
@@ -320,7 +417,8 @@ function pollPad(){
     lock: b(4), landB: b(5),
     burn: b(0), gun: b(2), bomb: b(1), missile: b(3), pause: b(9),
     stealth: b(11) || b(14),
-    scope: b(8) || b(15),
+    scope: b(15),
+    tmap: b(8),
   };
 }
 
@@ -335,14 +433,19 @@ function padEdge(pad){
   if (e('land', pad.landB) && S.nearBase) startLanding();
   if (e('stealth', pad.stealth)) triggerFlightStealth();
   if (e('scope', pad.scope)) toggleScopeMode();
+  if (e('tmap', pad.tmap)) toggleTheaterMap();
   if (e('roll', pad.bomb) && loadout.noBombs) triggerFlightRoll();
 }
 
 /* ---------------- chunks ---------------- */
-const PROP_TEX = {};
-function propTex(kind){
-  if (!PROP_TEX[kind]) PROP_TEX[kind] = spriteTex(propTexture(kind));
-  return PROP_TEX[kind];
+const PROP_MAT = {};
+function propMat(kind){
+  if (!PROP_MAT[kind]){
+    const m = new THREE.SpriteMaterial({ map: spriteTex(propTexture(kind)), transparent: true, fog: true, depthWrite: false });
+    m.userData.sharedSpriteMat = true;
+    PROP_MAT[kind] = m;
+  }
+  return PROP_MAT[kind];
 }
 function spriteTex(canvas){
   const t = new THREE.CanvasTexture(canvas);
@@ -351,30 +454,43 @@ function spriteTex(canvas){
   return t;
 }
 
-function boxMesh(w, h, d, hex){
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const pos = geo.attributes.position;
-  const col = new Float32Array(pos.count * 3);
-  const base = new THREE.Color(hex);
-  const norm = geo.attributes.normal;
-  for (let i=0;i<pos.count;i++){
-    const ny = norm.getY(i), nx = norm.getX(i), nz = norm.getZ(i);
-    let k = 0.62;
-    if (ny > 0.5) k = 1.15;
-    else if (ny < -0.5) k = 0.42;
-    else if (nz > 0.5) k = 0.66;
-    else if (nx > 0.5) k = 0.56;
-    else k = 0.42;
-    col[i*3] = Math.min(1, base.r*k);
-    col[i*3+1] = Math.min(1, base.g*k);
-    col[i*3+2] = Math.min(1, base.b*k);
+function chunkKey(cx, cz){ return cx + ',' + cz; }
+
+function buildStructureMesh(b, seed){
+  switch (b.kind){
+    case 'skyscraper': return skyscraper(b.w, b.d, b.h, seed);
+    case 'office':     return officeTower(b.w, b.d, b.h, seed);
+    case 'fuelDepot':  return fuelDepot(b.w, b.d, seed);
+    case 'powerPlant': return powerPlant(b.w, b.d, seed);
+    case 'radarTower': return radarTower(b.w, b.d, seed);
+    case 'apartment':  return apartment(b.w, b.d, seed);
+    case 'warehouse':  return warehouse(b.w, b.d, seed);
+    case 'shop':       return shop(b.w, b.d, seed);
+    default:           return house(b.w, b.d, seed);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
-  return new THREE.Mesh(geo, mat);
 }
 
-function chunkKey(cx, cz){ return cx + ',' + cz; }
+function maxHpFor(b){
+  switch (b.kind){
+    case 'skyscraper': return 280;
+    case 'powerPlant': return 230;
+    case 'office':     return 200;
+    case 'radarTower': return 180;
+    case 'apartment':  return 155;
+    case 'warehouse':  return 145;
+    case 'fuelDepot':  return 120; // volatile: easier to detonate for chain explosions!
+    default:           return 110;
+  }
+}
+
+function makeRubbleSlab(x, z, w, d){
+  const rub = new THREE.Mesh(SHARED_RUBBLE_GEO, getRubbleMat());
+  rub.rotation.x = -Math.PI/2;
+  rub.scale.set(w * 1.04, d * 1.04, 1);
+  rub.position.set(x, 0.45, z);
+  rub.userData.sharedGeo = true;
+  return rub;
+}
 
 function ensureChunk(_k, dx, dz){
   const cx = (S.x/CHUNK|0) + dx, cz = (S.z/CHUNK|0) + dz;
@@ -388,60 +504,64 @@ function ensureChunk(_k, dx, dz){
   mesh.position.set(cx*CHUNK + CHUNK/2, 0, cz*CHUNK + CHUNK/2);
   scene.add(mesh);
   const rec = { mesh, cx, cz, baked: false, mat, props: [], targets: [] };
+
   const props = propsFor(cx, cz);
   for (const p of props){
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: propTex(p.kind), transparent: true, fog: true, depthWrite: false }));
-    const baseS = p.kind === 'palm' ? 24 : (p.kind === 'mesa' ? 22 : (p.kind === 'wreck' ? 19 : 14));
+    const sp = new THREE.Sprite(propMat(p.kind));
+    const baseS = p.kind === 'palm' ? 24 : (p.kind === 'derrick' ? 28 : (p.kind === 'mesa' ? 22 : (p.kind === 'wreck' ? 19 : 14)));
     const s = baseS * p.s;
     sp.scale.set(s, s, 1);
     sp.position.set(p.x, s*0.38, p.z);
     scene.add(sp);
     rec.props.push(sp);
   }
-  // Decorative 3D terraced sandstone mesas in open desert chunks
+
+  // Decorative 3D terraced desert mesas (biome-tinted!)
   const mesas = mesasIn(cx, cz);
   for (const ms of mesas){
-    const mm = mesaMesh(ms.w, ms.h, ms.d, ms.seed);
+    const mm = mesaMesh(ms.w, ms.h, ms.d, ms.seed, ms.biome);
     mm.position.set(ms.x, 0, ms.z);
     scene.add(mm);
     rec.props.push(mm);
   }
-  // town buildings that fall inside this chunk — these are the targets
+
+  // Settlement buildings (towns, cities, refineries, military bases)
   const builds = buildingsIn(cx, cz);
   for (const b of builds){
-    const key = Math.round(b.x) + ',' + Math.round(b.z);
+    const key = b.key || (Math.round(b.x) + ',' + Math.round(b.z));
     const seed = Math.abs(Math.round(b.x*7 + b.z*13)) % 97;
-    let kindM;
-    const pick = seed % 10;
-    if (pick < 4) kindM = house(b.w, b.d, seed);
-    else if (pick < 6) kindM = apartment(b.w, b.d, seed);
-    else if (pick < 8) kindM = warehouse(b.w, b.d, seed);
-    else kindM = shop(b.w, b.d, seed);
-    kindM.position.set(b.x + b.w/2, 0, b.z + b.d/2);
-    scene.add(kindM);
-    const m = kindM;
+    const m = buildStructureMesh(b, seed);
+    m.position.set(b.x + b.w/2, 0, b.z + b.d/2);
+    scene.add(m);
     rec.props.push(m);
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(b.w*1.06, b.d*1.06),
-      new THREE.MeshBasicMaterial({ color: 0x2A1C12, transparent: true, opacity: 0.34, depthWrite: false, fog: true }));
+
+    const sh = new THREE.Mesh(SHARED_SHADOW_GEO, SHARED_SHADOW_MAT);
     sh.rotation.x = -Math.PI/2;
+    sh.scale.set(b.w * 1.06, b.d * 1.06, 1);
     sh.position.set(b.x + b.w/2 + 10, 0.5, b.z + b.d/2 + 12);
+    sh.userData.sharedGeo = true;
     scene.add(sh);
     rec.props.push(sh);
-    let townIdx = -1;
-    for (let ti=0; ti<TOWNS.length; ti++){
-      const tw = TOWNS[ti];
-      if (Math.hypot(b.x - tw.x, b.z - tw.z) < tw.r*1.4){ townIdx = ti; break; }
-    }
+
+    const townIdx = b.townIdx != null ? b.townIdx : -1;
     const wasDown = destroyedKeys.has(key);
+    const maxHp = maxHpFor(b);
     const t = {
       mesh: m, shadow: sh, alive: !wasDown, town: townIdx, key,
-      maxHp: b.h > 20 ? 170 : 110, hp: wasDown ? 0 : (b.h > 20 ? 170 : 110),
+      kind: b.kind || 'house', pts: b.pts || 25, volatile: !!b.volatile,
+      maxHp, hp: wasDown ? 0 : maxHp,
       box: { x0: b.x, x1: b.x + b.w, y0: 0, y1: b.h, z0: b.z, z1: b.z + b.d },
       center: new THREE.Vector3(b.x + b.w/2, b.h*0.55, b.z + b.d/2),
-      w: b.w, d: b.d, h: b.h, cx, cz
+      w: b.w, d: b.d, h: b.h, cx, cz, chunkRec: rec
     };
-    if (townIdx >= 0){ townKeys[townIdx].add(key); if (!wasDown) townAlive[townIdx]++; }
-    if (wasDown){ m.visible = false; sh.visible = false; }
+    if (wasDown){
+      m.visible = false;
+      sh.visible = false;
+      const rub = makeRubbleSlab(t.center.x, t.center.z, t.w, t.d);
+      scene.add(rub);
+      rec.props.push(rub);
+      t.rubble = rub;
+    }
     targets.push(t);
     rec.targets.push(t);
   }
@@ -450,9 +570,20 @@ function ensureChunk(_k, dx, dz){
 }
 
 function bakeAll(force){
-  let n = force ? queue.length : 2;
-  while (queue.length && n-- > 0){
+  if (!queue.length) return;
+  const cx0 = S.x / CHUNK | 0, cz0 = S.z / CHUNK | 0;
+  // Always bake chunks directly beneath and ahead of the aircraft first!
+  queue.sort((a, b) => {
+    const da = (a.cx - cx0) * (a.cx - cx0) + (a.cz - cz0) * (a.cz - cz0);
+    const db = (b.cx - cx0) * (b.cx - cx0) + (b.cz - cz0) * (b.cz - cz0);
+    return da - db;
+  });
+  let budget = force ? 25 : 3;
+  const t0 = performance.now();
+  while (queue.length && budget > 0){
     const rec = queue.shift();
+    if (!chunks.has(chunkKey(rec.cx, rec.cz))) continue;
+    if (rec.baked) continue;
     const cv = bakeChunk(rec.cx, rec.cz);
     const tex = new THREE.CanvasTexture(cv);
     tex.magFilter = THREE.NearestFilter;
@@ -463,6 +594,8 @@ function bakeAll(force){
     rec.mat.color.set(0xffffff);
     rec.mat.needsUpdate = true;
     rec.baked = true;
+    budget--;
+    if (!force && performance.now() - t0 > 9) break;
   }
 }
 
@@ -470,68 +603,88 @@ function stream(){
   const cx0 = S.x/CHUNK|0, cz0 = S.z/CHUNK|0;
   const R = 4;
   for (let dz=-R; dz<=R; dz++) for (let dx=-R; dx<=R; dx++) ensureChunk(null, dx, dz);
+  let removed = false;
   for (const [k, rec] of chunks){
     if (Math.abs(rec.cx - cx0) > R+1 || Math.abs(rec.cz - cz0) > R+1){
       scene.remove(rec.mesh);
       rec.mesh.geometry.dispose();
       if (rec.mat.map) rec.mat.map.dispose();
       rec.mat.dispose();
-      for (const sp of rec.props){ scene.remove(sp); if (sp.material) sp.material.dispose(); }
+      for (const sp of rec.props){
+        scene.remove(sp);
+        if (sp.geometry && !sp.userData.sharedGeo && !sp.isSprite) sp.geometry.dispose();
+        if (sp.material && !sp.material.userData?.sharedMat && !sp.material.userData?.sharedSpriteMat) sp.material.dispose();
+      }
       for (const t of rec.targets){ t.alive = false; }
       const dead = new Set(rec.targets);
       targets = targets.filter(t => !dead.has(t));
       chunks.delete(k);
+      removed = true;
     }
+  }
+  if (removed && queue.length){
+    queue = queue.filter(r => !r.baked && chunks.has(chunkKey(r.cx, r.cz)));
   }
   bakeAll(false);
 }
 
 /* ---------------- flak emplacements ---------------- */
 function spawnFlaks(){
-  for (const fl of flaks) scene.remove(fl.mesh);
+  for (const fl of flaks){
+    scene.remove(fl.mesh);
+    if (fl.mesh.geometry) fl.mesh.geometry.dispose();
+  }
   flaks = [];
-  for (let ti=0; ti<TOWNS.length; ti++){
+  for (let ti = 0; ti < TOWNS.length; ti++){
     const t = TOWNS[ti];
-    for (let k=0;k<2;k++){
-      const a = ti*1.7 + k*Math.PI*0.75 + 0.6;
-      const x = t.x + Math.cos(a)*t.r*1.5;
-      const z = t.z + Math.sin(a)*t.r*1.5;
+    const count = t.tier === 'city' ? 4 : (t.tier === 'military' ? 3 : 2);
+    for (let k = 0; k < count; k++){
+      const a = ti * 1.7 + (k / count) * Math.PI * 2 + 0.5;
+      const x = t.x + Math.cos(a) * (t.r * 1.24);
+      const z = t.z + Math.sin(a) * (t.r * 1.24);
       const mesh = flakGun();
       mesh.position.set(x, 0, z);
       mesh.rotation.y = Math.atan2(t.x - x, t.z - z);
       scene.add(mesh);
       flaks.push({
-        x, z, mesh, hp: 60, maxHp: 60, alive: true, respawnAt: 0, cd: 1 + Math.random()*2,
-        isFlak: true, town: ti, center: new THREE.Vector3(x, 9, z),
+        x, z, mesh, hp: 65, maxHp: 65, alive: true, respawnAt: 0, cd: 1 + Math.random()*2,
+        isFlak: true, town: ti, h: 18, center: new THREE.Vector3(x, 9, z),
         box: { x0: x-24, x1: x+24, y0: 0, y1: 18, z0: z-24, z1: z+24 }
       });
     }
   }
-  // the bunker is ringed with its own guns
-  for (let k=0;k<4;k++){
-    const a = 0.6 + k * (Math.PI/2) + 0.15;
-    const x = BUNKER.x + Math.cos(a)*430;
-    const z = BUNKER.z + Math.sin(a)*430;
-    const mesh = flakGun();
-    mesh.position.set(x, 0, z);
-    mesh.rotation.y = Math.atan2(BUNKER.x - x, BUNKER.z - z);
-    scene.add(mesh);
-    flaks.push({
-      x, z, mesh, hp: 70, maxHp: 70, alive: true, respawnAt: 0, cd: 1 + Math.random()*2,
-      isFlak: true, town: -1, center: new THREE.Vector3(x, 9, z),
-      box: { x0: x-24, x1: x+24, y0: 0, y1: 18, z0: z-24, z1: z+24 }
-    });
+  // Ring every Command Bunker with 4 heavy AA guns
+  for (let bi = 0; bi < BUNKERS.length; bi++){
+    const bk = BUNKERS[bi];
+    for (let k = 0; k < 4; k++){
+      const a = 0.6 + k * (Math.PI/2) + 0.15;
+      const x = bk.x + Math.cos(a) * 430;
+      const z = bk.z + Math.sin(a) * 430;
+      const mesh = flakGun();
+      mesh.position.set(x, 0, z);
+      mesh.rotation.y = Math.atan2(bk.x - x, bk.z - z);
+      scene.add(mesh);
+      flaks.push({
+        x, z, mesh, hp: 75, maxHp: 75, alive: true, respawnAt: 0, cd: 1 + Math.random()*2,
+        isFlak: true, town: -1, h: 18, center: new THREE.Vector3(x, 9, z),
+        box: { x0: x-24, x1: x+24, y0: 0, y1: 18, z0: z-24, z1: z+24 }
+      });
+    }
   }
 }
 
 function killFlak(fl){
+  if (!fl.alive) return;
   fl.alive = false;
   fl.mesh.visible = false;
-  fl.respawnAt = S.t + 60;
-  combat.blast(fl.x, 8, fl.z, 90);
+  fl.respawnAt = S.t + 120; // longer respawn in open world so clearing AA matters!
+  combat.blast(fl.x, 8, fl.z, 95);
   S.destroyed += 1;
+  const g = awardPts(40, fl.x, 18, fl.z, '#FFB347');
+  if (Math.random() < 0.35) spawnPickup(fl.x, fl.z, 'repair');
+  else if (Math.random() < 0.45) spawnPickup(fl.x, fl.z, 'missile');
   S.shake = Math.max(S.shake, 0.3);
-  S.msg = 'FLAK DESTROYED'; S.msgT = 1.6;
+  S.msg = 'FLAK DESTROYED  +' + g + ' PTS'; S.msgT = 1.6;
 }
 
 function reviveFlak(fl){
@@ -546,7 +699,8 @@ function updateFlaks(dt){
     }
     fl.cd -= dt;
     const d = Math.hypot(S.x - fl.x, S.z - fl.z);
-    if (S.mode === 'fly' && d < 520 && S.y < 150 && fl.cd <= 0){
+    if (d > 750) continue; // fast spatial skip across 50+ AA guns
+    if (S.mode === 'fly' && d < 540 && S.y < 165 && fl.cd <= 0){
       fl.cd = 2.6;
       sfx.flak();
       const bx = S.x + (Math.random()-0.5)*130;
@@ -558,19 +712,24 @@ function updateFlaks(dt){
   }
 }
 
-/* ---------------- towns ---------------- */
+/* ---------------- settlements & theater progress ---------------- */
 function onTownCleared(i){
+  const tw = TOWNS[i];
   S.townsDone += 1;
-  S.bonus += 10;
-  S.msg = TOWNS[i].name + ' CLEARED  BONUS ' + S.bonus + '%';
-  S.msgT = 3.2;
+  const streakAdd = tw.tier === 'city' ? 25 : (tw.tier === 'industrial' || tw.tier === 'military' ? 15 : 10);
+  S.bonus += streakAdd;
+  const payout = awardPts(tw.ptsClear || 300);
+  const tag = tw.tier === 'city' ? 'CITY LIBERATED!' : 'SECTOR CLEARED!';
+  S.msg = tw.name + ' ' + tag + '  +' + payout + ' PTS';
+  S.msgT = 3.8;
+  comms.say('win');
   if (airforce) airforce.setBonus(S.bonus);
 }
 
 function resetTowns(){
   destroyedKeys.clear();
-  townCleared = [false, false, false];
-  townAlive = [0, 0, 0];
+  townCleared = TOWNS.map(() => false);
+  townDestroyed = TOWNS.map(() => 0);
   for (const t of targets){
     if (t.town == null || t.town < 0) continue;
     t.alive = true;
@@ -578,20 +737,17 @@ function resetTowns(){
     t.mesh.visible = true;
     t.shadow.visible = true;
     if (t.rubble){ scene.remove(t.rubble); t.rubble = null; }
-    townAlive[t.town] += 1;
   }
   for (const fl of flaks) reviveFlak(fl);
 }
 
 function applyLandingRules(){
-  if (S.townsDone >= 3){
-    // all three down: the bonus locks in and the sector resets for the next cycle
+  // Open-world campaign: landing at any friendly airfield preserves your cleared cities, bunkers, and points!
+  if (S.townsDone >= TOWNS.length){
     S.townsDone = 0;
     resetTowns();
-  } else {
-    // landed early: the streak is lost, but the damage you did stays done, so a
-    // multi-sortie clear is actually possible
-    S.bonus = 0;
+    S.msg = 'ALL 18 SECTORS REPOPULATED — NEW CAMPAIGN WAVE!';
+    S.msgT = 3.2;
   }
   if (airforce) airforce.setBonus(S.bonus);
 }
@@ -601,19 +757,32 @@ function killTarget(t){
   if (!t) return;
   if (t.isAir){ killJet(t); return; }
   if (t.isFlak){ killFlak(t); return; }
-  if (t.isBunker){ killBunker(); return; }
+  if (t.isBunker){ killBunker(t); return; }
   destroyBuilding(t);
 }
 
-function killBunker(){
-  if (!bunker || !bunker.alive) return;
-  bunker.alive = false;
-  bunker.mesh.visible = false;
-  combat.blast(bunker.x, 30, bunker.z, 260);
-  combat.blast(bunker.x + 30, 20, bunker.z + 20, 180);
+function killBunker(bk){
+  if (!bk || !bk.alive) return;
+  bk.alive = false;
+  bk.mesh.visible = false;
+  combat.blast(bk.x, 30, bk.z, 260);
+  combat.blast(bk.x + 36, 20, bk.z + 24, 190);
+  combat.blast(bk.x - 32, 22, bk.z - 28, 170);
   S.destroyed += 1;
+  S.bunkersDone += 1;
+  S.bonus += 25;
+  const g = awardPts(bk.pts || 750, bk.x, 45, bk.z, '#FF9288');
+  spawnPickup(bk.x + 30, bk.z, 'repair');
+  spawnPickup(bk.x - 30, bk.z, 'fuel');
   S.shake = 1;
-  S.msg = 'BUNKER DESTROYED - EXTRACT AT THE EDGE'; S.msgT = 4.5;
+  if (S.bunkersDone >= BUNKERS.length){
+    const masterPts = awardPts(2000);
+    S.msg = 'ALL 3 BUNKERS DOWN! THEATER MASTERY +' + masterPts + ' PTS — EXTRACT AT EDGE!';
+  } else {
+    S.msg = bk.name + ' DESTROYED +' + g + ' PTS — EXTRACT AT EDGE OR HUNT MORE!';
+  }
+  S.msgT = 4.6;
+  if (airforce) airforce.setBonus(S.bonus);
 }
 
 function killJet(j){
@@ -622,21 +791,19 @@ function killJet(j){
   combat.blast(j.x, j.y, j.z, 120);
   spawnPickup(j.x, j.z, 'missile');
   S.airKills += 1;
+  awardPts(j.kind === 'stealth' ? 85 : 55, j.x, j.y, j.z, '#63E0FF');
   S.shake = Math.max(S.shake, 0.35);
 }
 
 function destroyBuilding(t){
+  if (!t.alive) return;
   t.alive = false;
-  if (airforce) airforce.alert(t.center.x, t.center.z, 3600);
-  if (t.key) destroyedKeys.add(t.key);
-  if (t.town != null && t.town >= 0 && !townCleared[t.town]){
-    townAlive[t.town] = Math.max(0, townAlive[t.town] - 1);
-    // a town is clear only when every building ever seen there is down
-    const keys = townKeys[t.town];
-    if (keys.size > 0){
-      let allDown = true;
-      for (const k of keys) if (!destroyedKeys.has(k)){ allDown = false; break; }
-      if (allDown){
+  if (airforce) airforce.alert(t.center.x, t.center.z, 4500);
+  if (t.key && !destroyedKeys.has(t.key)){
+    destroyedKeys.add(t.key);
+    if (t.town != null && t.town >= 0){
+      townDestroyed[t.town] = (townDestroyed[t.town] || 0) + 1;
+      if (!townCleared[t.town] && townDestroyed[t.town] >= townTotals[t.town]){
         townCleared[t.town] = true;
         onTownCleared(t.town);
       }
@@ -644,19 +811,33 @@ function destroyBuilding(t){
   }
   t.mesh.visible = false;
   t.shadow.visible = false;
-  // rubble slab
-  const rub = new THREE.Mesh(new THREE.PlaneGeometry(t.w, t.d),
-    new THREE.MeshBasicMaterial({ color: 0x2E2620, transparent: true, opacity: 0.92, depthWrite: false, fog: true }));
-  rub.rotation.x = -Math.PI/2;
-  rub.position.set(t.center.x, 0.4, t.center.z);
+  const rub = makeRubbleSlab(t.center.x, t.center.z, t.w, t.d);
   scene.add(rub);
+  if (t.chunkRec) t.chunkRec.props.push(rub);
   t.rubble = rub;
-  combat.blast(t.center.x, t.h*0.4, t.center.z, 130);
-  // every second or third structure hands back a bomb
-  if (Math.random() < 0.45) spawnPickup(t.center.x + (Math.random()-0.5)*30, t.center.z + (Math.random()-0.5)*30, 'bomb');
-  else if (Math.random() < 0.12) spawnPickup(t.center.x, t.center.z, 'missile');
+
+  const isBig = t.kind === 'skyscraper' || t.kind === 'powerPlant' || t.volatile;
+  combat.blast(t.center.x, Math.min(36, t.h * 0.45), t.center.z, isBig ? 185 : 135);
+  awardPts(t.pts || 25, t.center.x, Math.min(40, t.h * 0.6), t.center.z, t.volatile ? '#FF8A3D' : '#FFE08A');
+
+  // Volatile fuel depot chain explosion + dark oil-fire smoke column!
+  if (t.volatile && blastDepth < 3){
+    blastDepth++;
+    addDmg(t.center.x, 42, t.center.z, 'CHAIN BLAST!', '#FF7A28');
+    combat.blast(t.center.x + 22, 18, t.center.z - 18, 220);
+    combat.puff(t.center.x, 26, t.center.z, 54, 3.2);
+    onBlast(t.center.x, 14, t.center.z, 230, 210);
+    blastDepth--;
+    spawnPickup(t.center.x, t.center.z, 'fuel');
+  } else {
+    const r = Math.random();
+    if (r < 0.32) spawnPickup(t.center.x + (Math.random()-0.5)*30, t.center.z + (Math.random()-0.5)*30, 'bomb');
+    else if (r < 0.48) spawnPickup(t.center.x, t.center.z, 'fuel');
+    else if (r < 0.60) spawnPickup(t.center.x, t.center.z, 'missile');
+    else if (r < 0.72) spawnPickup(t.center.x, t.center.z, 'repair');
+  }
   S.destroyed++;
-  S.shake = Math.max(S.shake, 0.6);
+  S.shake = Math.max(S.shake, isBig ? 0.78 : 0.55);
 }
 
 function onBlast(x, y, z, radius, dmg){
@@ -669,10 +850,12 @@ function onBlast(x, y, z, radius, dmg){
       addDmg(j.x, j.y, j.z, String(Math.round(dmg*0.8)), '#FFD27A');
     }
   }
-  if (bunker && bunker.alive && Math.hypot(bunker.x - x, bunker.z - z) < radius * 1.2){
-    bunker.hp -= dmg;
-    addDmg(bunker.x, 34, bunker.z, String(Math.round(dmg)), '#FFD27A');
-    if (bunker.hp <= 0) killBunker();
+  for (const bk of bunkers){
+    if (bk.alive && Math.hypot(bk.x - x, bk.z - z) < radius * 1.2){
+      bk.hp -= dmg;
+      addDmg(bk.x, 34, bk.z, String(Math.round(dmg)), '#FFD27A');
+      if (bk.hp <= 0) killBunker(bk);
+    }
   }
   for (const fl of flaks){
     if (!fl.alive) continue;
@@ -694,8 +877,6 @@ function onBlast(x, y, z, radius, dmg){
 
 /* ---------------- weapons ---------------- */
 const gunOrigin = new THREE.Vector3(), gunDir = new THREE.Vector3();
-
-/* the M61 fires real rounds: visible travel, so the tracer reads as a stream of fire */
 const BULLET_SPEED = 2400;
 let bullets = [];
 const bulletMat = new THREE.LineBasicMaterial({ color: 0xFFE9A8, transparent: true, opacity: 0.95, fog: true });
@@ -716,8 +897,17 @@ function spawnBullet(originVec, dirVec, dmgVal, mat){
   });
 }
 
+function getAllLiveTargets(){
+  const out = [];
+  for (const t of targets) if (t.alive) out.push(t);
+  for (const j of airforce.jets) if (j.alive) out.push(j);
+  for (const f of flaks) if (f.alive && Math.hypot(f.x - S.x, f.z - S.z) < 2200) out.push(f);
+  for (const bk of bunkers) if (bk.alive) out.push(bk);
+  return out;
+}
+
 function updateBullets(dt){
-  const live = targets.concat(airforce.jets.filter(j => j.alive)).concat(flaks.filter(f => f.alive)).concat(bunker && bunker.alive ? [bunker] : []);
+  const live = getAllLiveTargets();
   for (let i=bullets.length-1;i>=0;i--){
     const b = bullets[i];
     b.life -= dt;
@@ -797,7 +987,6 @@ function fireGun(){
     gunDir.set(tp.x + tvx*tof - gunOrigin.x,
                tp.y - gunOrigin.y,
                tp.z + tvz*tof - gunOrigin.z).normalize();
-    // Visibly swivel PREDATOR's belly Gatling toward the target!
     if (loadout.wideCone){
       const targetH = Math.atan2(gunDir.x, gunDir.z);
       let dYaw = targetH - S.heading;
@@ -816,7 +1005,6 @@ function fireGun(){
   const coreMat = (gLv >= 3 || S.stealthT > 0) ? heavyBulletMat : bulletMat;
 
   if (loadout.wideCone){
-    // PREDATOR: Single center rotating belly Gatling firing a WIDER cone than jets!
     const angles = gLv === 0 ? [-0.22, 0, 0.22]
       : (gLv === 1 ? [-0.32, 0, 0.32]
       : (gLv === 2 ? [-0.54, -0.26, 0, 0.26, 0.54]
@@ -879,7 +1067,6 @@ function dropBomb(){
 
 function fireMissile(){
   if (!S.lock || !S.lock.alive){
-    // Auto-acquire ground/flak/bunker/air target for PREDATOR (or nearest flak for jets)
     if (loadout.isChopper){
       const cands = lockCandidates();
       if (cands.length) S.lock = cands[0];
@@ -910,13 +1097,11 @@ function fireMissile(){
   const mBoom = [105, 135, 165, 200][mLv] || 105;
   const rx = Math.cos(S.heading), rz = -Math.sin(S.heading);
   if (mLv >= 2){
-    // Twin Salvo off left & right wing pods
     for (const sgn of [-1, 1]){
       const wp = new THREE.Vector3(p.x + rx*(16*sgn), p.y - 1, p.z + rz*(16*sgn));
       combat.missile(wp, dir, S.lock, { radius: mRadius, dmg: Math.round(mDmg * 0.72), boomSize: mBoom });
     }
   } else if (loadout.isChopper){
-    // Alternating Left & Right 12-tube wing missile pods
     S.mslSide = -S.mslSide;
     const wp = new THREE.Vector3(p.x + rx*(16*S.mslSide), p.y - 1, p.z + rz*(16*S.mslSide));
     combat.missile(wp, dir, S.lock, { radius: mRadius, dmg: mDmg, boomSize: mBoom });
@@ -930,40 +1115,45 @@ function fireMissile(){
 const fwd = new THREE.Vector3();
 function fwdOf(h){ fwd.set(Math.sin(h), 0, Math.cos(h)); return fwd; }
 
-/* ---------------- minimap ---------------- */
+/* ---------------- 64 KM Theater Tactical Map Base Texture ---------------- */
 function buildMinimap(){
+  const SZ = 256;
   const c = document.createElement('canvas');
-  c.width = 112; c.height = 112;
+  c.width = SZ; c.height = SZ;
   const g = c.getContext('2d');
-  const img = g.createImageData(112, 112);
-  for (let y=0;y<112;y++){
-    for (let x=0;x<112;x++){
-      const rgb = sampleTerrain((x/112)*WORLD, (y/112)*WORLD, x, y);
-      const o = (y*112+x)*4;
+  const img = g.createImageData(SZ, SZ);
+  for (let y = 0; y < SZ; y++){
+    const wz = (y / SZ) * WORLD;
+    for (let x = 0; x < SZ; x++){
+      const wx = (x / SZ) * WORLD;
+      const rgb = sampleMacroTerrain(wx, wz, x, y);
+      const o = (y * SZ + x) * 4;
       img.data[o] = rgb[0]; img.data[o+1] = rgb[1]; img.data[o+2] = rgb[2]; img.data[o+3] = 255;
     }
   }
-  g.putImageData(img,0,0);
-  g.strokeStyle = 'rgba(42,36,30,0.92)'; g.lineWidth = 1.4;
+  g.putImageData(img, 0, 0);
+
+  // Subtle sector grid lines every 16 KM
+  g.strokeStyle = 'rgba(20,16,12,0.22)'; g.lineWidth = 1;
+  for (let i = 1; i < 4; i++){
+    const p = (i / 4) * SZ;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, SZ); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(SZ, p); g.stroke();
+  }
+
+  // Highway network
+  g.strokeStyle = 'rgba(38,34,30,0.88)'; g.lineWidth = 1.6;
   for (const r of ROADS){
     g.beginPath();
-    g.moveTo((r[0]/WORLD)*112, (r[1]/WORLD)*112);
-    g.lineTo((r[2]/WORLD)*112, (r[3]/WORLD)*112);
+    g.moveTo((r[0]/WORLD)*SZ, (r[1]/WORLD)*SZ);
+    g.lineTo((r[2]/WORLD)*SZ, (r[3]/WORLD)*SZ);
     g.stroke();
   }
+  // Oases
   for (const o of OASES){
-    g.fillStyle = 'rgba(62,188,204,0.85)';
-    g.beginPath(); g.arc((o.x/WORLD)*112, (o.z/WORLD)*112, 2.2, 0, Math.PI*2); g.fill();
+    g.fillStyle = 'rgba(60,188,206,0.9)';
+    g.beginPath(); g.arc((o.x/WORLD)*SZ, (o.z/WORLD)*SZ, 2.4, 0, Math.PI*2); g.fill();
   }
-  for (const t of TOWNS){
-    g.fillStyle = 'rgba(232,193,121,0.9)';
-    g.fillRect((t.x/WORLD)*112-2.5, (t.z/WORLD)*112-2.5, 5, 5);
-    g.strokeStyle = 'rgba(255,179,71,0.95)';
-    g.strokeRect((t.x/WORLD)*112-4, (t.z/WORLD)*112-4, 8, 8);
-  }
-  // Bunker marker on map
-  g.fillStyle = '#FF5244';
-  g.fillRect((BUNKER.x/WORLD)*112-2.5, (BUNKER.z/WORLD)*112-2.5, 5, 5);
   return c;
 }
 
@@ -972,7 +1162,6 @@ let pickups = [];
 let lockIdx = 0;
 
 function stepFly(dt){
-  // axis note: nose on +z, +y up => +x is the LEFT wing; heading grows to the left
   let turn = 0;
   if (keys.KeyA || keys.ArrowLeft) turn -= 1;
   if (keys.KeyD || keys.ArrowRight) turn += 1;
@@ -982,12 +1171,11 @@ function stepFly(dt){
   const wantBurn = !!(keys.ShiftLeft || keys.ShiftRight || padState.burn || touchState.burn);
   if (wantBurn && !S.burnLock){ if (S.band < 2) S.band = 2; }
   else if (S.band === 2) S.band = 1;
-  const drain = 0.22 / (loadout.burnCap || 1);
-  S.burn = Math.max(0, Math.min(1, S.burn + (S.band === 2 ? -drain : 0.17) * dt));
+  const drain = 0.20 / (loadout.burnCap || 1);
+  S.burn = Math.max(0, Math.min(1, S.burn + (S.band === 2 ? -drain : 0.19) * dt));
   if (S.burn <= 0.001){ S.burn = 0; S.burnLock = true; }
   if (S.burnLock && S.burn > 0.35) S.burnLock = false;
 
-  // Stealth Cloak (8s active -> 60s recharge) & Chopper Dodge Roll timers
   if (S.stealthT > 0){
     S.stealthT -= dt;
     if (S.stealthT <= 0){
@@ -1010,7 +1198,6 @@ function stepFly(dt){
   if (S.frozen){
     target = 0;
   } else if (loadout.isChopper){
-    // PREDATOR: S/Band 0 hovers cleanly to 0; holding W moves faster; SHIFT turbojet boost beats fastest jet!
     const holdFwd = !!(keys.KeyW || keys.ArrowUp);
     const holdBack = !!(keys.KeyS || keys.ArrowDown);
     if (S.band === 2){
@@ -1026,7 +1213,7 @@ function stepFly(dt){
   } else {
     target = BANDS[S.band].speed * (loadout.speedMult || 1);
   }
-  const accel = S.frozen ? 2000 : (S.band === 2 ? 1650 : (loadout.isChopper ? 520 : 320));
+  const accel = S.frozen ? 2000 : (S.band === 2 ? 1650 : (loadout.isChopper ? 520 : 340));
   S.speed += Math.sign(target - S.speed) * Math.min(Math.abs(target - S.speed), accel*dt);
 
   const rate = (loadout.isChopper && S.speed < 90 ? 118 : BANDS[S.band].turn) * (loadout.turnMult || 1) * Math.PI/180;
@@ -1040,12 +1227,12 @@ function stepFly(dt){
   S.pitch += (pitchGoal - S.pitch) * Math.min(1, dt*3.5);
 
   const altTarget = ALT[S.altBand];
-  S.y += Math.sign(altTarget - S.y) * Math.min(Math.abs(altTarget - S.y), 55*dt);
+  S.y += Math.sign(altTarget - S.y) * Math.min(Math.abs(altTarget - S.y), 60*dt);
 
-  const fuelBurn = (loadout.isChopper && S.speed < 20) ? 0.12 : BANDS[S.band].burn;
+  const fuelBurn = (loadout.isChopper && S.speed < 20) ? 0.08 : BANDS[S.band].burn;
   S.fuel = Math.max(0, S.fuel - fuelBurn * dt);
-  if (S.fuel === 0 && !loadout.isChopper){ S.speed = Math.max(150, S.speed - 120*dt); }
-  else if (S.fuel === 0 && loadout.isChopper){ S.speed = Math.min(S.speed, 160); }
+  if (S.fuel === 0 && !loadout.isChopper){ S.speed = Math.max(165, S.speed - 120*dt); }
+  else if (S.fuel === 0 && loadout.isChopper){ S.speed = Math.min(S.speed, 170); }
 
   fwdOf(S.heading);
   const step = S.speed * dt;
@@ -1058,13 +1245,12 @@ function stepFly(dt){
     }
   }
 
-  const M = 220;
+  const M = 240;
   if (S.x < M) S.x = M;
   if (S.x > WORLD-M) S.x = WORLD-M;
   if (S.z < M) S.z = M;
   if (S.z > WORLD-M) S.z = WORLD-M;
 
-  // weapons
   S.gunCd -= dt; S.bombCd -= dt; S.missileCd -= dt;
   const gunHeld = !!keys.Space || padState.gun || touchState.gun;
   if (gunHeld && S.gunCd <= 0){ fireGun(); S.gunCd = loadout.gunRate || 0.062; }
@@ -1079,7 +1265,7 @@ function stepFly(dt){
   prevMissile = missileHeld;
 }
 
-/* ---------------- landing sequence ---------------- */
+/* ---------------- multi-airfield landing & takeoff ---------------- */
 function smooth(t){ return t*t*(3-2*t); }
 function angLerp(a, b, t){
   let d = (b - a) % (Math.PI*2);
@@ -1090,13 +1276,14 @@ function angLerp(a, b, t){
 
 function startLanding(){
   if (S.mode !== 'fly') return;
-  // you can only land on the strip
-  const dBase = Math.hypot(S.x - BASE.x, S.z - BASE.z);
-  if (dBase > 1900){
-    S.msg = 'TOO FAR FROM BASE'; S.msgT = 2.2;
+  const near = nearestAirfield(S.x, S.z);
+  if (near.d > 2200){
+    S.msg = 'TOO FAR FROM FRIENDLY AIRFIELD'; S.msgT = 2.2;
     return;
   }
+  activeBase = near.af;
   S.mode = 'land';
+  S.theaterMap = false;
   S.lock = null;
   S.seq = { phase: 'align', t: 0, from: { x: S.x, z: S.z, y: S.y, h: S.heading } };
   const tag = document.getElementById('landPrompt');
@@ -1105,13 +1292,14 @@ function startLanding(){
 
 function stepLand(dt){
   const q = S.seq;
+  const rw = runwayOf(activeBase);
   q.t += dt;
-  const dur = q.phase === 'align' ? 3.2 : q.phase === 'descend' ? 3.6 : 3.0;
+  const dur = q.phase === 'align' ? 3.0 : q.phase === 'descend' ? 3.4 : 2.8;
   const k = smooth(Math.min(1, q.t / dur));
   let to;
-  if (q.phase === 'align') to = { x: BASE.x, z: RUNWAY.z1 - 760, y: 80, h: LAND_HEADING };
-  else if (q.phase === 'descend') to = { x: BASE.x, z: THRESHOLD, y: 6, h: LAND_HEADING };
-  else to = { x: BASE.x, z: RUNWAY.z2 - 120, y: 6, h: LAND_HEADING };
+  if (q.phase === 'align') to = { x: activeBase.x, z: rw.z1 - 760, y: 80, h: LAND_HEADING };
+  else if (q.phase === 'descend') to = { x: activeBase.x, z: rw.z1, y: 6, h: LAND_HEADING };
+  else to = { x: activeBase.x, z: rw.z2 - 120, y: 6, h: LAND_HEADING };
 
   const fr = q.from;
   S.x = fr.x + (to.x - fr.x)*k;
@@ -1143,34 +1331,36 @@ function beginTakeoff(){
 
 function stepTakeoff(dt){
   const q = S.seq;
+  const rw = runwayOf(activeBase);
   q.t += dt;
   if (q.phase === 'turn'){
-    const k = smooth(Math.min(1, q.t/2.0));
+    const k = smooth(Math.min(1, q.t/1.8));
     S.heading = angLerp(q.h0, Math.PI, k);
     S.speed = 0;
     if (k >= 1){ q.phase = 'roll'; q.t = 0; q.z0 = S.z; }
   } else if (q.phase === 'roll'){
-    const k = Math.min(1, q.t/3.6);
-    S.speed = 420*smooth(k);
-    S.z = q.z0 + (RUNWAY.z1 + 40 - q.z0)*smooth(k);
+    const k = Math.min(1, q.t/3.2);
+    S.speed = 440*smooth(k);
+    S.z = q.z0 + (rw.z1 + 40 - q.z0)*smooth(k);
     S.y = 6;
     if (k >= 1){ q.phase = 'climb'; q.t = 0; S.y = 6; }
   } else {
-    const k = Math.min(1, q.t/2.6);
-    S.y = 6 + (110 - 6)*smooth(k);
-    S.z -= 260*dt;
-    S.speed = 300;
+    const k = Math.min(1, q.t/2.4);
+    S.y = 6 + (ALT[1] - 6)*smooth(k);
+    S.z -= 280*dt;
+    S.speed = 340;
     if (k >= 1){
-      S.mode = 'fly'; S.seq = null; S.band = 1; S.speed = 330; S.altBand = 1; S.y = ALT[1];
+      S.mode = 'fly'; S.seq = null; S.band = 1; S.speed = BANDS[1].speed; S.altBand = 1; S.y = ALT[1];
     }
   }
 }
 
 /* ---------------- rearm panel ---------------- */
 let rearmTick = 0;
-/* park the jet on the runway at the start of a sortie */
 function placeAtBase(){
-  S.x = BASE.x; S.z = RUNWAY.z2 - 300; S.y = 0;
+  activeBase = AIRFIELDS[0];
+  const rw = runwayOf(activeBase);
+  S.x = activeBase.x; S.z = rw.z2 - 300; S.y = 0;
   S.heading = Math.PI; S.speed = 0; S.band = 0; S.seq = null;
   S.mode = 'landed';
   S.tookOff = false;
@@ -1184,7 +1374,11 @@ function placeAtBase(){
 
 function showRearm(){
   const el = document.getElementById('rearm');
-  if (el) el.classList.add('is-on');
+  if (el){
+    const tag = el.querySelector('.re-tag');
+    if (tag) tag.textContent = (activeBase ? activeBase.name : 'HOME BASE') + ' · GROUND CREW · ' + S.pts + ' PTS READY';
+    el.classList.add('is-on');
+  }
   S.refuel = 0;
 }
 function hideRearm(){
@@ -1193,9 +1387,9 @@ function hideRearm(){
 }
 
 function stepLanded(dt){
-  const RATE = 100/7;                 // 7 seconds to a full tank / full armour
+  const RATE = 100/5; // 5 seconds to full tank & hull at any friendly airfield
   S.fuel = Math.min(100, S.fuel + RATE*dt);
-  S.armour = Math.min(loadout.maxArmour, S.armour + (loadout.maxArmour/7)*dt);
+  S.armour = Math.min(loadout.maxArmour, S.armour + (loadout.maxArmour/5)*dt);
   const armPct = (S.armour / loadout.maxArmour) * 100;
   const pct = Math.round(Math.min(S.fuel, armPct));
   rearmTick += dt;
@@ -1208,7 +1402,7 @@ function stepLanded(dt){
     if (fEl) fEl.style.width = Math.min(100, S.fuel) + '%';
     if (aEl) aEl.style.width = Math.min(100, armPct) + '%';
     if (pEl) pEl.textContent = pct + '%';
-    if (bEl) bEl.disabled = false;               // launch whenever you like
+    if (bEl) bEl.disabled = false;
     const finEl = document.getElementById('btnFinish');
     if (finEl) finEl.disabled = !S.tookOff;
     if (pct >= 99 && !S.rearmed){
@@ -1222,7 +1416,7 @@ function stepLanded(dt){
   }
 }
 
-/* ---------------- pickups ---------------- */
+/* ---------------- pickups (bomb, missile, fuel, repair) ---------------- */
 const PICK_TEX = {};
 function pickupTex(kind){
   if (PICK_TEX[kind]) return PICK_TEX[kind];
@@ -1235,18 +1429,25 @@ function pickupTex(kind){
     g.fillStyle = '#FFB347'; g.fillRect(6,11,8,2);
     g.fillStyle = '#2A3320'; g.fillRect(4,15,12,2);
     g.fillStyle = '#C9D0D8'; g.fillRect(9,4,2,3);
+    g.strokeStyle = 'rgba(255,179,71,0.85)';
   } else if (kind === 'missile'){
     g.fillStyle = '#C9D0D8'; g.fillRect(4,8,9,4);
     g.fillStyle = '#E0574C'; g.fillRect(11,7,4,6);
     g.fillStyle = '#FFB347'; g.fillRect(2,9,2,2);
     g.fillStyle = '#8A939D'; g.fillRect(5,12,4,2);
+    g.strokeStyle = 'rgba(99,224,255,0.9)';
+  } else if (kind === 'repair'){
+    g.fillStyle = '#143822'; g.fillRect(4,4,12,12);
+    g.fillStyle = '#6CE08A'; g.fillRect(8,5,4,10); g.fillRect(5,8,10,4);
+    g.strokeStyle = 'rgba(108,224,138,0.95)';
   } else {
-    g.fillStyle = '#7A5A2E'; g.fillRect(5,6,10,10);
-    g.fillStyle = '#E8C179'; g.fillRect(6,7,8,3);
-    g.fillStyle = '#2A1C12'; g.fillRect(7,12,6,2);
+    // fuel jerrycan
+    g.fillStyle = '#8A3022'; g.fillRect(5,5,10,11);
+    g.fillStyle = '#E8A838'; g.fillRect(6,8,8,4);
+    g.fillStyle = '#2A1C12'; g.fillRect(7,13,6,2);
+    g.strokeStyle = 'rgba(255,179,71,0.95)';
   }
-  // glow ring
-  g.strokeStyle = 'rgba(255,179,71,0.85)'; g.lineWidth = 1;
+  g.lineWidth = 1;
   g.strokeRect(1.5,1.5,17,17);
   const t = new THREE.CanvasTexture(c);
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
@@ -1255,6 +1456,10 @@ function pickupTex(kind){
 }
 
 function spawnPickup(x, z, kind){
+  if (pickups.length > 48){
+    const old = pickups.shift();
+    scene.remove(old.sprite); old.sprite.material.dispose();
+  }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: pickupTex(kind), transparent: true, depthWrite: false, fog: true }));
   s.scale.set(26, 26, 1);
   s.position.set(x, 22, z);
@@ -1269,26 +1474,31 @@ function updatePickups(dt){
     const dx = S.x - p.x, dy = S.y - p.y, dz = S.z - p.z;
     const d3 = Math.sqrt(dx*dx + dy*dy + dz*dz);
     let pulled = false;
-    if (S.mode === 'fly' && d3 < 240){
-      // magnet: the crate climbs to the airframe
-      const k = Math.min(1, dt*9);
+    if (S.mode === 'fly' && d3 < 280){
+      const k = Math.min(1, dt*9.5);
       p.x += dx*k; p.y += dy*k; p.z += dz*k;
       pulled = true;
     }
     if (!pulled) p.y = 22 + Math.sin(p.t*2.2)*6;
     p.sprite.position.set(p.x, p.y, p.z);
-    if (S.mode === 'fly'){
-      if (d3 < 58){
-        if (p.kind === 'bomb'){
-          if (loadout.noBombs) S.missiles = Math.min(loadout.maxMissiles, S.missiles + 2);
-          else S.bombs = Math.min(Math.max(12, loadout.maxBombs), S.bombs + 1);
-        }
-        else if (p.kind === 'missile') S.missiles = Math.min(Math.max(10, loadout.maxMissiles), S.missiles + (loadout.isChopper ? 2 : 1));
-        else S.fuel = Math.min(100, S.fuel + 15);
-        scene.remove(p.sprite); p.sprite.material.dispose();
-        pickups.splice(i, 1);
-        S.pickupFlash = 1.2;
+    if (S.mode === 'fly' && d3 < 64){
+      if (p.kind === 'bomb'){
+        if (loadout.noBombs) S.missiles = Math.min(loadout.maxMissiles, S.missiles + 2);
+        else S.bombs = Math.min(Math.max(14, loadout.maxBombs), S.bombs + 2);
+        addDmg(S.x, S.y + 12, S.z, '+ORD', '#FFB347');
+      } else if (p.kind === 'missile'){
+        S.missiles = Math.min(Math.max(12, loadout.maxMissiles), S.missiles + (loadout.isChopper ? 2 : 1));
+        addDmg(S.x, S.y + 12, S.z, '+MSL', '#63E0FF');
+      } else if (p.kind === 'repair'){
+        S.armour = Math.min(loadout.maxArmour, S.armour + 22);
+        addDmg(S.x, S.y + 12, S.z, '+22 HP', '#6CE08A');
+      } else {
+        S.fuel = Math.min(100, S.fuel + 25);
+        addDmg(S.x, S.y + 12, S.z, '+25 FUEL', '#FFE08A');
       }
+      scene.remove(p.sprite); p.sprite.material.dispose();
+      pickups.splice(i, 1);
+      S.pickupFlash = 1.2;
     }
   }
 }
@@ -1296,15 +1506,14 @@ function updatePickups(dt){
 /* ---------------- damage numbers ---------------- */
 function addDmg(x, y, z, txt, col){
   if (loadout.hitNumbersEnabled === false) return;
-  // scatter them so a burst reads as a spray of numbers, not one column
   dmgNums.push({ x: x + (Math.random()-0.5)*26, y: y + (Math.random()-0.5)*14,
                  z: z + (Math.random()-0.5)*26, txt, col, t: Math.random()*0.12 });
-  if (dmgNums.length > 40) dmgNums.shift();
+  if (dmgNums.length > 44) dmgNums.shift();
 }
 
 function updateDmg(dt){
   for (let i=dmgNums.length-1;i>=0;i--){
-    dmgNums[i].t += dt*1.7;
+    dmgNums[i].t += dt*1.65;
     if (dmgNums[i].t >= 1) dmgNums.splice(i,1);
   }
 }
@@ -1324,8 +1533,8 @@ function drawDmg(g){
 /* ---------------- player damage ---------------- */
 function playerHit(dmg){
   if (S.mode !== 'fly' && S.mode !== 'land') return;
-  if (S.rollT > 0) return; // Dodge roll i-frames!
-  const finalDmg = S.stealthT > 0 ? dmg * 0.5 : dmg; // 50% less damage during [R] Stealth!
+  if (S.rollT > 0) return;
+  const finalDmg = S.stealthT > 0 ? dmg * 0.5 : dmg;
   S.armour = Math.max(0, S.armour - finalDmg);
   S.hitFlash = 1;
   S.shake = Math.max(S.shake, 0.45);
@@ -1336,31 +1545,27 @@ function playerHit(dmg){
   }
 }
 
-function failMission(){
-  S.failed = true;
-}
-
 function recoverAtBase(reason){
   S.deaths += 1;
+  S.theaterMap = false;
   if (S.deaths >= 3){
-    // third airframe lost: the sortie is over and nothing is banked
-    S.bonus = 0; S.townsDone = 0;
+    S.bonus = 0;
     if (airforce) airforce.setBonus(0);
     combat.blast(S.x, S.y, S.z, 220);
     S.shake = 1;
     S.mode = 'dead'; S.deadT = 1.9; S.failed = true;
-    S.msg = 'MISSION FAILED'; S.msgT = 4;
+    S.msg = 'ALL AIRFRAMES LOST — BLACK-BOX SALVAGE 50%'; S.msgT = 4;
     hideRearm();
     comms.say('fail', { force: true, prio: 3 });
     return;
   }
-  S.bonus = 0; S.townsDone = 0;
-  if (airforce) airforce.setBonus(0);
+  S.bonus = Math.max(0, Math.floor(S.bonus * 0.5));
+  if (airforce) airforce.setBonus(S.bonus);
   combat.blast(S.x, S.y, S.z, 190);
   S.shake = 1;
   S.lock = null; S.lockList = 0;
-  S.msg = reason; S.msgT = 3.4;
-  // tumble for a moment, then the ground crew has you on the runway
+  activeBase = nearestAirfield(S.x, S.z).af;
+  S.msg = reason + ' — RECOVERING AT ' + activeBase.name; S.msgT = 3.4;
   S.mode = 'dead';
   S.deadT = 1.6;
   hideRearm();
@@ -1368,11 +1573,12 @@ function recoverAtBase(reason){
 }
 
 function respawnLanded(){
-  S.x = BASE.x; S.z = RUNWAY.z2 - 300; S.y = 0;
+  const rw = runwayOf(activeBase);
+  S.x = activeBase.x; S.z = rw.z2 - 300; S.y = 0;
   S.heading = Math.PI; S.speed = 0; S.band = 0; S.seq = null;
   S.mode = 'landed';
-  S.armour = Math.max(25, Math.round(loadout.maxArmour*0.45));
-  S.fuel = Math.max(40, S.fuel);
+  S.armour = Math.max(30, Math.round(loadout.maxArmour*0.50));
+  S.fuel = Math.max(50, S.fuel);
   S.burn = 1; S.lock = null; S.hitFlash = 0;
   camPos.set(S.x, 240, S.z - 240); camLook.set(S.x, 0, S.z + 200);
   camPosCur.copy(camPos); camLookCur.copy(camLook);
@@ -1443,28 +1649,27 @@ function updateEnemyMissiles(dt){
 function lockCandidates(){
   fwdOf(S.heading);
   const out = [];
-  const all = targets.concat(airforce.jets.filter(j => j.alive)).concat(flaks.filter(x => x.alive)).concat(bunker && bunker.alive ? [bunker] : []);
+  const all = getAllLiveTargets();
   for (const t of all){
     if (!t.alive) continue;
     const dx = t.center.x - S.x, dz = t.center.z - S.z;
     const d = Math.hypot(dx, dz);
     if (t.isFlak){
-      // turrets are small ground clutter: they win the lock unless they are well behind you
       if (d > 1400 || d < 40) continue;
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
       if (dot < 0.35 && d > 620) continue;
     } else if (t.isAir){
       if (d > 1600 || d < 40) continue;
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
-      if (dot < 0.55) continue;      // wide cone: aircraft are fast and come from the sides
+      if (dot < 0.55) continue;
     } else {
-      if (d > (loadout.isChopper ? 1700 : 1500) || d < 60) continue;
+      if (d > (loadout.isChopper ? 1750 : 1550) || d < 60) continue;
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
-      if (dot < (loadout.isChopper ? 0.45 : 0.90)) continue;
+      if (dot < (loadout.isChopper ? 0.45 : 0.88)) continue;
     }
     out.push({ t, d });
   }
-  const rank = o => o.t.isFlak ? 0 : (o.t.isAir ? 1 : 2);
+  const rank = o => o.t.isFlak ? 0 : (o.t.isAir ? 1 : (o.t.isBunker ? 1.5 : 2));
   out.sort((a,b) => (rank(a) - rank(b)) || (a.d - b.d));
   return out.map(o => o.t);
 }
@@ -1474,9 +1679,7 @@ function updateLock(){
   const list = lockCandidates();
   const first = list[0] || null;
   const prev = S.lock;
-  // drop a lock that has left range or the cone, otherwise the gun keeps aiming at a ghost
   if (S.lock && list.indexOf(S.lock) < 0) S.lock = null;
-  // a live turret always takes the lock back from buildings and aircraft
   if (!S.lock) S.lock = first;
   else if (first && first.isFlak && !S.lock.isFlak) S.lock = first;
   if (S.lock && S.lock !== prev) sfx.lock();
@@ -1507,12 +1710,24 @@ function update(dt){
   updateLock();
   checkObjectives(dt);
 
-  const near = Math.hypot(S.x - BASE.x, S.z - BASE.z) < 1700;
-  S.nearBase = near && S.mode === 'fly';
-  const tag = document.getElementById('landPrompt');
-  if (tag) tag.classList.toggle('is-on', !!S.nearBase);
+  // Animate friendly airfield radar dishes & windsocks
+  for (const br of baseRigs){
+    if (br.rig.radarDish) br.rig.radarDish.rotation.y += dt * 1.4;
+    if (br.rig.windsock && br.rig.windsock.userData.conePivot){
+      br.rig.windsock.userData.conePivot.rotation.y = Math.sin(S.t * 2.2) * 0.16;
+    }
+  }
 
-  // model
+  const nearAf = nearestAirfield(S.x, S.z);
+  S.nearBase = nearAf.d < 2100 && S.mode === 'fly';
+  S.nearBaseName = nearAf.af.name;
+  const tag = document.getElementById('landPrompt');
+  if (tag){
+    tag.classList.toggle('is-on', !!S.nearBase);
+    if (S.nearBase) tag.innerHTML = '<b>Z</b> LAND AT ' + nearAf.af.name;
+  }
+
+  // player model
   jet.group.position.set(S.x, S.y, S.z);
   jet.group.scale.setScalar(loadout.isChopper ? 1.50 : 1.55);
   jet.group.rotation.y = S.heading;
@@ -1534,7 +1749,6 @@ function update(dt){
 
   for (let i=0;i<flames.length;i++){
     const fl = flames[i];
-    // left engine (flames[0]) dies first at 10% hull
     fl.visible = !(engineOut && i === 0);
     if (!fl.visible) continue;
     const base = S.band === 2 ? 2.0 : (S.band === 1 ? 1.0 : 0.6);
@@ -1543,7 +1757,6 @@ function update(dt){
     fl.material.opacity = engineOut ? 0.4 : (S.band === 2 ? 0.92 : (S.band === 1 ? 0.55 : 0.35));
   }
 
-  // damage smoke: a thin trail at 30%, a thick one from the dead engine at 10%
   if (smoking && (S.mode === 'fly' || S.mode === 'takeoff' || S.mode === 'dead')){
     smokeT -= dt;
     if (smokeT <= 0){
@@ -1555,10 +1768,9 @@ function update(dt){
       combat.puff(px, S.y + (Math.random()-0.5)*3, pz, engineOut ? 26 : 18, engineOut ? 1.5 : 1.1);
       if (engineOut && Math.random() < 0.35) combat.puff(px, S.y, pz, 12, 0.6);
     }
-    if (engineOut) S.heading += 0.10 * dt;      // asymmetric thrust: it yaws right
+    if (engineOut) S.heading += 0.10 * dt;
   }
 
-  // engine audio follows throttle and speed
   sfx.engineSet(S.band === 2 ? 1 : (S.band === 1 ? 0.45 : 0.15), S.speed);
 
   shadow.position.set(S.x, 0.6, S.z);
@@ -1572,9 +1784,9 @@ function update(dt){
   const grounds = (S.mode === 'land' || S.mode === 'landed' || S.mode === 'takeoff');
   const zoom = grounds ? 0.9 : BANDS[S.band].zoom;
   const z = S.zoom;
-  const back = (grounds ? 300 : 400)*zoom*z;
-  const up = (grounds ? 300 : 720)*zoom*z;
-  const ahead = (grounds ? 260 : 340)*z;
+  const back = (grounds ? 300 : 410)*zoom*z;
+  const up = (grounds ? 300 : 740)*zoom*z;
+  const ahead = (grounds ? 260 : 350)*z;
   camPos.set(S.x - fwd.x*back, S.y + up, S.z - fwd.z*back);
   camLook.set(S.x + fwd.x*ahead, 0, S.z + fwd.z*ahead);
   const kp = 1 - Math.exp(-4.5*dt);
@@ -1598,13 +1810,13 @@ function update(dt){
   updateDmg(dt);
   if (S.msgT > 0) S.msgT = Math.max(0, S.msgT - dt);
 
-  const liveTargets = targets.concat(airforce.jets.filter(j => j.alive)).concat(flaks.filter(f => f.alive)).concat(bunker && bunker.alive ? [bunker] : []);
+  const liveTargets = getAllLiveTargets();
   updateFlaks(dt);
   combat.update(dt, { targets: liveTargets, onBlast });
 
   airforce.update(dt, {
     player: { x: S.x, y: S.y, z: S.z },
-    base: { x: BASE.x, z: BASE.z, r: 1700 },
+    bases: AIRFIELDS.map(af => ({ x: af.x, z: af.z, r: 1900 })),
     onPlayerHit: playerHit,
     spawnMissile: spawnEnemyMissile,
     tracer: (j) => combat.tracer(j.x, j.y, j.z, S.x, S.y, S.z, 'red')
@@ -1614,25 +1826,58 @@ function update(dt){
 
 /* ---------------- objectives ---------------- */
 function nearEdge(){
-  const m = 700;
+  const m = 850;
   return S.x < m || S.z < m || S.x > WORLD - m || S.z > WORLD - m;
 }
 
-function checkObjectives(dt){
+function checkObjectives(){
   if (extracted) return;
   if (S.mode !== 'fly') return;
-  if (bunker && !bunker.alive && nearEdge()){
+  if (S.bunkersDone > 0 && nearEdge()){
     extracted = true;
-    S.msg = 'EXTRACTED — MISSION COMPLETE'; S.msgT = 5;
+    S.msg = 'EXTRACTED — OPEN-WORLD SORTIE COMPLETE!'; S.msgT = 5;
     S.missionComplete = true;
     comms.say('win', { force: true, prio: 3 });
     finishRun(true);
   }
 }
 
+/* ---------------- navigation helpers ---------------- */
+function compassDir(dx, dz){
+  // -z is N, +x is E, +z is S, -x is W
+  const deg = ((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360;
+  const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+  return dirs[Math.round(deg / 45) % 8];
+}
+
+function nearestObjective(){
+  let best = null, bestD = 1e18;
+  for (let i = 0; i < TOWNS.length; i++){
+    if (townCleared[i]) continue;
+    const t = TOWNS[i];
+    const d = Math.hypot(t.x - S.x, t.z - S.z);
+    if (d < bestD){ bestD = d; best = { kind: t.tier, name: t.name, x: t.x, z: t.z, d, idx: i }; }
+  }
+  for (const bk of bunkers){
+    if (!bk.alive) continue;
+    const d = Math.hypot(bk.x - S.x, bk.z - S.z);
+    if (d < bestD){ bestD = d; best = { kind: 'bunker', name: bk.name, x: bk.x, z: bk.z, d, idx: -1 }; }
+  }
+  return best;
+}
+
+function activeZoneHere(){
+  for (let i = 0; i < TOWNS.length; i++){
+    const t = TOWNS[i];
+    const d = Math.hypot(t.x - S.x, t.z - S.z);
+    if (d < t.r + 750) return { idx: i, t, d };
+  }
+  return null;
+}
+
 /* ---------------- HUD ---------------- */
 function hudPanel(g, x, y, w, h, border, accent){
-  g.fillStyle = 'rgba(7,12,18,0.78)';
+  g.fillStyle = 'rgba(7,12,18,0.82)';
   g.fillRect(x, y, w, h);
   g.fillStyle = border || '#243444';
   g.fillRect(x, y, w, 1); g.fillRect(x, y+h-1, w, 1);
@@ -1674,34 +1919,194 @@ function project(wx, wy, wz){
   return [ (tmpV.x*0.5+0.5)*VW, (-tmpV.y*0.5+0.5)*VH ];
 }
 
+/* ---------------- Full-Screen [M] 64 KM Theater Tactical Map Overlay ---------------- */
+function drawTheaterMapOverlay(g, SH){
+  const pw = 496, ph = 304;
+  const ox = Math.round((VW - pw) / 2), oy = Math.round((VH - ph) / 2);
+  g.fillStyle = 'rgba(4,7,11,0.68)';
+  g.fillRect(0, 0, VW, VH);
+
+  hudPanel(g, ox, oy, pw, ph, '#2E4962', '#63E0FF');
+  drawPixelText(g, 'THEATER TACTICAL MAP // 64 KM X 64 KM (4,096 KM2)', ox + 10, oy + 7, 1, '#63E0FF', SH);
+  drawPixelText(g, '[M] CLOSE', ox + pw - 56, oy + 7, 1, '#FFB347', SH);
+  g.fillStyle = '#243444'; g.fillRect(ox + 6, oy + 17, pw - 12, 1);
+
+  const ms = 274, mx = ox + 10, my = oy + 23;
+  g.drawImage(minimap, mx, my, ms, ms);
+  g.strokeStyle = '#365672'; g.lineWidth = 1;
+  g.strokeRect(mx - 0.5, my - 0.5, ms + 1, ms + 1);
+
+  // Plot all 18 settlements with crisp non-overlapping labels clamped cleanly inside map bounds
+  const SHORT_MAP = {
+    'SUNSCORCH CITY': 'SUNSCORCH',
+    'DERRICK FIELD': 'DERRICK',
+    'PORT MIRAGE': 'MIRAGE',
+    'SCORPION PASS': 'SCORPION',
+    'SULFUR WORKS': 'SULFUR',
+    'OASIS METRO': 'OASIS',
+    'RADAR RIDGE': 'RADAR',
+    'MESA VERDE': 'MESA',
+    'REDROCK CITY': 'REDROCK',
+    'IRON CANYON': 'IRON CNYN',
+    'DUSTLINE FORT': 'DUSTLINE',
+    'BLACKGOLD REFINERY': 'BLACKGOLD',
+    'KHARTOUM BASE': 'KHARTOUM',
+    'CITADEL CAPITAL': 'CITADEL',
+  };
+  const drawMapTag = (txt, cx, cy, col) => {
+    const tw = textWidth(txt, 1);
+    const lx = Math.max(mx + 3, Math.min(mx + ms - tw - 3, Math.round(cx - tw / 2)));
+    const ly = Math.max(my + 3, Math.min(my + ms - 8, Math.round(cy)));
+    drawPixelText(g, txt, lx, ly, 1, col, SH);
+  };
+  for (let i = 0; i < TOWNS.length; i++){
+    const t = TOWNS[i];
+    const px = mx + (t.x / WORLD) * ms;
+    const py = my + (t.z / WORLD) * ms;
+    const clr = townCleared[i];
+    const isCity = t.tier === 'city';
+    const col = clr ? '#5A8E66' : (isCity ? '#FFD666' : (t.tier === 'town' ? '#FFB347' : '#63E0FF'));
+
+    if (isCity){
+      g.fillStyle = clr ? 'rgba(90,142,102,0.4)' : 'rgba(255,214,102,0.35)';
+      g.fillRect(px - 5, py - 5, 10, 10);
+      g.strokeStyle = col; g.lineWidth = 1.2;
+      g.strokeRect(px - 5, py - 5, 10, 10);
+    } else {
+      g.fillStyle = col;
+      g.fillRect(px - 2.5, py - 2.5, 5, 5);
+    }
+    const label = SHORT_MAP[t.name] || t.name;
+    const above = (t.name === 'IRON CANYON' || t.name === 'SALTWORK' || t.name === 'SCORPION PASS' || t.name === 'SULFUR WORKS');
+    const dy = above ? -(isCity ? 13 : 10) : (isCity ? 7 : 5);
+    drawMapTag(label, px, py + dy, clr ? '#7FD08B' : '#F4F8FC');
+  }
+
+  // Plot 3 Friendly Airfields (green cross)
+  const AF_TAG = { 'HOME BASE': 'HOME', 'OASIS FOB': 'FOB-C', 'NORTHRIDGE FOB': 'FOB-N' };
+  for (const af of AIRFIELDS){
+    const px = mx + (af.x / WORLD) * ms;
+    const py = my + (af.z / WORLD) * ms;
+    g.fillStyle = '#6CE08A';
+    g.fillRect(px - 4, py - 1, 8, 2);
+    g.fillRect(px - 1, py - 4, 2, 8);
+    drawMapTag(AF_TAG[af.name] || af.name, px, py + 6, '#6CE08A');
+  }
+
+  // Plot 3 Command Bunkers (red fortified square)
+  const BK_TAG = { 'ALPHA BUNKER': 'ALPHA', 'BRAVO BUNKER': 'BRAVO', 'CITADEL HQ': 'HQ' };
+  for (const bk of bunkers){
+    const px = mx + (bk.x / WORLD) * ms;
+    const py = my + (bk.z / WORLD) * ms;
+    g.fillStyle = bk.alive ? '#FF483E' : '#4E5860';
+    g.fillRect(px - 3.5, py - 3.5, 7, 7);
+    g.strokeStyle = bk.alive ? '#FFFFFF' : '#7FD08B';
+    g.strokeRect(px - 4.5, py - 4.5, 9, 9);
+    drawMapTag(BK_TAG[bk.name] || bk.name, px, py - 12, bk.alive ? '#FF8078' : '#7FD08B');
+  }
+
+  // Live enemy jets
+  for (const j of airforce.jets){
+    if (!j.alive) continue;
+    const jx = mx + (j.x / WORLD) * ms, jy = my + (j.z / WORLD) * ms;
+    g.fillStyle = j.kind === 'stealth' ? '#E090FF' : '#FF483E';
+    g.fillRect(jx - 1.5, jy - 1.5, 3, 3);
+  }
+
+  // Player chevron + heading line
+  const pxm = mx + (S.x / WORLD) * ms, pym = my + (S.z / WORLD) * ms;
+  g.strokeStyle = 'rgba(142,240,255,0.55)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(pxm, pym); g.lineTo(pxm + Math.sin(S.heading)*18, pym + Math.cos(S.heading)*18); g.stroke();
+  g.save();
+  g.translate(pxm, pym);
+  g.rotate(Math.atan2(Math.sin(S.heading), -Math.cos(S.heading)));
+  g.fillStyle = '#8EF0FF';
+  g.beginPath(); g.moveTo(0,-5.5); g.lineTo(4,4.5); g.lineTo(0,2); g.lineTo(-4,4.5); g.closePath(); g.fill();
+  g.restore();
+
+  // Right Intel Sidebar
+  const sx = mx + ms + 12, sy = my;
+  const sw = pw - ms - 32;
+  drawPixelText(g, 'REGION', sx, sy + 2, 1, '#7A8C9E', SH);
+  drawPixelText(g, biomeAt(S.x, S.z), sx, sy + 12, 1, '#FFB347', SH);
+
+  g.fillStyle = '#243444'; g.fillRect(sx, sy + 24, sw, 1);
+  const citiesDone = TOWNS.filter((t, i) => t.tier === 'city' && townCleared[i]).length;
+  const citiesTot  = TOWNS.filter(t => t.tier === 'city').length;
+  drawPixelText(g, 'CITIES CLEARED  ' + citiesDone + '/' + citiesTot, sx, sy + 30, 1, '#FFD666', SH);
+  drawPixelText(g, 'ZONES CLEARED   ' + S.townsDone + '/' + TOWNS.length, sx, sy + 42, 1, '#CFE0F0', SH);
+  drawPixelText(g, 'CMD BUNKERS     ' + S.bunkersDone + '/' + BUNKERS.length, sx, sy + 54, 1, S.bunkersDone ? '#7FD08B' : '#FF7870', SH);
+  drawPixelText(g, 'STRUCTURES      ' + S.destroyed + '/' + totalWorldBuildings(), sx, sy + 66, 1, '#7FD08B', SH);
+  drawPixelText(g, 'AIR KILLS       ' + S.airKills, sx, sy + 78, 1, '#63E0FF', SH);
+  drawPixelText(g, 'STREAK BONUS    +' + S.bonus + '%', sx, sy + 90, 1, '#FFB347', SH);
+  drawPixelText(g, 'EARNED POINTS   +' + S.pts, sx, sy + 104, 1, '#FFE08A', SH);
+
+  g.fillStyle = '#243444'; g.fillRect(sx, sy + 118, sw, 1);
+  const nextObj = nearestObjective();
+  if (nextObj){
+    const km = (nextObj.d / 1000).toFixed(1);
+    const dir = compassDir(nextObj.x - S.x, nextObj.z - S.z);
+    drawPixelText(g, 'NEAREST TARGET', sx, sy + 124, 1, '#7A8C9E', SH);
+    drawPixelText(g, nextObj.name, sx, sy + 135, 1, '#FFB347', SH);
+    drawPixelText(g, km + ' KM ' + dir, sx, sy + 146, 1, '#E8F1F8', SH);
+  }
+  const nearAf = nearestAirfield(S.x, S.z);
+  drawPixelText(g, 'NEAREST AIRFIELD', sx, sy + 164, 1, '#7A8C9E', SH);
+  drawPixelText(g, nearAf.af.name + ' ' + (nearAf.d / 1000).toFixed(1) + 'KM ' + compassDir(nearAf.af.x - S.x, nearAf.af.z - S.z), sx, sy + 175, 1, '#6CE08A', SH);
+
+  g.fillStyle = '#243444'; g.fillRect(sx, sy + 190, sw, 1);
+  drawPixelText(g, 'LEGEND', sx, sy + 196, 1, '#7A8C9E', SH);
+  g.fillStyle = '#FFD666'; g.fillRect(sx, sy + 208, 6, 6); drawPixelText(g, 'MAJOR CITY (+900-1200)', sx + 10, sy + 208, 1, '#FFD666', SH);
+  g.fillStyle = '#FFB347'; g.fillRect(sx, sy + 219, 6, 6); drawPixelText(g, 'DESERT TOWN (+300-350)', sx + 10, sy + 219, 1, '#FFB347', SH);
+  g.fillStyle = '#63E0FF'; g.fillRect(sx, sy + 230, 6, 6); drawPixelText(g, 'REFINERY / BASE (+450)', sx + 10, sy + 230, 1, '#63E0FF', SH);
+  g.fillStyle = '#FF483E'; g.fillRect(sx, sy + 241, 6, 6); drawPixelText(g, 'CMD BUNKER (+750-1000)', sx + 10, sy + 241, 1, '#FF8078', SH);
+  g.fillStyle = '#6CE08A'; g.fillRect(sx, sy + 252, 6, 6); drawPixelText(g, 'FRIENDLY AIRFIELD [Z]', sx + 10, sy + 252, 1, '#6CE08A', SH);
+  drawPixelText(g, 'LAND ANYWHERE TO BANK PTS', sx, sy + 266, 1, '#9FB3C8', SH);
+}
+
 function drawHUD(){
   const g = hctx;
   g.imageSmoothingEnabled = false;
   g.clearRect(0,0,VW,VH);
   const SH = '#05080E';
 
-  const townsLeft = 3 - S.townsDone;
-  const bunkerUp = !!(bunker && bunker.alive);
-  const doneTowns = townsLeft <= 0;
-  const extraRows = (S.destroyed > 0 ? 1 : 0) + (S.airKills > 0 ? 1 : 0);
+  const curZone = activeZoneHere();
+  const nextObj = nearestObjective();
+  const regionName = biomeAt(S.x, S.z);
 
-  // Top-left tactical mission box
-  hudPanel(g, 6, 6, 152, 74 + extraRows * 10, '#243444', '#FFB347');
-  drawPixelText(g, 'OPERATION SANDSTORM', 12, 11, 1, '#FFB347', SH);
-  g.fillStyle = '#243444'; g.fillRect(11, 20, 140, 1);
+  // Top-left open-world tactical mission & points box
+  const panelH = curZone ? 98 : 88;
+  hudPanel(g, 6, 6, 168, panelH, '#243444', '#FFB347');
+  drawPixelText(g, regionName, 12, 11, 1, '#FFB347', SH);
+  g.fillStyle = '#243444'; g.fillRect(11, 20, 156, 1);
 
-  drawPixelText(g, (doneTowns ? 'TOWNS  ' : 'DESTROY TOWNS ') + Math.min(3, S.townsDone) + '/3',
-                12, 24, 1, doneTowns ? '#7FD08B' : '#CFE0F0', SH);
-  drawPixelText(g, 'FLAK GUNS ' + flaks.filter(f => f.alive).length + '/' + flaks.length, 12, 34, 1,
-                flaks.filter(f => f.alive).length ? '#CFE0F0' : '#7FD08B', SH);
-  drawPixelText(g, doneTowns ? (bunkerUp ? 'COMMAND BUNKER' : 'BUNKER DOWN') : 'COMMAND BUNKER',
-                12, 44, 1, !doneTowns ? '#7A8C9E' : (bunkerUp ? '#FFB347' : '#7FD08B'), SH);
-  drawPixelText(g, 'EXTRACT AT EDGE', 12, 54, 1,
-                (!bunkerUp && doneTowns) ? '#FFB347' : '#7A8C9E', SH);
-  let yCur = 66;
-  if (S.destroyed > 0){ drawPixelText(g, 'STRUCTURES ' + S.destroyed, 12, yCur, 1, '#7FD08B', SH); yCur += 10; }
-  if (S.airKills > 0){ drawPixelText(g, 'AIR KILLS ' + S.airKills, 12, yCur, 1, '#FFD27A', SH); yCur += 10; }
-  drawPixelText(g, 'BONUS ' + S.bonus + '%', 12, yCur, 1, S.bonus > 0 ? '#FFB347' : '#8FA3B8', SH);
+  if (curZone){
+    const zIdx = curZone.idx;
+    const doneN = townDestroyed[zIdx] || 0;
+    const totN = townTotals[zIdx] || 1;
+    const clr = townCleared[zIdx];
+    const zLabel = curZone.t.name.slice(0, 15) + ' ' + doneN + '/' + totN;
+    drawPixelText(g, zLabel, 12, 24, 1, clr ? '#7FD08B' : '#FFD666', SH);
+    bar(g, 12, 34, 154, 6, doneN / totN, clr ? '#6CE08A' : '#FFB347');
+    drawPixelText(g, 'ZONES ' + S.townsDone + '/' + TOWNS.length + '   BUNK ' + S.bunkersDone + '/' + BUNKERS.length, 12, 44, 1, '#CFE0F0', SH);
+    drawPixelText(g, 'STRUCTS ' + S.destroyed + '   AIR ' + S.airKills, 12, 54, 1, '#7FD08B', SH);
+    drawPixelText(g, 'POINTS  +' + S.pts, 12, 66, 1, '#FFE08A', SH);
+    drawPixelText(g, 'STREAK +' + S.bonus + '%   [M] MAP', 12, 77, 1, S.bonus > 0 ? '#FFB347' : '#8FA3B8', SH);
+    drawPixelText(g, S.bunkersDone > 0 ? 'EDGE EXTRACT READY' : 'LAND AT ANY FOB [Z]', 12, 88, 1, S.bunkersDone > 0 ? '#6CE08A' : '#7A8C9E', SH);
+  } else {
+    if (nextObj){
+      const km = (nextObj.d / 1000).toFixed(1);
+      const dir = compassDir(nextObj.x - S.x, nextObj.z - S.z);
+      drawPixelText(g, 'TGT ' + nextObj.name.slice(0, 11) + ' ' + km + 'K ' + dir, 12, 24, 1, nextObj.kind === 'city' ? '#FFD666' : '#CFE0F0', SH);
+    } else {
+      drawPixelText(g, 'THEATER CLEARED!', 12, 24, 1, '#6CE08A', SH);
+    }
+    drawPixelText(g, 'ZONES ' + S.townsDone + '/' + TOWNS.length + '   BUNK ' + S.bunkersDone + '/' + BUNKERS.length, 12, 35, 1, '#CFE0F0', SH);
+    drawPixelText(g, 'STRUCTS ' + S.destroyed + '   AIR ' + S.airKills, 12, 46, 1, '#7FD08B', SH);
+    drawPixelText(g, 'POINTS  +' + S.pts, 12, 58, 1, '#FFE08A', SH);
+    drawPixelText(g, 'STREAK +' + S.bonus + '%   [M] MAP', 12, 69, 1, S.bonus > 0 ? '#FFB347' : '#8FA3B8', SH);
+    drawPixelText(g, S.bunkersDone > 0 ? 'EDGE EXTRACT READY' : 'LAND AT ANY FOB [Z]', 12, 80, 1, S.bunkersDone > 0 ? '#6CE08A' : '#7A8C9E', SH);
+  }
 
   // Top-right flight telemetry + mini-jet airframes box
   const hdg = ((S.heading*180/Math.PI)%360+360)%360;
@@ -1734,7 +2139,7 @@ function drawHUD(){
   g.fillRect(VW/2, VH/2-8, 1, 5);
   g.fillRect(VW/2, VH/2+3, 1, 5);
 
-  // bomb impact marker (hidden for PREDATOR since it carries no bombs)
+  // bomb impact marker
   if (!loadout.noBombs){
     const fall = Math.sqrt(2*Math.max(10,S.y)/220);
     const bx = S.x + fwd.x*S.speed*fall, bz = S.z + fwd.z*S.speed*fall;
@@ -1748,7 +2153,7 @@ function drawHUD(){
 
   // lock box on the locked target
   if (S.lock && S.lock.alive){
-    const lp = project(S.lock.center.x, S.lock.h*0.6, S.lock.center.z);
+    const lp = project(S.lock.center.x, (S.lock.h || 20) * 0.6, S.lock.center.z);
     if (lp[0] > 8 && lp[0] < VW-8 && lp[1] > 8 && lp[1] < VH-8){
       g.strokeStyle = 'rgba(255,179,71,0.98)';
       g.lineWidth = 1.5;
@@ -1763,7 +2168,7 @@ function drawHUD(){
     }
   }
 
-  // Bottom-left instruments panel (unified with Arcade cockpit panel)
+  // Bottom-left instruments panel
   const bxL = 12, byL = VH - 56;
   hudPanel(g, 6, VH - 62, 194, 56, '#243444', '#FFB347');
   drawPixelText(g, 'ARMOUR', bxL, byL, 1, '#9FB3C8', SH);
@@ -1790,7 +2195,6 @@ function drawHUD(){
   }
   drawPixelText(g, 'MSL ' + S.missiles + ' [E]', bxL+120, byL+39, 1, S.missiles ? '#63E0FF' : '#FF5244', SH);
 
-  // PREDATOR [R] Stealth Cloak status badge above cockpit panel
   if (loadout.isChopper){
     const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
     const stTxt = stAct
@@ -1802,43 +2206,38 @@ function drawHUD(){
     drawPixelText(g, stTxt, 12, VH - 76, 1, stCol, SH);
   }
 
-  // Bottom-right Cockpit ATC Spinning Sweep Radar OR Full Tactical Valley Map (toggle with [C]!)
+  // Bottom-right Cockpit ATC Spinning Sweep Radar (10KM) OR Full 64KM Tactical Map (toggle with [C]!)
   const ms = 98, mx = VW - ms - 8, my = VH - ms - 8;
   const isRadar = S.scopeMode !== 'map';
   hudPanel(g, mx - 4, my - 13, ms + 8, ms + 17, isRadar ? '#1D4230' : '#243444', isRadar ? '#3CF28C' : '#63E0FF');
   drawPixelText(g, isRadar ? 'RADAR [C]' : 'MAP [C]', mx, my - 10, 1, isRadar ? '#4CFF9A' : '#63E0FF', SH);
-  const rngTxt = isRadar ? '4.8KM' : '12KM';
+  const rngTxt = isRadar ? '10KM' : '64KM';
   drawPixelText(g, rngTxt, mx + ms - textWidth(rngTxt, 1), my - 10, 1, isRadar ? '#2EB86A' : '#9FB3C8', SH);
 
   if (isRadar){
     const cx = mx + ms / 2, cy = my + ms / 2, rad = ms / 2 - 3;
-    const RADAR_R = 4800;
-    const sweepAng = ((S.t * 2.45) % (Math.PI * 2)) - Math.PI / 2; // clockwise from 12 o'clock
+    const RADAR_R = 10000;
+    const sweepAng = ((S.t * 2.45) % (Math.PI * 2)) - Math.PI / 2;
 
-    // Circular phosphor-green ATC CRT screen
     g.save();
     g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.clip();
     g.fillStyle = '#04120A'; g.fillRect(mx, my, ms, ms);
 
-    // Subtle forward 60-degree nose lock cone (heading-up)
     g.fillStyle = 'rgba(60,242,140,0.06)';
     g.beginPath(); g.moveTo(cx, cy);
     g.arc(cx, cy, rad, -Math.PI / 2 - 0.52, -Math.PI / 2 + 0.52);
     g.closePath(); g.fill();
 
-    // Concentric range circles (33%, 66%, 100%)
     g.strokeStyle = 'rgba(54,196,112,0.28)'; g.lineWidth = 1;
     for (const f of [0.33, 0.66, 0.99]){
       g.beginPath(); g.arc(cx, cy, rad * f, 0, Math.PI * 2); g.stroke();
     }
-    // Crosshairs + 45-deg tick lines
     g.strokeStyle = 'rgba(54,196,112,0.22)';
     g.beginPath();
     g.moveTo(cx - rad, cy); g.lineTo(cx + rad, cy);
     g.moveTo(cx, cy - rad); g.lineTo(cx, cy + rad);
     g.stroke();
 
-    // Spinning phosphor sweep wedge trail (10 layered fading slices behind the clock arm!)
     const trailArc = 1.05;
     for (let s = 0; s < 10; s++){
       const a0 = sweepAng - (s / 10) * trailArc;
@@ -1846,14 +2245,12 @@ function drawHUD(){
       g.fillStyle = 'rgba(68,255,148,' + (0.22 * Math.pow(1 - s / 10, 1.8)).toFixed(3) + ')';
       g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, rad, a1, a0); g.closePath(); g.fill();
     }
-    // Crisp luminous leading sweep arm
     g.strokeStyle = '#74FFB0'; g.lineWidth = 1.5;
     g.beginPath();
     g.moveTo(cx, cy);
     g.lineTo(cx + Math.cos(sweepAng) * rad, cy + Math.sin(sweepAng) * rad);
     g.stroke();
 
-    // Helper: project world (wx, wz) onto heading-up PPI radar with sweep-ping brightness!
     const sh = Math.sin(S.heading), ch = Math.cos(S.heading);
     const plotContact = (wx, wz, kind, col, isEdgePin) => {
       const dx = wx - S.x, dz = wz - S.z;
@@ -1868,12 +2265,11 @@ function drawHUD(){
       const px = cx + ux * cl * rad;
       const py = cy + uy * cl * rad;
 
-      // Phosphor persistence: flares bright right as the sweep passes, then gently decays!
       const blipAng = Math.atan2(py - cy, px - cx);
       let diff = (sweepAng - blipAng) % (Math.PI * 2);
       if (diff < 0) diff += Math.PI * 2;
       const ping = Math.exp(-diff * 1.15);
-      g.globalAlpha = Math.min(1, (norm > 1 ? 0.55 : 0.44) + ping * 0.62);
+      g.globalAlpha = Math.min(1, (norm > 1 ? 0.52 : 0.44) + ping * 0.62);
 
       if (kind === 'air'){
         if (ping > 0.55){
@@ -1885,6 +2281,10 @@ function drawHUD(){
       } else if (kind === 'flak'){
         g.fillStyle = col;
         g.beginPath(); g.moveTo(px, py - 2.5); g.lineTo(px + 2.5, py + 2); g.lineTo(px - 2.5, py + 2); g.closePath(); g.fill();
+      } else if (kind === 'city'){
+        g.strokeStyle = col; g.lineWidth = 1.4;
+        g.strokeRect(px - 3.5, py - 3.5, 7, 7);
+        g.fillStyle = col; g.fillRect(px - 1.2, py - 1.2, 2.4, 2.4);
       } else if (kind === 'town'){
         g.strokeStyle = col; g.lineWidth = 1.2;
         g.beginPath(); g.moveTo(px, py - 3.5); g.lineTo(px + 3.5, py); g.lineTo(px, py + 3.5); g.lineTo(px - 3.5, py); g.closePath(); g.stroke();
@@ -1898,25 +2298,37 @@ function drawHUD(){
       g.globalAlpha = 1;
     };
 
-    // Plot Home Base, uncleared Towns, Command Bunker, live Flak, and enemy fighters
-    plotContact(BASE.x, BASE.z, 'base', '#6CE08A', true);
+    // Plot nearest friendly airfield (edge-pinned) + any other airfields in range
+    const nearAf = nearestAirfield(S.x, S.z).af;
+    for (const af of AIRFIELDS) plotContact(af.x, af.z, 'base', '#6CE08A', af === nearAf);
+    // Plot settlements in range + edge-pin the nearest uncleared objective
     for (let ti = 0; ti < TOWNS.length; ti++){
-      if (!townCleared[ti]) plotContact(TOWNS[ti].x, TOWNS[ti].z, 'town', '#FFB347', true);
+      if (townCleared[ti]) continue;
+      const t = TOWNS[ti];
+      const pin = nextObj && nextObj.idx === ti;
+      plotContact(t.x, t.z, t.tier === 'city' ? 'city' : 'town', t.tier === 'city' ? '#FFD666' : (t.tier === 'town' ? '#FFB347' : '#63E0FF'), pin);
     }
-    if (bunker && bunker.alive) plotContact(BUNKER.x, BUNKER.z, 'bunker', '#FF483E', true);
+    // Plot bunkers in range + edge-pin nearest live bunker
+    let nearBk = null, nearBkD = 1e18;
+    for (const bk of bunkers){
+      if (!bk.alive) continue;
+      const d = Math.hypot(bk.x - S.x, bk.z - S.z);
+      if (d < nearBkD){ nearBkD = d; nearBk = bk; }
+    }
+    for (const bk of bunkers){
+      if (bk.alive) plotContact(bk.x, bk.z, 'bunker', '#FF483E', bk === nearBk);
+    }
     for (const fl of flaks){ if (fl.alive) plotContact(fl.x, fl.z, 'flak', '#FFB347', false); }
     for (const j of airforce.jets){
       if (j.alive) plotContact(j.x, j.z, 'air', j.kind === 'stealth' ? '#E090FF' : '#FF483E', false);
     }
 
-    // Center player chevron (always nose-up on heading-up cockpit radar!)
     g.fillStyle = loadout.isChopper ? '#E4B8FF' : '#8EF0FF';
     g.beginPath();
     g.moveTo(cx, cy - 4.5); g.lineTo(cx + 3.2, cy + 3); g.lineTo(cx, cy + 1.2); g.lineTo(cx - 3.2, cy + 3);
     g.closePath(); g.fill();
     g.restore();
 
-    // Outer metallic radar bezel + rotating True-North 'N' indicator pip
     g.strokeStyle = '#2E6E4A'; g.lineWidth = 1.5;
     g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.stroke();
     const northAng = Math.atan2(Math.cos(S.heading), -Math.sin(S.heading));
@@ -1925,26 +2337,41 @@ function drawHUD(){
     g.fillStyle = '#071A10'; g.fillRect(nx - 4, ny - 4, 8, 8);
     drawPixelText(g, 'N', Math.round(nx - 2), Math.round(ny - 3), 1, '#FFB347', SH);
   } else {
-    // Full-valley 12KM Tactical Map view (toggled with [C])
+    // Full 64KM Tactical Map corner view (toggled with [C])
     g.globalAlpha = 0.96;
     g.drawImage(minimap, mx, my, ms, ms);
     g.globalAlpha = 1;
     g.strokeStyle = 'rgba(36,52,68,0.95)';
     g.strokeRect(mx-0.5, my-0.5, ms+1, ms+1);
-    for (const t of targets){
-      if (!t.alive) continue;
-      g.fillStyle = 'rgba(224,87,76,0.9)';
-      g.fillRect(mx + (t.center.x/WORLD)*ms - 1, my + (t.center.z/WORLD)*ms - 1, 2, 2);
+
+    for (let i = 0; i < TOWNS.length; i++){
+      const t = TOWNS[i];
+      const tx = mx + (t.x/WORLD)*ms, ty = my + (t.z/WORLD)*ms;
+      const clr = townCleared[i];
+      if (t.tier === 'city'){
+        g.fillStyle = clr ? '#5A8E66' : '#FFD666';
+        g.fillRect(tx - 2.5, ty - 2.5, 5, 5);
+      } else {
+        g.fillStyle = clr ? '#5A8E66' : (t.tier === 'town' ? '#FFB347' : '#63E0FF');
+        g.fillRect(tx - 1.5, ty - 1.5, 3, 3);
+      }
     }
-    g.fillStyle = '#7FD08B';
-    g.fillRect(mx + (BASE.x/WORLD)*ms - 2, my + (BASE.z/WORLD)*ms - 2, 4, 4);
+    for (const af of AIRFIELDS){
+      g.fillStyle = '#6CE08A';
+      g.fillRect(mx + (af.x/WORLD)*ms - 2, my + (af.z/WORLD)*ms - 2, 4, 4);
+    }
+    for (const bk of bunkers){
+      if (!bk.alive) continue;
+      g.fillStyle = '#FF483E';
+      g.fillRect(mx + (bk.x/WORLD)*ms - 2, my + (bk.z/WORLD)*ms - 2, 4, 4);
+    }
     for (const j of airforce.jets){
       if (!j.alive) continue;
       g.fillStyle = j.kind === 'stealth' ? '#E0A0FF' : '#FF483E';
-      g.fillRect(mx + (j.x/WORLD)*ms - 1.5, my + (j.z/WORLD)*ms - 1.5, 3, 3);
+      g.fillRect(mx + (j.x/WORLD)*ms - 1, my + (j.z/WORLD)*ms - 1, 2, 2);
     }
     const pxm = mx + (S.x/WORLD)*ms, pym = my + (S.z/WORLD)*ms;
-    g.fillStyle = '#FFB347';
+    g.fillStyle = '#8EF0FF';
     g.save();
     g.translate(pxm, pym);
     g.rotate(Math.atan2(Math.sin(S.heading), -Math.cos(S.heading)));
@@ -1981,10 +2408,8 @@ function drawHUD(){
   }
 
   drawDmg(g);
-  // Top-center between Operation Sandstorm (x:6..158) and Telemetry (x:544..634) so the jet stays 100% clear
   drawCommsHUD(g, Math.round(VW/2 - 128), 6, S.t);
 
-  // transient message in framed arcade banner
   if (S.msgT > 0){
     const txt = S.msg || '';
     const tw = textWidth(txt, 2);
@@ -1994,7 +2419,10 @@ function drawHUD(){
     drawPixelText(g, txt, Math.round(VW/2 - w2/2), 130, sc, '#FFE08A', SH);
   }
 
-  // damage flash
+  if (S.theaterMap){
+    drawTheaterMapOverlay(g, SH);
+  }
+
   if (S.hitFlash > 0){
     g.fillStyle = 'rgba(200,40,30,' + (S.hitFlash*0.18).toFixed(2) + ')';
     g.fillRect(0,0,VW,VH);
@@ -2018,10 +2446,7 @@ function frame(ts){
 
 export function startFlight(){
   if (!inited) init();
-  if (running){
-    // already flying: do not stack a second rAF loop
-    return;
-  }
+  if (running) return;
   mountPlane(loadout.planeId);
   S.armour = loadout.maxArmour;
   S.bombs = loadout.maxBombs;
@@ -2051,16 +2476,20 @@ export function stopFlight(){
   if (airforce) airforce.reset();
   for (const m of jMissiles){ scene.remove(m.sprite); }
   jMissiles = [];
+  for (const p of pickups){ scene.remove(p.sprite); p.sprite.material.dispose(); }
+  pickups = [];
+  activeBase = AIRFIELDS[0];
   S.x = START.x; S.z = START.z; S.y = ALT[1];
   S.heading = Math.PI + 0.35; S.bank = 0; S.pitch = 0;
-  S.band = 1; S.speed = 330; S.altBand = 1;
+  S.band = 1; S.speed = BANDS[1].speed; S.altBand = 1;
   S.fuel = 100; S.armour = loadout.maxArmour; S.t = 0; S.dist = 0; S.deaths = 0;
   S.bombs = loadout.maxBombs; S.missiles = loadout.maxMissiles; S.destroyed = 0; S.airKills = 0;
+  S.pts = 0; S.bunkersDone = 0; S.theaterMap = false;
   S.missionComplete = false; extracted = false; S.failed = false;
-  if (bunker){ bunker.alive = true; bunker.hp = bunker.maxHp; bunker.mesh.visible = true; }
+  for (const bk of bunkers){ bk.alive = true; bk.hp = bk.maxHp; bk.mesh.visible = true; }
   S.bonus = 0; S.townsDone = 0; destroyedKeys.clear();
-  townCleared = [false,false,false]; townAlive = [0,0,0];
-  for (const s of townKeys) s.clear();
+  townCleared = TOWNS.map(() => false);
+  townDestroyed = TOWNS.map(() => 0);
   S.lock = null; S.shake = 0; S.burn = 1;
   S.stealthT = 0; S.stealthCd = 0; S.rollT = 0; S.rollCd = 0; S.spin = 0; S.gunYaw = 0; S.gunVisT = 0;
   if (jet) setStealthVisual(jet.group, false, 0);
@@ -2072,21 +2501,27 @@ export function stopFlight(){
 
 export function flightState(){
   return { x: S.x, z: S.z, y: S.y, heading: S.heading, speed: S.speed,
+           world: WORLD, biome: biomeAt(S.x, S.z),
            planeId: loadout.planeId, plane: loadout.plane ? loadout.plane.name : 'KESTREL PX-01',
            isChopper: !!loadout.isChopper, noBombs: !!loadout.noBombs,
-           scopeMode: S.scopeMode,
+           scopeMode: S.scopeMode, theaterMap: !!S.theaterMap,
            stealthT: +S.stealthT.toFixed(2), stealthCd: +S.stealthCd.toFixed(1),
            rollT: +S.rollT.toFixed(2), rollCd: +S.rollCd.toFixed(1),
            maxArmour: loadout.maxArmour, gunLv: loadout.gunLv, missileLv: loadout.missileLv,
            bank: S.bank, fuel: S.fuel, armour: S.armour, t: S.t,
            band: S.band, altBand: S.altBand, paused, running, zoom: S.zoom,
-           mode: S.mode, nearBase: S.nearBase, pickups: pickups.length, lockCount: S.lockList || 0,
-           burn: S.burn, lockKind: S.lock ? (S.lock.isFlak ? 'flak' : (S.lock.isAir ? 'air' : 'ground')) : null,
+           mode: S.mode, nearBase: S.nearBase, nearBaseName: S.nearBaseName,
+           pickups: pickups.length, lockCount: S.lockList || 0,
+           burn: S.burn, lockKind: S.lock ? (S.lock.isFlak ? 'flak' : (S.lock.isAir ? 'air' : (S.lock.isBunker ? 'bunker' : 'ground'))) : null,
            enemies: airforce ? airforce.jets.filter(j => j.alive).length : 0,
            stealth: airforce ? airforce.jets.filter(j => j.alive && j.kind === 'stealth').length : 0,
            bombs: S.bombs, missiles: S.missiles, destroyed: S.destroyed, airKills: S.airKills, shots: S.shots,
-           bonus: S.bonus, townsDone: S.townsDone, flaks: flaks.filter(f => f.alive).length,
-           bunkerAlive: !!(bunker && bunker.alive), bunkerHp: bunker ? Math.round(bunker.hp) : 0,
+           pts: S.pts, bonus: S.bonus, townsDone: S.townsDone, townsTotal: TOWNS.length,
+           bunkersDone: S.bunkersDone, bunkersTotal: BUNKERS.length,
+           flaks: flaks.filter(f => f.alive).length,
+           bunkerAlive: bunkers.some(b => b.alive),
+           worldBuildingsTotal: totalWorldBuildings(),
+           airfields: AIRFIELDS.length,
            msg: S.msg || null, missionComplete: !!S.missionComplete,
            locked: !!S.lock, pad: padState.connected,
            alive: targets.filter(t => t.alive).length, total: targets.length,
@@ -2099,10 +2534,23 @@ export function clearTown(i){
   if (!targets) return null;
   const town = TOWNS[i];
   if (!town) return null;
+  // Clear all loaded targets in that town AND mark every building key in the town as destroyed
   for (const t of targets){
     if (t.town === i && t.alive) destroyBuilding(t);
   }
-  return { bonus: S.bonus, townsDone: S.townsDone, cleared: townCleared[i] };
+  for (const k of townKeys[i]){
+    if (!destroyedKeys.has(k)){
+      destroyedKeys.add(k);
+      townDestroyed[i] = (townDestroyed[i] || 0) + 1;
+      S.destroyed++;
+      S.pts += 25;
+    }
+  }
+  if (!townCleared[i] && townDestroyed[i] >= townTotals[i]){
+    townCleared[i] = true;
+    onTownCleared(i);
+  }
+  return { bonus: S.bonus, townsDone: S.townsDone, pts: S.pts, cleared: townCleared[i] };
 }
 
 export function spawnJet(kind, x, z){
@@ -2156,15 +2604,20 @@ export function setLoadout(store){
 export function finishRun(completed, failed){
   if (!completed && !failed && S.mode !== 'landed') return null;
   const kills = S.airKills, structs = S.destroyed, deaths = S.deaths;
+  const townsClearedCount = S.townsDone, bunkersClearedCount = S.bunkersDone;
   const time = Math.round(S.t);
-  const mult = 1 + Math.min(10, loadout.level - 1) * 0.08;
-  const bonusPts = completed ? 350 : 0;
-  const earned = Math.max(0, Math.round((kills * 26 + structs * 24 - deaths * 75) * mult + Math.max(0, 120 - time * 0.25))) + bonusPts;
-  // a failed mission banks nothing at all
-  const pts = failed ? 0 : earned;
-  const summary = { kills, structs, deaths, time, points: pts, earned, level: loadout.level,
-                    plane: loadout.plane ? loadout.plane.name : 'KESTREL PX-01',
-                    completed: !!completed, failed: !!failed, bonusPts };
+  const mult = 1 + Math.min(10, loadout.level - 1) * 0.06;
+  const extractBonus = completed ? 400 : 0;
+  const rawEarned = Math.round(S.pts * mult) + extractBonus;
+  // Safe landing or extraction banks 100%; losing all 3 airframes still banks 50% black-box salvage!
+  const pts = failed ? Math.round(rawEarned * 0.5) : rawEarned;
+  const summary = {
+    kills, structs, deaths, time, points: pts, earned: rawEarned, level: loadout.level,
+    townsDone: townsClearedCount, townsTotal: TOWNS.length,
+    bunkersDone: bunkersClearedCount, bunkersTotal: BUNKERS.length,
+    plane: loadout.plane ? loadout.plane.name : 'KESTREL PX-01',
+    completed: !!completed, failed: !!failed, bonusPts: extractBonus
+  };
   hideRearm();
   stopFlight();
   if (onRunEnd) onRunEnd(summary);
@@ -2174,7 +2627,7 @@ export function finishRun(completed, failed){
 export function land(){ startLanding(); }
 
 export function setZoom(v){
-  S.zoomTarget = Math.max(0.8, Math.min(1.45, v));
+  S.zoomTarget = Math.max(0.8, Math.min(1.5, v));
   S.zoomHud = 1.6;
 }
 
@@ -2193,6 +2646,7 @@ export function setTouchInput(patch){
 export function triggerTouch(act){
   if (!running) return;
   if (act === 'pause'){ togglePause(); return; }
+  if (act === 'map'){ toggleTheaterMap(); return; }
   if (paused) return;
   if (act === 'bomb'){
     if (loadout.noBombs) triggerFlightRoll();
@@ -2205,30 +2659,33 @@ export function triggerTouch(act){
   else if (act === 'thr') S.band = (S.band + 1) % 3;
 }
 
-export function listTowns(){ return TOWNS.map(t => ({ x: t.x, z: t.z, r: t.r, name: t.name })); }
+export function listTowns(){
+  return TOWNS.map((t, i) => ({
+    x: t.x, z: t.z, r: t.r, name: t.name, tier: t.tier, region: t.region,
+    total: townTotals[i], destroyed: townDestroyed[i], cleared: townCleared[i]
+  }));
+}
 
 export function listBuildings(){
   return targets.filter(t => t.alive && t.town >= 0).map(t => ({
-    x: Math.round(t.center.x), z: Math.round(t.center.z), town: t.town, hp: Math.round(t.hp)
+    x: Math.round(t.center.x), z: Math.round(t.center.z), town: t.town, kind: t.kind, hp: Math.round(t.hp)
   }));
 }
 
 export function killPlayer(){ playerHit(999); }
 export function hurtPlayer(n){ playerHit(n); }
-
-export function freeze(v){
-  S.frozen = !!v;
-}
+export function freeze(v){ S.frozen = !!v; }
 
 export function teleport(x, z, heading){
   S.x = x; S.z = z;
   if (heading != null) S.heading = heading;
+  if (S.mode !== 'fly'){ S.mode = 'fly'; S.seq = null; S.y = ALT[1]; S.speed = BANDS[1].speed; S.band = 1; hideRearm(); }
   camPos.set(x - Math.sin(S.heading)*250, S.y + 400, z - Math.cos(S.heading)*250);
   camLook.set(x, 0, z + 200);
   camPosCur.copy(camPos); camLookCur.copy(camLook);
+  if (inited){ stream(); bakeAll(true); }
 }
 
-/* QA: where the two wingtips land on screen. Left wing is local +x. */
 export function wingCheck(){
   if (!jet) return null;
   jet.group.updateMatrixWorld(true);

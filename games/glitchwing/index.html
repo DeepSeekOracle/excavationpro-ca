@@ -285,7 +285,7 @@ button{font:inherit;color:inherit}
   #loadout{padding-bottom:48px}
   #turn{max-width:440px;aspect-ratio:16/8.8}
   .mapbox{margin-top:6px;padding:6px}
-  #minimap{max-height:98px;object-fit:contain}
+  #minimap{max-height:136px;object-fit:contain}
 }
 .slot{flex:1;background:rgba(12,18,26,.92);border:1px solid var(--line2);padding:7px 10px;display:flex;gap:9px;align-items:center;
   cursor:pointer;transition:border-color .14s;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
@@ -641,24 +641,25 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     </div>
 
     <div class="lo-pane" data-pane="desert">
-      <div class="op">MISSION 01 · 05:40 LOCAL</div>
-      <h3>Burn the valley before sundown.</h3>
-      <p>Three settlements on the SANDSTORM road are feeding the occupation. Two flak nests guard
-        the approach. The command bunker sits under the ridge. Take extra ordnance off the ground.</p>
+      <div class="op">OPEN-WORLD THEATER · 64 KM × 64 KM (4,096 KM²)</div>
+      <h3>Conquer the 5-biome desert frontier.</h3>
+      <p>Roam freely across <b>Golden Dunes, Red Rock Canyons, Alkali Salt Flats, Basalt Oil Fields,</b> and
+        <b>Citadel Highlands</b>. Flatten <b>5 sprawling cities</b>, <b>13 towns &amp; refineries</b>, and
+        <b>3 Command Bunkers</b> for massive unlock points. Refuel &amp; bank points at any of <b>3 friendly airfields</b>.</p>
       <ul class="obj">
-        <li><i></i>DESTROY HAMLET, DEPOT, MARKET <b>0/3</b></li>
-        <li><i></i>DESTROY BOTH FLAK NESTS <b>0/2</b></li>
-        <li><i></i>DESTROY COMMAND BUNKER <b>0/1</b></li>
-        <li><i></i>EXTRACT AT THE MAP EDGE</li>
+        <li><i></i>DESTROY 5 MAJOR CITIES &amp; 13 TOWNS / REFINERIES <b>+300–1,200 PTS</b></li>
+        <li><i></i>DETONATE VOLATILE OIL REFINERIES FOR CHAIN BLASTS</li>
+        <li><i></i>NEUTRALIZE 3 REGIONAL COMMAND BUNKERS <b>0/3</b></li>
+        <li><i></i>LAND AT ANY AIRFIELD [Z] TO BANK POINTS OR EXTRACT AT EDGE</li>
       </ul>
       <div class="meta">
-        <div>THREAT<b id="loThreat">HIGH</b></div>
-        <div>SECTOR<b>12 KM²</b></div>
-        <div>SALVAGE<b>+ORDS</b></div>
+        <div>THEATER<b>64×64 KM</b></div>
+        <div>TARGETS<b>960+ TARGETS</b></div>
+        <div>AIRFIELDS<b>3 FOBS</b></div>
       </div>
       <div class="mapbox">
         <canvas id="minimap" width="320" height="180"></canvas>
-        <div class="mapkey"><span><i class="k-town"></i>TOWN</span><span><i class="k-flak"></i>FLAK</span><span><i class="k-bunker"></i>BUNKER</span><span><i class="k-start"></i>START</span></div>
+        <div class="mapkey"><span><i class="k-town"></i>CITY/TOWN</span><span><i class="k-flak"></i>BUNKER</span><span><i class="k-bunker"></i>REFINERY</span><span><i class="k-start"></i>AIRFIELD</span></div>
       </div>
     </div>
 
@@ -804,13 +805,14 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <b>Q</b><span>Bomb (hold for salvo)</span>
       <b>E</b><span>Missile (fires at the lock)</span>
       <b>F</b><span>Next lock target</span>
-      <b>Z</b><span>Land at the home base</span>
-      <b>ESC</b><span>Pause</span>
+      <b>C / M</b><span>Toggle 10KM Radar / 64KM Map · [M] Full Theater Map</span>
+      <b>Z</b><span>Land at nearest friendly Airfield (refuel, rearm &amp; bank points)</span>
+      <b>ESC</b><span>Pause / close map</span>
     </div>
     <p style="margin-top:14px;color:var(--dim)"><b style="color:var(--amber)">GAMEPAD</b> — left stick turns ·
-      RT / LT throttle · A afterburn · X gun · B bomb · Y missile · LB next lock · RB land · D-pad altitude · START pause.</p>
-    <p style="margin-top:12px">Destroy all three towns, flak defences, and the command bunker, then
-      fly to the map edge to extract. Structures and jets drop bombs &amp; missiles. Fuel is the clock.</p>
+      RT / LT throttle · A afterburn · X gun · B bomb · Y missile · LB next lock · RB land · D-pad altitude · BACK theater map · D-Right radar/map · START pause.</p>
+    <p style="margin-top:12px">Roam the 64×64 KM open-world desert across 5 biomes: destroy 5 sprawling cities,
+      13 towns/refineries/bases, and 3 Command Bunkers to bank massive unlock points. Volatile fuel depots chain-explode! Land at Home Base, Oasis FOB, or Northridge FOB anytime to rearm and bank points, or down a Command Bunker and fly to the map edge to extract.</p>
     <h3 style="margin-top:16px;color:var(--cyan)">ARCADE STRIKE (SEA ASSAULT · 10 BOSSES)</h3>
     <div class="keys" style="margin:8px 0 4px">
       <b>WASD / ARROWS</b><span>Fly and bank across the sea</span>
@@ -850,7 +852,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
             <output id="fltMusicVolV">55%</output>
           </div>
         </div>
-        <div class="phint">A / D turn · W / S throttle (S hover on Predator) · SHIFT boost · 1/2/3 alt<br>SPACE gun · Q bomb/roll · E missile · F lock · C radar/map · R stealth · Z land</div>
+        <div class="phint">A / D turn · W / S throttle (S hover on Predator) · SHIFT boost · 1/2/3 alt<br>SPACE gun · Q bomb/roll · E missile · F lock · C radar/map · M full map · R stealth · Z land</div>
       </div>
     </div>
   </div>
@@ -865,6 +867,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <button type="button" class="t-btn amber" id="fltGun">GUN</button>
       <button type="button" class="t-btn cyan" data-flt-act="missile">MSL</button>
       <button type="button" class="t-btn" data-flt-act="bomb">BOMB</button>
+      <button type="button" class="t-btn cyan" data-flt-act="map">MAP</button>
       <button type="button" class="t-btn" data-flt-act="land">LAND</button>
     </div>
   </div>
@@ -944,7 +947,7 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./assets/radio.js?v=20261206za"></script>
-<script type="module" src="./src/main.js?v=20261206za"></script>
+<script src="./assets/radio.js?v=20261206zb"></script>
+<script type="module" src="./src/main.js?v=20261206zb"></script>
 </body>
 </html>

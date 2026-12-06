@@ -1,16 +1,16 @@
-import { createBackdrop } from './backdrop.js?v=20261206za';
-import { createMenuScene } from './menuscene.js?v=20261206za';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206za';
-import * as save from './save.js?v=20261206za';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206za';
-import { getPlane } from './planes.js?v=20261206za';
-import { sfx } from './sfx.js?v=20261206za';
-import { createArcade } from './arcade.js?v=20261206za';
-import * as audio from './audio.js?v=20261206za';
-import { music } from './music.js?v=20261206za';
-import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206za';
-import { initOptions, applySettings } from './options.js?v=20261206za';
-import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206za';
+import { createBackdrop } from './backdrop.js?v=20261206zb';
+import { createMenuScene } from './menuscene.js?v=20261206zb';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206zb';
+import * as save from './save.js?v=20261206zb';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206zb';
+import { getPlane } from './planes.js?v=20261206zb';
+import { sfx } from './sfx.js?v=20261206zb';
+import { createArcade } from './arcade.js?v=20261206zb';
+import * as audio from './audio.js?v=20261206zb';
+import { music } from './music.js?v=20261206zb';
+import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206zb';
+import { initOptions, applySettings } from './options.js?v=20261206zb';
+import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns, toggleTheaterMap } from './flight.js?v=20261206zb';
 
 const $ = (id) => document.getElementById(id);
 
@@ -270,6 +270,7 @@ function boot(){
     hurt: hurtPlayer,
     buildings: listBuildings,
     towns: listTowns,
+    theaterMap: toggleTheaterMap,
     leaveFlight: leaveFlight,
   };
 }
@@ -311,24 +312,26 @@ function showSummary(s){
   const mm = Math.floor(s.time/60), ss = String(s.time % 60).padStart(2,'0');
   const rows = [
     ['AIRFRAME', s.plane || 'KESTREL PX-01'],
-    ['MISSION', s.failed ? 'FAILED' : (s.completed ? 'COMPLETE' : 'ABORTED')],
-    ['AIR KILLS', s.kills],
+    ['MISSION', s.failed ? 'SALVAGE' : (s.completed ? 'EXTRACTED' : 'BANKED AT BASE')],
+    ['ZONES CLEARED', (s.townsDone || 0) + '/' + (s.townsTotal || 18)],
+    ['CMD BUNKERS', (s.bunkersDone || 0) + '/' + (s.bunkersTotal || 3)],
     ['STRUCTURES', s.structs],
+    ['AIR KILLS', s.kills],
     ['DEATHS', s.deaths],
     ['FLIGHT TIME', mm + ':' + ss]
   ];
   const title = document.querySelector('#summary h3');
-  if (title) title.textContent = s.failed ? 'MISSION FAILED' : (s.completed ? 'MISSION ACCOMPLISHED' : 'RUN COMPLETE');
+  if (title) title.textContent = s.failed ? 'ALL AIRFRAMES LOST' : (s.completed ? 'THEATER EXTRACTION COMPLETE' : 'SORTIE POINTS BANKED');
   const box = $('sumRows');
   box.innerHTML = rows.map(r => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
   $('sumPts').textContent = '+' + s.points;
   const note = $('sumNote');
   if (note){
     note.textContent = s.failed
-      ? 'Three airframes lost. The mission resets and nothing is banked.'
+      ? 'Three airframes lost. Emergency black-box salvage banked 50% of your earned points.'
       : (s.completed
-        ? 'Sector cleared and extracted. Points banked — spend them in the loadout.'
-        : 'Fewer deaths, more points. Spend them on upgrades in the loadout.');
+        ? 'Command bunker neutralized and extracted (+400 bonus). Spend points in the Hangar!'
+        : 'All open-world destruction points banked safely at the airfield. Upgrade weapons or unlock new jets!');
   }
   openModal('summary');
   music.setScene('menu');

@@ -1,23 +1,32 @@
 /* Upgraded Desert Sortie 3D structures: directional sunlight shading on every face,
-   courtyard villas, desert towers with beacons & satellite dishes, military supply depots
-   with fuel silos, striped bazaar shops, fortified Command Citadel with helipad & radar,
-   detailed flak nests, and decorative 3D sandstone mesas. */
+   shared vertex-colour material for high-density cities at 60 FPS, courtyard villas,
+   desert apartments, military warehouses, striped bazaar shops, downtown skyscrapers,
+   modern office towers, volatile fuel depots, twin-stack power plants, military radar
+   towers, fortified Command Citadels, detailed flak nests, and biome-tinted 3D mesas. */
 
 import * as THREE from '../vendor/three.module.js';
 
 const C = {
   wall: '#D0BE9E', wallDark: '#AE9C7C', wallLit: '#E4D4B6', wallWarm: '#C6A67E',
   roof: '#924C38', roofDark: '#6A3426', roofTile: '#B46046',
-  concrete: '#92897B', concDark: '#6E665A', glass: '#264454', glassLit: '#74C0E0',
+  concrete: '#92897B', concDark: '#6E665A', concLite: '#B2AAA0',
+  glass: '#224256', glassLit: '#74C8EA', glassGold: '#FFD68A', glassSky: '#4A96BE',
   door: '#4A3624', trim: '#EEE2CA', ac: '#9EA8B4',
   shed: '#728264', shedDark: '#4A5640', hazard: '#E8A838',
-  sand: '#D0AE7E', sandDark: '#927852', steel: '#5E6874', gun: '#343A42',
+  sand: '#D0AE7E', sandDark: '#927852', steel: '#5E6874', steelHi: '#8A96A4', gun: '#343A42',
   red: '#CC3A24', white: '#E8EEF4', solar: '#284C72',
-  mesaTop: '#C48458', mesaMid: '#98603E', mesaBase: '#6C442E'
+  towerStone: '#C2B8A8', towerSlate: '#788492', towerSand: '#D8C2A2',
+  mesaTop: '#C48458', mesaMid: '#98603E', mesaBase: '#6C442E',
+  redTop:  '#CE6C48', redMid:  '#A24A32', redBase:  '#6E3024',
+  basTop:  '#7C7674', basMid:  '#585456', basBase:  '#3A383C',
 };
 
 // Warm desert sun direction (gives every vertical wall true 3D lit-vs-shadow contrast!)
 const SUN_X = 0.44, SUN_Y = 0.80, SUN_Z = 0.40;
+
+// Shared material across all desert structures (zero per-building material allocation)
+export const SHARED_STRUCT_MAT = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
+SHARED_STRUCT_MAT.userData.sharedMat = true;
 
 class Build {
   constructor(){ this.pos=[]; this.nor=[]; this.col=[]; }
@@ -60,18 +69,17 @@ class Build {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor,3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col,3));
     geo.computeBoundingSphere();
-    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }));
+    return new THREE.Mesh(geo, SHARED_STRUCT_MAT);
   }
 }
 
-/* --- desert adobe villa / house: stone plinth, courtyard wall, terracotta roof, water tank --- */
+/* --- 1. desert adobe villa / house --- */
 export function house(w, d, seed){
   const b = new Build();
   const h = 10 + (seed % 3) * 2;
   const wallCol = seed % 2 ? C.wall : C.wallWarm;
   b.box(w, 1.4, d, 0, 0.7, 0, C.concrete);
   b.box(w*0.90, h, d*0.86, 0, h/2 + 1.2, 0, wallCol);
-  // Decorative trim cornice under eaves
   b.box(w*0.94, 1.2, d*0.90, 0, h + 1.0, 0, C.trim);
   const cols = Math.max(2, Math.round(w/15));
   for (let c=0;c<cols;c++){
@@ -81,9 +89,8 @@ export function house(w, d, seed){
     b.box(4.6, 3.6, 1.2, wx, h*0.56, -d*0.44, C.glass);
   }
   b.box(6, 7.5, 1.2, 0, 4.8, d*0.44, C.door);
-  b.box(12, 1.2, 5, 0, 2.2, d*0.49, C.trim); // shaded porch
+  b.box(12, 1.2, 5, 0, 2.2, d*0.49, C.trim);
   if (seed % 3 === 0){
-    // Flat parapet rooftop with blue water tank & shade pergola
     b.box(w*0.92, 2.2, 1.4, 0, h + 2.2, d*0.43, wallCol);
     b.box(w*0.92, 2.2, 1.4, 0, h + 2.2, -d*0.43, wallCol);
     b.box(1.4, 2.2, d*0.86, w*0.45, h + 2.2, 0, wallCol);
@@ -97,7 +104,7 @@ export function house(w, d, seed){
   return b.mesh();
 }
 
-/* --- desert tower / apartment: multi-story, framed windows, balconies, dish & warning beacon --- */
+/* --- 2. multi-story desert apartment --- */
 export function apartment(w, d, seed){
   const b = new Build();
   const floors = 3 + (seed % 2);
@@ -107,7 +114,6 @@ export function apartment(w, d, seed){
   b.box(w, h, d, 0, h/2 + 1.4, 0, seed % 2 ? C.wallDark : C.wall);
   const cols = Math.max(3, Math.round(w/14));
   for (let f=0;f<floors;f++){
-    // Horizontal floor belt trim
     b.box(w*1.02, 0.9, d*1.02, 0, 1.8 + f*fh, 0, C.trim);
     for (let c=0;c<cols;c++){
       const wx = -w*0.38 + (c+0.5)*(w*0.76/cols);
@@ -121,7 +127,6 @@ export function apartment(w, d, seed){
       b.box(w*0.86, 2.2, 0.9, 0, 3.6 + f*fh, d/2 + 4.8, C.wallDark);
     }
   }
-  // Roof parapet, HVAC, stair turret, satellite dish & red aviation beacon
   b.box(w, 2.4, 1.4, 0, h + 2.4, d/2 - 0.7, C.concrete);
   b.box(w, 2.4, 1.4, 0, h + 2.4, -d/2 + 0.7, C.concrete);
   b.box(1.4, 2.4, d, w/2 - 0.7, h + 2.4, 0, C.concrete);
@@ -130,41 +135,36 @@ export function apartment(w, d, seed){
   b.box(6, 3, 6, -w*0.22, h + 2.9, d*0.12, C.ac);
   b.box(5, 8, 5, -w*0.30, h + 5.2, d*0.24, C.concDark);
   b.cyl(0.6, 0.6, 9, 6, -w*0.30, h + 11.5, d*0.24, C.steel);
-  b.box(2.0, 2.0, 2.0, -w*0.30, h + 16.2, d*0.24, C.red); // rooftop warning beacon
+  b.box(2.0, 2.0, 2.0, -w*0.30, h + 16.2, d*0.24, C.red);
   return b.mesh();
 }
 
-/* --- military supply warehouse: ribbed hangar roof, hazard bay, fuel silos & ammo crates --- */
+/* --- 3. military supply warehouse --- */
 export function warehouse(w, d, seed){
   const b = new Build();
   const h = 13 + (seed % 3) * 2;
   b.box(w*1.06, 1.4, d*1.06, 0, 0.7, 0, C.concDark);
   b.box(w, h, d, 0, h/2 + 1.2, 0, C.shed);
-  // Ribbed industrial roof ridges
   for (let i=-2; i<=2; i++){
     b.box(w*0.96, 1.8, 2.4, 0, h + 1.8, i*(d*0.18), C.shedDark);
   }
-  // Striped hazard bay frame + steel roller door
   b.box(w*0.52, h*0.66, 1.8, 0, h*0.34 + 1.2, d/2 + 0.4, C.hazard);
   b.box(w*0.44, h*0.58, 2.2, 0, h*0.31 + 1.2, d/2 + 0.5, C.gun);
   for (let i=-1;i<=1;i++) b.box(4.5, 3.2, 4.5, i*w*0.28, h + 3.6, 0, C.ac);
-  // Loading dock + stacked supply crates
   b.box(w*0.56, 2.8, 7, 0, 1.5, d/2 + 4.2, C.concrete);
   b.box(5, 4, 5, w*0.18, 4.6, d/2 + 4.5, C.sand);
-  // Cylindrical military fuel silo beside depot
   b.cyl(5.2, 5.2, h*0.86, 10, w*0.5 + 4.2, h*0.43 + 1.2, -d*0.18, C.white);
   b.cyl(5.5, 5.5, 1.4, 10, w*0.5 + 4.2, h*0.72, -d*0.18, C.red);
   return b.mesh();
 }
 
-/* --- bazaar corner shop: striped awning, recessed glass storefront, rooftop solar array --- */
+/* --- 4. bazaar corner shop --- */
 export function shop(w, d, seed){
   const b = new Build();
   const h = 11 + (seed % 2) * 2;
   b.box(w*1.04, 1.4, d*1.04, 0, 0.7, 0, C.concrete);
   b.box(w, h, d, 0, h/2 + 1.2, 0, C.wallLit);
   b.box(w*0.82, 5.4, 1.2, 0, h*0.52, d/2 + 0.4, C.glassLit);
-  // Striped terracotta/cream bazaar awning
   const stripes = 5;
   const sw = (w*0.92) / stripes;
   for (let i=0; i<stripes; i++){
@@ -172,46 +172,190 @@ export function shop(w, d, seed){
   }
   b.box(w*0.68, 2.8, 1.3, 0, h - 1.2, d/2 + 0.55, seed % 2 ? C.red : C.hazard);
   b.box(w*0.94, 2.0, d*0.94, 0, h + 1.8, 0, C.roofDark);
-  // Rooftop solar panel array + AC
   b.box(w*0.44, 1.0, d*0.36, -w*0.16, h + 3.4, -d*0.08, C.solar);
   b.box(6, 3, 6, w*0.26, h + 3.6, d*0.08, C.ac);
   return b.mesh();
 }
 
-/* --- fortified command bunker citadel: glacis armor, helipad H, glowing radar dome & mast --- */
+/* --- 5. downtown skyscraper: stepped glass-curtain tower, setback crown, helipad & spires --- */
+export function skyscraper(w, d, targetH, seed){
+  const b = new Build();
+  const h = Math.max(50, targetH || (58 + (seed % 4) * 8));
+  const hBase = Math.round(h * 0.64);
+  const hMid  = Math.round(h * 0.24);
+  const hTop  = Math.max(8, h - hBase - hMid);
+  const tone  = seed % 3 === 0 ? C.towerSlate : (seed % 3 === 1 ? C.towerStone : C.towerSand);
+  const glass = seed % 2 === 0 ? C.glassSky : C.glassLit;
+
+  // Granite lobby plinth + recessed awning entrance
+  b.box(w * 1.06, 2.2, d * 1.06, 0, 1.1, 0, C.concDark);
+  b.box(w * 0.96, 8, d * 0.96, 0, 5.6, 0, C.concrete);
+  b.box(w * 0.64, 5.4, d * 0.99, 0, 4.8, 0, C.glassGold);
+
+  // Main shaft with horizontal glass curtain bands
+  b.box(w * 0.88, hBase, d * 0.88, 0, 9.6 + hBase * 0.5, 0, tone);
+  const bands = Math.max(4, Math.floor(hBase / 7.5));
+  for (let i = 0; i < bands; i++){
+    const by = 13 + i * (hBase / bands);
+    const col = (i + seed) % 4 === 0 ? C.glassGold : glass;
+    b.box(w * 0.90, 3.6, d * 0.82, 0, by, 0, col);
+    b.box(w * 0.82, 3.6, d * 0.90, 0, by, 0, col);
+  }
+  // Corner architectural ribs
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]){
+    b.box(4.2, hBase + 2, 4.2, sx * w * 0.43, 9.6 + hBase * 0.5, sz * d * 0.43, C.concLite);
+  }
+
+  // First setback tier
+  const yMid0 = 9.6 + hBase;
+  b.box(w * 0.72, hMid, d * 0.72, 0, yMid0 + hMid * 0.5, 0, tone);
+  b.box(w * 0.74, 3.2, d * 0.66, 0, yMid0 + hMid * 0.45, 0, C.glassLit);
+  b.box(w * 0.66, 3.2, d * 0.74, 0, yMid0 + hMid * 0.45, 0, C.glassLit);
+
+  // Penthouse crown + rooftop helipad / twin aviation spires
+  const yTop0 = yMid0 + hMid;
+  b.box(w * 0.54, hTop, d * 0.54, 0, yTop0 + hTop * 0.5, 0, C.concDark);
+  b.box(w * 0.58, 1.4, d * 0.58, 0, yTop0 + hTop + 0.6, 0, C.trim);
+  const roofY = yTop0 + hTop + 1.3;
+  if (seed % 2 === 0){
+    // Rooftop helipad ring
+    b.cyl(w * 0.22, w * 0.22, 1.0, 12, 0, roofY + 0.5, 0, C.steel);
+    b.box(w * 0.16, 0.6, 2.2, 0, roofY + 1.1, 0, C.hazard);
+    b.box(2.2, 0.6, w * 0.22, -w * 0.08, roofY + 1.1, 0, C.hazard);
+    b.box(2.2, 0.6, w * 0.22,  w * 0.08, roofY + 1.1, 0, C.hazard);
+  } else {
+    // Tall broadcast mast + crimson beacon
+    b.box(7, 6, 7, 0, roofY + 3, 0, C.ac);
+    b.cyl(0.8, 1.5, 22, 6, 0, roofY + 16, 0, C.white);
+    b.box(2.6, 2.6, 2.6, 0, roofY + 27.5, 0, C.red);
+  }
+  return b.mesh();
+}
+
+/* --- 6. modern mid-rise office tower --- */
+export function officeTower(w, d, targetH, seed){
+  const b = new Build();
+  const h = Math.max(30, targetH || (34 + (seed % 3) * 6));
+  const tone = seed % 2 ? C.concLite : C.wall;
+  b.box(w * 1.05, 1.8, d * 1.05, 0, 0.9, 0, C.concDark);
+  b.box(w * 0.94, h, d * 0.90, 0, h * 0.5 + 1.6, 0, tone);
+  const floors = Math.max(3, Math.floor(h / 7));
+  for (let f = 0; f < floors; f++){
+    const wy = 5.4 + f * (h / floors);
+    const col = (f + seed) % 3 === 0 ? C.glassGold : C.glassLit;
+    b.box(w * 0.96, 3.4, d * 0.78, 0, wy, 0, col);
+    b.box(w * 0.78, 3.4, d * 0.92, 0, wy, 0, C.glass);
+    b.box(w * 0.97, 0.9, d * 0.93, 0, wy - 2.2, 0, C.trim);
+  }
+  // Rooftop mechanical penthouse + solar slats + water tank
+  b.box(w * 0.96, 2.2, d * 0.92, 0, h + 2.4, 0, C.concDark);
+  b.box(w * 0.42, 5.5, d * 0.42, -w * 0.16, h + 5.6, -d * 0.12, C.steel);
+  b.box(w * 0.34, 1.0, d * 0.34,  w * 0.22, h + 4.0,  d * 0.16, C.solar);
+  b.cyl(1.0, 1.0, 11, 6, -w * 0.16, h + 13.5, -d * 0.12, C.steelHi);
+  b.box(2.0, 2.0, 2.0, -w * 0.16, h + 19.2, -d * 0.12, C.red);
+  return b.mesh();
+}
+
+/* --- 7. volatile fuel depot (chain-explosive oil refinery tank farm) --- */
+export function fuelDepot(w, d, seed){
+  const b = new Build();
+  b.box(w * 1.06, 2.0, d * 1.06, 0, 1.0, 0, C.concDark);
+  // Perimeter containment berm with hazard stripes
+  b.box(w * 1.04, 3.2, 2.2, 0, 2.6,  d * 0.51, C.concrete);
+  b.box(w * 1.04, 3.2, 2.2, 0, 2.6, -d * 0.51, C.concrete);
+  b.box(w * 0.42, 1.6, 2.5, 0, 4.4,  d * 0.51, C.hazard);
+
+  // Three large cylindrical fuel storage tanks with red warning bands
+  const r = Math.min(w, d) * 0.22;
+  const th = 16 + (seed % 3) * 3;
+  const spots = [[-w * 0.26, -d * 0.14], [w * 0.26, -d * 0.14], [0, d * 0.20]];
+  for (const [tx, tz] of spots){
+    b.cyl(r, r, th, 12, tx, th * 0.5 + 2, tz, C.white);
+    b.cyl(r + 0.4, r + 0.4, 2.6, 12, tx, th * 0.72 + 2, tz, C.red);
+    b.cyl(r + 0.5, r + 0.5, 1.4, 12, tx, th + 2, tz, C.steel);
+  }
+  // Overhead steel pipeline bridge + pump house + vertical flare stack
+  b.box(w * 0.56, 2.2, 2.6, 0, th * 0.82 + 2, -d * 0.14, C.steel);
+  b.box(2.6, 2.2, d * 0.36, 0, th * 0.82 + 2, 0, C.hazard);
+  b.box(10, 7, 10, -w * 0.32, 5.5, d * 0.26, C.shed);
+  b.cyl(1.4, 2.0, th + 12, 8, w * 0.34, (th + 12) * 0.5 + 2, d * 0.28, C.gun);
+  b.box(3.2, 3.2, 3.2, w * 0.34, th + 15.2, d * 0.28, C.hazard); // flare tip
+  return b.mesh();
+}
+
+/* --- 8. industrial power plant (turbine hall + twin striped smokestacks) --- */
+export function powerPlant(w, d, seed){
+  const b = new Build();
+  b.box(w * 1.06, 2.0, d * 1.06, 0, 1.0, 0, C.concDark);
+  // Heavy turbine hall
+  b.box(w * 0.86, 18, d * 0.54, 0, 11, d * 0.14, C.concrete);
+  b.box(w * 0.90, 2.4, d * 0.58, 0, 21, d * 0.14, C.steel);
+  for (let i = -2; i <= 2; i++){
+    b.box(4.4, 8, 1.4, i * (w * 0.16), 13, d * 0.42, C.glassGold);
+  }
+  // Twin tall tapered concrete smokestacks with red/white aviation stripes
+  for (const sx of [-w * 0.24, w * 0.24]){
+    b.cyl(3.8, 6.0, 38, 10, sx, 21, -d * 0.22, C.concLite);
+    b.cyl(4.4, 4.9, 4.5, 10, sx, 34, -d * 0.22, C.red);
+    b.cyl(4.9, 5.4, 4.5, 10, sx, 26, -d * 0.22, C.white);
+    b.cyl(4.1, 4.1, 2.0, 10, sx, 40.5, -d * 0.22, C.gun);
+  }
+  // Electrical transformer yard
+  for (let i = -1; i <= 1; i++){
+    b.box(5.5, 6, 5.5, i * 11, 5, -d * 0.04, C.steel);
+    b.box(6.0, 1.2, 6.0, i * 11, 8.4, -d * 0.04, C.hazard);
+  }
+  return b.mesh();
+}
+
+/* --- 9. military early-warning radar & comms tower --- */
+export function radarTower(w, d, seed){
+  const b = new Build();
+  b.box(w * 1.05, 2.2, d * 1.05, 0, 1.1, 0, C.concDark);
+  b.box(w * 0.78, 11, d * 0.78, 0, 7.5, 0, C.concrete);
+  b.box(w * 0.82, 2.0, d * 0.82, 0, 13.6, 0, C.hazard);
+  // Central tower shaft with red/white bands
+  b.box(10, 22, 10, 0, 25, 0, C.steel);
+  b.box(11, 4, 11, 0, 29, 0, C.red);
+  b.box(11, 4, 11, 0, 22, 0, C.white);
+  // Upper radar deck + white radome + wide directional dish array
+  b.box(18, 2.6, 18, 0, 37, 0, C.concDark);
+  b.cyl(7.5, 8.5, 9, 10, 0, 42.5, 0, C.white);
+  b.box(24, 5.5, 2.4, 0, 46, 0, C.white, (seed % 5) * 0.6);
+  b.box(25, 1.4, 2.8, 0, 49, 0, C.red, (seed % 5) * 0.6);
+  return b.mesh();
+}
+
+/* --- 10. fortified command bunker citadel --- */
 export function bunker(){
   const b = new Build();
-  b.box(164, 6, 144, 0, 3, 0, C.concDark);            // perimeter apron
-  // Corner blast barriers
+  b.box(164, 6, 144, 0, 3, 0, C.concDark);
   for (const sx of [-74, 74]) for (const sz of [-64, 64]){
     b.box(14, 11, 14, sx, 8.5, sz, C.concrete);
     b.box(10, 2, 10, sx, 14.5, sz, C.hazard);
   }
-  b.box(128, 26, 106, 0, 16, 0, C.concrete);          // main armored citadel block
-  b.box(138, 6, 116, 0, 31, 0, C.concDark);           // overhanging armored roof slab
-  b.box(64, 10, 64, 0, 39, 0, C.concrete);            // upper command deck
-  // Helipad 'H' marking on command deck roof
+  b.box(128, 26, 106, 0, 16, 0, C.concrete);
+  b.box(138, 6, 116, 0, 31, 0, C.concDark);
+  b.box(64, 10, 64, 0, 39, 0, C.concrete);
   b.box(4, 0.8, 28, -10, 44.5, 0, C.hazard);
   b.box(4, 0.8, 28,  10, 44.5, 0, C.hazard);
   b.box(22, 0.8, 4,   0, 44.5, 0, C.hazard);
-  // Slitted gun ports
   for (let i=-2;i<=2;i++){
     b.box(14, 4, 2, i*22, 18, 54, '#1F2228');
     b.box(2, 4, 14, 65, 18, i*18, '#1F2228');
   }
-  b.box(28, 8, 4, 0, 12, 54, C.gun);                  // reinforced blast door
+  b.box(28, 8, 4, 0, 12, 54, C.gun);
   b.box(32, 2, 4.4, 0, 17, 54, C.hazard);
-  // Tall comms mast + crimson radar beacon + radome sphere
   b.box(4, 30, 4, -48, 46, -32, C.ac);
   b.box(20, 2.2, 2.2, -48, 58, -32, C.red);
   b.box(12, 2.2, 2.2, -48, 52, -32, C.white);
-  b.cyl(10, 12, 12, 10, 42, 40, -34, C.white);        // radar dome
+  b.cyl(10, 12, 12, 10, 42, 40, -34, C.white);
   b.cyl(12.5, 12.5, 2, 10, 42, 35, -34, C.red);
-  b.box(32, 9, 28, -40, 37, 26, C.shed);              // generator bunker
+  b.box(32, 9, 28, -40, 37, 26, C.shed);
   return b.mesh();
 }
 
-/* --- flak emplacement: ringed sandbags, slatted armor shield, twin AA barrels, ammo --- */
+/* --- 11. flak emplacement --- */
 export function flakGun(){
   const b = new Build();
   for (let i=0;i<10;i++){
@@ -232,12 +376,29 @@ export function flakGun(){
   return b.mesh();
 }
 
-/* --- decorative 3D terraced sandstone desert mesa plateau --- */
-export function mesa(w, h, d, seed){
+/* --- 12. decorative 3D terraced desert mesa plateau (biome-tinted!) --- */
+export function mesa(w, h, d, seed, biome){
   const b = new Build();
   const rot = ((seed || 0) % 7) * 0.45;
-  b.box(w, h * 0.42, d, 0, h * 0.21, 0, C.mesaBase, rot);
-  b.box(w * 0.78, h * 0.36, d * 0.76, (seed % 3 - 1) * 4, h * 0.56, 2, C.mesaMid, rot + 0.14);
-  b.box(w * 0.54, h * 0.28, d * 0.54, -(seed % 2) * 3, h * 0.84, -2, C.mesaTop, rot - 0.1);
+  const baseC = biome === 3 ? C.redBase : ((biome === 1 || biome === 4) ? C.basBase : C.mesaBase);
+  const midC  = biome === 3 ? C.redMid  : ((biome === 1 || biome === 4) ? C.basMid  : C.mesaMid);
+  const topC  = biome === 3 ? C.redTop  : ((biome === 1 || biome === 4) ? C.basTop  : C.mesaTop);
+  b.box(w, h * 0.42, d, 0, h * 0.21, 0, baseC, rot);
+  b.box(w * 0.78, h * 0.36, d * 0.76, (seed % 3 - 1) * 4, h * 0.56, 2, midC, rot + 0.14);
+  b.box(w * 0.54, h * 0.28, d * 0.54, -(seed % 2) * 3, h * 0.84, -2, topC, rot - 0.1);
+  return b.mesh();
+}
+
+/* --- 13. major city central plaza monument spire (landmark centerpiece inside central roundabout) --- */
+export function monument(seed){
+  const b = new Build();
+  b.cyl(15, 16, 2.2, 12, 0, 1.1, 0, C.concLite);       // stone fountain basin rim
+  b.cyl(12, 12, 1.6, 12, 0, 1.9, 0, C.glassLit);       // turquoise fountain water
+  b.box(10, 4.5, 10, 0, 4.2, 0, C.concrete);           // stepped marble plinth
+  b.box(7, 3.0, 7, 0, 7.8, 0, C.trim);
+  b.box(4.6, 22, 4.6, 0, 20, 0, C.wallLit);            // tall sandstone obelisk shaft
+  b.box(5.0, 2.0, 5.0, 0, 27, 0, C.hazard);            // golden decorative collar
+  b.box(3.0, 6, 3.0, 0, 33.5, 0, C.trim);              // tapered spire tip
+  b.box(2.2, 2.2, 2.2, 0, 37.5, 0, seed % 2 ? C.hazard : C.glassLit); // sunlit finial
   return b.mesh();
 }

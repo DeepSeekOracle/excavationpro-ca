@@ -3,9 +3,10 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261206za';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206za';
-import * as audio from './audio.js?v=20261206za';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261206zb';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206zb';
+import * as audio from './audio.js?v=20261206zb';
+import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261206zb';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -52,31 +53,79 @@ function drawMap(){
   const c = document.getElementById('minimap');
   if (!c) return;
   const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
   const W = c.width, H = c.height;
-  g.fillStyle = '#0A0F14'; g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(30,42,53,0.55)';
-  for (let x = 0; x < W; x += 32) g.fillRect(x, 0, 1, H);
-  for (let y = 0; y < H; y += 32) g.fillRect(0, y, W, 1);
-  g.fillStyle = 'rgba(110,74,40,0.30)';
-  for (let i = 0; i < 7; i++){
-    g.fillRect(20 + ((i*137)%280), 18 + ((i*71)%140), 26 + ((i*13)%30), 3);
+  g.fillStyle = '#080D13'; g.fillRect(0, 0, W, H);
+  // Render real 64 KM x 64 KM 5-biome terrain into the left square + crisp intel column on the right
+  const pad = 6, ms = H - pad * 2;
+  const ox = 8, oy = pad;
+  const img = g.createImageData(ms, ms);
+  for (let y = 0; y < ms; y++){
+    const wz = (y / ms) * WORLD;
+    for (let x = 0; x < ms; x++){
+      const wx = (x / ms) * WORLD;
+      const rgb = sampleMacroTerrain(wx, wz, x, y);
+      const o = (y * ms + x) * 4;
+      img.data[o]   = Math.round(rgb[0] * 0.65);
+      img.data[o+1] = Math.round(rgb[1] * 0.65);
+      img.data[o+2] = Math.round(rgb[2] * 0.65);
+      img.data[o+3] = 255;
+    }
   }
-  g.strokeStyle = 'rgba(217,166,94,0.55)'; g.lineWidth = 1;
-  g.beginPath(); g.moveTo(24,150); g.lineTo(96,104); g.lineTo(168,92); g.lineTo(246,70); g.stroke();
-  g.beginPath(); g.moveTo(168,92); g.lineTo(196,140); g.lineTo(276,152); g.stroke();
-  for (const t of [[96,104],[168,92],[246,70]]){
-    g.fillStyle = 'rgba(255,179,71,0.16)'; g.fillRect(t[0]-9, t[1]-6, 18, 12);
-    g.strokeStyle = '#FFB347';
-    g.beginPath(); g.moveTo(t[0],t[1]-5); g.lineTo(t[0]+5,t[1]); g.lineTo(t[0],t[1]+5); g.lineTo(t[0]-5,t[1]); g.closePath(); g.stroke();
+  g.putImageData(img, ox, oy);
+  g.strokeStyle = '#2A3F54'; g.lineWidth = 1;
+  g.strokeRect(ox - 0.5, oy - 0.5, ms + 1, ms + 1);
+
+  // Highways
+  g.strokeStyle = 'rgba(220,175,105,0.68)'; g.lineWidth = 1;
+  for (const r of ROADS){
+    g.beginPath();
+    g.moveTo(ox + (r[0]/WORLD)*ms, oy + (r[1]/WORLD)*ms);
+    g.lineTo(ox + (r[2]/WORLD)*ms, oy + (r[3]/WORLD)*ms);
+    g.stroke();
   }
-  for (const f of [[196,140],[276,152]]){
-    g.fillStyle = '#E0574C';
-    g.beginPath(); g.moveTo(f[0],f[1]-4); g.lineTo(f[0]+4,f[1]+3); g.lineTo(f[0]-4,f[1]+3); g.closePath(); g.fill();
+  // Oases
+  g.fillStyle = 'rgba(64,198,216,0.85)';
+  for (const o of OASES){
+    g.beginPath(); g.arc(ox + (o.x/WORLD)*ms, oy + (o.z/WORLD)*ms, 1.8, 0, Math.PI*2); g.fill();
   }
-  g.fillStyle = '#9FB3C8'; g.fillRect(140, 44, 6, 6);
-  g.strokeStyle = 'rgba(159,179,200,0.6)'; g.strokeRect(137, 41, 12, 12);
-  g.fillStyle = '#7FD08B';
-  g.beginPath(); g.moveTo(22,150); g.lineTo(34,146); g.lineTo(22,142); g.closePath(); g.fill();
+  // Settlements: Major Cities (gold square), Towns (amber), Industrial/Military (cyan)
+  for (const t of TOWNS){
+    const tx = ox + (t.x/WORLD)*ms, ty = oy + (t.z/WORLD)*ms;
+    if (t.tier === 'city'){
+      g.fillStyle = 'rgba(255,214,102,0.38)'; g.fillRect(tx-4, ty-4, 8, 8);
+      g.strokeStyle = '#FFD666'; g.strokeRect(tx-4, ty-4, 8, 8);
+    } else {
+      g.fillStyle = t.tier === 'town' ? '#FFB347' : '#63E0FF';
+      g.fillRect(tx-2, ty-2, 4, 4);
+    }
+  }
+  // 3 Command Bunkers (red squares)
+  for (const bk of BUNKERS){
+    const bx = ox + (bk.x/WORLD)*ms, by = oy + (bk.z/WORLD)*ms;
+    g.fillStyle = '#FF483E'; g.fillRect(bx-3, by-3, 6, 6);
+    g.strokeStyle = '#FFFFFF'; g.strokeRect(bx-3.5, by-3.5, 7, 7);
+  }
+  // 3 Friendly Airfields (green crosses)
+  for (const af of AIRFIELDS){
+    const ax = ox + (af.x/WORLD)*ms, ay = oy + (af.z/WORLD)*ms;
+    g.fillStyle = '#6CE08A';
+    g.fillRect(ax-3.5, ay-1, 7, 2); g.fillRect(ax-1, ay-3.5, 2, 7);
+  }
+
+  // Right-side concise theater stats on the map canvas (bold & legible at any scale)
+  const sx = ox + ms + 10;
+  g.font = '800 10px ui-monospace, Consolas, monospace';
+  g.fillStyle = '#FFB347'; g.fillText('64x64 KM WORLD', sx, 24);
+  g.font = '700 9.5px ui-monospace, Consolas, monospace';
+  g.fillStyle = '#9FB3C8'; g.fillText('5 DESERT BIOMES', sx, 43);
+  g.fillStyle = '#FFD666'; g.fillText('5 MAJOR CITIES', sx, 62);
+  g.fillStyle = '#FFB347'; g.fillText('5 DESERT TOWNS', sx, 79);
+  g.fillStyle = '#63E0FF'; g.fillText('8 REFINERIES', sx, 96);
+  g.fillStyle = '#FF6254'; g.fillText('3 CMD BUNKERS', sx, 113);
+  g.fillStyle = '#6CE08A'; g.fillText('3 AIRFIELDS [Z]', sx, 130);
+  g.fillStyle = '#8FA3B8'; g.fillText('[M] THEATER MAP', sx, 152);
+  g.fillText('[C] 10KM RADAR', sx, 166);
 }
 
 export function initLoadout(){

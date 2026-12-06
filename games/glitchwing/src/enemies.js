@@ -153,12 +153,14 @@ const KIND = {
 
 export function createAirForce(scene, opts){
   const jets = [];
-  // three patrolled areas at the start; the rest stay quiet until the escalation timer adds to them
+  const worldSize = (opts && opts.worldSize) || 65536;
   const squads = (opts.squads || []).map((s, i) => ({
     x: s.x, z: s.z, r: s.r, name: s.name,
-    wanted: i < 3 ? 1 : 0, spawnAt: 0
+    baseWanted: s.wanted != null ? s.wanted : (i < 3 ? 1 : 1),
+    wanted: s.wanted != null ? s.wanted : 1,
+    spawnAt: 0
   }));
-  let t = 0, escalate = 0, stealthAlive = 0, difficulty = 1, bonus = 0, activeCount = 3;
+  let t = 0, escalate = 0, stealthAlive = 0, difficulty = 1, bonus = 0;
 
   function makeJet(kind, squad){
     const mesh = kind === 'stealth' ? stealthMesh() : hornetMesh();
@@ -186,6 +188,18 @@ export function createAirForce(scene, opts){
     j.alive = false;
     j.deadAt = t;
     scene.remove(j.mesh);
+    if (j.mesh.geometry) j.mesh.geometry.dispose();
+    if (j.mesh.material) j.mesh.material.dispose();
+    if (j.kind === 'stealth') stealthAlive--;
+  }
+
+  function despawn(j){
+    if (!j.alive) return;
+    j.alive = false;
+    j.deadAt = -999; // instant re-spawn when player returns to this sector
+    scene.remove(j.mesh);
+    if (j.mesh.geometry) j.mesh.geometry.dispose();
+    if (j.mesh.material) j.mesh.material.dispose();
     if (j.kind === 'stealth') stealthAlive--;
   }
 
@@ -195,59 +209,95 @@ export function createAirForce(scene, opts){
 
     setBonus(b){
       bonus = Math.max(0, b | 0);
-      // one jet per point of bonus per area, but only the areas that are actually live
-      const per = Math.min(5, 1 + Math.floor(bonus/30));
-      for (let i=0;i<squads.length;i++) squads[i].wanted = i < activeCount ? per : 0;
+      const extra = Math.min(2, Math.floor(bonus / 50));
+      for (let i=0;i<squads.length;i++) squads[i].wanted = Math.min(4, squads[i].baseWanted + extra);
     },
 
     setDifficulty(level){
       difficulty = Math.max(1, level | 0);
-      for (const j of jets) scene.remove(j.mesh);
+      for (const j of jets){
+        scene.remove(j.mesh);
+        if (j.mesh.geometry) j.mesh.geometry.dispose();
+        if (j.mesh.material) j.mesh.material.dispose();
+      }
       jets.length = 0; stealthAlive = 0; t = 0; escalate = 0;
-      // gentle ramp: one jet per active area, more areas go live as the level climbs
-      const base = 1;
-      activeCount = difficulty < 4 ? 3 : (difficulty < 7 ? 4 : 5);
+      const diffExtra = difficulty >= 5 ? 1 : 0;
       for (let i=0;i<squads.length;i++){
-        squads[i].wanted = i < activeCount ? base : 0;
+        squads[i].wanted = Math.min(4, squads[i].baseWanted + diffExtra);
         squads[i].spawnAt = 0;
       }
     },
 
     reset(){
-      for (const j of jets) scene.remove(j.mesh);
+      for (const j of jets){
+        scene.remove(j.mesh);
+        if (j.mesh.geometry) j.mesh.geometry.dispose();
+        if (j.mesh.material) j.mesh.material.dispose();
+      }
       jets.length = 0;
       stealthAlive = 0; t = 0; escalate = 0;
-      for (let i=0;i<squads.length;i++){ squads[i].wanted = i < 3 ? 1 : 0; squads[i].spawnAt = 0; }
+      for (let i=0;i<squads.length;i++){ squads[i].wanted = squads[i].baseWanted; squads[i].spawnAt = 0; }
     },
 
     update(dt, ctx){
       t += dt;
-      // escalation: one more patroller somewhere on the map every 2.5 minutes, capped at 8 total
-      const interval = Math.max(90, 150 - (difficulty-1)*15);
-      const cap = Math.min(12, 8 + (difficulty-1));
-      if (t > escalate + interval){
-        escalate += interval;
-        const total = squads.reduce((a, s) => a + s.wanted, 0);
-        if (total < cap){
-          const s = squads[Math.floor(Math.random()*squads.length)];
-          if (s.wanted < 3) s.wanted++;
-        }
-      }
-      // spawn / respawn
-      for (const s of squads){
-        const alive = jets.filter(j => j.alive && j.squad === s).length;
-        const pending = jets.some(j => !j.alive && j.squad === s && t - j.deadAt < 30);
-        if (alive < s.wanted && !pending && t > s.spawnAt){
-          // one stealth per area per 100% bonus
-          const stealthWant = Math.floor(bonus/100);
-          const squadStealth = jets.filter(j => j.alive && j.squad === s && j.kind === 'stealth').length;
-          makeJet(squadStealth < stealthWant ? 'stealth' : 'hornet', s);
-          s.spawnAt = t + 2;
+      const P = ctx.player;
+      const cap = Math.min(16, 10 + (difficulty - 1));
+
+      // Prune stale dead entries from jets array so long open-world sessions never grow unbounded
+      if (jets.length > 64){
+        for (let i = jets.length - 1; i >= 0; i--){
+          if (!jets[i].alive && t - jets[i].deadAt > 40) jets.splice(i, 1);
         }
       }
 
-      const P = ctx.player;
-      const inBase = Math.hypot(P.x - ctx.base.x, P.z - ctx.base.z) < ctx.base.r;
+      // Escalation: gradually add reinforcements to nearby squads over long sorties
+      const interval = Math.max(90, 150 - (difficulty-1)*12);
+      if (t > escalate + interval){
+        escalate += interval;
+        const nearSquads = squads.filter(s => Math.hypot(s.x - P.x, s.z - P.z) < 15000);
+        if (nearSquads.length){
+          const s = nearSquads[Math.floor(Math.random()*nearSquads.length)];
+          if (s.wanted < 4) s.wanted++;
+        }
+      }
+
+      // Open-world dynamic regional spawning: keep squads within 13.5 KM active, despawn distant idle patrols
+      let totalAlive = 0;
+      for (const j of jets){
+        if (!j.alive) continue;
+        const dP = Math.hypot(P.x - j.x, P.z - j.z);
+        if (dP > 19000 && j.state !== 'pursue'){
+          despawn(j);
+        } else {
+          totalAlive++;
+        }
+      }
+
+      for (const s of squads){
+        if (totalAlive >= cap) break;
+        const dSquad = Math.hypot(s.x - P.x, s.z - P.z);
+        if (dSquad > 13500) continue;
+        const alive = jets.filter(j => j.alive && j.squad === s).length;
+        const pending = jets.some(j => !j.alive && j.squad === s && t - j.deadAt < 28);
+        if (alive < s.wanted && !pending && t > s.spawnAt){
+          const stealthWant = Math.floor(bonus / 75) + (s.baseWanted >= 2 ? 1 : 0);
+          const squadStealth = jets.filter(j => j.alive && j.squad === s && j.kind === 'stealth').length;
+          makeJet(squadStealth < stealthWant ? 'stealth' : 'hornet', s);
+          s.spawnAt = t + 2;
+          totalAlive++;
+        }
+      }
+
+      // Safe-zone check across all friendly airfields
+      let inBase = false;
+      if (ctx.bases && ctx.bases.length){
+        for (const b of ctx.bases){
+          if (Math.hypot(P.x - b.x, P.z - b.z) < (b.r || 1700)){ inBase = true; break; }
+        }
+      } else if (ctx.base){
+        inBase = Math.hypot(P.x - ctx.base.x, P.z - ctx.base.z) < ctx.base.r;
+      }
 
       for (const j of jets){
         if (!j.alive) continue;
@@ -260,12 +310,11 @@ export function createAirForce(scene, opts){
         if (j.alertT > 0) j.alertT -= dt;
         if (inBase) j.state = 'return';
         else if (j.alertT > 0) j.state = 'pursue';
-        else if (distP < (j.kind === 'stealth' ? 3000 : 2200)) j.state = 'pursue';
-        else if (j.state === 'pursue' && distP > 2400) j.state = 'return';
-        else if (j.state === 'return' && homeDist < 120) j.state = 'patrol';
+        else if (distP < (j.kind === 'stealth' ? 3200 : 2400)) j.state = 'pursue';
+        else if (j.state === 'pursue' && distP > 2800) j.state = 'return';
+        else if (j.state === 'return' && homeDist < 160) j.state = 'patrol';
 
         let want = j.heading;
-        // no boost: enemies hold one cruise speed, so a slow player gets overshot
         let speed = j.cfg.speed;
 
         if (j.state === 'pursue'){
@@ -274,7 +323,6 @@ export function createAirForce(scene, opts){
           want = Math.atan2(homeDx, homeDz);
           speed = j.cfg.speed * 0.92;
         } else {
-          // patrol: circle the squad centre
           j.patrolAng += dt * 0.18;
           const tx = j.squad.x + Math.cos(j.patrolAng)*j.squad.r*0.55;
           const tz = j.squad.z + Math.sin(j.patrolAng)*j.squad.r*0.55;
@@ -282,7 +330,6 @@ export function createAirForce(scene, opts){
           speed = j.cfg.speed * 0.8;
         }
 
-        // steer with a turn limit (wide arcs, no pivoting)
         let d = ((want - j.heading) % (Math.PI*2));
         if (d > Math.PI) d -= Math.PI*2;
         if (d < -Math.PI) d += Math.PI*2;
@@ -294,9 +341,9 @@ export function createAirForce(scene, opts){
         j.z += Math.cos(j.heading)*j.speed*dt;
         j.y += (P.y - j.y) * Math.min(1, dt*0.8);
 
-        // keep inside the map
-        j.x = Math.max(150, Math.min(12138, j.x));
-        j.z = Math.max(150, Math.min(12138, j.z));
+        // keep inside the full open-world theater bounds
+        j.x = Math.max(150, Math.min(worldSize - 150, j.x));
+        j.z = Math.max(150, Math.min(worldSize - 150, j.z));
 
         // pose
         j.mesh.position.set(j.x, j.y, j.z);

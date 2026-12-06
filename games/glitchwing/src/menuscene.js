@@ -7,11 +7,11 @@
    and smooth mouse parallax. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createHomeBase } from './homebase.js?v=20261206za';
-import { createJetMesh } from './jetmesh.js?v=20261206za';
-import { hornetMesh, stealthMesh } from './enemies.js?v=20261206za';
-import { sampleTerrain } from './worldgen.js?v=20261206za';
-import { paintedHorizon } from './backdrop.js?v=20261206za';
+import { createHomeBase } from './homebase.js?v=20261206zb';
+import { createJetMesh } from './jetmesh.js?v=20261206zb';
+import { hornetMesh, stealthMesh } from './enemies.js?v=20261206zb';
+import { sampleTerrain, BASE } from './worldgen.js?v=20261206zb';
+import { paintedHorizon } from './backdrop.js?v=20261206zb';
 
 const W = 640, H = 360;
 
@@ -56,7 +56,7 @@ function groundTexture(){
     const img = g.createImageData(N, N);
     for (let y = 0; y < N; y++){
       for (let x = 0; x < N; x++){
-        const rgb = sampleTerrain(2400 + (x / N - 0.5) * SPAN, 11000 + (y / N - 0.5) * SPAN);
+        const rgb = sampleTerrain(BASE.x + (x / N - 0.5) * SPAN, BASE.z + (y / N - 0.5) * SPAN, x, y);
         const o = (y * N + x) * 4;
         // warm golden dusk grade
         img.data[o]     = Math.max(0, Math.min(255, rgb[0] * 1.04 + 18));
