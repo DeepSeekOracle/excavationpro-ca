@@ -7,8 +7,8 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261206x';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206x';
+import { createJetMesh } from './jetmesh.js?v=20261206y';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206y';
 
 function wrapCached(id, builderFn){
   const mesh = new THREE.Mesh(
@@ -587,19 +587,20 @@ function buildPredatorHullGeo(){
     [40,46,58],    [64,72,88],    [24,28,36],    [232,238,246],
     [176,188,204], [36,134,208],  [164,236,255], [232,56,52],
     [255,148,48],  [252,216,104], [92,232,255],  [124,136,154]
-  ], 0.94, { ox: 36, oy: 20, oz: 42 });
+  ], 0.94, { ox: 36, oy: 20, oz: 46 });
 
   // Sleek shark-like supersonic fuselage (obsidian top, pearl-white lower belly!)
+  // Tail boom terminates cleanly at z=-28 where the ducted Fenestron shroud begins.
   const PROF = [
     [ 32, 0.5, 0.4, -1.8], [ 27, 1.8, 1.3, -1.4], [ 21, 3.2, 2.3, -0.8],
     [ 14, 4.4, 3.4,  0.0], [  6, 5.2, 4.2,  0.5], [ -2, 5.4, 4.5,  0.6],
-    [-10, 4.8, 4.0,  0.5], [-16, 3.4, 2.9,  0.6], [-22, 2.1, 2.0,  0.8],
-    [-29, 1.5, 1.7,  1.1], [-35, 1.2, 1.6,  1.4]
+    [-10, 4.8, 4.0,  0.5], [-16, 3.4, 2.9,  0.6], [-22, 2.1, 2.0,  0.9],
+    [-28, 1.6, 1.9,  1.4]
   ];
   v.loftFuselage(PROF, { top: 0, mid: 1, belly: 3, exp: 2.6 });
 
   // Crisp pearl-white high-contrast stealth belly band wrapping lower half of fuselage
-  for (let z = -34; z <= 30; z++){
+  for (let z = -28; z <= 30; z++){
     const p = v.sampleProf(PROF, z);
     const rw = p[1], rh = p[2], cy = p[3];
     if (rw < 0.4) continue;
@@ -694,29 +695,53 @@ function buildPredatorHullGeo(){
     v.sym(4, -5, z, 2);
   }
 
-  // Angular swept vertical tail fin + stealth horizontal stabilizers
-  for (let ty = 2; ty <= 13; ty++){
-    const tle = -26 - ty * 0.52;
-    const tte = -35 - ty * 0.16;
-    for (let tz = Math.round(tte); tz <= Math.round(tle); tz++){
-      const c = ty >= 12 ? 7 : (ty <= 4 ? 3 : (tz >= tle - 1 ? 1 : 0));
-      v.put(0, ty, tz, c);
-      if (ty <= 8) v.sym(1, ty, tz, ty <= 4 ? 4 : 2);
-    }
-  }
-  // Ventral tail skeg fin (pearl white + crimson tip)
-  for (let ty = -4; ty <= -1; ty++){
-    for (let tz = -34; tz <= -28; tz++){
-      v.put(0, ty, tz, ty === -4 ? 7 : 3);
-    }
-  }
-  // Swept horizontal tailplane stabilizers
-  for (let sx = 2; sx <= 11; sx++){
-    const sle = -28 - sx * 0.35;
-    const ste = -34 - sx * 0.15;
+  // Forward-mounted stealth horizontal tailplane stabilizers (well clear of the ducted tail rotor!)
+  for (let sx = 2; sx <= 10; sx++){
+    const sle = -18 - sx * 0.32;
+    const ste = -24 - sx * 0.14;
     for (let sz = Math.round(ste); sz <= Math.round(sle); sz++){
-      v.sym(sx, 2, sz, sx >= 10 ? 7 : 0);
+      v.sym(sx, 2, sz, sx >= 9 ? 7 : (sz >= sle - 1 ? 1 : 0));
       v.sym(sx, 1, sz, 3);
+    }
+  }
+  // Vertical endplate winglets on stabilizer tips (clean shrouded-tail gunship profile)
+  for (let wy = 0; wy <= 4; wy++){
+    for (let wz = -25; wz <= -21; wz++){
+      v.sym(10, wy, wz, wy === 4 ? 7 : (wy <= 1 ? 3 : 0));
+    }
+  }
+
+  // Ducted Fenestron Shrouded Tail Fin (hollow circular duct centered at y=3.2, z=-33.0)
+  const ductY = 3.2, ductZ = -33.0, rIn = 4.6, rOut = 6.7;
+  // 1) Armored circular Fenestron shroud housing (3 voxels thick, completely hollow inside rIn!)
+  for (let ty = -4; ty <= 11; ty++){
+    for (let tz = -41; tz <= -25; tz++){
+      const d = Math.hypot(ty - ductY, tz - ductZ);
+      if (d < rIn || d > rOut) continue;
+      const isInnerRim = d < rIn + 0.9;
+      const col = isInnerRim ? 2 : (ty <= 0 ? (ty === 0 ? 4 : 3) : (tz > ductZ + 3 ? 1 : 0));
+      v.put(0, ty, tz, col);
+      v.sym(1, ty, tz, isInnerRim ? 11 : col);
+    }
+  }
+  // 2) Swept upper vertical stealth tail fin rising cleanly above the shroud
+  for (let ty = 8; ty <= 16; ty++){
+    const k = ty - 8;
+    const tle = -28 - k * 0.55;
+    const tte = -38 - k * 0.35;
+    for (let tz = Math.round(tte); tz <= Math.round(tle); tz++){
+      if (Math.hypot(ty - ductY, tz - ductZ) < rIn) continue;
+      const c = ty >= 15 ? 7 : (tz >= tle - 1 ? 1 : 0);
+      v.put(0, ty, tz, c);
+      if (ty <= 11) v.sym(1, ty, tz, tz >= tle - 1 ? 1 : 2);
+    }
+  }
+  // 3) Lower ventral tail bumper skeg (pearl-white + crimson tip, completely below duct)
+  for (let ty = -6; ty <= -3; ty++){
+    const vle = -30 - (-3 - ty) * 0.4;
+    const vte = -37 - (-3 - ty) * 0.25;
+    for (let tz = Math.round(vte); tz <= Math.round(vle); tz++){
+      v.put(0, ty, tz, ty === -6 ? 7 : 3);
     }
   }
 
@@ -735,9 +760,9 @@ function buildPredatorMainRotorGeo(){
       if (Math.hypot(x, z) <= (y === 2 ? 1.5 : 2.3)) v.put(x, y, z, y === 2 ? 2 : 1);
     }
   }
-  // 4 swept aerodynamic black-carbon rotor blades (diameter ~62u!)
-  for (let r = 2; r <= 30; r++){
-    const c = r >= 28 ? 3 : (r >= 26 ? 4 : (r < 6 ? 1 : 0));
+  // 4 swept aerodynamic black-carbon rotor blades (diameter ~54u, clean clearance from tail fin!)
+  for (let r = 2; r <= 27; r++){
+    const c = r >= 25 ? 3 : (r >= 23 ? 4 : (r < 6 ? 1 : 0));
     // +X, -X, +Z, -Z blades with leading-edge thickness
     v.put( r, 1,  0, c); v.put( r, 1,  1, 0);
     v.put(-r, 1,  0, c); v.put(-r, 1, -1, 0);
@@ -748,14 +773,29 @@ function buildPredatorMainRotorGeo(){
 }
 
 function buildPredatorTailRotorGeo(){
+  // Shrouded 8-blade Fenestron ducted fan rotor (radius 4.1 -> spins cleanly inside 4.6 duct!)
+  // 0:carbon blade, 1:titanium hub, 2:amber blade tip, 3:crimson hub ring, 4:silver fairing
   const v = new VoxelAirframe([
-    [28,32,40], [136,148,164], [255,196,68], [230,58,52]
-  ], 0.94, { ox: 4, oy: 10, oz: 10 });
-  v.put(0, 0, 0, 1); v.put(-1, 0, 0, 1);
-  for (let r = 1; r <= 7; r++){
-    const c = r >= 6 ? 2 : (r === 5 ? 3 : 0);
-    v.put(-1,  r,  0, c); v.put(-1, -r,  0, c);
-    v.put(-1,  0,  r, c); v.put(-1,  0, -r, c);
+    [34,40,50], [148,162,178], [255,196,68], [230,58,52], [202,214,228]
+  ], 0.94, { ox: 4, oy: 7, oz: 7 });
+  // Central streamlined Fenestron rotor hub fairing (visible from both port and starboard!)
+  for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++){
+    if (Math.abs(dy) + Math.abs(dz) <= 1){
+      v.put( 0, dy, dz, 1);
+      v.put(-1, dy, dz, dy === 0 && dz === 0 ? 4 : 3);
+      v.put( 1, dy, dz, dy === 0 && dz === 0 ? 4 : 3);
+    }
+  }
+  // 8 radial fan blades (cardinal + diagonal) inside the duct
+  for (let r = 2; r <= 4; r++){
+    const c = r === 4 ? 2 : 0;
+    v.put(0,  r,  0, c); v.put(0, -r,  0, c);
+    v.put(0,  0,  r, c); v.put(0,  0, -r, c);
+  }
+  for (let d = 2; d <= 3; d++){
+    const c = d === 3 ? 2 : 0;
+    v.put(0,  d,  d, c); v.put(0, -d,  d, c);
+    v.put(0,  d, -d, c); v.put(0, -d, -d, c);
   }
   return v.toGeometry();
 }
@@ -784,16 +824,16 @@ function buildPredator(){
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
   const hull = new THREE.Mesh(getCachedVoxelGeo('plane_predator_hull', buildPredatorHullGeo), mat);
 
-  // Animated main rotor group + translucent blur disc
+  // Animated main rotor group + translucent blur disc (clear of swept tail fin!)
   const mainRotor = new THREE.Group();
-  mainRotor.position.set(0, 10.0, 0);
+  mainRotor.position.set(0, 10.6, 0);
   const mrMesh = new THREE.Mesh(
     getCachedVoxelGeo('plane_predator_mrotor', buildPredatorMainRotorGeo),
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
   );
   mainRotor.add(mrMesh);
   const blurDisc = new THREE.Mesh(
-    new THREE.RingGeometry(6.5, 28.8, 28),
+    new THREE.RingGeometry(6.0, 26.0, 28),
     new THREE.MeshBasicMaterial({ color: 0x16222E, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
   );
   blurDisc.rotation.x = -Math.PI / 2;
@@ -801,7 +841,7 @@ function buildPredator(){
   blurDisc.userData.isRotorBlur = true;
   mainRotor.add(blurDisc);
   const tipRing = new THREE.Mesh(
-    new THREE.RingGeometry(27.2, 28.8, 28),
+    new THREE.RingGeometry(24.6, 26.0, 28),
     new THREE.MeshBasicMaterial({ color: 0xFFB347, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
   );
   tipRing.rotation.x = -Math.PI / 2;
@@ -809,20 +849,19 @@ function buildPredator(){
   tipRing.userData.isRotorBlur = true;
   mainRotor.add(tipRing);
 
-  // Animated port tail rotor
+  // Animated ducted Fenestron shrouded tail rotor (centered inside the hollow tail duct!)
   const tailRotor = new THREE.Group();
-  tailRotor.position.set(-1.9, 5.2, -32.2);
+  tailRotor.position.set(0, 3.2 * 0.94, -33.0 * 0.94);
   const trMesh = new THREE.Mesh(
     getCachedVoxelGeo('plane_predator_trotor', buildPredatorTailRotorGeo),
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
   );
   tailRotor.add(trMesh);
   const tBlur = new THREE.Mesh(
-    new THREE.RingGeometry(1.5, 6.8, 16),
-    new THREE.MeshBasicMaterial({ color: 0x202C3A, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.RingGeometry(1.4, 4.1, 20),
+    new THREE.MeshBasicMaterial({ color: 0x63E0FF, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
   );
   tBlur.rotation.y = Math.PI / 2;
-  tBlur.position.x = -1.0;
   tBlur.userData.isRotorBlur = true;
   tailRotor.add(tBlur);
 

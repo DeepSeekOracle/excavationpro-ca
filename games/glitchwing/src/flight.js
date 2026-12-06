@@ -3,15 +3,15 @@
    Input: keyboard and gamepad feed one control object; weapons live in combat.js. */
 
 import * as THREE from '../vendor/three.module.js';
-import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, ROADS, TOWNS, START, BUNKER } from './worldgen.js?v=20261206x';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206x';
-import { createCombat } from './combat.js?v=20261206x';
-import { createHomeBase } from './homebase.js?v=20261206x';
-import { createAirForce } from './enemies.js?v=20261206x';
-import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh } from './structures.js?v=20261206x';
-import { sfx } from './sfx.js?v=20261206x';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206x';
-import { comms, drawCommsHUD } from './comms.js?v=20261206x';
+import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, ROADS, TOWNS, START, BUNKER } from './worldgen.js?v=20261206y';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206y';
+import { createCombat } from './combat.js?v=20261206y';
+import { createHomeBase } from './homebase.js?v=20261206y';
+import { createAirForce } from './enemies.js?v=20261206y';
+import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh } from './structures.js?v=20261206y';
+import { sfx } from './sfx.js?v=20261206y';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206y';
+import { comms, drawCommsHUD } from './comms.js?v=20261206y';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
