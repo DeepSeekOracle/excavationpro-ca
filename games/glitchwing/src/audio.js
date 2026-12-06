@@ -1,11 +1,15 @@
-/* Small WebAudio kit: UI clicks, a takeoff rumble, and a low desert wind.
+/* Small WebAudio kit: UI clicks, a takeoff rumble, and controllable ambient wind/whoosh.
    Nothing here loads a file; the radio is a separate <audio> element. */
 
-let ctx = null, master = null, sfx = null, wind = null, windGain = null, rumbleGain = null;
+let ctx = null, master = null, sfx = null, wind = null, windMod = null, rumbleGain = null;
 let started = false;
+let curWind = 0.18, curMaster = 0.75, curSfx = 0.85;
 
 export function init(settings){
-  const S = settings || { master: 0.7, sfx: 0.8, wind: 0.35 };
+  const S = settings || { master: 0.75, sfx: 0.85, wind: 0.18 };
+  curMaster = S.master == null ? 0.75 : S.master;
+  curSfx    = S.sfx == null ? 0.85 : S.sfx;
+  curWind   = S.wind == null ? 0.18 : S.wind;
   if (!ctx){
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -13,19 +17,36 @@ export function init(settings){
     master = ctx.createGain();
     sfx = ctx.createGain();
     wind = ctx.createGain();
-    master.gain.value = S.master;
-    sfx.gain.value = S.sfx;
-    wind.gain.value = S.wind * 0.5;
+    master.gain.value = curMaster;
+    sfx.gain.value = curSfx;
+    wind.gain.value = curWind * 0.42;
     sfx.connect(master); wind.connect(master); master.connect(ctx.destination);
   }
   return ctx;
 }
 
 export function setLevels(s){
+  if (!s) return;
+  if (s.master != null) curMaster = Math.max(0, Math.min(1, s.master));
+  if (s.sfx != null) curSfx = Math.max(0, Math.min(1, s.sfx));
+  if (s.wind != null) curWind = Math.max(0, Math.min(1, s.wind));
   if (!ctx) return;
-  master.gain.setTargetAtTime(s.master, ctx.currentTime, 0.15);
-  sfx.gain.setTargetAtTime(s.sfx, ctx.currentTime, 0.15);
-  wind.gain.setTargetAtTime(s.wind*0.5, ctx.currentTime, 0.15);
+  const now = ctx.currentTime;
+  master.gain.setTargetAtTime(curMaster, now, 0.06);
+  sfx.gain.setTargetAtTime(curSfx, now, 0.06);
+  // Pure volume gate: no LFO sums onto wind.gain, so 0% is truly 100% silent!
+  wind.gain.setTargetAtTime(curWind * 0.42, now, 0.06);
+}
+
+export function levels(){
+  return {
+    master: curMaster,
+    sfx: curSfx,
+    wind: curWind,
+    windGainTarget: +(curWind * 0.42).toFixed(4),
+    windGainActual: wind ? +wind.gain.value.toFixed(4) : 0,
+    started
+  };
 }
 
 function noiseBuffer(seconds){
@@ -51,18 +72,22 @@ export function startAmbience(){
   lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.4;
   const hp = ctx.createBiquadFilter();
   hp.type = 'highpass'; hp.frequency.value = 90;
+
+  // LFO modulates windMod (pre-fader), NOT wind.gain — so setting ambient volume to 0 mutes completely!
+  windMod = ctx.createGain();
+  windMod.gain.value = 0.72;
   const lfo = ctx.createOscillator();
   const lfoGain = ctx.createGain();
   lfo.frequency.value = 0.07;
-  lfoGain.gain.value = 0.16;
-  lfo.connect(lfoGain); lfoGain.connect(wind.gain);
-  src.connect(hp); hp.connect(lp); lp.connect(wind);
+  lfoGain.gain.value = 0.24;
+  lfo.connect(lfoGain); lfoGain.connect(windMod.gain);
+  src.connect(hp); hp.connect(lp); lp.connect(windMod); windMod.connect(wind);
   src.start(); lfo.start();
 
-  // distant rumble
+  // distant rumble (also routed through wind master volume gate)
   const o1 = ctx.createOscillator(); o1.type='sine'; o1.frequency.value = 42;
   const o2 = ctx.createOscillator(); o2.type='sine'; o2.frequency.value = 57;
-  rumbleGain = ctx.createGain(); rumbleGain.gain.value = 0.05;
+  rumbleGain = ctx.createGain(); rumbleGain.gain.value = 0.04;
   o1.connect(rumbleGain); o2.connect(rumbleGain); rumbleGain.connect(wind);
   o1.start(); o2.start();
 }

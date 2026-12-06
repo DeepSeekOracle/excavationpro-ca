@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { KESTREL_FACES as F, KESTREL_PAL as P } from './ship.js?v=20261206y';
+import { KESTREL_FACES as F, KESTREL_PAL as P } from './ship.js?v=20261206z';
 
 const U = [[0,1,0],[0,1,0],[1,0,0],[1,0,0],[1,0,0],[1,0,0]];
 const V = [[0,0,1],[0,0,-1],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];

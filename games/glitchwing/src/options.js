@@ -1,7 +1,7 @@
-import * as audio from './audio.js?v=20261206y';
-import { sfx, setVolume as setSfxVolume } from './sfx.js?v=20261206y';
-import { comms } from './comms.js?v=20261206y';
-import { music } from './music.js?v=20261206y';
+import * as audio from './audio.js?v=20261206z';
+import { sfx, setVolume as setSfxVolume } from './sfx.js?v=20261206z';
+import { comms } from './comms.js?v=20261206z';
+import { music } from './music.js?v=20261206z';
 
 let save = null;
 
@@ -55,7 +55,7 @@ export function initOptions(current, onChange){
     master.value = Math.round((st.master ?? 0.75) * 100); outM.textContent = master.value;
     sfxIn.value  = Math.round((st.sfx ?? 0.85) * 100);    outS.textContent = sfxIn.value;
     if (comIn){ comIn.value = Math.round((st.comms ?? 0.85) * 100); outC.textContent = comIn.value; }
-    wind.value   = Math.round((st.wind ?? 0.35) * 100);   outW.textContent = wind.value;
+    wind.value   = Math.round((st.wind ?? 0.18) * 100);   outW.textContent = wind.value;
     if (ostIn){ ostIn.value = Math.round((st.musicVol ?? 0.55) * 100); if (outO) outO.textContent = ostIn.value + '%'; }
     setSeg(document.getElementById('segMusicSource'), st.musicSource || 'game');
     setSeg(document.getElementById('segCommsMode'), st.commsMode || 'voice');
