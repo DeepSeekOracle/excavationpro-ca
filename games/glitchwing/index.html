@@ -363,6 +363,7 @@ button{font:inherit;color:inherit}
   max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pmusic-row{display:flex;align-items:center;gap:6px}
 #pause .pmusic-row button,#arcPause .pmusic-row button{padding:5px 8px;font:700 8px/1 var(--ui);letter-spacing:.14em;flex:0 0 auto}
+#pause .pmusic-row button.on,#arcPause .pmusic-row button.on{background:var(--amber);border-color:var(--amber);color:#080D14}
 .pmusic-row input[type=range]{flex:1;min-width:68px;accent-color:var(--amber);cursor:pointer}
 .pmusic-row output{font:700 8.5px/1 var(--ui);color:var(--dim);width:30px;text-align:right}
 
@@ -433,13 +434,13 @@ button{font:inherit;color:inherit}
 .modal{position:fixed;inset:0;z-index:60;display:none;place-items:center;
   background:rgba(4,6,10,.86);padding:20px}
 .modal.is-on{display:grid}
-.sheet{width:min(600px,94vw);max-height:92vh;overflow:auto;background:#0A1017;
-  border:2px solid var(--line2);padding:13px 20px;box-shadow:0 0 0 4px #05080D, 0 30px 80px -30px #000}
-.sheet h3{margin:0 0 6px;font:800 12px/1 var(--ui);letter-spacing:.32em;color:var(--amber)}
-.opt-sec{margin:8px 0 2px;padding-bottom:3px;border-bottom:1px solid var(--line2);
+.sheet{width:min(600px,94vw);max-height:94vh;overflow:auto;background:#0A1017;
+  border:2px solid var(--line2);padding:10px 18px;box-shadow:0 0 0 4px #05080D, 0 30px 80px -30px #000}
+.sheet h3{margin:0 0 4px;font:800 12px/1 var(--ui);letter-spacing:.32em;color:var(--amber)}
+.opt-sec{margin:6px 0 1px;padding-bottom:2px;border-bottom:1px solid var(--line2);
   font:800 8.5px/1 var(--ui);letter-spacing:.28em;color:var(--cyan)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:4.5px 0;border-bottom:1px solid rgba(30,42,53,.55)}
+  padding:3.2px 0;border-bottom:1px solid rgba(30,42,53,.55)}
 .row label{font:600 9px/1 var(--ui);letter-spacing:.15em;color:var(--dim)}
 .row .ctrl{display:flex;align-items:center;gap:6px}
 .row input[type=range]{width:136px;accent-color:var(--amber)}
@@ -458,7 +459,7 @@ button{font:inherit;color:inherit}
 .seg button{background:none;border:0;padding:5px 11px;font:700 8.5px/1 var(--ui);letter-spacing:.14em;
   color:var(--mute);cursor:pointer}
 .seg button.on{background:var(--amber);color:#0A0D11}
-.sheet .close{margin-top:12px;width:100%;padding:9px;background:rgba(19,26,34,.9);
+.sheet .close{margin-top:8px;width:100%;padding:7px;background:rgba(19,26,34,.9);
   border:1px solid var(--line);color:var(--text);font:700 10px/1 var(--ui);letter-spacing:.24em;cursor:pointer}
 .sheet .close:hover{border-color:var(--amber);color:var(--amber)}
 .keys{display:grid;grid-template-columns:120px 1fr;gap:9px 14px;font:600 10px/1.6 var(--ui);letter-spacing:.1em}
@@ -707,12 +708,13 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
         <button id="btnArcOptions">OPTIONS &amp; AUDIO</button>
         <button id="btnArcBack">EXIT TO HANGAR</button>
         <div class="pmusic">
-          <div class="pmusic-top"><span class="pmusic-tag">MUSIC PLAYER</span><span class="pmusic-track" id="arcMusicTrack">READY</span></div>
+          <div class="pmusic-top"><span class="pmusic-tag" id="arcMusicTag">GAME OST</span><span class="pmusic-track" id="arcMusicTrack">READY</span></div>
           <div class="pmusic-row">
-            <button type="button" id="arcMusicPlay">PLAY</button>
+            <button type="button" id="arcMusicOst" class="on">OST</button>
+            <button type="button" id="arcMusicPlay">RADIO</button>
             <button type="button" id="arcMusicNext">NEXT</button>
-            <input type="range" id="arcMusicVol" min="0" max="100" value="50" aria-label="Music volume" />
-            <output id="arcMusicVolV">50%</output>
+            <input type="range" id="arcMusicVol" min="0" max="100" value="55" aria-label="Music volume" />
+            <output id="arcMusicVolV">55%</output>
           </div>
         </div>
         <div class="phint">WASD / ARROWS move · SPACE auto-fire · E missile<br>F target lock · SHIFT barrel roll · ESC pause</div>
@@ -735,14 +737,18 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
   <div class="sheet">
     <h3>SYSTEM OPTIONS</h3>
     <div class="opt-sec">MUSIC PLAYER</div>
-    <div class="row"><label>SOUNDTRACK</label>
+    <div class="row"><label>MUSIC SOURCE (DEFAULT)</label>
+      <div class="seg" id="segMusicSource"><button data-v="game" class="on">GAME OST</button><button data-v="radio">RADIO</button><button data-v="off">OFF</button></div></div>
+    <div class="row"><label for="optOstVol">GAME OST VOLUME</label>
+      <div class="ctrl"><span class="opt-track" id="optOstTrack">GLITCHWING LANDING</span><input id="optOstVol" type="range" min="0" max="100" value="55" /><output id="optOstVolV">55%</output></div></div>
+    <div class="row"><label>HAVEN RADIO</label>
       <div class="ctrl">
         <span class="opt-track" id="optMusicTrack">READY</span>
         <button class="mini-btn" id="optMusicPlay" type="button">PLAY</button>
         <button class="mini-btn" id="optMusicNext" type="button">NEXT</button>
         <button class="mini-btn" id="optMusicMute" type="button">MUTE</button>
       </div></div>
-    <div class="row"><label for="optMusicVol">MUSIC VOLUME</label>
+    <div class="row"><label for="optMusicVol">RADIO VOLUME</label>
       <div class="ctrl"><input id="optMusicVol" type="range" min="0" max="100" value="50" /><output id="optMusicVolV">50%</output></div></div>
 
     <div class="opt-sec">AUDIO &amp; PILOT RADIO</div>
@@ -831,12 +837,13 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
         <button id="btnPauseOptions">OPTIONS &amp; AUDIO</button>
         <button id="btnQuit">QUIT TO HUB</button>
         <div class="pmusic">
-          <div class="pmusic-top"><span class="pmusic-tag">MUSIC PLAYER</span><span class="pmusic-track" id="fltMusicTrack">READY</span></div>
+          <div class="pmusic-top"><span class="pmusic-tag" id="fltMusicTag">GAME OST</span><span class="pmusic-track" id="fltMusicTrack">READY</span></div>
           <div class="pmusic-row">
-            <button type="button" id="fltMusicPlay">PLAY</button>
+            <button type="button" id="fltMusicOst" class="on">OST</button>
+            <button type="button" id="fltMusicPlay">RADIO</button>
             <button type="button" id="fltMusicNext">NEXT</button>
-            <input type="range" id="fltMusicVol" min="0" max="100" value="50" aria-label="Music volume" />
-            <output id="fltMusicVolV">50%</output>
+            <input type="range" id="fltMusicVol" min="0" max="100" value="55" aria-label="Music volume" />
+            <output id="fltMusicVolV">55%</output>
           </div>
         </div>
         <div class="phint">A / D turn · W / S throttle · SHIFT burn · 1 / 2 / 3 altitude<br>SPACE gun · Q bomb · E missile · F next lock · Z land · WHEEL camera</div>
@@ -933,7 +940,7 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./assets/radio.js?v=20261206v"></script>
-<script type="module" src="./src/main.js?v=20261206v"></script>
+<script src="./assets/radio.js?v=20261206w"></script>
+<script type="module" src="./src/main.js?v=20261206w"></script>
 </body>
 </html>

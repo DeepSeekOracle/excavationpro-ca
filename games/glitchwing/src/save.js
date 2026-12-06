@@ -20,6 +20,7 @@ const DEFAULTS = {
   stats: { missions: 0, arcadeRuns: 0, wins: 0, kills: 0, deaths: 0, flightSeconds: 0 },
   settings: {
     master: 0.75, sfx: 0.85, comms: 0.85, wind: 0.35,
+    musicSource: 'game', musicVol: 0.55,
     commsMode: 'voice', subtitles: true,
     shake: true, scanlines: true, hitNumbers: true, autoFire: true,
     scale: 'auto'

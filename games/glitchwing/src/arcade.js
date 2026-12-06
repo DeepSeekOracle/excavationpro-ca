@@ -5,12 +5,13 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane } from './planes.js?v=20261206v';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261206v';
-import { sfx } from './sfx.js?v=20261206v';
-import { BOMBERS } from './bombers.js?v=20261206v';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206v';
-import { comms, drawCommsHUD } from './comms.js?v=20261206v';
+import { getPlane } from './planes.js?v=20261206w';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261206w';
+import { sfx } from './sfx.js?v=20261206w';
+import { BOMBERS } from './bombers.js?v=20261206w';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206w';
+import { comms, drawCommsHUD } from './comms.js?v=20261206w';
+import { music } from './music.js?v=20261206w';
 
 const W = 640, H = 360;
 const VIEW_H = 300;
@@ -921,6 +922,7 @@ export function createArcade(canvas, hud, opts){
     S.msgKind = 'stage';
     S.msgT = 3.2;
     S.bossName = '';
+    music.setScene('fight');
     comms.say('launch', { force: true, prio: 2 });
   }
 
@@ -1026,6 +1028,7 @@ export function createArcade(canvas, hud, opts){
     S.bossTotal = Math.max(1, Math.min(20, S.tier || 1));
     S.bossSpawned = 0;
     S.bossDefeated = 0;
+    music.setScene('boss');
     return spawnNextBoss(true);
   }
 

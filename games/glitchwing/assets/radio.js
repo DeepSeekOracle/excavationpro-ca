@@ -189,9 +189,14 @@
     if (st.playing && a) a.play().catch(function () {});
   }
 
+  function notifyRadioStart() {
+    try { window.dispatchEvent(new CustomEvent("haven-radio-play")); } catch (_) {}
+  }
+
   function play() {
-    if (!st.tracks.length) return;
     st.userPaused = false;
+    notifyRadioStart();
+    if (!st.tracks.length) return;
     const a = el();
     if (!a) return;
     if (!a.src) next();
@@ -270,7 +275,7 @@
     });
     const on = (id, fn) => { const n = $(id); if (n) n.onclick = fn; };
     on("radioPlay", () => { st.playing ? pauseKeep() : play(); });
-    on("radioNext", () => { st.userPaused = false; st.playing = true; next(); });
+    on("radioNext", () => { st.userPaused = false; st.playing = true; notifyRadioStart(); next(); });
     on("radioMute", () => {
       st.muted = !st.muted;
       if (el()) el().muted = st.muted;
@@ -285,7 +290,7 @@
     window.HavenRadio = {
       play: play,
       pause: pauseKeep,
-      next: function () { st.userPaused = false; st.playing = true; next(); },
+      next: function () { st.userPaused = false; st.playing = true; notifyRadioStart(); next(); },
       toggleMute: function () {
         st.muted = !st.muted;
         if (el()) el().muted = st.muted;

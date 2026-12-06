@@ -1,15 +1,16 @@
-import { createBackdrop } from './backdrop.js?v=20261206v';
-import { createMenuScene } from './menuscene.js?v=20261206v';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206v';
-import * as save from './save.js?v=20261206v';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206v';
-import { getPlane } from './planes.js?v=20261206v';
-import { sfx } from './sfx.js?v=20261206v';
-import { createArcade } from './arcade.js?v=20261206v';
-import * as audio from './audio.js?v=20261206v';
-import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206v';
-import { initOptions, applySettings } from './options.js?v=20261206v';
-import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206v';
+import { createBackdrop } from './backdrop.js?v=20261206w';
+import { createMenuScene } from './menuscene.js?v=20261206w';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206w';
+import * as save from './save.js?v=20261206w';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206w';
+import { getPlane } from './planes.js?v=20261206w';
+import { sfx } from './sfx.js?v=20261206w';
+import { createArcade } from './arcade.js?v=20261206w';
+import * as audio from './audio.js?v=20261206w';
+import { music } from './music.js?v=20261206w';
+import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206w';
+import { initOptions, applySettings } from './options.js?v=20261206w';
+import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206w';
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,6 +18,7 @@ let store = save.load();
 let screen = 'menu';
 let menu3d = null;
 let arcade = null;
+let optApi = null;
 
 function exitArcade(won){
   const res = arcade ? arcade.state() : { score: 0, level: 1, tier: store.selectedTier || 1, kills: 0, bosses: 0, maxCombo: 0, accuracy: 0, bestWave: 0, stagesCleared: 0, plane: getPlane(store.selectedPlane).name };
@@ -45,6 +47,7 @@ function exitArcade(won){
 
   recordArcadeScore(store, { ...res, tier, win: !!won });
   screen = 'loadout';
+  music.setScene('menu');
   $('loadout').classList.add('is-on');
   showLoadout(store);
   paintProfile();
@@ -99,6 +102,7 @@ function launchArcade(){
   $('nowPlaying').classList.add('hide');
   const ap = $('arcPause'); if (ap) ap.classList.remove('is-on');
   screen = 'arcade';
+  music.setScene('fight');
   $('arcade').classList.add('is-on');
   try {
     if (!arcade) arcade = createArcade($('arcGame'), $('arcHud'), {
@@ -192,13 +196,27 @@ function boot(){
     showLoadout(store);
     paintProfile();
   });
-  initOptions(store, function(next){
+  optApi = initOptions(store, function(next){
     store = next;
     save.save(store);
     applySettings(store.settings);
     setLoadout(store);
     paintProfile();
     sizeStage();
+  });
+  music.setScene('menu');
+
+  // Auto-handoff: playing Haven Radio automatically turns off Game OST and makes Radio the saved default
+  window.addEventListener('haven-radio-play', function(){
+    if ((store.settings.musicSource || 'game') !== 'radio'){
+      store.settings.musicSource = 'radio';
+      save.save(store);
+      music.setEnabled(false);
+      if (optApi){ optApi.sync(); optApi.syncMusicUI(); }
+    } else {
+      music.setEnabled(false);
+      if (optApi) optApi.syncMusicUI();
+    }
   });
   bindMenu();
   bindLoadout({
@@ -236,6 +254,7 @@ function boot(){
   window.__gw = {
     screen: function(){ return screen; },
     save: function(){ return store; },
+    music: function(){ return music.state(); },
     go: function(s){ if (s==='loadout') toLoadout(); else if (s==='flight') toFlight(); else toMenu(); },
     flight: flightState,
     teleport: teleport,
@@ -311,6 +330,7 @@ function showSummary(s){
         : 'Fewer deaths, more points. Spend them on upgrades in the loadout.');
   }
   openModal('summary');
+  music.setScene('menu');
   setLoadout(store);
   paintProfile();
 }
@@ -357,6 +377,13 @@ function armAudio(){
     unlocked = true;
     audio.unlock();
     audio.setLevels(store.settings);
+    const src = store.settings.musicSource || 'game';
+    music.setVolume(store.settings.master ?? 0.75, store.settings.musicVol ?? 0.55);
+    music.setEnabled(src === 'game');
+    music.unlock();
+    if (src === 'radio' && window.HavenRadio && !window.HavenRadio.playing()){
+      window.HavenRadio.play();
+    }
     document.removeEventListener('pointerdown', go, true);
     document.removeEventListener('keydown', go, true);
   };
@@ -369,6 +396,7 @@ function toLoadout(){
   if (screen === 'loadout') return;
   audio.click();
   screen = 'loadout';
+  music.setScene('menu');
   $('menu').classList.remove('is-on');
   $('loadout').classList.add('is-on');
   $('scrim').style.opacity = '0.82';
@@ -381,6 +409,7 @@ function toMenu(){
   if (menu3d) menu3d.start();
   audio.back();
   screen = 'menu';
+  music.setScene('menu');
   hideLoadout();
   $('loadout').classList.remove('is-on');
   $('menu').classList.add('is-on');
@@ -392,6 +421,7 @@ function toFlight(){
   audio.launch();
   if (menu3d) menu3d.stop();
   screen = 'flight';
+  music.setScene('fight');
   hideLoadout();
   $('menu').classList.remove('is-on');
   $('loadout').classList.remove('is-on');
@@ -431,6 +461,7 @@ function leaveFlight(){
   stopFlight();
   audio.back();
   screen = 'loadout';
+  music.setScene('menu');
   $('loadout').classList.add('is-on');
   showLoadout(store);
 }
