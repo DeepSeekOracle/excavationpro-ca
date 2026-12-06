@@ -1,0 +1,350 @@
+/* Interactive Arcade Fighter Hangar & Command Hub:
+   6 selectable/unlockable player jets with live 3D turntable, real-time upgraded
+   attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
+   and interactive weapon loadout slots. */
+
+import { PLANES, getPlane, createHangarTurntable } from './planes.js?v=20261206t';
+import { UPGRADES, pad6 } from './save.js?v=20261206t';
+import * as audio from './audio.js?v=20261206t';
+
+let turntable = null, inited = false;
+let currentStore = null;
+let previewId = 'kestrel';
+let activeTab = 'arcade';
+let onStoreChange = null;
+let onOpenUpgrades = null;
+
+const STAGE_ROSTER = [
+  ['01', 'MANTIS-25',   'PACIFIC ATOLL'],
+  ['02', 'BASTION-17',  'CORAL STRAIT'],
+  ['03', 'GOLIATH-24',  'STORM FRONT'],
+  ['04', 'TITAN-29',    'DUSK FLEET'],
+  ['05', 'VALKYR-52',   'IRON ARCHIPELAGO'],
+  ['06', 'HYDRA-95',    'MIDNIGHT RAID'],
+  ['07', 'AEGIS-77',    'CRIMSON HORIZON'],
+  ['08', 'OBSIDIAN-2',  'POLAR TRENCH'],
+  ['09', 'LEVIATHAN-X', 'TEMPEST CORE'],
+  ['10', 'SOVEREIGN-00','FINAL CITADEL']
+];
+
+function icon(canvas, kind){
+  if (!canvas) return;
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, 32, 32);
+  const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  if (kind === 'gun'){
+    R(4,14,16,4,'#8A939D'); R(4,13,16,1,'#C9D0D8'); R(4,18,16,1,'#4E565F');
+    R(18,12,3,8,'#4E565F'); R(20,13,8,1,'#C9D0D8'); R(20,15,8,1,'#8A939D');
+    R(20,17,8,1,'#8A939D'); R(20,19,8,1,'#4E565F'); R(27,13,2,6,'#FFB347');
+  } else if (kind === 'bomb'){
+    R(12,8,8,3,'#5E6B4A'); R(11,10,10,12,'#6E7B52'); R(12,11,4,10,'#8A9A66');
+    R(10,21,12,3,'#4E5A3C'); R(11,24,3,4,'#4E5A3C'); R(18,24,3,4,'#4E5A3C');
+    R(15,6,2,2,'#C9D0D8'); R(11,14,10,1,'#FFB347');
+  } else {
+    R(6,15,18,3,'#C9D0D8'); R(6,14,18,1,'#E8F1F8'); R(6,18,18,1,'#8A939D');
+    R(24,14,4,5,'#E0574C'); R(24,15,3,3,'#FFB347');
+    R(8,18,3,4,'#8A939D'); R(13,18,3,4,'#8A939D'); R(18,18,3,4,'#8A939D');
+    R(4,16,2,1,'#63E0FF');
+  }
+}
+
+function drawMap(){
+  const c = document.getElementById('minimap');
+  if (!c) return;
+  const g = c.getContext('2d');
+  const W = c.width, H = c.height;
+  g.fillStyle = '#0A0F14'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(30,42,53,0.55)';
+  for (let x = 0; x < W; x += 32) g.fillRect(x, 0, 1, H);
+  for (let y = 0; y < H; y += 32) g.fillRect(0, y, W, 1);
+  g.fillStyle = 'rgba(110,74,40,0.30)';
+  for (let i = 0; i < 7; i++){
+    g.fillRect(20 + ((i*137)%280), 18 + ((i*71)%140), 26 + ((i*13)%30), 3);
+  }
+  g.strokeStyle = 'rgba(217,166,94,0.55)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(24,150); g.lineTo(96,104); g.lineTo(168,92); g.lineTo(246,70); g.stroke();
+  g.beginPath(); g.moveTo(168,92); g.lineTo(196,140); g.lineTo(276,152); g.stroke();
+  for (const t of [[96,104],[168,92],[246,70]]){
+    g.fillStyle = 'rgba(255,179,71,0.16)'; g.fillRect(t[0]-9, t[1]-6, 18, 12);
+    g.strokeStyle = '#FFB347';
+    g.beginPath(); g.moveTo(t[0],t[1]-5); g.lineTo(t[0]+5,t[1]); g.lineTo(t[0],t[1]+5); g.lineTo(t[0]-5,t[1]); g.closePath(); g.stroke();
+  }
+  for (const f of [[196,140],[276,152]]){
+    g.fillStyle = '#E0574C';
+    g.beginPath(); g.moveTo(f[0],f[1]-4); g.lineTo(f[0]+4,f[1]+3); g.lineTo(f[0]-4,f[1]+3); g.closePath(); g.fill();
+  }
+  g.fillStyle = '#9FB3C8'; g.fillRect(140, 44, 6, 6);
+  g.strokeStyle = 'rgba(159,179,200,0.6)'; g.strokeRect(137, 41, 12, 12);
+  g.fillStyle = '#7FD08B';
+  g.beginPath(); g.moveTo(22,150); g.lineTo(34,146); g.lineTo(22,142); g.closePath(); g.fill();
+}
+
+export function initLoadout(){
+  if (inited) return;
+  inited = true;
+  turntable = createHangarTurntable(document.getElementById('turn'));
+  icon(document.getElementById('icoGun'), 'gun');
+  icon(document.getElementById('icoBomb'), 'bomb');
+  icon(document.getElementById('icoMsl'), 'msl');
+
+  document.querySelectorAll('#loTabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.tab || 'arcade';
+      audio.click();
+      renderTabs();
+    });
+  });
+
+  const unlockBtn = document.getElementById('btnUnlockPlane');
+  if (unlockBtn){
+    unlockBtn.addEventListener('click', () => {
+      if (!currentStore) return;
+      const spec = getPlane(previewId);
+      const owned = (currentStore.unlocks?.jets || ['kestrel']).includes(spec.id);
+      if (owned){
+        currentStore.selectedPlane = spec.id;
+        audio.click();
+        if (onStoreChange) onStoreChange(currentStore);
+        renderHangar();
+        return;
+      }
+      if ((currentStore.points || 0) < spec.cost){ audio.deny(); return; }
+      currentStore.points -= spec.cost;
+      if (!currentStore.unlocks) currentStore.unlocks = { jets: ['kestrel'] };
+      if (!currentStore.unlocks.jets.includes(spec.id)) currentStore.unlocks.jets.push(spec.id);
+      currentStore.selectedPlane = spec.id;
+      audio.launch();
+      if (onStoreChange) onStoreChange(currentStore);
+      renderHangar();
+    });
+  }
+
+  ['slotGun', 'slotBomb', 'slotMsl'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => { if (onOpenUpgrades) onOpenUpgrades(); });
+  });
+}
+
+function renderTabs(){
+  document.querySelectorAll('#loTabs button').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === activeTab);
+  });
+  document.querySelectorAll('.lo-pane').forEach(p => {
+    p.classList.toggle('is-on', p.dataset.pane === activeTab);
+  });
+  if (activeTab === 'desert') drawMap();
+}
+
+function renderHangar(){
+  if (!currentStore) return;
+  const ownedList = currentStore.unlocks?.jets || ['kestrel'];
+  const up = currentStore.upgrades || {};
+  const spec = getPlane(previewId);
+  const owned = ownedList.includes(spec.id);
+  const equipped = currentStore.selectedPlane === spec.id;
+
+  if (turntable) turntable.setPlane(spec.id);
+
+  // Plane selector strip (6 airframes)
+  const grid = document.getElementById('planeGrid');
+  if (grid){
+    grid.innerHTML = '';
+    PLANES.forEach((p, idx) => {
+      const isOwned = ownedList.includes(p.id);
+      const isEq = currentStore.selectedPlane === p.id;
+      const isSel = previewId === p.id;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pchip' + (isSel ? ' sel' : '') + (isEq ? ' eq' : '') + (!isOwned ? ' lock' : '');
+      b.innerHTML = '<b>0' + (idx + 1) + ' ' + p.name.split(' ')[0] + '</b><span>' +
+        (isEq ? 'ACTIVE' : (isOwned ? 'READY' : (p.cost + ' PTS'))) + '</span>';
+      b.addEventListener('click', () => {
+        previewId = p.id;
+        if (isOwned){
+          currentStore.selectedPlane = p.id;
+          if (onStoreChange) onStoreChange(currentStore);
+        }
+        audio.click();
+        renderHangar();
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  // Name, role, quirk & unlock/equip button
+  const nameEl = document.getElementById('loJetName');
+  const roleEl = document.getElementById('loJetRole');
+  const quirkEl = document.getElementById('loJetQuirk');
+  if (nameEl) nameEl.textContent = spec.name;
+  if (roleEl){ roleEl.textContent = spec.role; roleEl.style.color = spec.accent; }
+  if (quirkEl) quirkEl.textContent = spec.quirk;
+
+  const ubtn = document.getElementById('btnUnlockPlane');
+  const lockBadge = document.getElementById('turnLockBadge');
+  if (lockBadge){
+    lockBadge.style.display = owned ? 'none' : 'block';
+    if (!owned) lockBadge.textContent = 'LOCKED · PREVIEW ONLY (' + spec.cost + ' PTS)';
+  }
+  if (ubtn){
+    if (equipped){
+      ubtn.textContent = 'EQUIPPED · READY FOR SORTIE';
+      ubtn.className = 'pbtn is-eq';
+      ubtn.disabled = true;
+    } else if (owned){
+      ubtn.textContent = 'SELECT AIRFRAME';
+      ubtn.className = 'pbtn is-ready';
+      ubtn.disabled = false;
+    } else {
+      const canBuy = (currentStore.points || 0) >= spec.cost;
+      ubtn.textContent = 'UNLOCK ' + spec.name + ' · ' + spec.cost + ' PTS';
+      ubtn.className = 'pbtn is-lock';
+      ubtn.disabled = !canBuy;
+    }
+  }
+
+  // Always show the ACTUAL equipped airframe & selected start stage on launch buttons
+  const bestStg = currentStore.best?.arcadeStage || 0;
+  const maxUnlocked = Math.min(10, Math.max(1, bestStg + 1));
+  if (!currentStore.selectedStage || currentStore.selectedStage < 1 || currentStore.selectedStage > maxUnlocked){
+    currentStore.selectedStage = 1;
+  }
+  const startStg = currentStore.selectedStage;
+  const activeSpec = getPlane(currentStore.selectedPlane);
+  const bLaunchSub = document.querySelector('#btnLaunch small');
+  const bArcSub = document.querySelector('#btnArcade small');
+  if (bLaunchSub) bLaunchSub.textContent = 'DESERT · ' + activeSpec.name;
+  if (bArcSub) bArcSub.textContent = 'STG ' + String(startStg).padStart(2, '0') + ' · ' + activeSpec.name;
+
+  // Live stat bars (base + bounded upgrades!)
+  const gunLv = up.gun || 0;
+  const mslLv = up.missiles || 0;
+  const armLv = up.armour || 0;
+  const burnLv = up.burn || 0;
+  const bombLv = up.bombs || 0;
+
+  const hullTotal = spec.maxHp + armLv * 15;
+  const rollCd = +(spec.rollCd * (1 - burnLv * 0.12)).toFixed(1);
+  const fireScore = Math.min(100, spec.firepower + gunLv * 7);
+  const armScore = Math.min(100, Math.round((hullTotal / 180) * 100));
+
+  const setBar = (id, pct, txt) => {
+    const f = document.getElementById('bar' + id);
+    const v = document.getElementById('val' + id);
+    if (f) f.style.width = Math.max(8, Math.min(100, pct)) + '%';
+    if (v) v.textContent = txt;
+  };
+  setBar('Spd',  spec.speed, String(spec.speed));
+  setBar('Arm',  armScore, hullTotal + ' HP');
+  setBar('Fire', fireScore, 'LV ' + gunLv);
+  setBar('Roll', Math.max(18, Math.min(100, Math.round((1 - rollCd / 12) * 100 + spec.rollCharges * 14))),
+         spec.rollCharges + 'X · ' + rollCd + 'S');
+
+  // Bottom weapon loadout slots (live upgraded specs!)
+  const gunTier = UPGRADES.gun.tiers[gunLv] || 'TWIN NOSE';
+  const mslTier = UPGRADES.missiles.tiers[mslLv] || '26U IMPACT';
+  const mslStart = spec.startMissiles + mslLv;
+  const mslCap = 6 + mslLv;
+  const bombsTotal = 8 + bombLv * 2;
+
+  const gName = document.getElementById('slotGunName');
+  const gSub  = document.getElementById('slotGunSub');
+  const gCnt  = document.getElementById('slotGunCnt');
+  if (gName) gName.textContent = 'VULCAN LV ' + gunLv + '/3';
+  if (gSub)  gSub.textContent = (spec.builtInSpread && gunLv < 2) ? '45° BUILT-IN SPREAD' : gunTier;
+  if (gCnt)  gCnt.textContent = gunLv >= 3 ? 'MAX' : 'LV' + gunLv;
+
+  const bName = document.getElementById('slotBombName');
+  const bCnt  = document.getElementById('slotBombCnt');
+  if (bName) bName.textContent = 'MK-82 ×' + bombsTotal;
+  if (bCnt)  bCnt.textContent = String(bombsTotal);
+
+  const mName = document.getElementById('slotMslName');
+  const mSub  = document.getElementById('slotMslSub');
+  const mCnt  = document.getElementById('slotMslCnt');
+  if (mName) mName.textContent = 'SIDEWINDER LV ' + mslLv + '/3';
+  if (mSub)  mSub.textContent = mslTier + ' · CAP ' + mslCap;
+  if (mCnt)  mCnt.textContent = String(mslStart);
+
+  // Stage roster (10 bosses — click any unlocked stage to launch directly there!)
+  const stgBox = document.getElementById('stageRoster');
+  if (stgBox){
+    stgBox.innerHTML = '';
+    STAGE_ROSTER.forEach(([num, boss, zone], idx) => {
+      const n = idx + 1;
+      const unlocked = n <= maxUnlocked;
+      const picked = n === startStg;
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'st-row' +
+        (n <= bestStg ? ' cleared' : (n === bestStg + 1 ? ' next' : '')) +
+        (unlocked ? ' unlocked' : ' locked') +
+        (picked ? ' picked' : '');
+      row.disabled = !unlocked;
+      row.title = unlocked ? ('Start Sea Assault at Stage ' + n + ' (' + boss + ')') : ('Reach Stage ' + (n - 1) + ' to unlock');
+      row.innerHTML = '<b>' + num + '</b><span>' + boss + '</span><em>' + (picked ? 'START ▸' : zone) + '</em>';
+      if (unlocked){
+        row.addEventListener('click', () => {
+          currentStore.selectedStage = n;
+          audio.click();
+          if (onStoreChange) onStoreChange(currentStore);
+          renderHangar();
+        });
+      }
+      stgBox.appendChild(row);
+    });
+  }
+
+  // Hall of Fame Top-5 Leaderboard
+  const lbBox = document.getElementById('hallOfFame');
+  if (lbBox){
+    const rows = currentStore.leaderboard || [];
+    if (!rows.length){
+      lbBox.innerHTML = '<div class="hof-empty">NO RECORDED SORTIES YET. LAUNCH ARCADE STRIKE TO SET A RECORD.</div>';
+    } else {
+      lbBox.innerHTML = rows.map((r, i) =>
+        '<div class="hof-row"><b>#' + (i + 1) + '</b><span class="hof-call">' + r.callsign +
+        '</span><span class="hof-pl">' + r.plane.split(' ')[0] + '</span><span class="hof-stg">STG ' +
+        r.stage + '/10</span><em>' + pad6(r.score) + '</em></div>'
+      ).join('');
+    }
+  }
+
+  const csBest = document.getElementById('hofBestScore');
+  const csStg  = document.getElementById('hofBestStage');
+  const csKil  = document.getElementById('hofKills');
+  const csWin  = document.getElementById('hofWins');
+  if (csBest) csBest.textContent = pad6(currentStore.best?.score || 0);
+  if (csStg)  csStg.textContent  = (currentStore.best?.arcadeStage || 0) + '/10';
+  if (csKil)  csKil.textContent  = String(currentStore.stats?.kills || 0);
+  if (csWin)  csWin.textContent  = String(currentStore.stats?.wins || 0);
+
+  const lp = document.getElementById('loadoutPoints');
+  if (lp) lp.textContent = currentStore.points || 0;
+  const el = document.getElementById('loPilot');
+  if (el) el.textContent = currentStore.callsign || 'PILOT';
+}
+
+export function showLoadout(save){
+  currentStore = save;
+  previewId = (save && save.selectedPlane) || 'kestrel';
+  initLoadout();
+  renderHangar();
+  renderTabs();
+  if (turntable) turntable.start();
+}
+
+export function hideLoadout(){
+  if (turntable) turntable.stop();
+}
+
+export function bindLoadout(handlers){
+  onStoreChange = handlers.onSave || null;
+  onOpenUpgrades = handlers.onUpgrades || null;
+  document.getElementById('btnBack').addEventListener('click', function(){ audio.back(); handlers.back(); });
+  const launch = document.getElementById('btnLaunch');
+  launch.addEventListener('click', function(){
+    audio.click();
+    handlers.launch();
+  });
+  launch.addEventListener('mouseenter', audio.hover);
+}

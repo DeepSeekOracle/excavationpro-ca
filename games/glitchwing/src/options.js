@@ -1,0 +1,193 @@
+import * as audio from './audio.js?v=20261206t';
+import { sfx, setVolume as setSfxVolume } from './sfx.js?v=20261206t';
+import { comms } from './comms.js?v=20261206t';
+
+let save = null;
+
+function setSeg(node, value){
+  if (!node) return;
+  node.querySelectorAll('button').forEach(function(b){
+    b.classList.toggle('on', String(b.dataset.v) === String(value));
+  });
+}
+
+export function applySettings(s){
+  if (!s) return;
+  const master = s.master == null ? 0.75 : s.master;
+  const sfxVol = s.sfx == null ? 0.85 : s.sfx;
+  const commsVol = s.comms == null ? 0.85 : s.comms;
+  audio.setLevels(s);
+  setSfxVolume(master * sfxVol * 0.88);
+  comms.configure({
+    mode: s.commsMode || 'voice',
+    volume: master * commsVol,
+    subtitles: s.subtitles !== false
+  });
+  const grain = document.getElementById('grain');
+  if (grain) grain.style.display = s.scanlines === false ? 'none' : '';
+}
+
+export function initOptions(current, onChange){
+  save = current;
+  const master = document.getElementById('optMaster');
+  const sfxIn  = document.getElementById('optSfx');
+  const comIn  = document.getElementById('optComms');
+  const wind   = document.getElementById('optWind');
+  const outM   = document.getElementById('optMasterV');
+  const outS   = document.getElementById('optSfxV');
+  const outC   = document.getElementById('optCommsV');
+  const outW   = document.getElementById('optWindV');
+  const callIn = document.getElementById('optCallsign');
+
+  const sync = function(){
+    const st = save.settings;
+    master.value = Math.round((st.master ?? 0.75) * 100); outM.textContent = master.value;
+    sfxIn.value  = Math.round((st.sfx ?? 0.85) * 100);    outS.textContent = sfxIn.value;
+    if (comIn){ comIn.value = Math.round((st.comms ?? 0.85) * 100); outC.textContent = comIn.value; }
+    wind.value   = Math.round((st.wind ?? 0.35) * 100);   outW.textContent = wind.value;
+    setSeg(document.getElementById('segCommsMode'), st.commsMode || 'voice');
+    setSeg(document.getElementById('segSubtitles'), st.subtitles === false ? 0 : 1);
+    setSeg(document.getElementById('segShake'),     st.shake === false ? 0 : 1);
+    setSeg(document.getElementById('segScanlines'), st.scanlines === false ? 0 : 1);
+    setSeg(document.getElementById('segHitNums'),   st.hitNumbers === false ? 0 : 1);
+    setSeg(document.getElementById('segAutoFire'),  st.autoFire === false ? 0 : 1);
+    setSeg(document.getElementById('segScale'),     st.scale || 'auto');
+    if (callIn) callIn.value = save.callsign || 'PILOT';
+    applySettings(st);
+  };
+  sync();
+
+  const apply = function(){
+    save.settings.master = Number(master.value) / 100;
+    save.settings.sfx    = Number(sfxIn.value) / 100;
+    if (comIn) save.settings.comms = Number(comIn.value) / 100;
+    save.settings.wind   = Number(wind.value) / 100;
+    outM.textContent = master.value;
+    outS.textContent = sfxIn.value;
+    if (outC && comIn) outC.textContent = comIn.value;
+    outW.textContent = wind.value;
+    applySettings(save.settings);
+    onChange(save);
+  };
+  [master, sfxIn, comIn, wind].forEach(function(n){ if (n) n.addEventListener('input', apply); });
+
+  const bindSeg = function(id, fn){
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('click', function(e){
+      const b = e.target.closest('button'); if (!b) return;
+      fn(b.dataset.v);
+      setSeg(this, b.dataset.v);
+      applySettings(save.settings);
+      onChange(save);
+      audio.click();
+    });
+  };
+
+  bindSeg('segCommsMode', v => { save.settings.commsMode = v; });
+  bindSeg('segSubtitles', v => { save.settings.subtitles = v === '1'; });
+  bindSeg('segShake',     v => { save.settings.shake = v === '1'; });
+  bindSeg('segScanlines', v => { save.settings.scanlines = v === '1'; });
+  bindSeg('segHitNums',   v => { save.settings.hitNumbers = v === '1'; });
+  bindSeg('segAutoFire',  v => { save.settings.autoFire = v === '1'; });
+  bindSeg('segScale',     v => { save.settings.scale = v; });
+
+  if (callIn){
+    callIn.addEventListener('input', function(){
+      const clean = callIn.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10);
+      callIn.value = clean;
+      save.callsign = clean || 'PILOT';
+      onChange(save);
+    });
+  }
+
+  const btnTestSfx = document.getElementById('btnTestSfx');
+  if (btnTestSfx) btnTestSfx.addEventListener('click', function(){
+    sfx.unlock();
+    applySettings(save.settings);
+    sfx.lock();
+    setTimeout(() => sfx.boom(125), 110);
+  });
+
+  const btnTestComms = document.getElementById('btnTestComms');
+  if (btnTestComms) btnTestComms.addEventListener('click', function(){
+    sfx.unlock();
+    applySettings(save.settings);
+    comms.test();
+  });
+
+  /* ---- Integrated Music Player (Options modal + Sea Assault & Desert Sortie pause menus) ---- */
+  const musicSets = [
+    { play: 'optMusicPlay', next: 'optMusicNext', mute: 'optMusicMute', vol: 'optMusicVol', out: 'optMusicVolV', track: 'optMusicTrack' },
+    { play: 'arcMusicPlay', next: 'arcMusicNext', mute: null,           vol: 'arcMusicVol', out: 'arcMusicVolV', track: 'arcMusicTrack' },
+    { play: 'fltMusicPlay', next: 'fltMusicNext', mute: null,           vol: 'fltMusicVol', out: 'fltMusicVolV', track: 'fltMusicTrack' }
+  ];
+
+  function syncMusicUI(){
+    const r = window.HavenRadio;
+    const isPlaying = !!(r && r.playing && r.playing());
+    const isMuted = !!(r && r.muted && r.muted());
+    const pct = r && r.vol ? Math.round(r.vol() * 100) : 50;
+    const rawTitle = (r && r.track && r.track()) || (document.getElementById('radioTitle')?.textContent || '').replace(/^[▶❚\s]+/, '');
+    const label = rawTitle ? ((isPlaying ? '▶ ' : '') + rawTitle) : (isPlaying ? '▶ PLAYING' : 'READY');
+    for (const m of musicSets){
+      const bp = document.getElementById(m.play);
+      if (bp){
+        bp.textContent = isPlaying ? 'PAUSE' : 'PLAY';
+        bp.classList.toggle('on', isPlaying);
+      }
+      const bm = m.mute ? document.getElementById(m.mute) : null;
+      if (bm){
+        bm.textContent = isMuted ? 'UNMUTE' : 'MUTE';
+        bm.classList.toggle('on', isMuted);
+      }
+      const tr = document.getElementById(m.track);
+      if (tr) tr.textContent = label;
+      const sl = document.getElementById(m.vol);
+      if (sl && document.activeElement !== sl) sl.value = String(pct);
+      const ov = document.getElementById(m.out);
+      if (ov) ov.textContent = pct + '%';
+    }
+  }
+
+  for (const m of musicSets){
+    const bp = document.getElementById(m.play);
+    if (bp) bp.addEventListener('click', function(){
+      const r = window.HavenRadio;
+      if (!r) return;
+      if (r.playing()) r.pause(); else r.play();
+      syncMusicUI();
+    });
+    const bn = document.getElementById(m.next);
+    if (bn) bn.addEventListener('click', function(){
+      const r = window.HavenRadio;
+      if (r && r.next) r.next();
+      else { const d = document.getElementById('radioNext'); if (d) d.click(); }
+      syncMusicUI();
+    });
+    const bm = m.mute ? document.getElementById(m.mute) : null;
+    if (bm) bm.addEventListener('click', function(){
+      const r = window.HavenRadio;
+      if (r && r.toggleMute) r.toggleMute();
+      else { const d = document.getElementById('radioMute'); if (d) d.click(); }
+      syncMusicUI();
+    });
+    const sl = document.getElementById(m.vol);
+    if (sl) sl.addEventListener('input', function(){
+      const v = Number(sl.value) / 100;
+      const r = window.HavenRadio;
+      if (r && r.setVol) r.setVol(v);
+      syncMusicUI();
+    });
+  }
+  syncMusicUI();
+  setInterval(syncMusicUI, 600);
+
+  document.getElementById('btnWipe').addEventListener('click', function(){
+    if (!confirm('Clear the local save (best score, mission count) and reload?')) return;
+    try { localStorage.removeItem('glitchwing.save.v1'); } catch (_) {}
+    location.reload();
+  });
+
+  return { sync, syncMusicUI };
+}

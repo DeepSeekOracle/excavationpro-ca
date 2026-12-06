@@ -1,5 +1,5 @@
 {
-  "updated": "2026-10-18",
+  "updated": "2026-12-06",
   "paypal": "https://www.paypal.com/paypalme/ExcavationPro",
   "listen": "https://asiancoastline.com/listen.html",
   "note": "Source of truth for the arcade. Add a live title: folder /games/<slug>/ plus one object here. status: live | coming.",
@@ -464,6 +464,27 @@
         "sim",
         "real time",
         "idle"
+      ],
+      "players": "1",
+      "version": "1.0.0",
+      "links": []
+    },
+    {
+      "id": "glitchwing",
+      "slug": "glitchwing",
+      "title": "Glitchwing Jet Fighter",
+      "tagline": "6 voxel jets · 10 bosses",
+      "blurb": "Retro 3D pixel jet combat with 6 fine-voxel fighter jets, 10 enemy classes, 10 towering flagship bosses with destroyable wing turrets, 45° split-fire Vulcan & AOE Sidewinder upgrades, cockpit pilot radio comms, and two full modes: Sea Assault & Desert Sortie.",
+      "status": "live",
+      "featured": true,
+      "order": 92,
+      "href": "/games/glitchwing/",
+      "cover": "/games/glitchwing/og.jpg",
+      "coverAlt": "Glitchwing Jet Fighter sunset coastal airbase with two fighter jets buzzing the control tower",
+      "genre": [
+        "action",
+        "shooter",
+        "arcade"
       ],
       "players": "1",
       "version": "1.0.0",
