@@ -5,13 +5,13 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206z';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261206z';
-import { sfx } from './sfx.js?v=20261206z';
-import { BOMBERS } from './bombers.js?v=20261206z';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206z';
-import { comms, drawCommsHUD } from './comms.js?v=20261206z';
-import { music } from './music.js?v=20261206z';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206za';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261206za';
+import { sfx } from './sfx.js?v=20261206za';
+import { BOMBERS } from './bombers.js?v=20261206za';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206za';
+import { comms, drawCommsHUD } from './comms.js?v=20261206za';
+import { music } from './music.js?v=20261206za';
 
 const W = 640, H = 360;
 const VIEW_H = 300;
@@ -1194,6 +1194,7 @@ export function createArcade(canvas, hud, opts){
     if (edge('roll', b(1) || b(5))) barrelRoll();
     if (edge('msl',  b(2) || b(3))) fireMissile();
     if (edge('lock', b(4))) toggleLock();
+    if (edge('stealth', b(6) || b(11))) triggerStealth();
   }
 
   let raf = 0, last = 0;

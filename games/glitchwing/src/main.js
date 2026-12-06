@@ -1,16 +1,16 @@
-import { createBackdrop } from './backdrop.js?v=20261206z';
-import { createMenuScene } from './menuscene.js?v=20261206z';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206z';
-import * as save from './save.js?v=20261206z';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206z';
-import { getPlane } from './planes.js?v=20261206z';
-import { sfx } from './sfx.js?v=20261206z';
-import { createArcade } from './arcade.js?v=20261206z';
-import * as audio from './audio.js?v=20261206z';
-import { music } from './music.js?v=20261206z';
-import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206z';
-import { initOptions, applySettings } from './options.js?v=20261206z';
-import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206z';
+import { createBackdrop } from './backdrop.js?v=20261206za';
+import { createMenuScene } from './menuscene.js?v=20261206za';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206za';
+import * as save from './save.js?v=20261206za';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206za';
+import { getPlane } from './planes.js?v=20261206za';
+import { sfx } from './sfx.js?v=20261206za';
+import { createArcade } from './arcade.js?v=20261206za';
+import * as audio from './audio.js?v=20261206za';
+import { music } from './music.js?v=20261206za';
+import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206za';
+import { initOptions, applySettings } from './options.js?v=20261206za';
+import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206za';
 
 const $ = (id) => document.getElementById(id);
 

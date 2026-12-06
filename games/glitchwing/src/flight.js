@@ -3,15 +3,15 @@
    Input: keyboard and gamepad feed one control object; weapons live in combat.js. */
 
 import * as THREE from '../vendor/three.module.js';
-import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, ROADS, TOWNS, START, BUNKER } from './worldgen.js?v=20261206z';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206z';
-import { createCombat } from './combat.js?v=20261206z';
-import { createHomeBase } from './homebase.js?v=20261206z';
-import { createAirForce } from './enemies.js?v=20261206z';
-import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh } from './structures.js?v=20261206z';
-import { sfx } from './sfx.js?v=20261206z';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206z';
-import { comms, drawCommsHUD } from './comms.js?v=20261206z';
+import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, mesasIn, ROADS, TOWNS, OASES, START, BUNKER } from './worldgen.js?v=20261206za';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206za';
+import { createCombat } from './combat.js?v=20261206za';
+import { createHomeBase } from './homebase.js?v=20261206za';
+import { createAirForce } from './enemies.js?v=20261206za';
+import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh, mesa as mesaMesh } from './structures.js?v=20261206za';
+import { sfx } from './sfx.js?v=20261206za';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206za';
+import { comms, drawCommsHUD } from './comms.js?v=20261206za';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -37,6 +37,7 @@ const S = {
   lock: null, shake: 0, destroyed: 0, airKills: 0, frozen: false, shots: 0, bombsDropped: 0,
   burn: 1, hitFlash: 0, zoom: 1, zoomTarget: 1, zoomHud: 0,
   stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
+  scopeMode: 'radar',
   mode: 'fly', seq: null, nearBase: false, refuel: 0,
 };
 
@@ -101,7 +102,7 @@ let running = false, paused = false, raf = 0, last = 0, inited = false;
 let keys = Object.create(null);
 let padState = { connected: false, turn: 0, gun: false, bomb: false, missile: false,
                  throttleUp: false, throttleDown: false, altUp: false, altDown: false,
-                 burn: false, pause: false };
+                 burn: false, pause: false, stealth: false, scope: false };
 let touchState = { turn: 0, gun: false, burn: false };
 let prevPad = {};
 let prevMissile = false;
@@ -227,6 +228,12 @@ function init(){
   inited = true;
 }
 
+function toggleScopeMode(){
+  S.scopeMode = S.scopeMode === 'radar' ? 'map' : 'radar';
+  sfx.lock();
+  return S.scopeMode;
+}
+
 function triggerFlightStealth(){
   if (!loadout.isChopper || S.mode !== 'fly' || S.stealthT > 0 || S.stealthCd > 0) return false;
   S.stealthT = (loadout.plane && loadout.plane.stealthDur) || 8.0;
@@ -256,6 +263,7 @@ function onKey(e){
   if (e.code === 'Digit2') S.altBand = 1;
   if (e.code === 'Digit3') S.altBand = 2;
   if (e.code === 'KeyF') cycleLock();
+  if (e.code === 'KeyC') toggleScopeMode();
   if (e.code === 'KeyR') triggerFlightStealth();
   if (e.code === 'KeyQ'){
     if (loadout.noBombs) triggerFlightRoll();
@@ -311,6 +319,8 @@ function pollPad(){
     altUp: b(12), altDown: b(13),
     lock: b(4), landB: b(5),
     burn: b(0), gun: b(2), bomb: b(1), missile: b(3), pause: b(9),
+    stealth: b(11) || b(14),
+    scope: b(8) || b(15),
   };
 }
 
@@ -323,14 +333,16 @@ function padEdge(pad){
   if (e('pause', pad.pause)) togglePause();
   if (e('lock', pad.lock)) cycleLock();
   if (e('land', pad.landB) && S.nearBase) startLanding();
+  if (e('stealth', pad.stealth)) triggerFlightStealth();
+  if (e('scope', pad.scope)) toggleScopeMode();
+  if (e('roll', pad.bomb) && loadout.noBombs) triggerFlightRoll();
 }
 
 /* ---------------- chunks ---------------- */
-let ROCK_TEX = null, SCRUB_TEX = null, WRECK_TEX = null;
+const PROP_TEX = {};
 function propTex(kind){
-  if (kind === 'rock') return ROCK_TEX || (ROCK_TEX = spriteTex(propTexture('rock')));
-  if (kind === 'wreck') return WRECK_TEX || (WRECK_TEX = spriteTex(propTexture('wreck')));
-  return SCRUB_TEX || (SCRUB_TEX = spriteTex(propTexture('scrub')));
+  if (!PROP_TEX[kind]) PROP_TEX[kind] = spriteTex(propTexture(kind));
+  return PROP_TEX[kind];
 }
 function spriteTex(canvas){
   const t = new THREE.CanvasTexture(canvas);
@@ -379,11 +391,20 @@ function ensureChunk(_k, dx, dz){
   const props = propsFor(cx, cz);
   for (const p of props){
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: propTex(p.kind), transparent: true, fog: true, depthWrite: false }));
-    const s = (p.kind === 'rock' ? 11 : 9) * p.s;
+    const baseS = p.kind === 'palm' ? 24 : (p.kind === 'mesa' ? 22 : (p.kind === 'wreck' ? 19 : 14));
+    const s = baseS * p.s;
     sp.scale.set(s, s, 1);
-    sp.position.set(p.x, s*0.35, p.z);
+    sp.position.set(p.x, s*0.38, p.z);
     scene.add(sp);
     rec.props.push(sp);
+  }
+  // Decorative 3D terraced sandstone mesas in open desert chunks
+  const mesas = mesasIn(cx, cz);
+  for (const ms of mesas){
+    const mm = mesaMesh(ms.w, ms.h, ms.d, ms.seed);
+    mm.position.set(ms.x, 0, ms.z);
+    scene.add(mm);
+    rec.props.push(mm);
   }
   // town buildings that fall inside this chunk — these are the targets
   const builds = buildingsIn(cx, cz);
@@ -912,30 +933,37 @@ function fwdOf(h){ fwd.set(Math.sin(h), 0, Math.cos(h)); return fwd; }
 /* ---------------- minimap ---------------- */
 function buildMinimap(){
   const c = document.createElement('canvas');
-  c.width = 96; c.height = 96;
+  c.width = 112; c.height = 112;
   const g = c.getContext('2d');
-  const img = g.createImageData(96,96);
-  for (let y=0;y<96;y++){
-    for (let x=0;x<96;x++){
-      const rgb = sampleTerrain((x/96)*WORLD, (y/96)*WORLD);
-      const o = (y*96+x)*4;
+  const img = g.createImageData(112, 112);
+  for (let y=0;y<112;y++){
+    for (let x=0;x<112;x++){
+      const rgb = sampleTerrain((x/112)*WORLD, (y/112)*WORLD, x, y);
+      const o = (y*112+x)*4;
       img.data[o] = rgb[0]; img.data[o+1] = rgb[1]; img.data[o+2] = rgb[2]; img.data[o+3] = 255;
     }
   }
   g.putImageData(img,0,0);
-  g.strokeStyle = 'rgba(58,48,38,0.9)'; g.lineWidth = 1;
+  g.strokeStyle = 'rgba(42,36,30,0.92)'; g.lineWidth = 1.4;
   for (const r of ROADS){
     g.beginPath();
-    g.moveTo((r[0]/WORLD)*96, (r[1]/WORLD)*96);
-    g.lineTo((r[2]/WORLD)*96, (r[3]/WORLD)*96);
+    g.moveTo((r[0]/WORLD)*112, (r[1]/WORLD)*112);
+    g.lineTo((r[2]/WORLD)*112, (r[3]/WORLD)*112);
     g.stroke();
   }
-  for (const t of TOWNS){
-    g.fillStyle = 'rgba(232,193,121,0.85)';
-    g.fillRect((t.x/WORLD)*96-2, (t.z/WORLD)*96-2, 5, 5);
-    g.strokeStyle = 'rgba(255,179,71,0.9)';
-    g.strokeRect((t.x/WORLD)*96-3.5, (t.z/WORLD)*96-3.5, 8, 8);
+  for (const o of OASES){
+    g.fillStyle = 'rgba(62,188,204,0.85)';
+    g.beginPath(); g.arc((o.x/WORLD)*112, (o.z/WORLD)*112, 2.2, 0, Math.PI*2); g.fill();
   }
+  for (const t of TOWNS){
+    g.fillStyle = 'rgba(232,193,121,0.9)';
+    g.fillRect((t.x/WORLD)*112-2.5, (t.z/WORLD)*112-2.5, 5, 5);
+    g.strokeStyle = 'rgba(255,179,71,0.95)';
+    g.strokeRect((t.x/WORLD)*112-4, (t.z/WORLD)*112-4, 8, 8);
+  }
+  // Bunker marker on map
+  g.fillStyle = '#FF5244';
+  g.fillRect((BUNKER.x/WORLD)*112-2.5, (BUNKER.z/WORLD)*112-2.5, 5, 5);
   return c;
 }
 
@@ -1774,28 +1802,154 @@ function drawHUD(){
     drawPixelText(g, stTxt, 12, VH - 76, 1, stCol, SH);
   }
 
-  // Bottom-right framed tactical radar minimap
-  const ms = 84, mx = VW-ms-10, my = VH-ms-10;
-  hudPanel(g, mx - 4, my - 13, ms + 8, ms + 17, '#243444', '#63E0FF');
-  drawPixelText(g, 'RADAR', mx, my - 10, 1, '#63E0FF', SH);
-  g.globalAlpha = 0.94;
-  g.drawImage(minimap, mx, my, ms, ms);
-  g.globalAlpha = 1;
-  g.strokeStyle = 'rgba(36,52,68,0.95)';
-  g.strokeRect(mx-0.5, my-0.5, ms+1, ms+1);
-  for (const t of targets){
-    if (!t.alive) continue;
-    g.fillStyle = 'rgba(224,87,76,0.9)';
-    g.fillRect(mx + (t.center.x/WORLD)*ms - 1, my + (t.center.z/WORLD)*ms - 1, 2, 2);
-  }
-  // home base marker
-  g.fillStyle = '#7FD08B';
-  g.fillRect(mx + (BASE.x/WORLD)*ms - 2, my + (BASE.z/WORLD)*ms - 2, 4, 4);
-  // enemies on the minimap
-  for (const j of airforce.jets){
-    if (!j.alive) continue;
-    g.fillStyle = j.kind === 'stealth' ? '#E0A0FF' : '#E0574C';
-    g.fillRect(mx + (j.x/WORLD)*ms - 1, my + (j.z/WORLD)*ms - 1, 2, 2);
+  // Bottom-right Cockpit ATC Spinning Sweep Radar OR Full Tactical Valley Map (toggle with [C]!)
+  const ms = 98, mx = VW - ms - 8, my = VH - ms - 8;
+  const isRadar = S.scopeMode !== 'map';
+  hudPanel(g, mx - 4, my - 13, ms + 8, ms + 17, isRadar ? '#1D4230' : '#243444', isRadar ? '#3CF28C' : '#63E0FF');
+  drawPixelText(g, isRadar ? 'RADAR [C]' : 'MAP [C]', mx, my - 10, 1, isRadar ? '#4CFF9A' : '#63E0FF', SH);
+  const rngTxt = isRadar ? '4.8KM' : '12KM';
+  drawPixelText(g, rngTxt, mx + ms - textWidth(rngTxt, 1), my - 10, 1, isRadar ? '#2EB86A' : '#9FB3C8', SH);
+
+  if (isRadar){
+    const cx = mx + ms / 2, cy = my + ms / 2, rad = ms / 2 - 3;
+    const RADAR_R = 4800;
+    const sweepAng = ((S.t * 2.45) % (Math.PI * 2)) - Math.PI / 2; // clockwise from 12 o'clock
+
+    // Circular phosphor-green ATC CRT screen
+    g.save();
+    g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#04120A'; g.fillRect(mx, my, ms, ms);
+
+    // Subtle forward 60-degree nose lock cone (heading-up)
+    g.fillStyle = 'rgba(60,242,140,0.06)';
+    g.beginPath(); g.moveTo(cx, cy);
+    g.arc(cx, cy, rad, -Math.PI / 2 - 0.52, -Math.PI / 2 + 0.52);
+    g.closePath(); g.fill();
+
+    // Concentric range circles (33%, 66%, 100%)
+    g.strokeStyle = 'rgba(54,196,112,0.28)'; g.lineWidth = 1;
+    for (const f of [0.33, 0.66, 0.99]){
+      g.beginPath(); g.arc(cx, cy, rad * f, 0, Math.PI * 2); g.stroke();
+    }
+    // Crosshairs + 45-deg tick lines
+    g.strokeStyle = 'rgba(54,196,112,0.22)';
+    g.beginPath();
+    g.moveTo(cx - rad, cy); g.lineTo(cx + rad, cy);
+    g.moveTo(cx, cy - rad); g.lineTo(cx, cy + rad);
+    g.stroke();
+
+    // Spinning phosphor sweep wedge trail (10 layered fading slices behind the clock arm!)
+    const trailArc = 1.05;
+    for (let s = 0; s < 10; s++){
+      const a0 = sweepAng - (s / 10) * trailArc;
+      const a1 = sweepAng - ((s + 1) / 10) * trailArc;
+      g.fillStyle = 'rgba(68,255,148,' + (0.22 * Math.pow(1 - s / 10, 1.8)).toFixed(3) + ')';
+      g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, rad, a1, a0); g.closePath(); g.fill();
+    }
+    // Crisp luminous leading sweep arm
+    g.strokeStyle = '#74FFB0'; g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos(sweepAng) * rad, cy + Math.sin(sweepAng) * rad);
+    g.stroke();
+
+    // Helper: project world (wx, wz) onto heading-up PPI radar with sweep-ping brightness!
+    const sh = Math.sin(S.heading), ch = Math.cos(S.heading);
+    const plotContact = (wx, wz, kind, col, isEdgePin) => {
+      const dx = wx - S.x, dz = wz - S.z;
+      const fwdD = dx * sh + dz * ch;
+      const rightD = -dx * ch + dz * sh;
+      const dist = Math.hypot(rightD, fwdD);
+      const norm = dist / RADAR_R;
+      if (norm > 1 && !isEdgePin) return;
+      const cl = Math.min(0.94, norm);
+      const ux = dist > 0.1 ? rightD / dist : 0;
+      const uy = dist > 0.1 ? -fwdD / dist : 0;
+      const px = cx + ux * cl * rad;
+      const py = cy + uy * cl * rad;
+
+      // Phosphor persistence: flares bright right as the sweep passes, then gently decays!
+      const blipAng = Math.atan2(py - cy, px - cx);
+      let diff = (sweepAng - blipAng) % (Math.PI * 2);
+      if (diff < 0) diff += Math.PI * 2;
+      const ping = Math.exp(-diff * 1.15);
+      g.globalAlpha = Math.min(1, (norm > 1 ? 0.55 : 0.44) + ping * 0.62);
+
+      if (kind === 'air'){
+        if (ping > 0.55){
+          g.strokeStyle = col; g.lineWidth = 1;
+          g.beginPath(); g.arc(px, py, 3.6 + (1 - ping) * 3, 0, Math.PI * 2); g.stroke();
+        }
+        g.fillStyle = col;
+        g.fillRect(px - 1.5, py - 1.5, 3, 3);
+      } else if (kind === 'flak'){
+        g.fillStyle = col;
+        g.beginPath(); g.moveTo(px, py - 2.5); g.lineTo(px + 2.5, py + 2); g.lineTo(px - 2.5, py + 2); g.closePath(); g.fill();
+      } else if (kind === 'town'){
+        g.strokeStyle = col; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(px, py - 3.5); g.lineTo(px + 3.5, py); g.lineTo(px, py + 3.5); g.lineTo(px - 3.5, py); g.closePath(); g.stroke();
+      } else if (kind === 'bunker'){
+        g.fillStyle = col; g.fillRect(px - 2.5, py - 2.5, 5, 5);
+        g.strokeStyle = '#FFFFFF'; g.lineWidth = 0.8; g.strokeRect(px - 3.2, py - 3.2, 6.4, 6.4);
+      } else if (kind === 'base'){
+        g.fillStyle = col;
+        g.fillRect(px - 3, py - 1, 6, 2); g.fillRect(px - 1, py - 3, 2, 6);
+      }
+      g.globalAlpha = 1;
+    };
+
+    // Plot Home Base, uncleared Towns, Command Bunker, live Flak, and enemy fighters
+    plotContact(BASE.x, BASE.z, 'base', '#6CE08A', true);
+    for (let ti = 0; ti < TOWNS.length; ti++){
+      if (!townCleared[ti]) plotContact(TOWNS[ti].x, TOWNS[ti].z, 'town', '#FFB347', true);
+    }
+    if (bunker && bunker.alive) plotContact(BUNKER.x, BUNKER.z, 'bunker', '#FF483E', true);
+    for (const fl of flaks){ if (fl.alive) plotContact(fl.x, fl.z, 'flak', '#FFB347', false); }
+    for (const j of airforce.jets){
+      if (j.alive) plotContact(j.x, j.z, 'air', j.kind === 'stealth' ? '#E090FF' : '#FF483E', false);
+    }
+
+    // Center player chevron (always nose-up on heading-up cockpit radar!)
+    g.fillStyle = loadout.isChopper ? '#E4B8FF' : '#8EF0FF';
+    g.beginPath();
+    g.moveTo(cx, cy - 4.5); g.lineTo(cx + 3.2, cy + 3); g.lineTo(cx, cy + 1.2); g.lineTo(cx - 3.2, cy + 3);
+    g.closePath(); g.fill();
+    g.restore();
+
+    // Outer metallic radar bezel + rotating True-North 'N' indicator pip
+    g.strokeStyle = '#2E6E4A'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.stroke();
+    const northAng = Math.atan2(Math.cos(S.heading), -Math.sin(S.heading));
+    const nx = cx + Math.cos(northAng) * (rad - 1);
+    const ny = cy + Math.sin(northAng) * (rad - 1);
+    g.fillStyle = '#071A10'; g.fillRect(nx - 4, ny - 4, 8, 8);
+    drawPixelText(g, 'N', Math.round(nx - 2), Math.round(ny - 3), 1, '#FFB347', SH);
+  } else {
+    // Full-valley 12KM Tactical Map view (toggled with [C])
+    g.globalAlpha = 0.96;
+    g.drawImage(minimap, mx, my, ms, ms);
+    g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(36,52,68,0.95)';
+    g.strokeRect(mx-0.5, my-0.5, ms+1, ms+1);
+    for (const t of targets){
+      if (!t.alive) continue;
+      g.fillStyle = 'rgba(224,87,76,0.9)';
+      g.fillRect(mx + (t.center.x/WORLD)*ms - 1, my + (t.center.z/WORLD)*ms - 1, 2, 2);
+    }
+    g.fillStyle = '#7FD08B';
+    g.fillRect(mx + (BASE.x/WORLD)*ms - 2, my + (BASE.z/WORLD)*ms - 2, 4, 4);
+    for (const j of airforce.jets){
+      if (!j.alive) continue;
+      g.fillStyle = j.kind === 'stealth' ? '#E0A0FF' : '#FF483E';
+      g.fillRect(mx + (j.x/WORLD)*ms - 1.5, my + (j.z/WORLD)*ms - 1.5, 3, 3);
+    }
+    const pxm = mx + (S.x/WORLD)*ms, pym = my + (S.z/WORLD)*ms;
+    g.fillStyle = '#FFB347';
+    g.save();
+    g.translate(pxm, pym);
+    g.rotate(Math.atan2(Math.sin(S.heading), -Math.cos(S.heading)));
+    g.beginPath(); g.moveTo(0,-4.5); g.lineTo(3.2,4); g.lineTo(0,2); g.lineTo(-3.2,4); g.closePath(); g.fill();
+    g.restore();
   }
 
   // bandit warning
@@ -1845,14 +1999,6 @@ function drawHUD(){
     g.fillStyle = 'rgba(200,40,30,' + (S.hitFlash*0.18).toFixed(2) + ')';
     g.fillRect(0,0,VW,VH);
   }
-
-  const pxm = mx + (S.x/WORLD)*ms, pym = my + (S.z/WORLD)*ms;
-  g.fillStyle = '#FFB347';
-  g.save();
-  g.translate(pxm, pym);
-  g.rotate(Math.atan2(Math.sin(S.heading), -Math.cos(S.heading)));
-  g.beginPath(); g.moveTo(0,-4); g.lineTo(3,4); g.lineTo(0,2); g.lineTo(-3,4); g.closePath(); g.fill();
-  g.restore();
 }
 
 /* ---------------- loop ---------------- */
@@ -1928,6 +2074,7 @@ export function flightState(){
   return { x: S.x, z: S.z, y: S.y, heading: S.heading, speed: S.speed,
            planeId: loadout.planeId, plane: loadout.plane ? loadout.plane.name : 'KESTREL PX-01',
            isChopper: !!loadout.isChopper, noBombs: !!loadout.noBombs,
+           scopeMode: S.scopeMode,
            stealthT: +S.stealthT.toFixed(2), stealthCd: +S.stealthCd.toFixed(1),
            rollT: +S.rollT.toFixed(2), rollCd: +S.rollCd.toFixed(1),
            maxArmour: loadout.maxArmour, gunLv: loadout.gunLv, missileLv: loadout.missileLv,

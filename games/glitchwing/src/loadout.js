@@ -3,9 +3,9 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261206z';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206z';
-import * as audio from './audio.js?v=20261206z';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261206za';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206za';
+import * as audio from './audio.js?v=20261206za';
 
 let turntable = null, inited = false;
 let currentStore = null;

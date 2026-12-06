@@ -5,7 +5,7 @@
    (userData.wingTurrets) that thin the boss's bullet patterns when knocked out. */
 
 import * as THREE from '../vendor/three.module.js';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206z';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206za';
 
 function newMat(color, rough, metal, emissive){
   return new THREE.MeshStandardMaterial({
