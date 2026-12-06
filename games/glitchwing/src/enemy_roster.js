@@ -5,7 +5,7 @@
    and drop +35 HULL Health Repair Packs when destroyed. */
 
 import * as THREE from '../vendor/three.module.js';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206t';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206v';
 
 function wrapEnemy(key, builderFn){
   return new THREE.Mesh(
@@ -316,10 +316,10 @@ export const ENEMY_TYPES = {
   hornet:  { name: 'HORNET-7',   mesh: () => wrapEnemy('hornet', hornetGeo),   scale: 0.58, hp: 2,  score: 35,  weapon: 'double',    fire: 1.65, elite: false, shadow: 26 },
   lance:   { name: 'LANCE-23',   mesh: () => wrapEnemy('lance', lanceGeo),     scale: 0.60, hp: 3,  score: 45,  weapon: 'twin',      fire: 1.5,  elite: false, shadow: 28 },
   stealth: { name: 'WRAITH-117', mesh: () => wrapEnemy('wraith', wraithGeo),   scale: 0.66, hp: 3,  score: 65,  weapon: 'homer',     fire: 2.3,  elite: false, shadow: 32 },
-  gunship: { name: 'JACKAL-38',  mesh: () => wrapEnemy('jackal', jackalGeo),   scale: 0.78, hp: 14, score: 160, weapon: 'spread3',   fire: 1.1,  elite: true,  shadow: 44 },
+  gunship: { name: 'JACKAL-38',  mesh: () => wrapEnemy('jackal', jackalGeo),   scale: 0.78, hp: 28, score: 200, weapon: 'spread3',   fire: 1.1,  elite: true,  shadow: 44 },
   sabre:   { name: 'SABRE-29',   mesh: () => wrapEnemy('sabre', sabreGeo),     scale: 0.62, hp: 3,  score: 55,  weapon: 'flank2',    fire: 1.55, elite: false, shadow: 28 },
-  condor:  { name: 'CONDOR-10',  mesh: () => wrapEnemy('condor', condorGeo),   scale: 0.76, hp: 16, score: 185, weapon: 'flakSplit', fire: 1.45, elite: true,  shadow: 44 },
+  condor:  { name: 'CONDOR-10',  mesh: () => wrapEnemy('condor', condorGeo),   scale: 0.76, hp: 32, score: 240, weapon: 'flakSplit', fire: 1.45, elite: true,  shadow: 44 },
   harrier: { name: 'HARRIER-8',  mesh: () => wrapEnemy('harrier', harrierGeo), scale: 0.64, hp: 5,  score: 85,  weapon: 'spread5',   fire: 1.65, elite: false, shadow: 30 },
   scythe:  { name: 'SCYTHE-9',   mesh: () => wrapEnemy('scythe', scytheGeo),   scale: 0.62, hp: 3,  score: 70,  weapon: 'mine',      fire: 1.8,  elite: false, shadow: 28 },
-  cyclone: { name: 'CYCLONE-31', mesh: () => wrapEnemy('cyclone', cycloneGeo), scale: 0.78, hp: 18, score: 220, weapon: 'dualHomer', fire: 1.7,  elite: true,  shadow: 46 }
+  cyclone: { name: 'CYCLONE-31', mesh: () => wrapEnemy('cyclone', cycloneGeo), scale: 0.78, hp: 36, score: 280, weapon: 'dualHomer', fire: 1.7,  elite: true,  shadow: 46 }
 };

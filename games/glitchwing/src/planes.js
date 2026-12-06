@@ -7,8 +7,8 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261206t';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206t';
+import { createJetMesh } from './jetmesh.js?v=20261206v';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206v';
 
 function wrapCached(id, builderFn){
   const mesh = new THREE.Mesh(
@@ -505,7 +505,7 @@ export const PLANES = [
     id: 'spectre',
     name: 'SPECTRE F-99',
     role: 'STEALTH STRIKER',
-    cost: 800,
+    cost: 2800,
     speed: 88, armour: 74, handling: 85, firepower: 84,
     moveSpd: 170, maxHp: 105, rollCd: 7.4, rollCharges: 1, rollDur: 0.74,
     gunRate: 0.082, gunDmg: 1.1, startMissiles: 5, builtInSpread: false,
@@ -518,7 +518,7 @@ export const PLANES = [
     id: 'viper',
     name: 'VIPER-V',
     role: 'FORWARD-SWEEP ACE',
-    cost: 1600,
+    cost: 5200,
     speed: 92, armour: 72, handling: 96, firepower: 86,
     moveSpd: 178, maxHp: 100, rollCd: 5.8, rollCharges: 2, rollDur: 0.58,
     gunRate: 0.080, gunDmg: 1.05, startMissiles: 4, builtInSpread: true,
@@ -531,7 +531,7 @@ export const PLANES = [
     id: 'valkyrie',
     name: 'VALKYRIE X-09',
     role: 'APEX FLAGSHIP',
-    cost: 2800,
+    cost: 9000,
     speed: 90, armour: 92, handling: 88, firepower: 96,
     moveSpd: 174, maxHp: 130, rollCd: 6.8, rollCharges: 2, rollDur: 0.64,
     gunRate: 0.074, gunDmg: 1.25, startMissiles: 5, builtInSpread: true,

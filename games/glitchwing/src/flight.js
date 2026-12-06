@@ -3,15 +3,15 @@
    Input: keyboard and gamepad feed one control object; weapons live in combat.js. */
 
 import * as THREE from '../vendor/three.module.js';
-import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, ROADS, TOWNS, START, BUNKER } from './worldgen.js?v=20261206t';
-import { getPlane } from './planes.js?v=20261206t';
-import { createCombat } from './combat.js?v=20261206t';
-import { createHomeBase } from './homebase.js?v=20261206t';
-import { createAirForce } from './enemies.js?v=20261206t';
-import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh } from './structures.js?v=20261206t';
-import { sfx } from './sfx.js?v=20261206t';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206t';
-import { comms, drawCommsHUD } from './comms.js?v=20261206t';
+import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, ROADS, TOWNS, START, BUNKER } from './worldgen.js?v=20261206v';
+import { getPlane } from './planes.js?v=20261206v';
+import { createCombat } from './combat.js?v=20261206v';
+import { createHomeBase } from './homebase.js?v=20261206v';
+import { createAirForce } from './enemies.js?v=20261206v';
+import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh } from './structures.js?v=20261206v';
+import { sfx } from './sfx.js?v=20261206v';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206v';
+import { comms, drawCommsHUD } from './comms.js?v=20261206v';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -1824,12 +1824,14 @@ export function setLoadout(store){
   loadout.planeId = spec.id;
   loadout.plane = spec;
   loadout.gunLv = Math.min(3, up.gun || 0);
+  loadout.fireRateLv = Math.min(5, up.firerate || 0);
   loadout.missileLv = Math.min(3, up.missiles || 0);
   loadout.maxArmour = spec.maxHp + 15 * (up.armour || 0);
   loadout.maxBombs = 10 + (spec.id === 'warthog' ? 4 : (spec.id === 'valkyrie' ? 2 : 0)) + 2 * (up.bombs || 0);
   loadout.maxMissiles = 6 + Math.max(0, spec.startMissiles - 3) * 2 + 2 * loadout.missileLv;
   loadout.gunDmg = 6 * spec.gunDmg * (1 + 0.25 * loadout.gunLv);
-  loadout.gunRate = Math.max(0.044, 0.062 * (spec.gunRate / 0.085));
+  const rpmMult = 0.50 + 0.10 * loadout.fireRateLv;
+  loadout.gunRate = Math.max(0.044, 0.062 * (spec.gunRate / 0.085)) / rpmMult;
   loadout.speedMult = spec.moveSpd / 152;
   loadout.turnMult = spec.handling / 76;
   loadout.burnCap = 1 + 0.3 * (up.burn || 0);
@@ -1845,9 +1847,9 @@ export function finishRun(completed, failed){
   if (!completed && !failed && S.mode !== 'landed') return null;
   const kills = S.airKills, structs = S.destroyed, deaths = S.deaths;
   const time = Math.round(S.t);
-  const mult = 1 + (loadout.level - 1) * 0.15;
-  const bonusPts = completed ? 500 : 0;
-  const earned = Math.max(0, Math.round((kills*45 + structs*110 - deaths*140) * mult + Math.max(0, 240 - time*0.4))) + bonusPts;
+  const mult = 1 + Math.min(10, loadout.level - 1) * 0.08;
+  const bonusPts = completed ? 350 : 0;
+  const earned = Math.max(0, Math.round((kills * 26 + structs * 24 - deaths * 75) * mult + Math.max(0, 120 - time * 0.25))) + bonusPts;
   // a failed mission banks nothing at all
   const pts = failed ? 0 : earned;
   const summary = { kills, structs, deaths, time, points: pts, earned, level: loadout.level,

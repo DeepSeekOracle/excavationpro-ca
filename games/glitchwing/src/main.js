@@ -1,15 +1,15 @@
-import { createBackdrop } from './backdrop.js?v=20261206t';
-import { createMenuScene } from './menuscene.js?v=20261206t';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206t';
-import * as save from './save.js?v=20261206t';
-import { UPGRADES, recordArcadeScore } from './save.js?v=20261206t';
-import { getPlane } from './planes.js?v=20261206t';
-import { sfx } from './sfx.js?v=20261206t';
-import { createArcade } from './arcade.js?v=20261206t';
-import * as audio from './audio.js?v=20261206t';
-import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206t';
-import { initOptions, applySettings } from './options.js?v=20261206t';
-import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206t';
+import { createBackdrop } from './backdrop.js?v=20261206v';
+import { createMenuScene } from './menuscene.js?v=20261206v';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206v';
+import * as save from './save.js?v=20261206v';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206v';
+import { getPlane } from './planes.js?v=20261206v';
+import { sfx } from './sfx.js?v=20261206v';
+import { createArcade } from './arcade.js?v=20261206v';
+import * as audio from './audio.js?v=20261206v';
+import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206v';
+import { initOptions, applySettings } from './options.js?v=20261206v';
+import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206v';
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,29 +19,50 @@ let menu3d = null;
 let arcade = null;
 
 function exitArcade(won){
-  const res = arcade ? arcade.state() : { score: 0, level: 1, kills: 0, bosses: 0, maxCombo: 0, accuracy: 0, bestWave: 0, plane: getPlane(store.selectedPlane).name };
+  const res = arcade ? arcade.state() : { score: 0, level: 1, tier: store.selectedTier || 1, kills: 0, bosses: 0, maxCombo: 0, accuracy: 0, bestWave: 0, stagesCleared: 0, plane: getPlane(store.selectedPlane).name };
   if (arcade) arcade.stop();
   const ap = $('arcPause'); if (ap) ap.classList.remove('is-on');
   $('arcade').classList.remove('is-on');
-  const stageBonus = (res.bosses || 0) * 60;
-  const pts = Math.round((res.score || 0) / 4) + stageBonus;
+  const tier = Math.max(1, res.tier || store.selectedTier || 1);
+  const tierMult = 1 + (tier - 1) * 0.12;
+  const basePts = Math.round((res.score || 0) / 60) + (res.bosses || 0) * 55 + (won ? 350 : 0);
+  const pts = Math.round(basePts * tierMult);
   store.points = (store.points || 0) + pts;
-  recordArcadeScore(store, { ...res, win: !!won });
+
+  let tierUnlockedNow = 0;
+  const curUnlocked = Math.max(1, Math.min(TIER_MAX, store.unlockedTier || 1));
+  if (tier === curUnlocked){
+    const reached = Math.max(1, Math.min(10, res.level || 1));
+    if (reached > (store.tierStage || 1)) store.tierStage = reached;
+    if (won && curUnlocked < TIER_MAX){
+      store.unlockedTier = curUnlocked + 1;
+      store.selectedTier = store.unlockedTier;
+      store.tierStage = 1;
+      store.selectedStage = 1;
+      tierUnlockedNow = store.unlockedTier;
+    }
+  }
+
+  recordArcadeScore(store, { ...res, tier, win: !!won });
   screen = 'loadout';
   $('loadout').classList.add('is-on');
   showLoadout(store);
   paintProfile();
-  showArcadeResult(res, pts, won);
+  showArcadeResult(res, pts, won, tierUnlockedNow);
 }
 
 function endArcade(res){ exitArcade(!!res.win); }
 
-function showArcadeResult(res, pts, won){
+function showArcadeResult(res, pts, won, tierUnlockedNow){
   const score = (res && res.score) || 0;
+  const tier = Math.max(1, (res && res.tier) || store.selectedTier || 1);
   const title = document.querySelector('#summary h3');
-  if (title) title.textContent = won ? 'CAMPAIGN VICTORY!' : 'ARCADE SORTIE OVER';
+  if (title) title.textContent = tierUnlockedNow
+    ? ('STAGE LEVEL ' + String(tierUnlockedNow).padStart(2, '0') + ' UNLOCKED!')
+    : (won ? 'CAMPAIGN VICTORY!' : 'ARCADE SORTIE OVER');
   const rows = [
     ['MODE', 'ARCADE STRIKE'],
+    ['STAGE LEVEL', 'LVL ' + String(tier).padStart(2, '0') + ' / ' + TIER_MAX + ' (' + tierLabel(tier) + ')'],
     ['AIRFRAME', (res && res.plane) || getPlane(store.selectedPlane).name],
     ['STAGE REACHED', 'STAGE ' + (res.level || 1) + ' / 10'],
     ['BEST WAVE', String(res.bestWave || 0) + ' / 20'],
@@ -56,9 +77,12 @@ function showArcadeResult(res, pts, won){
   const sp = $('sumPts');
   if (sp) sp.textContent = '+' + pts;
   const note = $('sumNote');
-  if (note) note.textContent = won
-    ? 'All ten flagships destroyed! Record logged to the Hall of Fame.'
-    : 'Score logged to the Hall of Fame & points banked — unlock new jets or upgrade weapons in the hangar.';
+  if (note) note.textContent = tierUnlockedNow
+    ? ('All 10 flagships cleared! Auto-advanced to Stage Level ' + String(tierUnlockedNow).padStart(2, '0') +
+       ' (' + tierUnlockedNow + ' bosses per stage). Switch back to any cleared level anytime in the Hangar.')
+    : (won
+      ? 'All ten flagships destroyed! Record logged to the Hall of Fame.'
+      : 'Score logged to the Hall of Fame & points banked — upgrade weapons or unlock jets in the hangar.');
   openModal('summary');
 }
 
@@ -91,7 +115,8 @@ function launchArcade(){
     arcade.start({
       planeId: store.selectedPlane || 'kestrel',
       upgrades: store.upgrades || {},
-      startLevel: Math.max(0, (store.selectedStage || 1) - 1)
+      startLevel: Math.max(0, (store.selectedStage || 1) - 1),
+      tier: Math.max(1, Math.min(TIER_MAX, store.selectedTier || 1))
     });
   } catch(err){
     $('arcade').classList.remove('is-on');

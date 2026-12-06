@@ -5,12 +5,12 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane } from './planes.js?v=20261206t';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261206t';
-import { sfx } from './sfx.js?v=20261206t';
-import { BOMBERS } from './bombers.js?v=20261206t';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206t';
-import { comms, drawCommsHUD } from './comms.js?v=20261206t';
+import { getPlane } from './planes.js?v=20261206v';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261206v';
+import { sfx } from './sfx.js?v=20261206v';
+import { BOMBERS } from './bombers.js?v=20261206v';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206v';
+import { comms, drawCommsHUD } from './comms.js?v=20261206v';
 
 const W = 640, H = 360;
 const VIEW_H = 300;
@@ -19,16 +19,16 @@ const VIEW_W = VIEW_H * (W / H);
 /* 10 escalating stages: distinct boss, ocean tint, tuned shot speed (142 -> 224 u/s),
    enemy pool, and boss escort swarm profile (Stages 4-10). */
 const LEVELS = [
-  { boss: 'b25',       hp: 210, count: 0, speed: 1.00, fire: 1.00, shotSpd: 142, code: 'PACIFIC ATOLL',    tint: 0xFFFFFF, bg: 0x0B243B, swarm: null },
-  { boss: 'b17',       hp: 290, count: 1, speed: 1.06, fire: 0.94, shotSpd: 152, code: 'CORAL STRAIT',     tint: 0xD8F8F4, bg: 0x0A2A38, swarm: null },
-  { boss: 'b24',       hp: 360, count: 1, speed: 1.12, fire: 0.89, shotSpd: 162, code: 'STORM FRONT',      tint: 0xB8C8E8, bg: 0x0C1A32, swarm: null },
-  { boss: 'b29',       hp: 430, count: 2, speed: 1.16, fire: 0.84, shotSpd: 171, code: 'DUSK FLEET',       tint: 0xE8C8C4, bg: 0x1A182E, swarm: { kind: 'dart',    n: 2, every: 11.0 } },
-  { boss: 'valkyr',    hp: 500, count: 2, speed: 1.20, fire: 0.80, shotSpd: 180, code: 'IRON ARCHIPELAGO', tint: 0xC4D0DA, bg: 0x101B26, swarm: { kind: 'hornet',  n: 3, every: 10.5 } },
-  { boss: 'hydra',     hp: 570, count: 2, speed: 1.24, fire: 0.77, shotSpd: 189, code: 'MIDNIGHT RAID',    tint: 0x8CA2CC, bg: 0x071022, swarm: { kind: 'stealth', n: 2, every: 10.5 } },
-  { boss: 'aegis',     hp: 650, count: 3, speed: 1.28, fire: 0.74, shotSpd: 198, code: 'CRIMSON HORIZON',  tint: 0xE6B4B0, bg: 0x22101A, swarm: { kind: 'sabre',   n: 3, every: 9.5 } },
-  { boss: 'obsidian',  hp: 730, count: 3, speed: 1.32, fire: 0.71, shotSpd: 207, code: 'POLAR TRENCH',     tint: 0xC4E8FF, bg: 0x082034, swarm: { kind: 'stealth', n: 3, every: 9.2 } },
-  { boss: 'leviathan', hp: 820, count: 3, speed: 1.36, fire: 0.69, shotSpd: 215, code: 'TEMPEST CORE',     tint: 0xC8B4DC, bg: 0x160E28, swarm: { kind: 'scythe',  n: 3, every: 9.0 } },
-  { boss: 'sovereign', hp: 940, count: 4, speed: 1.40, fire: 0.66, shotSpd: 224, code: 'FINAL CITADEL',    tint: 0xA8B8C8, bg: 0x0A0E18, swarm: { kind: 'lance',   n: 4, every: 8.6 } }
+  { boss: 'b25',       hp: 420,  count: 0, speed: 1.00, fire: 1.00, shotSpd: 142, code: 'PACIFIC ATOLL',    tint: 0xFFFFFF, bg: 0x0B243B, swarm: null },
+  { boss: 'b17',       hp: 580,  count: 1, speed: 1.06, fire: 0.94, shotSpd: 152, code: 'CORAL STRAIT',     tint: 0xD8F8F4, bg: 0x0A2A38, swarm: null },
+  { boss: 'b24',       hp: 720,  count: 1, speed: 1.12, fire: 0.89, shotSpd: 162, code: 'STORM FRONT',      tint: 0xB8C8E8, bg: 0x0C1A32, swarm: null },
+  { boss: 'b29',       hp: 860,  count: 2, speed: 1.16, fire: 0.84, shotSpd: 171, code: 'DUSK FLEET',       tint: 0xE8C8C4, bg: 0x1A182E, swarm: { kind: 'dart',    n: 2, every: 11.0 } },
+  { boss: 'valkyr',    hp: 1000, count: 2, speed: 1.20, fire: 0.80, shotSpd: 180, code: 'IRON ARCHIPELAGO', tint: 0xC4D0DA, bg: 0x101B26, swarm: { kind: 'hornet',  n: 3, every: 10.5 } },
+  { boss: 'hydra',     hp: 1140, count: 2, speed: 1.24, fire: 0.77, shotSpd: 189, code: 'MIDNIGHT RAID',    tint: 0x8CA2CC, bg: 0x071022, swarm: { kind: 'stealth', n: 2, every: 10.5 } },
+  { boss: 'aegis',     hp: 1300, count: 3, speed: 1.28, fire: 0.74, shotSpd: 198, code: 'CRIMSON HORIZON',  tint: 0xE6B4B0, bg: 0x22101A, swarm: { kind: 'sabre',   n: 3, every: 9.5 } },
+  { boss: 'obsidian',  hp: 1460, count: 3, speed: 1.32, fire: 0.71, shotSpd: 207, code: 'POLAR TRENCH',     tint: 0xC4E8FF, bg: 0x082034, swarm: { kind: 'stealth', n: 3, every: 9.2 } },
+  { boss: 'leviathan', hp: 1640, count: 3, speed: 1.36, fire: 0.69, shotSpd: 215, code: 'TEMPEST CORE',     tint: 0xC8B4DC, bg: 0x160E28, swarm: { kind: 'scythe',  n: 3, every: 9.0 } },
+  { boss: 'sovereign', hp: 1880, count: 4, speed: 1.40, fire: 0.66, shotSpd: 224, code: 'FINAL CITADEL',    tint: 0xA8B8C8, bg: 0x0A0E18, swarm: { kind: 'lance',   n: 4, every: 8.6 } }
 ];
 
 /* Build a 20-wave + Boss (index 20 at t=96.0) campaign plan tailored to each stage.
@@ -121,7 +121,7 @@ function seaTexture(){
       g.fillRect(wx, wy, 3 + (i % 4), 1);
       if (i % 3 === 0){ g.fillStyle = '#B8E4F8'; g.fillRect(wx + 1, wy, 2, 1); g.fillStyle = '#5CA4CC'; }
     }
-  }, 5, 4);
+  }, 10, 8);
 }
 
 function propIslandTex(variant){
@@ -413,7 +413,7 @@ export function createArcade(canvas, hud, opts){
 
   const seaMap = seaTexture();
   const seaMat = new THREE.MeshBasicMaterial({ map: seaMap, fog: true, color: 0xFFFFFF });
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(VIEW_W * 2.4, VIEW_H * 2.4), seaMat);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(VIEW_W * 4.8, VIEW_H * 4.8), seaMat);
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = -20;
   scene.add(sea);
@@ -558,8 +558,10 @@ export function createArcade(canvas, hud, opts){
     rollT: 0, rollDir: 1, rollCd: 0, rollCdMax: 9.0, rollCharges: 1, rollChargesMax: 1, rollDur: 0.55,
     spin: 0, hp: 100, hpMax: 100,
     planeId: 'kestrel', planeName: 'KESTREL PX-01', gunLv: 0, mslLv: 0,
-    boss: null, bossHp: 0, bossMax: 210, bossPhase: 0, bossT: 0, bossFireT: 0,
-    bossWindup: 0, bossHitT: 0, bossDying: 0, bossShadow: null, bossSwarmT: 6,
+    boss: null, bossHp: 0, bossMax: 420, bossPhase: 0, bossT: 0, bossFireT: 0,
+    bossWindup: 0, bossHitT: 0, bossDying: 0, bossShadow: null, bossSwarmT: 6, bossTurrets: [],
+    tier: 1, bossTotal: 1, bossSpawned: 0, bossDefeated: 0, bossActive: 0,
+    camZoom: 1.0, camZoomTarget: 1.0, startStage: 1, stagesCleared: 0,
     level: 0, levelName: '', bossName: '',
     msg: '', msgSub: '', msgT: 0, msgKind: 'info',
     waveBanner: '', waveBannerT: 0,
@@ -569,6 +571,7 @@ export function createArcade(canvas, hud, opts){
   };
   const keys = {};
 
+  const bosses = [];
   const enemies = [];
   const pshots = [];
   const eshots = [];
@@ -578,6 +581,15 @@ export function createArcade(canvas, hud, opts){
   const drops = [];
   const nums = [];
   let contrailT = 0;
+
+  const halfW = () => (VIEW_W * 0.5) / Math.max(0.4, S.camZoom);
+  const halfH = () => (VIEW_H * 0.5) / Math.max(0.4, S.camZoom);
+  function worldToHud(wx, wy){
+    return {
+      x: Math.round(((wx * S.camZoom) / VIEW_W + 0.5) * W),
+      y: Math.round((0.5 - (wy * S.camZoom) / VIEW_H) * H)
+    };
+  }
 
   function shakeEnabled(){ return (opts && typeof opts.shakeEnabled === 'function') ? opts.shakeEnabled() : true; }
   function hitNumbersEnabled(){ return (opts && typeof opts.hitNumbersEnabled === 'function') ? opts.hitNumbersEnabled() : true; }
@@ -749,10 +761,35 @@ export function createArcade(canvas, hud, opts){
     enemies.splice(j, 1);
   }
 
+  function syncBossState(){
+    const primary = bosses.find(b => b.dying <= 0) || bosses[0] || null;
+    S.boss = primary ? primary.mesh : null;
+    S.bossShadow = primary ? primary.shadow : null;
+    S.bossHp = primary ? primary.hp : 0;
+    S.bossMax = primary ? primary.maxHp : (LEVELS[S.level] ? LEVELS[S.level].hp : 420);
+    S.bossPhase = primary ? primary.phase : 0;
+    S.bossT = primary ? primary.t : 0;
+    S.bossFireT = primary ? primary.fireT : 0;
+    S.bossWindup = primary ? primary.windup : 0;
+    S.bossHitT = primary ? primary.hitT : 0;
+    S.bossDying = primary ? primary.dying : 0;
+    S.bossTurrets = primary ? primary.turrets : [];
+    S.bossActive = bosses.filter(b => b.dying <= 0).length;
+    if (!primary) S.bossName = '';
+  }
+
   function clearBoss(){
-    if (S.boss){ scene.remove(S.boss); S.boss = null; }
-    if (S.bossShadow){ scene.remove(S.bossShadow); S.bossShadow = null; }
-    S.bossWindup = 0; S.bossDying = 0; S.bossHitT = 0;
+    for (const bo of bosses){
+      if (bo.mesh) scene.remove(bo.mesh);
+      if (bo.shadow) scene.remove(bo.shadow);
+    }
+    bosses.length = 0;
+    S.bossTotal = S.tier || 1;
+    S.bossSpawned = 0;
+    S.bossDefeated = 0;
+    S.bossActive = 0;
+    S.camZoomTarget = 1.0;
+    syncBossState();
   }
 
   function clearAll(){
@@ -777,7 +814,7 @@ export function createArcade(canvas, hud, opts){
     const spec = ENEMY_TYPES[kind] || ENEMY_TYPES.hornet;
     const o = opts2 || {};
     const lv = LEVELS[S.level] || LEVELS[0];
-    const hpBoost = spec.elite ? Math.round(S.level * 2.5) : (S.level >= 5 ? 1 : 0);
+    const hpBoost = spec.elite ? Math.round(S.level * 4) : (S.level >= 5 ? 1 : 0);
     const mesh = spec.mesh();
     relight(mesh);
     mesh.scale.setScalar(spec.scale);
@@ -870,6 +907,8 @@ export function createArcade(canvas, hud, opts){
     S.t = 0; S.waveIdx = 0; S.phase = 'play'; S.endT = 0;
     S.bossHp = 0; S.bossPhase = 0; S.bossT = 0; S.bossFireT = 1.6;
     S.bossWindup = 0; S.bossDying = 0; S.bossHitT = 0; S.bossSwarmT = 6.5;
+    S.camZoom = 1.0; S.camZoomTarget = 1.0;
+    camera.zoom = 1.0; camera.updateProjectionMatrix();
     clearBoss();
     for (const e of enemies){ if (e.mesh) scene.remove(e.mesh); if (e.shadow) scene.remove(e.shadow); }
     enemies.length = 0;
@@ -877,22 +916,61 @@ export function createArcade(canvas, hud, opts){
     eshots.length = 0;
     for (const h of homers){ if (h.s) scene.remove(h.s); if (h.fl) scene.remove(h.fl); }
     homers.length = 0;
-    S.msg = 'STAGE ' + (i + 1) + ' / 10 // ' + lv.code;
-    S.msgSub = 'TARGET: ' + S.levelName;
+    S.msg = (S.tier > 1 ? ('LVL ' + String(S.tier).padStart(2, '0') + ' · ') : '') + 'STAGE ' + (i + 1) + ' / 10 // ' + lv.code;
+    S.msgSub = S.tier > 1 ? (S.levelName + '  [' + S.tier + 'X BOSS]') : ('TARGET: ' + S.levelName);
     S.msgKind = 'stage';
     S.msgT = 3.2;
     S.bossName = '';
     comms.say('launch', { force: true, prio: 2 });
   }
 
-  function spawnBoss(){
-    clearBoss();
+  function assignBossSlots(){
+    const live = bosses.filter(b => b.dying <= 0);
+    const n = live.length;
+    if (n === 0) return;
+    if (n === 1){
+      live[0].homeX = 0; live[0].homeY = 68;
+      return;
+    }
+    if (n === 2){
+      live[0].homeX = -96; live[0].homeY = 76;
+      live[1].homeX =  96; live[1].homeY = 76;
+      return;
+    }
+    if (n === 3){
+      const xs = [-136, 0, 136], ys = [92, 58, 92];
+      for (let i = 0; i < 3; i++){ live[i].homeX = xs[i]; live[i].homeY = ys[i]; }
+      return;
+    }
+    if (n === 4){
+      const xs = [-162, -54, 54, 162], ys = [98, 62, 62, 98];
+      for (let i = 0; i < 4; i++){ live[i].homeX = xs[i]; live[i].homeY = ys[i]; }
+      return;
+    }
+    // 5..20 stacked bosses: clean staggered formation rows with wingtip clearance across the zoomed arena
+    const cols = n <= 8 ? 4 : 5;
+    for (let i = 0; i < n; i++){
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const inRow = Math.min(cols, n - r * cols);
+      const span = Math.min(490, (inRow - 1) * 124);
+      live[i].homeX = inRow > 1 ? (-span * 0.5 + (c / (inRow - 1)) * span) : 0;
+      live[i].homeY = 48 + r * 62 + ((c & 1) ? 10 : 0);
+    }
+  }
+
+  function spawnNextBoss(isFirst){
     const lv = LEVELS[S.level] || LEVELS[0];
     const spec = BOMBERS[lv.boss];
+    const idx = S.bossSpawned + 1;
+    S.bossSpawned = idx;
+
     const b = spec.mesh();
     b.scale.setScalar(0.72);
     b.rotation.y = Math.PI;
-    b.position.set(0, 4, -170);
+    const startX = isFirst ? 0 : ((idx % 2 === 0 ? 1 : -1) * Math.min(150, halfW() * 0.45));
+    const startZ = -(halfH() + 68);
+    b.position.set(startX, 4, startZ);
     scene.add(b);
 
     const bsh = new THREE.Mesh(
@@ -900,50 +978,97 @@ export function createArcade(canvas, hud, opts){
       new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: 0.45 })
     );
     bsh.rotation.x = -Math.PI / 2;
-    bsh.position.set(16, -15, -150);
+    bsh.position.set(startX + 16, -15, startZ + 18);
     scene.add(bsh);
 
-    S.boss = b; S.bossShadow = bsh;
-    S.bossMax = lv.hp; S.bossHp = lv.hp;
-    S.bossPhase = 0; S.bossT = 0; S.bossFireT = 1.5; S.bossWindup = 0; S.bossDying = 0;
-    S.bossSwarmT = 6.0;
-    S.bossName = spec.name;
-    // Initialize independently destroyable wing turrets (Stages 4..10)
-    const tHp = Math.min(72, Math.max(24, Math.round(lv.hp * 0.12)));
-    S.bossTurrets = (b.userData && b.userData.wingTurrets ? b.userData.wingTurrets : []).map(wt => ({
+    const tHp = Math.min(130, Math.max(48, Math.round(lv.hp * 0.08)));
+    const turrets = (b.userData && b.userData.wingTurrets ? b.userData.wingTurrets : []).map(wt => ({
       id: wt.id, localX: wt.localX, localZ: wt.localZ,
       group: wt.group, crater: wt.crater, flash: wt.flash, tMat: wt.tMat,
       hp: tHp, maxHp: tHp, alive: true, hitT: 0
     }));
-    S.msg = 'WARNING // BOSS APPROACHING';
-    S.msgSub = spec.name;
-    S.msgKind = 'warn';
-    S.msgT = 3.0;
-    sfx.bossWarn();
-    addShake(0.45);
-    comms.say('boss', { force: true, prio: 3 });
+
+    const bo = {
+      idx, mesh: b, shadow: bsh, name: spec.name,
+      hp: lv.hp, maxHp: lv.hp, phase: 0, t: 0,
+      fireT: isFirst ? 1.5 : (2.1 + Math.random() * 0.7),
+      windup: 0, hitT: 0, dying: 0,
+      spawnedNext: false, homeX: 0, homeY: 68,
+      phaseOff: (idx - 1) * 1.45,
+      turrets
+    };
+    bosses.push(bo);
+    assignBossSlots();
+    S.bossName = spec.name;
+    syncBossState();
+
+    if (isFirst){
+      S.bossSwarmT = 6.0;
+      S.msg = S.bossTotal > 1 ? ('WARNING // ' + S.bossTotal + 'X BOSS ENCOUNTER') : 'WARNING // BOSS APPROACHING';
+      S.msgSub = S.bossTotal > 1 ? (spec.name + '  [1/' + S.bossTotal + ']') : spec.name;
+      S.msgKind = 'warn';
+      S.msgT = 3.0;
+      sfx.bossWarn();
+      addShake(0.45);
+      comms.say('boss', { force: true, prio: 3 });
+    } else {
+      S.waveBanner = 'REINFORCEMENT ' + idx + '/' + S.bossTotal + ' // ' + spec.name;
+      S.waveBannerT = 2.8;
+      sfx.bossWarn();
+      addShake(0.42);
+      comms.say('heavy', { force: true, prio: 2 });
+    }
+    return bo;
   }
 
-  function bossTurretPos(t){
+  function spawnBoss(){
+    clearBoss();
+    S.bossTotal = Math.max(1, Math.min(20, S.tier || 1));
+    S.bossSpawned = 0;
+    S.bossDefeated = 0;
+    return spawnNextBoss(true);
+  }
+
+  function checkBossReinforce(bo){
+    if (!bo || bo.spawnedNext || S.bossSpawned >= S.bossTotal) return;
+    if (bo.hp <= bo.maxHp * 0.5){
+      bo.spawnedNext = true;
+      spawnNextBoss(false);
+    }
+  }
+
+  function bossTurretPos(t, bo){
+    const mesh = (bo && bo.mesh) || S.boss;
+    if (!mesh) return { x: 0, y: 0 };
     return {
-      x: S.boss.position.x - t.localX * 0.72,
-      y: -S.boss.position.z + t.localZ * 0.72
+      x: mesh.position.x - t.localX * 0.72,
+      y: -mesh.position.z + t.localZ * 0.72
     };
   }
 
-  function damageBossTurret(t, dmg){
-    if (!t || !t.alive) return;
+  function damageBossHull(bo, dmg){
+    if (!bo || bo.dying > 0) return;
+    bo.hp -= dmg;
+    bo.hitT = 0.05;
+    checkBossReinforce(bo);
+    if (bo.hp <= 0) triggerBossDeath(bo);
+    syncBossState();
+  }
+
+  function damageBossTurret(bo, t, dmg){
+    if (!bo || !t || !t.alive || bo.dying > 0) return;
     t.hp -= dmg;
     t.hitT = 0.08;
     // 40% structural bleed-through to boss hull
-    S.bossHp = Math.max(1, S.bossHp - dmg * 0.4);
+    bo.hp = Math.max(1, bo.hp - dmg * 0.4);
+    checkBossReinforce(bo);
     if (t.hp <= 0){
       t.alive = false;
       t.hp = 0;
       if (t.group) t.group.visible = false;
       if (t.flash) t.flash.visible = false;
       if (t.crater) t.crater.visible = true;
-      const pos = bossTurretPos(t);
+      const pos = bossTurretPos(t, bo);
       const pts = 300 + S.level * 50;
       S.score += pts;
       S.combo = Math.min(8, S.combo + 1);
@@ -959,24 +1084,41 @@ export function createArcade(canvas, hud, opts){
       S.waveBannerT = 1.8;
       comms.say('kill');
     }
+    syncBossState();
   }
 
-  function triggerBossDeath(){
-    if (S.bossDying > 0 || !S.boss) return;
-    S.bossHp = 0; S.bossWindup = 0; S.bossDying = 1.05;
-    S.hitStop = 0.065; S.slowMo = 0.95; S.bossesDown += 1;
+  function triggerBossDeath(bo){
+    const target = bo || bosses.find(b => b.dying <= 0);
+    if (!target || target.dying > 0) return;
+    // Ensure chained reinforcement spawns even if a huge burst skipped past 50% HP
+    checkBossReinforce(target);
+    target.hp = 0; target.windup = 0; target.dying = 1.05;
+    S.bossesDown += 1;
+    const isFinal = (S.bossDefeated + 1 >= S.bossTotal) && bosses.every(b => b === target || b.dying > 0);
+    S.hitStop = isFinal ? 0.065 : 0.04;
+    if (isFinal) S.slowMo = 0.95;
     const bonus = 800 + S.level * 250;
     S.score += bonus;
-    addNum(S.boss.position.x, -S.boss.position.z + 10, '+' + bonus, '#63E0FF', 2);
-    addShake(1.3);
-    boom(S.boss.position.x, -S.boss.position.z, 76);
-    for (let i = eshots.length - 1; i >= 0; i--) dropShot(eshots, i);
-    for (let i = homers.length - 1; i >= 0; i--){
-      if (homers[i].s){ scene.remove(homers[i].s); homers[i].s.material.dispose(); }
-      if (homers[i].fl){ scene.remove(homers[i].fl); homers[i].fl.material.dispose(); }
-      homers.splice(i, 1);
+    const bx = target.mesh.position.x, by = -target.mesh.position.z;
+    addNum(bx, by + 10, '+' + bonus, '#63E0FF', 2);
+    addShake(isFinal ? 1.3 : 0.85);
+    boom(bx, by, 76);
+    if (isFinal){
+      for (let i = eshots.length - 1; i >= 0; i--) dropShot(eshots, i);
+      for (let i = homers.length - 1; i >= 0; i--){
+        if (homers[i].s){ scene.remove(homers[i].s); homers[i].s.material.dispose(); }
+        if (homers[i].fl){ scene.remove(homers[i].fl); homers[i].fl.material.dispose(); }
+        homers.splice(i, 1);
+      }
+      comms.say('win', { force: true, prio: 3 });
+    } else {
+      // Clear local flak around the exploding flagship so the player has clean room
+      for (let i = eshots.length - 1; i >= 0; i--){
+        if (Math.hypot(eshots[i].x - bx, eshots[i].y - by) < 130) dropShot(eshots, i);
+      }
+      comms.say('kill');
     }
-    comms.say('win', { force: true, prio: 3 });
+    syncBossState();
   }
 
   function setPaused(p){
@@ -1174,16 +1316,34 @@ export function createArcade(canvas, hud, opts){
 
     if (S.comboT > 0){ S.comboT -= dt; if (S.comboT <= 0){ S.combo = 0; S.comboT = 0; } }
 
+    // Dynamic tactical camera zoom-out for multi-boss encounters
+    const activeForCam = bosses.length;
+    if (activeForCam <= 1) S.camZoomTarget = 1.0;
+    else if (activeForCam === 2) S.camZoomTarget = 0.78;
+    else if (activeForCam === 3) S.camZoomTarget = 0.68;
+    else if (activeForCam === 4) S.camZoomTarget = 0.58;
+    else S.camZoomTarget = Math.max(0.42, 0.55 - (activeForCam - 5) * 0.025);
+    if (Math.abs(S.camZoom - S.camZoomTarget) > 0.0005){
+      S.camZoom += (S.camZoomTarget - S.camZoom) * Math.min(1, rawDt * 2.4);
+      camera.zoom = S.camZoom;
+      camera.updateProjectionMatrix();
+    } else if (S.camZoom !== S.camZoomTarget){
+      S.camZoom = S.camZoomTarget;
+      camera.zoom = S.camZoom;
+      camera.updateProjectionMatrix();
+    }
+    const hW = halfW(), hH = halfH();
+
     // Sea + parallax scroll
     seaMap.offset.y += dt * 0.14;
     for (const p of seaProps){
       p.y -= p.spd * dt;
-      if (p.y < -VIEW_H / 2 - p.h){ p.y = VIEW_H / 2 + p.h + Math.random() * 140; p.x = (Math.random() - 0.5) * (VIEW_W - 70); }
+      if (p.y < -hH - p.h){ p.y = hH + p.h + Math.random() * 140; p.x = (Math.random() - 0.5) * (hW * 2 - 70); }
       p.mesh.position.set(p.x, -17.5, -p.y);
     }
     for (const cl of clouds){
       cl.y -= cl.spd * dt;
-      if (cl.y < -VIEW_H / 2 - cl.h){ cl.y = VIEW_H / 2 + cl.h + Math.random() * 80; cl.x = (Math.random() - 0.5) * VIEW_W; }
+      if (cl.y < -hH - cl.h){ cl.y = hH + cl.h + Math.random() * 80; cl.x = (Math.random() - 0.5) * (hW * 2); }
       cl.mesh.position.set(cl.x, -8.5, -cl.y);
     }
 
@@ -1194,8 +1354,8 @@ export function createArcade(canvas, hud, opts){
     const ay = Math.max(-1, Math.min(1, kAy + padAy + touchAy));
     S.px += ax * activePlane.moveSpd * dt;
     S.py += ay * (activePlane.moveSpd * 0.80) * dt;
-    S.px = Math.max(-VIEW_W/2 + 16, Math.min(VIEW_W/2 - 16, S.px));
-    S.py = Math.max(-VIEW_H/2 + 22, Math.min(VIEW_H/2 - 42, S.py));
+    S.px = Math.max(-hW + 16, Math.min(hW - 16, S.px));
+    S.py = Math.max(-hH + 22, Math.min(hH - 42, S.py));
 
     // Multi-charge barrel roll recharge (1 or 2 charges per plane!)
     if (S.rollCharges < S.rollChargesMax){
@@ -1210,7 +1370,7 @@ export function createArcade(canvas, hud, opts){
       const k = 1 - S.rollT / S.rollDur;
       S.spin = S.rollDir * k * Math.PI * 2;
       S.px += S.rollDir * 124 * dt;
-      S.px = Math.max(-VIEW_W/2 + 16, Math.min(VIEW_W/2 - 16, S.px));
+      S.px = Math.max(-hW + 16, Math.min(hW - 16, S.px));
       if (Math.random() < 0.78){
         const vx = sprite(spkTex, 7, true);
         vx.material.color.setHex(0x63E0FF);
@@ -1246,10 +1406,11 @@ export function createArcade(canvas, hud, opts){
 
     if (S.mCool > 0) S.mCool -= dt;
 
-    // Auto fire
+    // Auto fire (starter speed = 50% RPM, +10% per firerate tier up to 100% max!)
     S.cool -= dt;
     if (S.autoFire && S.cool <= 0 && S.phase === 'play'){
-      S.cool = activePlane.gunRate;
+      const rpmMult = 0.50 + 0.10 * (S.fireRateLv || 0);
+      S.cool = activePlane.gunRate / rpmMult;
       firePlayerGuns();
     }
 
@@ -1257,7 +1418,7 @@ export function createArcade(canvas, hud, opts){
     for (let i = pshots.length - 1; i >= 0; i--){
       const b = pshots[i];
       b.x += b.vx * dt; b.y += b.vy * dt;
-      if (b.y > VIEW_H/2 + 10 || Math.abs(b.x) > VIEW_W/2 + 16) dropShot(pshots, i);
+      if (b.y > hH + 14 || Math.abs(b.x) > hW + 20) dropShot(pshots, i);
     }
 
     // Enemy homing missiles
@@ -1283,7 +1444,7 @@ export function createArcade(canvas, hud, opts){
         if (h.fl){ scene.remove(h.fl); h.fl.material.dispose(); }
         homers.splice(i, 1); continue;
       }
-      if (h.t > 3.4 || Math.abs(h.x) > VIEW_W/2 + 40 || h.y < -VIEW_H/2 - 40){
+      if (h.t > 3.8 || Math.abs(h.x) > hW + 40 || h.y < -hH - 40){
         if (h.s){ scene.remove(h.s); h.s.material.dispose(); }
         if (h.fl){ scene.remove(h.fl); h.fl.material.dispose(); }
         homers.splice(i, 1);
@@ -1303,8 +1464,17 @@ export function createArcade(canvas, hud, opts){
           if (d < bd){ bd = d; best = e; }
         }
       }
-      const tx = best ? best.x : (S.boss && S.bossDying <= 0 ? S.boss.position.x : null);
-      const ty = best ? best.y : (S.boss && S.bossDying <= 0 ? -S.boss.position.z : null);
+      let tx = best ? best.x : null;
+      let ty = best ? best.y : null;
+      if (tx === null && bosses.length){
+        let bBest = null, bd = 1e9;
+        for (const bo of bosses){
+          if (bo.dying > 0) continue;
+          const d = Math.hypot(bo.mesh.position.x - m.x, -bo.mesh.position.z - m.y);
+          if (d < bd){ bd = d; bBest = bo; }
+        }
+        if (bBest){ tx = bBest.mesh.position.x; ty = -bBest.mesh.position.z; }
+      }
       if (tx !== null){
         let da = Math.atan2(tx - m.x, ty - m.y) - Math.atan2(m.vx, m.vy);
         while (da > Math.PI) da -= Math.PI*2; while (da < -Math.PI) da += Math.PI*2;
@@ -1315,7 +1485,7 @@ export function createArcade(canvas, hud, opts){
       if (m.s){ m.s.position.set(m.x, 2, -m.y); m.s.material.rotation = -Math.atan2(m.vx, m.vy); }
       if (m.fl){ m.fl.position.set(m.x - m.vx * 0.055, 2.2, -(m.y - m.vy * 0.055)); const sc = 11 + Math.random()*6; m.fl.scale.set(sc, sc, 1); }
       if (Math.random() < 0.80) addSmoke(m.x, m.y - 6, 10, 0.36, -24);
-      let done = m.t > 3.5;
+      let done = m.t > 3.8;
       if (!done){
         for (let j = enemies.length - 1; j >= 0; j--){
           const e = enemies[j];
@@ -1328,32 +1498,36 @@ export function createArcade(canvas, hud, opts){
           }
         }
       }
-      if (!done && S.boss && S.bossDying <= 0){
-        // Check destroyable wing turrets first
-        if (S.bossTurrets && S.bossTurrets.length){
-          for (const wt of S.bossTurrets){
-            if (!wt.alive) continue;
-            const tp = bossTurretPos(wt);
-            if (Math.hypot(m.x - tp.x, m.y - tp.y) < 18){
-              const bdmg = mslDirectDmg + 2;
-              damageBossTurret(wt, bdmg);
-              S.score += bdmg; S.shotsHit += 1;
-              detonateMissile(m.x, m.y);
-              addNum(tp.x, tp.y + 8, String(bdmg), '#FFB347');
-              done = true; break;
+      if (!done && bosses.length){
+        for (const bo of bosses){
+          if (bo.dying > 0) continue;
+          // Check destroyable wing turrets first
+          if (bo.turrets && bo.turrets.length){
+            for (const wt of bo.turrets){
+              if (!wt.alive) continue;
+              const tp = bossTurretPos(wt, bo);
+              if (Math.hypot(m.x - tp.x, m.y - tp.y) < 18){
+                const bdmg = mslDirectDmg + 2;
+                damageBossTurret(bo, wt, bdmg);
+                S.score += bdmg; S.shotsHit += 1;
+                detonateMissile(m.x, m.y);
+                addNum(tp.x, tp.y + 8, String(bdmg), '#FFB347');
+                done = true; break;
+              }
             }
+          }
+          if (done) break;
+          if (((m.x - bo.mesh.position.x)/74)**2 + ((m.y + bo.mesh.position.z)/44)**2 < 1){
+            const bdmg = mslDirectDmg + 1;
+            S.score += bdmg; S.shotsHit += 1;
+            detonateMissile(m.x, m.y);
+            addNum(m.x, m.y + 8, String(bdmg), '#FFB347');
+            damageBossHull(bo, bdmg);
+            done = true; break;
           }
         }
       }
-      if (!done && S.boss && S.bossDying <= 0 &&
-          ((m.x - S.boss.position.x)/74)**2 + ((m.y + S.boss.position.z)/44)**2 < 1){
-        const bdmg = mslDirectDmg + 1;
-        S.bossHp -= bdmg; S.score += bdmg; S.bossHitT = 0.06; S.shotsHit += 1;
-        detonateMissile(m.x, m.y);
-        done = true; addNum(m.x, m.y + 8, String(bdmg), '#FFB347');
-        if (S.bossHp <= 0) triggerBossDeath();
-      }
-      if (done || m.y > VIEW_H/2 + 20){
+      if (done || m.y > hH + 24){
         if (m.s){ scene.remove(m.s); m.s.material.dispose(); }
         if (m.fl){ scene.remove(m.fl); m.fl.material.dispose(); }
         missiles.splice(i, 1);
@@ -1393,7 +1567,7 @@ export function createArcade(canvas, hud, opts){
         if (d.s){ scene.remove(d.s); d.s.material.dispose(); }
         if (d.glow){ scene.remove(d.glow); d.glow.material.dispose(); }
         drops.splice(i, 1);
-      } else if (d.y < -VIEW_H/2 - 20){
+      } else if (d.y < -hH - 24){
         if (d.s){ scene.remove(d.s); d.s.material.dispose(); }
         if (d.glow){ scene.remove(d.glow); d.glow.material.dispose(); }
         drops.splice(i, 1);
@@ -1417,7 +1591,7 @@ export function createArcade(canvas, hud, opts){
           continue;
         }
       }
-      if (b.y < -VIEW_H/2 - 12 || Math.abs(b.x) > VIEW_W/2 + 22) dropShot(eshots, i);
+      if (b.y < -hH - 18 || b.y > hH + 28 || Math.abs(b.x) > hW + 28) dropShot(eshots, i);
     }
 
     // Enemies
@@ -1440,7 +1614,7 @@ export function createArcade(canvas, hud, opts){
       e.mesh.position.set(e.x, 1.5, -e.y);
       e.mesh.rotation.z = Math.max(-0.45, Math.min(0.45, -dxFrame * 0.005));
       if (e.shadow) e.shadow.position.set(e.x + 10, -14, -e.y + 10);
-      if (e.y < -VIEW_H/2 - 30){ removeEnemy(i); continue; }
+      if (e.y < -hH - 34){ removeEnemy(i); continue; }
 
       if (e.missileEvery && e.weapon === 'homer'){
         e.missileT -= dt;
@@ -1457,52 +1631,80 @@ export function createArcade(canvas, hud, opts){
       }
     }
 
-    // Boss (telegraphed volleys + escalating escort swarms on Stages 4-10!)
-    if (S.boss){
-      const b = S.boss;
-      S.bossT += dt;
-      if (b.userData && b.userData.props){
-        for (const pr of b.userData.props) pr.rotation.z += dt * 44;
-      }
+    // Multi-boss encounter loop (chained 50%-HP reinforcements up to Tier 20!)
+    if (bosses.length > 0){
+      const liveBosses = bosses.filter(bo => bo.dying <= 0);
+      const liveCount = Math.max(1, liveBosses.length);
+      let anyArrived = false;
+      let anyEnraged = false;
 
-      if (S.bossDying > 0){
-        S.bossDying -= rawDt;
-        b.position.x += (Math.random() - 0.5) * 4;
-        b.rotation.z = Math.sin(S.bossT * 18) * 0.14;
-        if (Math.random() < 0.42){
-          boom(b.position.x + (Math.random()-0.5)*110, -b.position.z + (Math.random()-0.5)*55, 34 + Math.random()*28, Math.random() > 0.35);
-          addShake(0.6);
+      for (let bi = bosses.length - 1; bi >= 0; bi--){
+        const bo = bosses[bi];
+        const b = bo.mesh;
+        bo.t += dt;
+        if (b.userData && b.userData.props){
+          for (const pr of b.userData.props) pr.rotation.z += dt * 44;
         }
-        if (S.bossDying <= 0){
-          const bx = b.position.x, by = -b.position.z;
-          boom(bx, by, 98); boom(bx - 32, by + 12, 62, true); boom(bx + 32, by - 10, 62, true);
-          addSparks(bx, by, 28, 175); addShake(1.4);
-          clearBoss();
-          S.phase = 'clear'; S.endT = 2.8;
-          S.msg = (S.level >= LEVELS.length - 1) ? 'CITADEL DESTROYED!' : 'FLAGSHIP DOWN';
-          S.msgSub = 'STAGE ' + (S.level + 1) + ' / 10 COMPLETE';
-          S.msgKind = 'clear'; S.msgT = 3.0;
-          sfx.clear();
-        }
-      } else {
-        if (S.bossHitT > 0){ S.bossHitT -= rawDt; flashMesh(b, S.bossHitT > 0); }
-        const targetZ = -68 + Math.sin(S.bossT * 0.9) * 7;
-        b.position.z += (targetZ - b.position.z) * Math.min(1, dt * 2.8);
-        b.position.x = Math.sin(S.bossT * (0.55 + S.level * 0.03)) * 52;
-        b.rotation.z = -Math.cos(S.bossT * 0.55) * 0.08;
-        if (S.bossShadow) S.bossShadow.position.set(b.position.x + 16, -15, b.position.z + 18);
 
-        if (S.bossPhase >= 1 && b.userData.enginePos && Math.random() < 0.35){
+        if (bo.dying > 0){
+          bo.dying -= rawDt;
+          b.position.x += (Math.random() - 0.5) * 4;
+          b.rotation.z = Math.sin(bo.t * 18) * 0.14;
+          if (Math.random() < 0.42){
+            boom(b.position.x + (Math.random()-0.5)*110, -b.position.z + (Math.random()-0.5)*55, 34 + Math.random()*28, Math.random() > 0.35);
+            addShake(0.6);
+          }
+          if (bo.dying <= 0){
+            const bx = b.position.x, by = -b.position.z;
+            boom(bx, by, 98); boom(bx - 32, by + 12, 62, true); boom(bx + 32, by - 10, 62, true);
+            addSparks(bx, by, 28, 175); addShake(1.3);
+            if (bo.mesh) scene.remove(bo.mesh);
+            if (bo.shadow) scene.remove(bo.shadow);
+            bosses.splice(bi, 1);
+            S.bossDefeated += 1;
+            assignBossSlots();
+            if (bosses.length === 0){
+              if (S.bossSpawned < S.bossTotal){
+                // Safety fallback: ensure all Tier bosses appear
+                spawnNextBoss(false);
+              } else {
+                S.stagesCleared += 1;
+                S.phase = 'clear'; S.endT = 2.8; S.camZoomTarget = 1.0;
+                S.msg = (S.level >= LEVELS.length - 1) ? 'CITADEL DESTROYED!' : 'FLAGSHIP DOWN';
+                S.msgSub = (S.tier > 1 ? ('LVL ' + String(S.tier).padStart(2, '0') + ' · ') : '') + 'STAGE ' + (S.level + 1) + ' / 10 COMPLETE';
+                S.msgKind = 'clear'; S.msgT = 3.0;
+                sfx.clear();
+              }
+            }
+          }
+          continue;
+        }
+
+        // Live boss update
+        checkBossReinforce(bo);
+        if (bo.hitT > 0){ bo.hitT -= rawDt; flashMesh(b, bo.hitT > 0); }
+        const swayAmp = liveCount === 1 ? 52 : (liveCount === 2 ? 26 : 18);
+        const targetX = bo.homeX + Math.sin(bo.t * (0.55 + S.level * 0.03) + bo.phaseOff) * swayAmp;
+        const targetZ = -bo.homeY + Math.sin(bo.t * 0.9 + bo.phaseOff) * 6.5;
+        const prevBx = b.position.x;
+        b.position.x += (targetX - b.position.x) * Math.min(1, dt * (liveCount === 1 && bo.t > 1.2 ? 6.0 : 2.6));
+        b.position.z += (targetZ - b.position.z) * Math.min(1, dt * 2.6);
+        b.rotation.z = Math.max(-0.14, Math.min(0.14, -(b.position.x - prevBx) / Math.max(0.01, dt) * 0.0022));
+        if (bo.shadow) bo.shadow.position.set(b.position.x + 16, -15, b.position.z + 18);
+        if (b.position.z > -(bo.homeY + 34)) anyArrived = true;
+        if (bo.phase >= 1) anyEnraged = true;
+
+        if (bo.phase >= 1 && b.userData.enginePos && Math.random() < 0.32){
           const ep = b.userData.enginePos[Math.floor(Math.random() * b.userData.enginePos.length)];
           addSmoke(b.position.x - ep.x * 0.72, -(b.position.z - ep.z * 0.72), 14, 0.55, 22);
         }
 
         // Destroyed wing turret smoke trails + live turret hit-flash
-        if (S.bossTurrets && S.bossTurrets.length){
-          for (const wt of S.bossTurrets){
+        if (bo.turrets && bo.turrets.length){
+          for (const wt of bo.turrets){
             if (!wt.alive){
-              if (Math.random() < 0.32){
-                const tp = bossTurretPos(wt);
+              if (Math.random() < 0.28){
+                const tp = bossTurretPos(wt, bo);
                 addSmoke(tp.x + (Math.random()-0.5)*5, tp.y, 12, 0.52, 20);
               }
             } else if (wt.hitT > 0){
@@ -1515,88 +1717,94 @@ export function createArcade(canvas, hud, opts){
           }
         }
 
-        // Boss Escort Swarms (Stages 4-10)
-        if (lv.swarm && b.position.z > -95){
-          S.bossSwarmT -= dt;
-          if (S.bossSwarmT <= 0 && enemies.length < 5){
-            S.bossSwarmT = lv.swarm.every * (S.bossPhase >= 1 ? 0.78 : 1.0);
-            const cnt = lv.swarm.n;
-            for (let si = 0; si < cnt; si++){
-              const sx = (si - (cnt - 1) / 2) * 70;
-              spawnEnemy(lv.swarm.kind, sx, VIEW_H/2 + 16 + Math.abs(sx) * 0.15, {
-                speed: 90 * lv.speed, motion: si % 2 === 0 ? 'sine' : 'straight', amp: 24
-              });
-            }
-            comms.say('incoming');
-          }
-        }
-
-        // Telegraphed boss volley (0.60s wind-up!)
-        const rate = Math.max(0.75, (S.bossPhase === 0 ? 1.40 : 0.92) - S.level * 0.03);
-        if (S.bossWindup > 0){
-          S.bossWindup -= dt;
-          const pulse = 0.5 + 0.5 * Math.sin(S.bossWindup * 36);
+        // Telegraphed boss volley (paced cleanly when multiple bosses stack!)
+        const multiPace = 1 + (liveCount - 1) * 0.34;
+        const rate = Math.max(0.75, (bo.phase === 0 ? 1.40 : 0.92) - S.level * 0.03) * multiPace;
+        if (bo.windup > 0){
+          bo.windup -= dt;
+          const pulse = 0.5 + 0.5 * Math.sin(bo.windup * 36);
           if (b.userData.turretFlashes){
             for (const fl of b.userData.turretFlashes){
-              const deadWt = S.bossTurrets && S.bossTurrets.find(w => w.flash === fl && !w.alive);
+              const deadWt = bo.turrets && bo.turrets.find(w => w.flash === fl && !w.alive);
               if (deadWt){ fl.visible = false; continue; }
               fl.visible = true; fl.material.opacity = 0.45 + pulse * 0.55; fl.scale.setScalar(0.8 + pulse * 0.65);
             }
           }
-          if (S.bossWindup <= 0){
+          if (bo.windup <= 0){
             if (b.userData.turretFlashes) for (const fl of b.userData.turretFlashes) fl.visible = false;
-            S.bossFireT = rate;
+            bo.fireT = rate;
             const bx = b.position.x, by = -b.position.z;
             const bSpd = lv.shotSpd * 0.96;
-            const deadTurrets = S.bossTurrets ? S.bossTurrets.filter(w => !w.alive).length : 0;
-            const fanHalf = S.level >= 2 ? 2 : 1;
+            const deadTurrets = bo.turrets ? bo.turrets.filter(w => !w.alive).length : 0;
+            const fanHalf = (S.level >= 2 && liveCount <= 3) ? 2 : 1;
             const baseA = Math.atan2(S.py - by, S.px - bx);
             for (let k = -fanHalf; k <= fanHalf; k++){
               const a = baseA + k * 0.21;
               eshots.push({ x: bx, y: by - 10, vx: Math.cos(a) * bSpd, vy: Math.sin(a) * bSpd, kind: 'std' });
             }
             // Live wing turrets fire twin flank salvos (silenced when destroyed!)
-            if (S.bossTurrets && S.bossTurrets.length){
-              for (const wt of S.bossTurrets){
+            if (bo.turrets && bo.turrets.length){
+              for (const wt of bo.turrets){
                 if (!wt.alive) continue;
-                const tp = bossTurretPos(wt);
+                const tp = bossTurretPos(wt, bo);
                 const ta = Math.atan2(S.py - tp.y, S.px - tp.x);
-                for (const off of [-0.14, 0.14]){
+                const offs = liveCount > 2 ? [0] : [-0.14, 0.14];
+                for (const off of offs){
                   eshots.push({ x: tp.x, y: tp.y - 6, vx: Math.cos(ta + off) * bSpd * 0.92, vy: Math.sin(ta + off) * bSpd * 0.92, kind: 'std' });
                 }
               }
             }
-            if (S.bossPhase >= 1){
-              const ringCount = Math.max(4, (S.level >= 6 ? 10 : 8) - deadTurrets * 2);
+            if (bo.phase >= 1){
+              const baseRing = liveCount > 2 ? 5 : (S.level >= 6 ? 10 : 8);
+              const ringCount = Math.max(4, baseRing - deadTurrets * 2);
               const ringSpd = lv.shotSpd * 0.64;
               for (let k = 0; k < ringCount; k++){
-                const a = (k / ringCount) * Math.PI * 2 + S.bossT;
+                const a = (k / ringCount) * Math.PI * 2 + bo.t;
                 eshots.push({ x: bx, y: by, vx: Math.cos(a) * ringSpd, vy: Math.sin(a) * ringSpd, kind: 'flak' });
               }
-              if (S.level >= 5) fireHomer({ x: bx, y: by - 8 }, 0);
+              if (S.level >= 5 && (liveCount <= 2 || bo.idx === 1)) fireHomer({ x: bx, y: by - 8 }, 0);
             }
-            sfx.flak(); addShake(0.22);
+            sfx.flak(); addShake(0.20);
             const mf = sprite(mzlTex, 36, true);
             mf.position.set(bx, 6, -by + 12);
             booms.push({ s: mf, life: 0.12, max: 0.12, baseSize: 30, grow: 14, isRing: true });
           }
         } else {
-          S.bossFireT -= dt;
-          if (S.bossFireT <= 0 && b.position.z > -95){ S.bossWindup = 0.60; sfx.telegraph(); }
+          bo.fireT -= dt;
+          if (bo.fireT <= 0 && b.position.z > -(bo.homeY + 34)){ bo.windup = 0.60; sfx.telegraph(); }
         }
 
-        if (S.bossHp < S.bossMax * 0.5 && S.bossPhase === 0){
-          S.bossPhase = 1;
-          S.msg = 'ENRAGED // FULL SALVO';
-          S.msgSub = S.bossName;
-          S.msgKind = 'warn'; S.msgT = 2.4;
-          sfx.bossWarn(); addShake(0.55);
-          comms.say('enraged', { force: true, prio: 2 });
+        if (bo.hp <= bo.maxHp * 0.5 && bo.phase === 0){
+          bo.phase = 1;
+          if (S.bossTotal === 1){
+            S.msg = 'ENRAGED // FULL SALVO';
+            S.msgSub = bo.name;
+            S.msgKind = 'warn'; S.msgT = 2.4;
+            sfx.bossWarn(); addShake(0.55);
+            comms.say('enraged', { force: true, prio: 2 });
+          }
         }
       }
+
+      // Boss Escort Swarms (Stages 4-10, capped cleanly)
+      if (lv.swarm && anyArrived && bosses.length > 0){
+        S.bossSwarmT -= dt;
+        if (S.bossSwarmT <= 0 && enemies.length < 5){
+          S.bossSwarmT = lv.swarm.every * (anyEnraged ? 0.80 : 1.0);
+          const cnt = lv.swarm.n;
+          for (let si = 0; si < cnt; si++){
+            const sx = (si - (cnt - 1) / 2) * 70;
+            spawnEnemy(lv.swarm.kind, sx, hH + 16 + Math.abs(sx) * 0.15, {
+              speed: 90 * lv.speed, motion: si % 2 === 0 ? 'sine' : 'straight', amp: 24
+            });
+          }
+          comms.say('incoming');
+        }
+      }
+      syncBossState();
     }
 
-    // Collisions: player shots vs enemies & boss
+    // Collisions: player shots vs enemies & multi-bosses
     for (let i = pshots.length - 1; i >= 0; i--){
       const b = pshots[i];
       let hit = false;
@@ -1612,28 +1820,33 @@ export function createArcade(canvas, hud, opts){
           break;
         }
       }
-      if (!hit && S.boss && S.bossDying <= 0 &&
-          ((b.x - S.boss.position.x)/74)**2 + ((b.y + S.boss.position.z)/44)**2 < 1){
-        const dmg = b.dmg || 1;
-        // Route wing-aligned shots to the live wing turret first so players can knock them out cleanly!
-        let hitWT = null;
-        if (S.bossTurrets && S.bossTurrets.length){
-          for (const wt of S.bossTurrets){
-            if (!wt.alive) continue;
-            const tp = bossTurretPos(wt);
-            if (Math.abs(b.x - tp.x) < 22){ hitWT = wt; break; }
+      if (!hit && bosses.length){
+        for (const bo of bosses){
+          if (bo.dying > 0) continue;
+          if (((b.x - bo.mesh.position.x)/74)**2 + ((b.y + bo.mesh.position.z)/44)**2 < 1){
+            const dmg = b.dmg || 1;
+            // Route wing-aligned shots to the live wing turret first so players can knock them out cleanly!
+            let hitWT = null;
+            if (bo.turrets && bo.turrets.length){
+              for (const wt of bo.turrets){
+                if (!wt.alive) continue;
+                const tp = bossTurretPos(wt, bo);
+                if (Math.abs(b.x - tp.x) < 22){ hitWT = wt; break; }
+              }
+            }
+            if (hitWT){
+              damageBossTurret(bo, hitWT, dmg);
+              hit = true; S.score += 6; S.shotsHit += 1;
+              addNum(b.x, b.y + 6, dmg > 1.05 ? dmg.toFixed(1) : '1', '#FFB347', 1);
+              addSparks(b.x, b.y, 3, 75); sfx.hit();
+            } else {
+              hit = true; S.score += 5; S.shotsHit += 1;
+              addNum(b.x, b.y + 6, dmg > 1.05 ? dmg.toFixed(1) : '1', b.heavy ? '#63E0FF' : '#FFE89E', 1);
+              addSparks(b.x, b.y, 3, 70); sfx.hit();
+              damageBossHull(bo, dmg);
+            }
+            break;
           }
-        }
-        if (hitWT){
-          damageBossTurret(hitWT, dmg);
-          hit = true; S.score += 6; S.shotsHit += 1;
-          addNum(b.x, b.y + 6, dmg > 1.05 ? dmg.toFixed(1) : '1', '#FFB347', 1);
-          addSparks(b.x, b.y, 3, 75); sfx.hit();
-        } else {
-          S.bossHp -= dmg; hit = true; S.score += 5; S.bossHitT = 0.045; S.shotsHit += 1;
-          addNum(b.x, b.y + 6, dmg > 1.05 ? dmg.toFixed(1) : '1', b.heavy ? '#63E0FF' : '#FFE89E', 1);
-          addSparks(b.x, b.y, 3, 70); sfx.hit();
-          if (S.bossHp <= 0) triggerBossDeath();
         }
       }
       if (hit) dropShot(pshots, i);
@@ -1714,7 +1927,9 @@ export function createArcade(canvas, hud, opts){
   function getSummary(win){
     const acc = S.shotsFired > 0 ? Math.min(100, Math.round((S.shotsHit / S.shotsFired) * 100)) : 0;
     return {
-      score: S.score, win: !!win, level: S.level + 1, plane: S.planeName,
+      score: S.score, win: !!win, level: S.level + 1, tier: S.tier || 1,
+      startStage: S.startStage || 1, stagesCleared: S.stagesCleared || 0,
+      plane: S.planeName,
       kills: S.kills, bosses: S.bossesDown, maxCombo: S.maxCombo,
       accuracy: acc, bestWave: Math.min(20, S.bestWave)
     };
@@ -1881,17 +2096,19 @@ export function createArcade(canvas, hud, opts){
       g.fillStyle = S.combo >= 5 ? '#63E0FF' : '#FFB347'; g.fillRect(cx + 3, 15, Math.round(46 * pct), 3);
     }
 
-    const stgTxt = 'STAGE ' + (S.level + 1) + '/10';
-    const wavTxt = S.boss ? 'BOSS FIGHT' : ('WAVE ' + String(Math.min(20, S.waveIdx)).padStart(2, '0') + '/20');
+    const stgTxt = (S.tier > 1 ? ('L' + String(S.tier).padStart(2, '0') + ' ') : '') + 'STAGE ' + (S.level + 1) + '/10';
+    const wavTxt = bosses.length
+      ? (S.bossTotal > 1 ? ('BOSS ' + (S.bossDefeated + 1) + '/' + S.bossTotal) : 'BOSS FIGHT')
+      : ('WAVE ' + String(Math.min(20, S.waveIdx)).padStart(2, '0') + '/20');
     const cLabel = stgTxt + '  ' + wavTxt;
     const cw = textWidth(cLabel, 1);
     const cMid = Math.round(W/2) - 22;
-    drawPixelText(g, stgTxt, Math.round(cMid - cw/2), 5, 1, '#FFB347', SH);
-    drawPixelText(g, wavTxt, Math.round(cMid - cw/2) + textWidth(stgTxt + '  ', 1), 5, 1, S.boss ? '#FF6254' : '#9FB3C8', SH);
+    drawPixelText(g, stgTxt, Math.round(cMid - cw/2), 5, 1, S.tier >= 20 ? '#FF6254' : '#FFB347', SH);
+    drawPixelText(g, wavTxt, Math.round(cMid - cw/2) + textWidth(stgTxt + '  ', 1), 5, 1, bosses.length ? '#FF6254' : '#9FB3C8', SH);
     const barW = 104, barX = Math.round(cMid - barW/2);
     g.fillStyle = '#121C26'; g.fillRect(barX, 15, barW, 4);
-    const prog = S.boss ? 1 : Math.min(1, S.t / 96);
-    g.fillStyle = S.boss ? '#E0574C' : '#3E8EC4'; g.fillRect(barX + 1, 16, Math.round((barW - 2) * prog), 2);
+    const prog = bosses.length ? 1 : Math.min(1, S.t / 96);
+    g.fillStyle = bosses.length ? '#E0574C' : '#3E8EC4'; g.fillRect(barX + 1, 16, Math.round((barW - 2) * prog), 2);
     g.fillStyle = '#FFB347'; g.fillRect(barX + 1 + Math.round((barW - 3) * prog), 15, 2, 4);
 
     const pShort = (S.planeName || activePlane.name || 'KESTREL').split(' ')[0];
@@ -1901,63 +2118,115 @@ export function createArcade(canvas, hud, opts){
     drawPanel(g, 556, 4, 78, 15, 'rgba(18,28,38,0.95)', '#384C5E', '#FFB347');
     drawPixelText(g, '[ESC] PAUSE', 562, 8, 1, '#D8E6F4', SH);
 
-    // 2. BOSS HEALTH BAR + TELEGRAPH
-    if (S.boss && S.bossDying <= 0){
-      const bw = 286, bx = Math.round(W/2 - bw/2), by = 30;
-      const enraged = S.bossPhase >= 1, windup = S.bossWindup > 0;
-      const borderCol = windup ? '#FFF3C4' : (enraged ? '#FF5244' : '#E0574C');
+    if (S.camZoom < 0.96){
+      const zTxt = 'CAM ZOOM ' + Math.round(S.camZoom * 100) + '%';
+      const zw = textWidth(zTxt, 1) + 12;
+      drawPanel(g, 8, 30, zw, 14, 'rgba(8,14,22,0.82)', '#2D4458', '#63E0FF');
+      drawPixelText(g, zTxt, 14, 34, 1, '#63E0FF', SH);
+    }
+
+    // 2. MULTI-BOSS ENCOUNTER BAR + PER-BOSS FLOATING HP BARS + TELEGRAPHS
+    const liveBosses = bosses.filter(bo => bo.dying <= 0);
+    if (liveBosses.length > 0){
+      const bw = S.bossTotal > 1 ? 336 : 286, bx = Math.round(W/2 - bw/2), by = 30;
+      const anyWindup = liveBosses.some(bo => bo.windup > 0);
+      const anyEnraged = liveBosses.some(bo => bo.phase >= 1);
+      const borderCol = anyWindup ? '#FFF3C4' : (anyEnraged ? '#FF5244' : '#E0574C');
       drawPanel(g, bx, by, bw, 22, 'rgba(14,8,10,0.88)', borderCol, '#FFB347');
-      drawPixelText(g, S.bossName || 'FLAGSHIP', bx + 6, by + 4, 1, '#FFE8C2', SH);
-      const aliveWT = S.bossTurrets ? S.bossTurrets.filter(w => w.alive).length : 0;
-      const totWT = S.bossTurrets ? S.bossTurrets.length : 0;
-      const statusTxt = windup ? '! FIRING !' : (totWT > 0 ? ('TURRETS ' + aliveWT + '/' + totWT) : (enraged ? 'ENRAGED' : 'HOSTILE'));
-      drawPixelText(g, statusTxt, bx + bw - 6 - textWidth(statusTxt, 1), by + 4, 1, windup ? '#FFF3C4' : (enraged ? '#FF5244' : '#FFB347'), SH);
-      const pct = Math.max(0, S.bossHp / S.bossMax), ix = bx + 6, iy = by + 13, iw = bw - 12, ih = 6;
+
+      const shortBoss = (S.bossName || 'FLAGSHIP').split(' ')[0];
+      const titleTxt = S.bossTotal > 1
+        ? (shortBoss + '  ' + liveBosses.length + ' LIVE  ' + (S.bossTotal - S.bossDefeated) + '/' + S.bossTotal + ' LEFT')
+        : (S.bossName || 'FLAGSHIP');
+      drawPixelText(g, titleTxt, bx + 6, by + 4, 1, '#FFE8C2', SH);
+
+      const aliveWT = liveBosses.reduce((acc, bo) => acc + (bo.turrets ? bo.turrets.filter(w => w.alive).length : 0), 0);
+      const totWT = liveBosses.reduce((acc, bo) => acc + (bo.turrets ? bo.turrets.length : 0), 0);
+      const statusTxt = anyWindup ? '! FIRING !'
+        : (S.bossTotal > 1 && S.bossSpawned < S.bossTotal ? ('NEXT 50%')
+        : (totWT > 0 ? ('TURRETS ' + aliveWT + '/' + totWT) : (anyEnraged ? 'ENRAGED' : 'HOSTILE')));
+      drawPixelText(g, statusTxt, bx + bw - 6 - textWidth(statusTxt, 1), by + 4, 1,
+        anyWindup ? '#FFF3C4' : (S.bossSpawned < S.bossTotal ? '#63E0FF' : (anyEnraged ? '#FF5244' : '#FFB347')), SH);
+
+      const lvRef = LEVELS[S.level] || LEVELS[0];
+      let pct = 0;
+      if (S.bossTotal === 1 || liveBosses.length === 1){
+        const lead = liveBosses[0];
+        pct = Math.max(0, lead.hp / lead.maxHp);
+      } else {
+        const unspawned = Math.max(0, S.bossTotal - S.bossSpawned);
+        const remHp = liveBosses.reduce((acc, bo) => acc + Math.max(0, bo.hp), 0) + unspawned * lvRef.hp;
+        pct = Math.max(0, remHp / (S.bossTotal * lvRef.hp));
+      }
+      const ix = bx + 6, iy = by + 13, iw = bw - 12, ih = 6;
       g.fillStyle = '#1C0D10'; g.fillRect(ix, iy, iw, ih);
       const fillW = Math.round(iw * pct);
-      g.fillStyle = enraged ? '#FF4238' : '#E0574C'; g.fillRect(ix, iy, fillW, ih);
-      // Micro HP bars above each live destroyable wing turret
-      if (S.bossTurrets && S.bossTurrets.length){
-        for (const wt of S.bossTurrets){
-          if (!wt.alive) continue;
-          const tp = bossTurretPos(wt);
-          const sx = Math.round((tp.x / VIEW_W + 0.5) * W);
-          const sy = Math.round((0.5 - tp.y / VIEW_H) * H) - 18;
-          g.fillStyle = 'rgba(10,12,18,0.86)'; g.fillRect(sx - 12, sy, 24, 5);
-          g.fillStyle = '#FFB347'; g.fillRect(sx - 11, sy + 1, Math.max(1, Math.round(22 * (wt.hp / wt.maxHp))), 3);
-        }
-      }
-      g.fillStyle = enraged ? '#FFB347' : '#FF8268'; g.fillRect(ix, iy, fillW, 2);
+      g.fillStyle = anyEnraged ? '#FF4238' : '#E0574C'; g.fillRect(ix, iy, fillW, ih);
+      g.fillStyle = anyEnraged ? '#FFB347' : '#FF8268'; g.fillRect(ix, iy, fillW, 2);
       g.fillStyle = 'rgba(10,6,8,0.55)';
       for (let sx = ix + 20; sx < ix + iw; sx += 20) g.fillRect(sx, iy, 1, ih);
+      // 50% reinforcement trigger notch when a single boss is active with reinforcements queued
+      if (liveBosses.length === 1 && S.bossSpawned < S.bossTotal){
+        const mx = ix + Math.round(iw * 0.5);
+        g.fillStyle = '#63E0FF'; g.fillRect(mx - 1, iy - 1, 2, ih + 2);
+      }
 
-      if (windup){
-        const sx = (S.boss.position.x / VIEW_W + 0.5) * W, sy = (0.5 + S.boss.position.z / VIEW_H) * H;
-        const r = 18 + (S.bossWindup / 0.60) * 32;
-        g.strokeStyle = Math.floor(S.bossWindup * 24) % 2 === 0 ? '#FFF3C4' : '#FF4238';
-        g.lineWidth = 2; g.beginPath(); g.arc(Math.round(sx), Math.round(sy), Math.round(r), 0, Math.PI * 2); g.stroke();
+      // Per-boss floating HP bars (when >1 live), wing turret bars, and firing telegraphs
+      for (const bo of liveBosses){
+        const bPos = worldToHud(bo.mesh.position.x, -bo.mesh.position.z);
+        if (liveBosses.length > 1){
+          const mw = 48, mx = bPos.x - Math.round(mw / 2), my = bPos.y - 30;
+          g.fillStyle = 'rgba(10,8,12,0.88)'; g.fillRect(mx, my, mw, 6);
+          const mp = Math.max(0, bo.hp / bo.maxHp);
+          g.fillStyle = bo.phase >= 1 ? '#FF4238' : '#E0574C';
+          g.fillRect(mx + 1, my + 1, Math.max(1, Math.round((mw - 2) * mp)), 4);
+          if (!bo.spawnedNext && S.bossSpawned < S.bossTotal){
+            g.fillStyle = '#63E0FF'; g.fillRect(mx + Math.round(mw * 0.5), my, 1, 6);
+          }
+          drawPixelText(g, 'B' + bo.idx, mx - 16, my, 1, '#FFE08A', SH);
+        }
+        if (bo.turrets && bo.turrets.length){
+          for (const wt of bo.turrets){
+            if (!wt.alive) continue;
+            const tp = bossTurretPos(wt, bo);
+            const sp = worldToHud(tp.x, tp.y);
+            const sx = sp.x, sy = sp.y - 16;
+            g.fillStyle = 'rgba(10,12,18,0.86)'; g.fillRect(sx - 12, sy, 24, 5);
+            g.fillStyle = '#FFB347'; g.fillRect(sx - 11, sy + 1, Math.max(1, Math.round(22 * (wt.hp / wt.maxHp))), 3);
+          }
+        }
+        if (bo.windup > 0){
+          const r = Math.round((18 + (bo.windup / 0.60) * 32) * S.camZoom);
+          g.strokeStyle = Math.floor(bo.windup * 24) % 2 === 0 ? '#FFF3C4' : '#FF4238';
+          g.lineWidth = 2; g.beginPath(); g.arc(bPos.x, bPos.y, Math.max(8, r), 0, Math.PI * 2); g.stroke();
+        }
       }
     }
 
-    if (S.waveBannerT > 0 && !S.boss){
-      const a = Math.min(1, S.waveBannerT * 2, (2.2 - S.waveBannerT) * 4 + 0.2);
+    if (S.waveBannerT > 0){
+      const a = Math.min(1, S.waveBannerT * 2, (2.8 - S.waveBannerT) * 4 + 0.2);
       g.globalAlpha = Math.max(0, Math.min(1, a));
       const tw = textWidth(S.waveBanner, 1), px = Math.round(W/2 - tw/2 - 10);
-      drawPanel(g, px, 30, tw + 20, 15, 'rgba(8,14,22,0.82)', '#2D4458', '#63E0FF');
-      drawPixelText(g, S.waveBanner, px + 10, 34, 1, '#CFE8FF', SH);
+      const wy = liveBosses.length > 0 ? 55 : 30;
+      const isReinf = S.waveBanner.indexOf('REINFORCEMENT') === 0;
+      drawPanel(g, px, wy, tw + 20, 15, isReinf ? 'rgba(34,10,12,0.9)' : 'rgba(8,14,22,0.82)',
+        isReinf ? '#FF5244' : '#2D4458', isReinf ? '#FFB347' : '#63E0FF');
+      drawPixelText(g, S.waveBanner, px + 10, wy + 4, 1, isReinf ? '#FFE08A' : '#CFE8FF', SH);
       g.globalAlpha = 1;
     }
 
     // Elite HP bars & Target Lock Reticle
     for (const e of enemies){
       if (e.elite){
-        const sx = Math.round((e.x / VIEW_W + 0.5) * W), sy = Math.round((0.5 - e.y / VIEW_H) * H) - 21;
+        const sp = worldToHud(e.x, e.y);
+        const sx = sp.x, sy = sp.y - 21;
         g.fillStyle = '#090E14'; g.fillRect(sx - 18, sy, 36, 4);
         g.fillStyle = '#6CE08A'; g.fillRect(sx - 17, sy + 1, Math.round(34 * Math.max(0, e.hp / e.maxHp)), 2);
       }
     }
     if (S.lock && enemies.indexOf(S.lock) >= 0){
-      const sx = Math.round((S.lock.x / VIEW_W + 0.5) * W), sy = Math.round((0.5 - S.lock.y / VIEW_H) * H);
+      const sp = worldToHud(S.lock.x, S.lock.y);
+      const sx = sp.x, sy = sp.y;
       const r = 15 + Math.round(Math.sin(S.t * 12) * 2);
       g.strokeStyle = '#FFB347'; g.lineWidth = 2;
       g.beginPath();
@@ -1971,7 +2240,8 @@ export function createArcade(canvas, hud, opts){
     }
 
     for (const n of nums){
-      const sx = Math.round((n.x / VIEW_W + 0.5) * W), sy = Math.round((0.5 - n.y / VIEW_H) * H - n.t * 28);
+      const sp = worldToHud(n.x, n.y);
+      const sx = sp.x, sy = Math.round(sp.y - n.t * 28);
       g.globalAlpha = Math.max(0, 1 - n.t / 0.78);
       drawPixelText(g, n.txt, sx - Math.round(textWidth(n.txt, n.scale) / 2), sy, n.scale, n.col, SH);
       g.globalAlpha = 1;
@@ -2006,8 +2276,9 @@ export function createArcade(canvas, hud, opts){
     const rTag = S.rollChargesMax > 1 ? (S.rollCharges + '/' + S.rollChargesMax + ' SHF') : (rollReady ? '[SHIFT]' : (Math.ceil(S.rollCd) + 'S'));
     drawPixelText(g, rTag, blX + 116, blY + 16, 1, rollReady ? '#63E0FF' : '#FFB347', SH);
 
-    drawPixelText(g, 'GUN LV' + S.gunLv, blX + 6, blY + 26, 1, '#FFB347', SH);
-    drawPixelText(g, S.autoFire ? 'AUTO ON [SPC]' : 'AUTO OFF', blX + 54, blY + 26, 1, S.autoFire ? '#7FD08B' : '#7A8694', SH);
+    const rpmPct = 50 + (S.fireRateLv || 0) * 10;
+    drawPixelText(g, 'GUN L' + S.gunLv + ' ' + rpmPct + '%', blX + 6, blY + 26, 1, '#FFB347', SH);
+    drawPixelText(g, S.autoFire ? 'AUTO [SPC]' : 'MANUAL', blX + 74, blY + 26, 1, S.autoFire ? '#7FD08B' : '#7A8694', SH);
     if (padConnected) drawPixelText(g, 'PAD', blX + 158, blY + 26, 1, '#7FD08B', SH);
 
     // 6B. BOTTOM-CENTER PILOT RADIO COMMS BAY
@@ -2073,12 +2344,14 @@ export function createArcade(canvas, hud, opts){
   }
 
   window.__arcadeDebug = {
-    scene, camera, S, playerGroup: player.group, homers, drops,
+    scene, camera, S, bosses, playerGroup: player.group, homers, drops,
     spawnDrop: (x, y, kind) => spawnDrop(x, y, kind || 'missile'),
     spawnHealth: (x, y) => spawnDrop(x, y, 'health'),
     spawnStealth: (x, y) => spawnEnemy('stealth', x, y, { speed: 40 }),
     spawnGunship: (x, y) => spawnEnemy('gunship', x, y, { speed: 24 }),
     spawnEnemy: (kind, x, y) => spawnEnemy(kind, x, y, { speed: 40 }),
+    spawnBoss: () => spawnBoss(),
+    damageBoss: (idx, dmg) => { const bo = bosses[idx || 0]; if (bo) damageBossHull(bo, dmg); },
     setPlane: (id) => mountPlayerPlane(id),
     setPaused
   };
@@ -2087,12 +2360,14 @@ export function createArcade(canvas, hud, opts){
     start(runCfg){
       clearAll();
       const rc = runCfg || {};
-      activeUpgrades = Object.assign({ gun: 0, missiles: 0, armour: 0, burn: 0, bombs: 0 }, rc.upgrades || {});
+      activeUpgrades = Object.assign({ gun: 0, firerate: 0, missiles: 0, armour: 0, burn: 0, bombs: 0 }, rc.upgrades || {});
       mountPlayerPlane(rc.planeId || 'kestrel');
 
       S.planeId = activePlane.id;
       S.planeName = activePlane.name;
+      S.tier = Math.max(1, Math.min(20, Math.round(rc.tier || 1)));
       S.gunLv = Math.min(3, activeUpgrades.gun || 0);
+      S.fireRateLv = Math.min(5, activeUpgrades.firerate || 0);
       S.mslLv = Math.min(3, activeUpgrades.missiles || 0);
       S.hpMax = activePlane.maxHp + Math.min(3, activeUpgrades.armour || 0) * 15;
       S.hp = S.hpMax;
@@ -2112,7 +2387,9 @@ export function createArcade(canvas, hud, opts){
       S.shake = 0; S.hitStop = 0; S.slowMo = 0; S.dmgFlash = 0; S.muzzleT = 0;
       S.combo = 0; S.comboT = 0; S.maxCombo = 0;
       S.kills = 0; S.bossesDown = 0; S.shotsFired = 0; S.shotsHit = 0; S.bestWave = 0;
+      S.stagesCleared = 0;
       const startIdx = Math.max(0, Math.min(LEVELS.length - 1, rc.startLevel || 0));
+      S.startStage = startIdx + 1;
       startLevel(startIdx);
       window.addEventListener('keydown', kd);
       window.addEventListener('keyup', ku);

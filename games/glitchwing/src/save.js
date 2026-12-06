@@ -7,9 +7,13 @@ const DEFAULTS = {
   callsign: 'PILOT',
   points: 0,
   level: 1,
+  unlockedTier: 1,
+  selectedTier: 1,
+  tierStage: 1,
+  selectedStage: 1,
   selectedPlane: 'kestrel',
   loadout: { gunConfig: 'auto', mslConfig: 'aoe' },
-  upgrades: { armour: 0, bombs: 0, missiles: 0, gun: 0, burn: 0 },
+  upgrades: { armour: 0, bombs: 0, missiles: 0, gun: 0, firerate: 0, burn: 0 },
   best: { score: 0, time: 0, objectives: 0, arcadeStage: 0, maxCombo: 1 },
   unlocks: { jets: ['kestrel', 'falcon', 'warthog'], bombs: ['mk82'], missiles: ['sidewinder'] },
   leaderboard: [],
@@ -22,37 +26,55 @@ const DEFAULTS = {
   },
 };
 
-/* Firm Tier 0..3 cap on every upgrade so late-stage mastery stays skill-driven */
+export const TIER_MAX = 20;
+
+export function tierLabel(tier){
+  const t = Math.max(1, Math.min(TIER_MAX, Math.round(tier || 1)));
+  if (t >= 20) return 'INSANE MODE';
+  if (t >= 15) return 'APEX';
+  if (t >= 10) return 'NIGHTMARE';
+  if (t >= 5)  return 'ACE';
+  if (t >= 2)  return 'VETERAN';
+  return 'STANDARD';
+}
+
+/* Rebalanced armory progression: ~1-2 early upgrades per solid run across both modes */
 export const UPGRADES = {
   gun:     {
     name: 'VULCAN ARRAY',
     desc: 'Lv1 Triple · Lv2 45° Wing-Pods · Lv3 Heavy 5-Way Fan',
     tiers: ['TWIN NOSE', 'TRIPLE CORE', '45° WING-POD SPLIT', 'HEAVY 5-WAY FAN'],
-    costs: [240, 480, 820], max: 3
+    costs: [650, 1400, 2600], max: 3
+  },
+  firerate:{
+    name: 'VULCAN FIRE RATE',
+    desc: 'Starts at 50% RPM · +10% cyclic speed per tier up to 100% max',
+    tiers: ['50% RPM', '60% RPM', '70% RPM', '80% RPM', '90% RPM', '100% MAX RPM'],
+    costs: [350, 600, 950, 1400, 2000], max: 5
   },
   missiles:{
     name: 'SIDEWINDER WARHEADS',
     desc: '+1 Cap & Expanding AOE Blast (26 → 48 → 70 → 94u) + Twin Salvo',
     tiers: ['26U IMPACT', '48U HE SPLASH', '70U TWIN SALVO', '94U THERMOBARIC'],
-    costs: [220, 440, 780], max: 3
+    costs: [600, 1250, 2300], max: 3
   },
   armour:  {
     name: 'TITANIUM PLATING',
     desc: '+15 Max Hull per tier (both modes, hard cap +45)',
     tiers: ['STANDARD', '+15 HULL', '+30 HULL', '+45 HULL'],
-    costs: [220, 400, 680], max: 3
+    costs: [550, 1150, 2100], max: 3
   },
   burn:    {
     name: 'THRUSTER & ROLL PACK',
     desc: '-12% Barrel Roll Cooldown per tier · +25% Afterburner',
     tiers: ['STANDARD', '-12% ROLL CD', '-24% ROLL CD', '-36% ROLL CD'],
-    costs: [200, 380, 640], max: 3
+    costs: [500, 1050, 1900], max: 3
   },
   bombs:   {
     name: 'MK-82 ORDNANCE RACK',
     desc: '+2 Bombs & +15% blast radius (Desert Sortie)',
     tiers: ['8 BOMBS', '10 BOMBS', '12 BOMBS', '14 BOMBS'],
-    costs: [200, 340, 520], max: 3
+    costs: [500, 950, 1700], max: 3
   },
 };
 
@@ -81,6 +103,11 @@ export function load(){
     }
     if (typeof s.points === 'number') base.points = Math.max(0, Math.round(s.points));
     if (typeof s.level === 'number') base.level = Math.max(1, Math.round(s.level));
+    if (typeof s.unlockedTier === 'number') base.unlockedTier = Math.max(1, Math.min(TIER_MAX, Math.round(s.unlockedTier)));
+    if (typeof s.selectedTier === 'number') base.selectedTier = Math.max(1, Math.min(base.unlockedTier, Math.round(s.selectedTier)));
+    if (typeof s.tierStage === 'number') base.tierStage = Math.max(1, Math.min(10, Math.round(s.tierStage)));
+    else if (base.unlockedTier === 1 && base.best.arcadeStage > 0) base.tierStage = Math.min(10, base.best.arcadeStage + 1);
+    if (typeof s.selectedStage === 'number') base.selectedStage = Math.max(1, Math.min(10, Math.round(s.selectedStage)));
     if (typeof s.callsign === 'string') base.callsign = s.callsign.slice(0,12).toUpperCase();
     return base;
   } catch (_) { return base; }
@@ -97,6 +124,7 @@ export function recordArcadeScore(store, entry){
       callsign: store.callsign || 'PILOT',
       plane: entry.plane || 'KESTREL PX-01',
       stage: entry.level || 1,
+      tier: entry.tier || 1,
       score: entry.score || 0,
       combo: entry.maxCombo || 1,
       win: !!entry.win

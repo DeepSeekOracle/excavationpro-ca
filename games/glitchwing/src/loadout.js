@@ -3,9 +3,9 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, getPlane, createHangarTurntable } from './planes.js?v=20261206t';
-import { UPGRADES, pad6 } from './save.js?v=20261206t';
-import * as audio from './audio.js?v=20261206t';
+import { PLANES, getPlane, createHangarTurntable } from './planes.js?v=20261206v';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206v';
+import * as audio from './audio.js?v=20261206v';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -123,6 +123,24 @@ export function initLoadout(){
     const el = document.getElementById(id);
     if (el) el.addEventListener('click', () => { if (onOpenUpgrades) onOpenUpgrades(); });
   });
+
+  const stepTier = (delta) => {
+    if (!currentStore) return;
+    const maxT = Math.max(1, Math.min(TIER_MAX, currentStore.unlockedTier || 1));
+    const curT = Math.max(1, Math.min(maxT, currentStore.selectedTier || 1));
+    const nextT = Math.max(1, Math.min(maxT, curT + delta));
+    if (nextT === curT){ audio.deny(); return; }
+    currentStore.selectedTier = nextT;
+    const tierMaxStg = nextT < maxT ? 10 : Math.max(1, Math.min(10, currentStore.tierStage || 1));
+    if ((currentStore.selectedStage || 1) > tierMaxStg) currentStore.selectedStage = 1;
+    audio.click();
+    if (onStoreChange) onStoreChange(currentStore);
+    renderHangar();
+  };
+  const bPrev = document.getElementById('btnTierPrev');
+  const bNext = document.getElementById('btnTierNext');
+  if (bPrev) bPrev.addEventListener('click', () => stepTier(-1));
+  if (bNext) bNext.addEventListener('click', () => stepTier(1));
 }
 
 function renderTabs(){
@@ -202,21 +220,57 @@ function renderHangar(){
     }
   }
 
-  // Always show the ACTUAL equipped airframe & selected start stage on launch buttons
-  const bestStg = currentStore.best?.arcadeStage || 0;
-  const maxUnlocked = Math.min(10, Math.max(1, bestStg + 1));
+  // Stage Level Tier (1..20) & Stage Roster unlock state
+  const unlockedTier = Math.max(1, Math.min(TIER_MAX, currentStore.unlockedTier || 1));
+  const selTier = Math.max(1, Math.min(unlockedTier, currentStore.selectedTier || 1));
+  currentStore.unlockedTier = unlockedTier;
+  currentStore.selectedTier = selTier;
+  const isCompletedTier = selTier < unlockedTier;
+  const frontierStg = Math.max(1, Math.min(10, currentStore.tierStage || Math.min(10, (currentStore.best?.arcadeStage || 0) + 1)));
+  const maxUnlocked = isCompletedTier ? 10 : frontierStg;
+  const clearedStg = isCompletedTier ? 10 : Math.max(0, frontierStg - 1);
   if (!currentStore.selectedStage || currentStore.selectedStage < 1 || currentStore.selectedStage > maxUnlocked){
     currentStore.selectedStage = 1;
   }
   const startStg = currentStore.selectedStage;
+
+  // Render Stage Level visual module
+  const tierMod = document.getElementById('tierMod');
+  const tierNum = document.getElementById('tierNum');
+  const tierRank = document.getElementById('tierRank');
+  const tierSub = document.getElementById('tierSub');
+  const tierUnl = document.getElementById('tierUnlocked');
+  const btnPrev = document.getElementById('btnTierPrev');
+  const btnNext = document.getElementById('btnTierNext');
+  if (tierMod) tierMod.classList.toggle('is-insane', selTier >= TIER_MAX);
+  if (tierNum) tierNum.textContent = 'LVL ' + String(selTier).padStart(2, '0') + ' / ' + TIER_MAX;
+  if (tierRank) tierRank.textContent = tierLabel(selTier);
+  if (tierSub){
+    const bossWord = selTier === 1 ? '1 BOSS / STAGE' : (selTier + ' BOSSES / STAGE (50% HP CHAIN)');
+    const goal = selTier >= TIER_MAX
+      ? 'MAX INSANE TIER · SURVIVE THE 20-BOSS GAUNTLET'
+      : (isCompletedTier
+          ? 'CLEARED TIER · FREE PLAY ANY STAGE'
+          : ('CLEAR ALL 10 TO UNLOCK LVL ' + String(unlockedTier + 1).padStart(2, '0')));
+    tierSub.textContent = bossWord + ' · ' + goal;
+  }
+  if (tierUnl) tierUnl.textContent = 'MAX ' + String(unlockedTier).padStart(2, '0');
+  if (btnPrev) btnPrev.disabled = selTier <= 1;
+  if (btnNext) btnNext.disabled = selTier >= unlockedTier;
+
   const activeSpec = getPlane(currentStore.selectedPlane);
   const bLaunchSub = document.querySelector('#btnLaunch small');
   const bArcSub = document.querySelector('#btnArcade small');
   if (bLaunchSub) bLaunchSub.textContent = 'DESERT · ' + activeSpec.name;
-  if (bArcSub) bArcSub.textContent = 'STG ' + String(startStg).padStart(2, '0') + ' · ' + activeSpec.name;
+  if (bArcSub){
+    const tTag = selTier >= TIER_MAX ? 'LVL 20 INSANE' : ('LVL ' + String(selTier).padStart(2, '0'));
+    bArcSub.textContent = tTag + ' · STG ' + String(startStg).padStart(2, '0') + ' · ' + activeSpec.name;
+  }
 
   // Live stat bars (base + bounded upgrades!)
   const gunLv = up.gun || 0;
+  const frLv  = Math.min(5, up.firerate || 0);
+  const rpmPct = 50 + frLv * 10;
   const mslLv = up.missiles || 0;
   const armLv = up.armour || 0;
   const burnLv = up.burn || 0;
@@ -224,7 +278,7 @@ function renderHangar(){
 
   const hullTotal = spec.maxHp + armLv * 15;
   const rollCd = +(spec.rollCd * (1 - burnLv * 0.12)).toFixed(1);
-  const fireScore = Math.min(100, spec.firepower + gunLv * 7);
+  const fireScore = Math.min(100, Math.round(spec.firepower * (0.62 + frLv * 0.076) + gunLv * 6));
   const armScore = Math.min(100, Math.round((hullTotal / 180) * 100));
 
   const setBar = (id, pct, txt) => {
@@ -235,7 +289,7 @@ function renderHangar(){
   };
   setBar('Spd',  spec.speed, String(spec.speed));
   setBar('Arm',  armScore, hullTotal + ' HP');
-  setBar('Fire', fireScore, 'LV ' + gunLv);
+  setBar('Fire', fireScore, 'L' + gunLv + ' · ' + rpmPct + '%');
   setBar('Roll', Math.max(18, Math.min(100, Math.round((1 - rollCd / 12) * 100 + spec.rollCharges * 14))),
          spec.rollCharges + 'X · ' + rollCd + 'S');
 
@@ -249,9 +303,9 @@ function renderHangar(){
   const gName = document.getElementById('slotGunName');
   const gSub  = document.getElementById('slotGunSub');
   const gCnt  = document.getElementById('slotGunCnt');
-  if (gName) gName.textContent = 'VULCAN LV ' + gunLv + '/3';
+  if (gName) gName.textContent = 'VULCAN LV ' + gunLv + '/3 · ' + rpmPct + '%';
   if (gSub)  gSub.textContent = (spec.builtInSpread && gunLv < 2) ? '45° BUILT-IN SPREAD' : gunTier;
-  if (gCnt)  gCnt.textContent = gunLv >= 3 ? 'MAX' : 'LV' + gunLv;
+  if (gCnt)  gCnt.textContent = rpmPct + '%';
 
   const bName = document.getElementById('slotBombName');
   const bCnt  = document.getElementById('slotBombCnt');
@@ -276,7 +330,7 @@ function renderHangar(){
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'st-row' +
-        (n <= bestStg ? ' cleared' : (n === bestStg + 1 ? ' next' : '')) +
+        (n <= clearedStg ? ' cleared' : (n === clearedStg + 1 ? ' next' : '')) +
         (unlocked ? ' unlocked' : ' locked') +
         (picked ? ' picked' : '');
       row.disabled = !unlocked;
@@ -303,8 +357,9 @@ function renderHangar(){
     } else {
       lbBox.innerHTML = rows.map((r, i) =>
         '<div class="hof-row"><b>#' + (i + 1) + '</b><span class="hof-call">' + r.callsign +
-        '</span><span class="hof-pl">' + r.plane.split(' ')[0] + '</span><span class="hof-stg">STG ' +
-        r.stage + '/10</span><em>' + pad6(r.score) + '</em></div>'
+        '</span><span class="hof-pl">' + r.plane.split(' ')[0] + '</span><span class="hof-stg">L' +
+        String(r.tier || 1).padStart(2, '0') + ' S' + String(r.stage || 1).padStart(2, '0') +
+        '</span><em>' + pad6(r.score) + '</em></div>'
       ).join('');
     }
   }
