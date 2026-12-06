@@ -3,9 +3,9 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, getPlane, createHangarTurntable } from './planes.js?v=20261206w';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206w';
-import * as audio from './audio.js?v=20261206w';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261206x';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206x';
+import * as audio from './audio.js?v=20261206x';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -100,18 +100,25 @@ export function initLoadout(){
     unlockBtn.addEventListener('click', () => {
       if (!currentStore) return;
       const spec = getPlane(previewId);
-      const owned = (currentStore.unlocks?.jets || ['kestrel']).includes(spec.id);
+      const owned = spec.unlockRequiresAllJets
+        ? isPredatorUnlocked(currentStore)
+        : (currentStore.unlocks?.jets || ['kestrel']).includes(spec.id);
       if (owned){
+        if (spec.id === 'predator' && !currentStore.unlocks.jets.includes('predator')) currentStore.unlocks.jets.push('predator');
         currentStore.selectedPlane = spec.id;
         audio.click();
         if (onStoreChange) onStoreChange(currentStore);
         renderHangar();
         return;
       }
+      if (spec.unlockRequiresAllJets){ audio.deny(); return; }
       if ((currentStore.points || 0) < spec.cost){ audio.deny(); return; }
       currentStore.points -= spec.cost;
       if (!currentStore.unlocks) currentStore.unlocks = { jets: ['kestrel'] };
       if (!currentStore.unlocks.jets.includes(spec.id)) currentStore.unlocks.jets.push(spec.id);
+      if (isPredatorUnlocked(currentStore) && !currentStore.unlocks.jets.includes('predator')){
+        currentStore.unlocks.jets.push('predator');
+      }
       currentStore.selectedPlane = spec.id;
       audio.launch();
       if (onStoreChange) onStoreChange(currentStore);
@@ -156,26 +163,29 @@ function renderTabs(){
 function renderHangar(){
   if (!currentStore) return;
   const ownedList = currentStore.unlocks?.jets || ['kestrel'];
+  const predUnlocked = isPredatorUnlocked(currentStore);
+  if (predUnlocked && !ownedList.includes('predator')) ownedList.push('predator');
+  const ownedJetCount = REQUIRED_JET_IDS.filter(id => ownedList.includes(id)).length;
   const up = currentStore.upgrades || {};
   const spec = getPlane(previewId);
-  const owned = ownedList.includes(spec.id);
+  const owned = spec.unlockRequiresAllJets ? predUnlocked : ownedList.includes(spec.id);
   const equipped = currentStore.selectedPlane === spec.id;
 
   if (turntable) turntable.setPlane(spec.id);
 
-  // Plane selector strip (6 airframes)
+  // Airframe selector strip (6 jets + unlockable PREDATOR attack chopper)
   const grid = document.getElementById('planeGrid');
   if (grid){
     grid.innerHTML = '';
     PLANES.forEach((p, idx) => {
-      const isOwned = ownedList.includes(p.id);
+      const isOwned = p.unlockRequiresAllJets ? predUnlocked : ownedList.includes(p.id);
       const isEq = currentStore.selectedPlane === p.id;
       const isSel = previewId === p.id;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pchip' + (isSel ? ' sel' : '') + (isEq ? ' eq' : '') + (!isOwned ? ' lock' : '');
-      b.innerHTML = '<b>0' + (idx + 1) + ' ' + p.name.split(' ')[0] + '</b><span>' +
-        (isEq ? 'ACTIVE' : (isOwned ? 'READY' : (p.cost + ' PTS'))) + '</span>';
+      b.className = 'pchip' + (isSel ? ' sel' : '') + (isEq ? ' eq' : '') + (!isOwned ? ' lock' : '') + (p.isChopper ? ' apex' : '');
+      const tag = isEq ? 'ACTIVE' : (isOwned ? 'READY' : (p.unlockRequiresAllJets ? (ownedJetCount + '/6 JETS') : (p.cost + ' PTS')));
+      b.innerHTML = '<b>0' + (idx + 1) + ' ' + p.name.split(' ')[0] + '</b><span>' + tag + '</span>';
       b.addEventListener('click', () => {
         previewId = p.id;
         if (isOwned){
@@ -201,7 +211,11 @@ function renderHangar(){
   const lockBadge = document.getElementById('turnLockBadge');
   if (lockBadge){
     lockBadge.style.display = owned ? 'none' : 'block';
-    if (!owned) lockBadge.textContent = 'LOCKED · PREVIEW ONLY (' + spec.cost + ' PTS)';
+    if (!owned){
+      lockBadge.textContent = spec.unlockRequiresAllJets
+        ? ('LOCKED · UNLOCK ALL 6 JETS (' + ownedJetCount + '/6 OWNED)')
+        : ('LOCKED · PREVIEW ONLY (' + spec.cost + ' PTS)');
+    }
   }
   if (ubtn){
     if (equipped){
@@ -209,9 +223,13 @@ function renderHangar(){
       ubtn.className = 'pbtn is-eq';
       ubtn.disabled = true;
     } else if (owned){
-      ubtn.textContent = 'SELECT AIRFRAME';
+      ubtn.textContent = spec.isChopper ? 'DEPLOY PREDATOR' : 'SELECT AIRFRAME';
       ubtn.className = 'pbtn is-ready';
       ubtn.disabled = false;
+    } else if (spec.unlockRequiresAllJets){
+      ubtn.textContent = 'UNLOCK ALL 6 JETS (' + ownedJetCount + '/6)';
+      ubtn.className = 'pbtn is-lock';
+      ubtn.disabled = true;
     } else {
       const canBuy = (currentStore.points || 0) >= spec.cost;
       ubtn.textContent = 'UNLOCK ' + spec.name + ' · ' + spec.cost + ' PTS';
@@ -296,27 +314,29 @@ function renderHangar(){
   // Bottom weapon loadout slots (live upgraded specs!)
   const gunTier = UPGRADES.gun.tiers[gunLv] || 'TWIN NOSE';
   const mslTier = UPGRADES.missiles.tiers[mslLv] || '26U IMPACT';
-  const mslStart = spec.startMissiles + mslLv;
-  const mslCap = 6 + mslLv;
-  const bombsTotal = 8 + bombLv * 2;
+  const mslStart = spec.isChopper ? (24 + mslLv * 2 + bombLv * 2) : (spec.startMissiles + mslLv);
+  const mslCap = spec.isChopper ? mslStart : (6 + mslLv);
+  const bombsTotal = spec.noBombs ? 0 : (8 + bombLv * 2);
 
   const gName = document.getElementById('slotGunName');
   const gSub  = document.getElementById('slotGunSub');
   const gCnt  = document.getElementById('slotGunCnt');
-  if (gName) gName.textContent = 'VULCAN LV ' + gunLv + '/3 · ' + rpmPct + '%';
-  if (gSub)  gSub.textContent = (spec.builtInSpread && gunLv < 2) ? '45° BUILT-IN SPREAD' : gunTier;
+  if (gName) gName.textContent = (spec.isChopper ? 'GATLING LV ' : 'VULCAN LV ') + gunLv + '/3 · ' + rpmPct + '%';
+  if (gSub)  gSub.textContent = spec.isChopper ? 'WIDE-CONE BELLY ROTARY' : ((spec.builtInSpread && gunLv < 2) ? '45° BUILT-IN SPREAD' : gunTier);
   if (gCnt)  gCnt.textContent = rpmPct + '%';
 
   const bName = document.getElementById('slotBombName');
   const bCnt  = document.getElementById('slotBombCnt');
-  if (bName) bName.textContent = 'MK-82 ×' + bombsTotal;
-  if (bCnt)  bCnt.textContent = String(bombsTotal);
+  const bSub  = document.querySelector('#slotBomb .s-sub');
+  if (bName) bName.textContent = spec.noBombs ? 'NO BOMBS (CHOPPER)' : ('MK-82 ×' + bombsTotal);
+  if (bSub)  bSub.textContent  = spec.noBombs ? 'UPGRADE ADDS +2 WING MSL' : 'BELLY · DESERT';
+  if (bCnt)  bCnt.textContent  = spec.noBombs ? '—' : String(bombsTotal);
 
   const mName = document.getElementById('slotMslName');
   const mSub  = document.getElementById('slotMslSub');
   const mCnt  = document.getElementById('slotMslCnt');
-  if (mName) mName.textContent = 'SIDEWINDER LV ' + mslLv + '/3';
-  if (mSub)  mSub.textContent = mslTier + ' · CAP ' + mslCap;
+  if (mName) mName.textContent = (spec.isChopper ? 'WING PODS LV ' : 'SIDEWINDER LV ') + mslLv + '/3';
+  if (mSub)  mSub.textContent = spec.isChopper ? ('12+12 PODS · ' + mslTier) : (mslTier + ' · CAP ' + mslCap);
   if (mCnt)  mCnt.textContent = String(mslStart);
 
   // Stage roster (10 bosses — click any unlocked stage to launch directly there!)

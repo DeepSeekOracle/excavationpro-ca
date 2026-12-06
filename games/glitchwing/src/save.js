@@ -94,7 +94,10 @@ export function load(){
     Object.assign(base.upgrades, s.upgrades || {});
     Object.assign(base.loadout, s.loadout || {});
     if (s.unlocks && Array.isArray(s.unlocks.jets)){
-      base.unlocks.jets = Array.from(new Set(['kestrel', 'falcon', 'warthog', ...s.unlocks.jets]));
+      const filtered = s.unlocks.jets.filter(id => id !== 'predator');
+      base.unlocks.jets = Array.from(new Set(['kestrel', 'falcon', 'warthog', ...filtered]));
+      const allSix = ['kestrel', 'falcon', 'warthog', 'spectre', 'viper', 'valkyrie'].every(id => base.unlocks.jets.includes(id));
+      if (allSix) base.unlocks.jets.push('predator');
     }
     if (typeof s.selectedPlane === 'string' && base.unlocks.jets.includes(s.selectedPlane)){
       base.selectedPlane = s.selectedPlane;

@@ -3,15 +3,15 @@
    Input: keyboard and gamepad feed one control object; weapons live in combat.js. */
 
 import * as THREE from '../vendor/three.module.js';
-import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, ROADS, TOWNS, START, BUNKER } from './worldgen.js?v=20261206w';
-import { getPlane } from './planes.js?v=20261206w';
-import { createCombat } from './combat.js?v=20261206w';
-import { createHomeBase } from './homebase.js?v=20261206w';
-import { createAirForce } from './enemies.js?v=20261206w';
-import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh } from './structures.js?v=20261206w';
-import { sfx } from './sfx.js?v=20261206w';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206w';
-import { comms, drawCommsHUD } from './comms.js?v=20261206w';
+import { WORLD, CHUNK, TEX, SEED, bakeChunk, sampleTerrain, propsFor, propTexture, buildingsIn, ROADS, TOWNS, START, BUNKER } from './worldgen.js?v=20261206x';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206x';
+import { createCombat } from './combat.js?v=20261206x';
+import { createHomeBase } from './homebase.js?v=20261206x';
+import { createAirForce } from './enemies.js?v=20261206x';
+import { house, apartment, warehouse, shop, flakGun, bunker as bunkerMesh } from './structures.js?v=20261206x';
+import { sfx } from './sfx.js?v=20261206x';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206x';
+import { comms, drawCommsHUD } from './comms.js?v=20261206x';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -36,6 +36,7 @@ const S = {
   bombs: 10, missiles: 6, deaths: 0, bonus: 0, townsDone: 0, gunCd: 0, bombCd: 0, missileCd: 0,
   lock: null, shake: 0, destroyed: 0, airKills: 0, frozen: false, shots: 0, bombsDropped: 0,
   burn: 1, hitFlash: 0, zoom: 1, zoomTarget: 1, zoomHud: 0,
+  stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
   mode: 'fly', seq: null, nearBase: false, refuel: 0,
 };
 
@@ -46,6 +47,7 @@ let smokeT = 0;
 let dmgNums = [];
 let loadout = {
   planeId: 'kestrel', plane: getPlane('kestrel'),
+  isChopper: false, noBombs: false, wideCone: false, boostMult: 1.0, rollCdMax: 6.0,
   maxArmour: 100, maxBombs: 10, maxMissiles: 6,
   gunDmg: 6, gunLv: 0, missileLv: 0, gunRate: 0.062,
   speedMult: 1, turnMult: 1, burnCap: 1, builtInSpread: false,
@@ -225,6 +227,25 @@ function init(){
   inited = true;
 }
 
+function triggerFlightStealth(){
+  if (!loadout.isChopper || S.mode !== 'fly' || S.stealthT > 0 || S.stealthCd > 0) return false;
+  S.stealthT = (loadout.plane && loadout.plane.stealthDur) || 8.0;
+  S.msg = 'STEALTH CLOAK ACTIVE // 8S (-50% DMG / +25% ATK)';
+  S.msgT = 2.4;
+  sfx.lock();
+  return true;
+}
+
+function triggerFlightRoll(){
+  if (!loadout.isChopper || S.mode !== 'fly' || S.rollT > 0 || S.rollCd > 0) return false;
+  S.rollDir = (keys.KeyD || keys.ArrowRight) ? 1 : ((keys.KeyA || keys.ArrowLeft) ? -1 : 1);
+  S.rollT = (loadout.plane && loadout.plane.rollDur) || 0.60;
+  S.rollCd = loadout.rollCdMax || 6.0;
+  sfx.roll();
+  comms.say('roll');
+  return true;
+}
+
 function onKey(e){
   if (e.repeat) return;
   keys[e.code] = true;
@@ -235,8 +256,14 @@ function onKey(e){
   if (e.code === 'Digit2') S.altBand = 1;
   if (e.code === 'Digit3') S.altBand = 2;
   if (e.code === 'KeyF') cycleLock();
-  if (e.code === 'KeyQ' && S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
-  if (e.code === 'KeyE' && S.missileCd <= 0 && S.missiles > 0 && S.lock){ fireMissile(); S.missiles--; S.missileCd = 0.6; }
+  if (e.code === 'KeyR') triggerFlightStealth();
+  if (e.code === 'KeyQ'){
+    if (loadout.noBombs) triggerFlightRoll();
+    else if (S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
+  }
+  if (e.code === 'KeyE' && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){
+    fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6;
+  }
   if (e.code === 'KeyZ' && S.nearBase) startLanding();
   if (e.code === 'Escape'){ togglePause(); }
   if (e.code === 'KeyP'){ togglePause(); }
@@ -706,36 +733,40 @@ function updateBullets(dt){
 
 function fireGun(){
   S.shots++;
+  S.gunVisT = 0.14;
   fwdOf(S.heading);
-  gunOrigin.set(S.x + fwd.x*46, S.y - 1, S.z + fwd.z*46);
-  let range = 700;
-  let airTarget = (S.lock && (S.lock.isAir || S.lock.isFlak) && S.lock.alive) ? S.lock : null;
-  // a lock far behind the fight must not drag the burst away from the jet on your nose
+  const dmgBoost = S.stealthT > 0 ? 1.25 : 1.0;
+  const baseDmg = loadout.gunDmg * dmgBoost;
+  gunOrigin.set(
+    S.x + fwd.x * (loadout.isChopper ? 28 : 46),
+    S.y - (loadout.isChopper ? 6.5 : 1),
+    S.z + fwd.z * (loadout.isChopper ? 28 : 46)
+  );
+  let airTarget = (S.lock && (S.lock.isAir || S.lock.isFlak || (loadout.wideCone && S.lock.alive)) && S.lock.alive) ? S.lock : null;
   if (airTarget && Math.hypot(airTarget.center.x - S.x, airTarget.center.z - S.z) > 1200) airTarget = null;
+  const coneDot = loadout.wideCone ? 0.72 : 0.94;
   if (!airTarget){
-    // soft aim assist: nearest jet inside 900 and 35 degrees
     let best = null, bestD = 1e9;
     for (const j of airforce.jets){
       if (!j.alive) continue;
       const dx = j.x - S.x, dz = j.z - S.z;
       const d = Math.hypot(dx, dz);
-      if (d > 900) continue;
+      if (d > 950) continue;
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
-      if (dot < 0.94) continue;
+      if (dot < coneDot) continue;
       if (d < bestD){ bestD = d; best = j; }
     }
     airTarget = best;
   }
   if (airTarget){
-    // only assist targets near the nose; a turret off to the side must not steal a strafing run
     const tp0 = airTarget.center || { x: airTarget.x, y: 9, z: airTarget.z };
     const ddx = tp0.x - S.x, ddz = tp0.z - S.z;
     const dl = Math.hypot(ddx, ddz) || 1;
     const dotNose = (ddx/dl)*fwd.x + (ddz/dl)*fwd.z;
-    if (dotNose < (airTarget.isFlak ? 0.93 : 0.90)) airTarget = null;
+    const minDot = loadout.wideCone ? 0.62 : (airTarget.isFlak ? 0.93 : 0.90);
+    if (dotNose < minDot) airTarget = null;
   }
   if (airTarget){
-    // aim where the target will be when the rounds arrive
     const t = airTarget;
     const tp = t.center || { x: t.x, y: 9, z: t.z };
     const dist = Math.hypot(tp.x - gunOrigin.x, tp.z - gunOrigin.z);
@@ -745,33 +776,57 @@ function fireGun(){
     gunDir.set(tp.x + tvx*tof - gunOrigin.x,
                tp.y - gunOrigin.y,
                tp.z + tvz*tof - gunOrigin.z).normalize();
+    // Visibly swivel PREDATOR's belly Gatling toward the target!
+    if (loadout.wideCone){
+      const targetH = Math.atan2(gunDir.x, gunDir.z);
+      let dYaw = targetH - S.heading;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      S.gunYaw = Math.max(-0.82, Math.min(0.82, dYaw));
+    }
   } else {
-    // ground strafe: the stream converges ~700 ahead
-    const conv = 700;
+    const conv = loadout.isChopper ? 560 : 700;
     gunDir.set(fwd.x, -S.y/conv, fwd.z).normalize();
+    if (loadout.wideCone) S.gunYaw = Math.sin(S.t * 14) * 0.34;
   }
-  const rx = Math.cos(S.heading), rz = -Math.sin(S.heading); // right/left wing lateral axis
+  const rx = Math.cos(S.heading), rz = -Math.sin(S.heading);
   const gLv = loadout.gunLv || 0;
   const hasSplit = gLv >= 2 || loadout.builtInSpread;
-  const coreMat = gLv >= 3 ? heavyBulletMat : bulletMat;
-  if (gLv === 0 && !hasSplit){
-    spawnBullet(gunOrigin, gunDir, loadout.gunDmg, coreMat);
+  const coreMat = (gLv >= 3 || S.stealthT > 0) ? heavyBulletMat : bulletMat;
+
+  if (loadout.wideCone){
+    // PREDATOR: Single center rotating belly Gatling firing a WIDER cone than jets!
+    const angles = gLv === 0 ? [-0.22, 0, 0.22]
+      : (gLv === 1 ? [-0.32, 0, 0.32]
+      : (gLv === 2 ? [-0.54, -0.26, 0, 0.26, 0.54]
+      : [-0.68, -0.34, 0, 0.34, 0.68]));
+    const perDmg = baseDmg * (angles.length === 3 ? 0.68 : 0.56);
+    for (let ai = 0; ai < angles.length; ai++){
+      const ang = angles[ai];
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const dVec = new THREE.Vector3(
+        gunDir.x * ca - gunDir.z * sa,
+        gunDir.y,
+        gunDir.x * sa + gunDir.z * ca
+      ).normalize();
+      spawnBullet(gunOrigin, dVec, perDmg * (ang === 0 ? 1.15 : 0.92), ang === 0 ? coreMat : splitBulletMat);
+    }
+  } else if (gLv === 0 && !hasSplit){
+    spawnBullet(gunOrigin, gunDir, baseDmg, coreMat);
   } else if (gLv === 1 && !hasSplit){
     const oL = new THREE.Vector3(gunOrigin.x + rx*8, gunOrigin.y, gunOrigin.z + rz*8);
     const oR = new THREE.Vector3(gunOrigin.x - rx*8, gunOrigin.y, gunOrigin.z - rz*8);
-    spawnBullet(oL, gunDir, loadout.gunDmg * 0.62, coreMat);
-    spawnBullet(oR, gunDir, loadout.gunDmg * 0.62, coreMat);
+    spawnBullet(oL, gunDir, baseDmg * 0.62, coreMat);
+    spawnBullet(oR, gunDir, baseDmg * 0.62, coreMat);
   } else {
-    // Center Vulcan core (triple stream at Lv 3, twin/single at Lv 2 or built-in split)
-    spawnBullet(gunOrigin, gunDir, loadout.gunDmg * (gLv >= 3 ? 0.85 : 0.95), coreMat);
+    spawnBullet(gunOrigin, gunDir, baseDmg * (gLv >= 3 ? 0.85 : 0.95), coreMat);
     if (gLv >= 3){
       const oL = new THREE.Vector3(gunOrigin.x + rx*10, gunOrigin.y, gunOrigin.z + rz*10);
       const oR = new THREE.Vector3(gunOrigin.x - rx*10, gunOrigin.y, gunOrigin.z - rz*10);
-      spawnBullet(oL, gunDir, loadout.gunDmg * 0.55, coreMat);
-      spawnBullet(oR, gunDir, loadout.gunDmg * 0.55, coreMat);
+      spawnBullet(oL, gunDir, baseDmg * 0.55, coreMat);
+      spawnBullet(oR, gunDir, baseDmg * 0.55, coreMat);
     }
-    // 45-degree wing-pod split-fire flank rounds
-    const ang = Math.PI / 4; // 45 deg
+    const ang = Math.PI / 4;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     for (const sgn of [-1, 1]){
       const s = sa * sgn;
@@ -781,7 +836,7 @@ function fireGun(){
         gunDir.x * s + gunDir.z * ca
       ).normalize();
       const oWing = new THREE.Vector3(gunOrigin.x + rx*(16*sgn) - fwd.x*12, gunOrigin.y - 1, gunOrigin.z + rz*(16*sgn) - fwd.z*12);
-      spawnBullet(oWing, dSplit, loadout.gunDmg * 0.58, splitBulletMat);
+      spawnBullet(oWing, dSplit, baseDmg * 0.58, splitBulletMat);
     }
   }
   sfx.gun();
@@ -793,6 +848,7 @@ function fireGun(){
 }
 
 function dropBomb(){
+  if (loadout.noBombs) return;
   S.bombsDropped++;
   fwdOf(S.heading);
   const p = new THREE.Vector3(S.x, S.y - 6, S.z);
@@ -802,19 +858,23 @@ function dropBomb(){
 
 function fireMissile(){
   if (!S.lock || !S.lock.alive){
-    // no lock? a live turret is the priority target
-    let best = null, bd = 1e9;
-    for (const fl of flaks){
-      if (!fl.alive) continue;
-      const d = Math.hypot(fl.x - S.x, fl.z - S.z);
-      if (d < 1000 && d < bd){ bd = d; best = fl; }
+    // Auto-acquire ground/flak/bunker/air target for PREDATOR (or nearest flak for jets)
+    if (loadout.isChopper){
+      const cands = lockCandidates();
+      if (cands.length) S.lock = cands[0];
+    } else {
+      let best = null, bd = 1e9;
+      for (const fl of flaks){
+        if (!fl.alive) continue;
+        const d = Math.hypot(fl.x - S.x, fl.z - S.z);
+        if (d < 1000 && d < bd){ bd = d; best = fl; }
+      }
+      if (best) S.lock = best;
     }
-    if (best) S.lock = best;
   }
   fwdOf(S.heading);
   const p = new THREE.Vector3(S.x + fwd.x*20, S.y - 3, S.z + fwd.z*20);
-  // launch straight at the locked target so the missile is already diving
-  let dir = new THREE.Vector3(fwd.x, 0, fwd.z);
+  let dir = new THREE.Vector3(fwd.x, loadout.isChopper ? -0.14 : 0, fwd.z).normalize();
   if (S.lock && S.lock.alive){
     dir = new THREE.Vector3(
       S.lock.center.x - p.x,
@@ -823,16 +883,22 @@ function fireMissile(){
     ).normalize();
   }
   const mLv = loadout.missileLv || 0;
+  const dmgBoost = S.stealthT > 0 ? 1.25 : 1.0;
   const mRadius = [95, 135, 175, 220][mLv] || 95;
-  const mDmg = [120, 150, 185, 230][mLv] || 120;
+  const mDmg = Math.round(([120, 150, 185, 230][mLv] || 120) * dmgBoost);
   const mBoom = [105, 135, 165, 200][mLv] || 105;
   const rx = Math.cos(S.heading), rz = -Math.sin(S.heading);
   if (mLv >= 2){
-    // Twin Salvo off left & right wing pylons
+    // Twin Salvo off left & right wing pods
     for (const sgn of [-1, 1]){
-      const wp = new THREE.Vector3(p.x + rx*(14*sgn), p.y, p.z + rz*(14*sgn));
+      const wp = new THREE.Vector3(p.x + rx*(16*sgn), p.y - 1, p.z + rz*(16*sgn));
       combat.missile(wp, dir, S.lock, { radius: mRadius, dmg: Math.round(mDmg * 0.72), boomSize: mBoom });
     }
+  } else if (loadout.isChopper){
+    // Alternating Left & Right 12-tube wing missile pods
+    S.mslSide = -S.mslSide;
+    const wp = new THREE.Vector3(p.x + rx*(16*S.mslSide), p.y - 1, p.z + rz*(16*S.mslSide));
+    combat.missile(wp, dir, S.lock, { radius: mRadius, dmg: mDmg, boomSize: mBoom });
   } else {
     combat.missile(p, dir, S.lock, { radius: mRadius, dmg: mDmg, boomSize: mBoom });
   }
@@ -893,26 +959,76 @@ function stepFly(dt){
   if (S.burn <= 0.001){ S.burn = 0; S.burnLock = true; }
   if (S.burnLock && S.burn > 0.35) S.burnLock = false;
 
-  const target = S.frozen ? 0 : BANDS[S.band].speed * (loadout.speedMult || 1);
-  const accel = S.frozen ? 2000 : (S.band === 2 ? 1500 : 320);
+  // Stealth Cloak (8s active -> 60s recharge) & Chopper Dodge Roll timers
+  if (S.stealthT > 0){
+    S.stealthT -= dt;
+    if (S.stealthT <= 0){
+      S.stealthT = 0;
+      S.stealthCd = (loadout.plane && loadout.plane.stealthCd) || 60.0;
+      S.msg = 'STEALTH CLOAK OFFLINE · 60S RECHARGE'; S.msgT = 2.0;
+    }
+  } else if (S.stealthCd > 0){
+    S.stealthCd = Math.max(0, S.stealthCd - dt);
+  }
+  if (S.rollCd > 0) S.rollCd = Math.max(0, S.rollCd - dt);
+  if (S.rollT > 0){
+    const dur = (loadout.plane && loadout.plane.rollDur) || 0.60;
+    S.rollT = Math.max(0, S.rollT - dt);
+    S.spin = S.rollDir * (1 - S.rollT / dur) * Math.PI * 2;
+  } else { S.spin = 0; }
+  if (S.gunVisT > 0) S.gunVisT = Math.max(0, S.gunVisT - dt);
+
+  let target;
+  if (S.frozen){
+    target = 0;
+  } else if (loadout.isChopper){
+    // PREDATOR: S/Band 0 hovers cleanly to 0; holding W moves faster; SHIFT turbojet boost beats fastest jet!
+    const holdFwd = !!(keys.KeyW || keys.ArrowUp);
+    const holdBack = !!(keys.KeyS || keys.ArrowDown);
+    if (S.band === 2){
+      target = BANDS[2].speed * (loadout.speedMult || 1) * (loadout.boostMult || 1.24);
+    } else if (holdBack){
+      S.band = 0;
+      target = 0;
+    } else if (holdFwd){
+      target = BANDS[1].speed * (loadout.speedMult || 1) * 1.12;
+    } else {
+      target = S.band === 0 ? 0 : BANDS[1].speed * (loadout.speedMult || 1);
+    }
+  } else {
+    target = BANDS[S.band].speed * (loadout.speedMult || 1);
+  }
+  const accel = S.frozen ? 2000 : (S.band === 2 ? 1650 : (loadout.isChopper ? 520 : 320));
   S.speed += Math.sign(target - S.speed) * Math.min(Math.abs(target - S.speed), accel*dt);
 
-  const rate = BANDS[S.band].turn * (loadout.turnMult || 1) * Math.PI/180;
+  const rate = (loadout.isChopper && S.speed < 90 ? 118 : BANDS[S.band].turn) * (loadout.turnMult || 1) * Math.PI/180;
   S.heading -= turn * rate * dt;
 
-  const bankTarget = turn * (Math.PI*55/180);
+  const bankTarget = turn * (Math.PI * (loadout.isChopper && S.speed < 80 ? 22 : 55) / 180);
   S.bank += (bankTarget - S.bank) * Math.min(1, dt*6);
-  S.pitch += ((S.altBand === 2 ? 0.03 : S.altBand === 0 ? -0.03 : 0) - S.pitch) * Math.min(1, dt*3);
+  const pitchGoal = loadout.isChopper
+    ? (S.band === 2 ? 0.16 : (S.speed > 120 ? 0.08 : (S.speed < 25 ? -0.02 : 0.02)))
+    : (S.altBand === 2 ? 0.03 : S.altBand === 0 ? -0.03 : 0);
+  S.pitch += (pitchGoal - S.pitch) * Math.min(1, dt*3.5);
 
   const altTarget = ALT[S.altBand];
   S.y += Math.sign(altTarget - S.y) * Math.min(Math.abs(altTarget - S.y), 55*dt);
 
-  S.fuel = Math.max(0, S.fuel - BANDS[S.band].burn * dt);
-  if (S.fuel === 0){ S.speed = Math.max(150, S.speed - 120*dt); }
+  const fuelBurn = (loadout.isChopper && S.speed < 20) ? 0.12 : BANDS[S.band].burn;
+  S.fuel = Math.max(0, S.fuel - fuelBurn * dt);
+  if (S.fuel === 0 && !loadout.isChopper){ S.speed = Math.max(150, S.speed - 120*dt); }
+  else if (S.fuel === 0 && loadout.isChopper){ S.speed = Math.min(S.speed, 160); }
 
   fwdOf(S.heading);
   const step = S.speed * dt;
-  if (!S.frozen){ S.x += fwd.x * step; S.z += fwd.z * step; S.dist += step; }
+  if (!S.frozen){
+    S.x += fwd.x * step; S.z += fwd.z * step; S.dist += step;
+    if (S.rollT > 0){
+      const rx = Math.cos(S.heading), rz = -Math.sin(S.heading);
+      S.x += rx * (-S.rollDir * 240) * dt;
+      S.z += rz * (-S.rollDir * 240) * dt;
+    }
+  }
 
   const M = 220;
   if (S.x < M) S.x = M;
@@ -926,11 +1042,11 @@ function stepFly(dt){
   if (gunHeld && S.gunCd <= 0){ fireGun(); S.gunCd = loadout.gunRate || 0.062; }
 
   const bombHeld = !!keys.KeyQ || padState.bomb;
-  if (bombHeld && S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
+  if (bombHeld && !loadout.noBombs && S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
 
   const missileHeld = !!keys.KeyE || padState.missile;
-  if (missileHeld && !prevMissile && S.missileCd <= 0 && S.missiles > 0 && S.lock){
-    fireMissile(); S.missiles--; S.missileCd = 0.6;
+  if (missileHeld && !prevMissile && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){
+    fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6;
   }
   prevMissile = missileHeld;
 }
@@ -1135,8 +1251,11 @@ function updatePickups(dt){
     p.sprite.position.set(p.x, p.y, p.z);
     if (S.mode === 'fly'){
       if (d3 < 58){
-        if (p.kind === 'bomb') S.bombs = Math.min(Math.max(12, loadout.maxBombs), S.bombs + 1);
-        else if (p.kind === 'missile') S.missiles = Math.min(Math.max(10, loadout.maxMissiles), S.missiles + 1);
+        if (p.kind === 'bomb'){
+          if (loadout.noBombs) S.missiles = Math.min(loadout.maxMissiles, S.missiles + 2);
+          else S.bombs = Math.min(Math.max(12, loadout.maxBombs), S.bombs + 1);
+        }
+        else if (p.kind === 'missile') S.missiles = Math.min(Math.max(10, loadout.maxMissiles), S.missiles + (loadout.isChopper ? 2 : 1));
         else S.fuel = Math.min(100, S.fuel + 15);
         scene.remove(p.sprite); p.sprite.material.dispose();
         pickups.splice(i, 1);
@@ -1177,7 +1296,9 @@ function drawDmg(g){
 /* ---------------- player damage ---------------- */
 function playerHit(dmg){
   if (S.mode !== 'fly' && S.mode !== 'land') return;
-  S.armour = Math.max(0, S.armour - dmg);
+  if (S.rollT > 0) return; // Dodge roll i-frames!
+  const finalDmg = S.stealthT > 0 ? dmg * 0.5 : dmg; // 50% less damage during [R] Stealth!
+  S.armour = Math.max(0, S.armour - finalDmg);
   S.hitFlash = 1;
   S.shake = Math.max(S.shake, 0.45);
   if (S.armour <= 0) recoverAtBase('AIRFRAME LOST');
@@ -1309,9 +1430,9 @@ function lockCandidates(){
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
       if (dot < 0.55) continue;      // wide cone: aircraft are fast and come from the sides
     } else {
-      if (d > 1500 || d < 60) continue;
+      if (d > (loadout.isChopper ? 1700 : 1500) || d < 60) continue;
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
-      if (dot < 0.90) continue;
+      if (dot < (loadout.isChopper ? 0.45 : 0.90)) continue;
     }
     out.push({ t, d });
   }
@@ -1365,10 +1486,19 @@ function update(dt){
 
   // model
   jet.group.position.set(S.x, S.y, S.z);
-  jet.group.scale.setScalar(1.55);
+  jet.group.scale.setScalar(loadout.isChopper ? 1.50 : 1.55);
   jet.group.rotation.y = S.heading;
-  jet.bank.rotation.z = S.bank;
+  jet.bank.rotation.z = S.bank + S.spin;
   jet.bank.rotation.x = S.pitch;
+
+  if (loadout.isChopper){
+    animateRotorcraft(jet.group, dt, {
+      rpm: S.mode === 'landed' ? 0.25 : (S.band === 2 ? 1.45 : 1.05),
+      gunYaw: S.gunYaw,
+      firing: S.gunVisT > 0
+    });
+    setStealthVisual(jet.group, S.stealthT > 0, S.t);
+  }
 
   const dmgFrac = S.armour / loadout.maxArmour;
   const smoking = dmgFrac < 0.30;
@@ -1555,7 +1685,7 @@ function drawHUD(){
   drawPixelText(g, 'HDG', VW - 98, 25, 1, '#7A8C9E', SH);
   drawPixelText(g, String(Math.round(hdg)).padStart(3,'0'), VW - 70, 23, 2, '#FFFFFF', SH);
   g.fillStyle = '#243444'; g.fillRect(VW - 98, 40, 86, 1);
-  drawPixelText(g, 'SPD ' + String(Math.round(S.speed)).padStart(3,' '), VW - 98, 44, 1, '#CFE0F0', SH);
+  drawPixelText(g, (loadout.isChopper && S.speed < 10) ? 'SPD HOV' : ('SPD ' + String(Math.round(S.speed)).padStart(3,' ')), VW - 98, 44, 1, (loadout.isChopper && S.speed < 10) ? '#C46BFF' : '#CFE0F0', SH);
   drawPixelText(g, 'ALT ' + ALT_NAMES[S.altBand], VW - 98, 54, 1, '#CFE0F0', SH);
   if (padState.connected) drawPixelText(g, 'PAD', VW - 32, 54, 1, '#7FD08B', SH);
 
@@ -1576,14 +1706,16 @@ function drawHUD(){
   g.fillRect(VW/2, VH/2-8, 1, 5);
   g.fillRect(VW/2, VH/2+3, 1, 5);
 
-  // bomb impact marker
-  const fall = Math.sqrt(2*Math.max(10,S.y)/220);
-  const bx = S.x + fwd.x*S.speed*fall, bz = S.z + fwd.z*S.speed*fall;
-  const p = project(bx, 0, bz);
-  if (p[0] > 0 && p[0] < VW && p[1] > 0 && p[1] < VH){
-    g.fillStyle = 'rgba(224,87,76,0.95)';
-    g.fillRect(p[0]-5, p[1]-5, 3, 3); g.fillRect(p[0]+3, p[1]+3, 3, 3);
-    g.fillRect(p[0]-5, p[1]+3, 3, 3); g.fillRect(p[0]+3, p[1]-5, 3, 3);
+  // bomb impact marker (hidden for PREDATOR since it carries no bombs)
+  if (!loadout.noBombs){
+    const fall = Math.sqrt(2*Math.max(10,S.y)/220);
+    const bx = S.x + fwd.x*S.speed*fall, bz = S.z + fwd.z*S.speed*fall;
+    const p = project(bx, 0, bz);
+    if (p[0] > 0 && p[0] < VW && p[1] > 0 && p[1] < VH){
+      g.fillStyle = 'rgba(224,87,76,0.95)';
+      g.fillRect(p[0]-5, p[1]-5, 3, 3); g.fillRect(p[0]+3, p[1]+3, 3, 3);
+      g.fillRect(p[0]-5, p[1]+3, 3, 3); g.fillRect(p[0]+3, p[1]-5, 3, 3);
+    }
   }
 
   // lock box on the locked target
@@ -1618,10 +1750,29 @@ function drawHUD(){
   bar(g, bxL+44, byL+24, 102, 6, S.burn, S.burn > 0.25 ? '#63E0FF' : '#FF483E');
 
   g.fillStyle = '#243444'; g.fillRect(bxL, byL+34, 180, 1);
-  const gunTag = (loadout.gunLv >= 2 || loadout.builtInSpread) ? ('GUN L' + Math.max(2, loadout.gunLv)) : (loadout.gunLv ? 'GUN L1' : 'GUN INF');
+  const gunTag = loadout.isChopper
+    ? ('GAT L' + (loadout.gunLv || 0))
+    : ((loadout.gunLv >= 2 || loadout.builtInSpread) ? ('GUN L' + Math.max(2, loadout.gunLv)) : (loadout.gunLv ? 'GUN L1' : 'GUN INF'));
   drawPixelText(g, gunTag, bxL, byL+39, 1, (loadout.gunLv >= 2 || loadout.builtInSpread) ? '#FFD666' : '#CFE0F0', SH);
-  drawPixelText(g, 'BMB ' + S.bombs + ' [Q]', bxL+54, byL+39, 1, S.bombs ? '#FFB347' : '#FF5244', SH);
+  if (loadout.noBombs){
+    const rdy = S.rollCd <= 0;
+    drawPixelText(g, rdy ? 'ROLL [Q]' : ('ROLL ' + Math.ceil(S.rollCd) + 'S'), bxL+52, byL+39, 1, rdy ? '#63E0FF' : '#8FA3B8', SH);
+  } else {
+    drawPixelText(g, 'BMB ' + S.bombs + ' [Q]', bxL+54, byL+39, 1, S.bombs ? '#FFB347' : '#FF5244', SH);
+  }
   drawPixelText(g, 'MSL ' + S.missiles + ' [E]', bxL+120, byL+39, 1, S.missiles ? '#63E0FF' : '#FF5244', SH);
+
+  // PREDATOR [R] Stealth Cloak status badge above cockpit panel
+  if (loadout.isChopper){
+    const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
+    const stTxt = stAct
+      ? ('CLOAK ' + S.stealthT.toFixed(1) + 'S  -50%DMG +25%ATK')
+      : (stRdy ? 'STEALTH READY [R]  (8S)' : ('STEALTH RECHARGE ' + Math.ceil(S.stealthCd) + 'S'));
+    const stCol = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#8FA3B8');
+    const stBorder = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#243444');
+    hudPanel(g, 6, VH - 80, 194, 15, stBorder, stCol);
+    drawPixelText(g, stTxt, 12, VH - 76, 1, stCol, SH);
+  }
 
   // Bottom-right framed tactical radar minimap
   const ms = 84, mx = VW-ms-10, my = VH-ms-10;
@@ -1765,6 +1916,8 @@ export function stopFlight(){
   townCleared = [false,false,false]; townAlive = [0,0,0];
   for (const s of townKeys) s.clear();
   S.lock = null; S.shake = 0; S.burn = 1;
+  S.stealthT = 0; S.stealthCd = 0; S.rollT = 0; S.rollCd = 0; S.spin = 0; S.gunYaw = 0; S.gunVisT = 0;
+  if (jet) setStealthVisual(jet.group, false, 0);
   paused = false;
   camPos.set(S.x - Math.sin(S.heading)*250, S.y + 400, S.z - Math.cos(S.heading)*250);
   camLook.set(S.x, 0, S.z);
@@ -1774,6 +1927,9 @@ export function stopFlight(){
 export function flightState(){
   return { x: S.x, z: S.z, y: S.y, heading: S.heading, speed: S.speed,
            planeId: loadout.planeId, plane: loadout.plane ? loadout.plane.name : 'KESTREL PX-01',
+           isChopper: !!loadout.isChopper, noBombs: !!loadout.noBombs,
+           stealthT: +S.stealthT.toFixed(2), stealthCd: +S.stealthCd.toFixed(1),
+           rollT: +S.rollT.toFixed(2), rollCd: +S.rollCd.toFixed(1),
            maxArmour: loadout.maxArmour, gunLv: loadout.gunLv, missileLv: loadout.missileLv,
            bank: S.bank, fuel: S.fuel, armour: S.armour, t: S.t,
            band: S.band, altBand: S.altBand, paused, running, zoom: S.zoom,
@@ -1823,12 +1979,19 @@ export function setLoadout(store){
   const spec = getPlane(store && store.selectedPlane);
   loadout.planeId = spec.id;
   loadout.plane = spec;
+  loadout.isChopper = !!spec.isChopper;
+  loadout.noBombs = !!spec.noBombs;
+  loadout.wideCone = !!spec.wideCone;
+  loadout.boostMult = spec.boostMult || 1.0;
   loadout.gunLv = Math.min(3, up.gun || 0);
   loadout.fireRateLv = Math.min(5, up.firerate || 0);
   loadout.missileLv = Math.min(3, up.missiles || 0);
   loadout.maxArmour = spec.maxHp + 15 * (up.armour || 0);
-  loadout.maxBombs = 10 + (spec.id === 'warthog' ? 4 : (spec.id === 'valkyrie' ? 2 : 0)) + 2 * (up.bombs || 0);
-  loadout.maxMissiles = 6 + Math.max(0, spec.startMissiles - 3) * 2 + 2 * loadout.missileLv;
+  loadout.maxBombs = spec.noBombs ? 0 : (10 + (spec.id === 'warthog' ? 4 : (spec.id === 'valkyrie' ? 2 : 0)) + 2 * (up.bombs || 0));
+  loadout.maxMissiles = spec.isChopper
+    ? (24 + 2 * loadout.missileLv + 2 * (up.bombs || 0))
+    : (6 + Math.max(0, spec.startMissiles - 3) * 2 + 2 * loadout.missileLv);
+  loadout.rollCdMax = +(spec.rollCd * (1 - Math.min(3, up.burn || 0) * 0.12)).toFixed(2);
   loadout.gunDmg = 6 * spec.gunDmg * (1 + 0.25 * loadout.gunLv);
   const rpmMult = 0.50 + 0.10 * loadout.fireRateLv;
   loadout.gunRate = Math.max(0.044, 0.062 * (spec.gunRate / 0.085)) / rpmMult;
@@ -1884,8 +2047,12 @@ export function triggerTouch(act){
   if (!running) return;
   if (act === 'pause'){ togglePause(); return; }
   if (paused) return;
-  if (act === 'bomb' && S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
-  else if (act === 'missile' && S.missileCd <= 0 && S.missiles > 0 && S.lock){ fireMissile(); S.missiles--; S.missileCd = 0.6; }
+  if (act === 'bomb'){
+    if (loadout.noBombs) triggerFlightRoll();
+    else if (S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
+  }
+  else if (act === 'missile' && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){ fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6; }
+  else if (act === 'stealth') triggerFlightStealth();
   else if (act === 'lock') cycleLock();
   else if (act === 'land' && S.nearBase) startLanding();
   else if (act === 'thr') S.band = (S.band + 1) % 3;

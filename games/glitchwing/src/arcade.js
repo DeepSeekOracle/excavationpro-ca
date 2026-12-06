@@ -5,13 +5,13 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane } from './planes.js?v=20261206w';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261206w';
-import { sfx } from './sfx.js?v=20261206w';
-import { BOMBERS } from './bombers.js?v=20261206w';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206w';
-import { comms, drawCommsHUD } from './comms.js?v=20261206w';
-import { music } from './music.js?v=20261206w';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206x';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261206x';
+import { sfx } from './sfx.js?v=20261206x';
+import { BOMBERS } from './bombers.js?v=20261206x';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206x';
+import { comms, drawCommsHUD } from './comms.js?v=20261206x';
+import { music } from './music.js?v=20261206x';
 
 const W = 640, H = 360;
 const VIEW_H = 300;
@@ -430,7 +430,7 @@ export function createArcade(canvas, hud, opts){
 
   function relight(root){
     root.traverse(function(o){
-      if (!o.isMesh) return;
+      if (!o.isMesh || o.userData.isRotorBlur) return;
       const m = o.material;
       o.material = new THREE.MeshStandardMaterial({
         color: m && m.color ? m.color.clone() : new THREE.Color(0xffffff),
@@ -559,6 +559,7 @@ export function createArcade(canvas, hud, opts){
     rollT: 0, rollDir: 1, rollCd: 0, rollCdMax: 9.0, rollCharges: 1, rollChargesMax: 1, rollDur: 0.55,
     spin: 0, hp: 100, hpMax: 100,
     planeId: 'kestrel', planeName: 'KESTREL PX-01', gunLv: 0, mslLv: 0,
+    isChopper: false, stealthT: 0, stealthCd: 0, mslSide: 1, gunYaw: 0,
     boss: null, bossHp: 0, bossMax: 420, bossPhase: 0, bossT: 0, bossFireT: 0,
     bossWindup: 0, bossHitT: 0, bossDying: 0, bossShadow: null, bossSwarmT: 6, bossTurrets: [],
     tier: 1, bossTotal: 1, bossSpawned: 0, bossDefeated: 0, bossActive: 0,
@@ -694,8 +695,9 @@ export function createArcade(canvas, hud, opts){
   /* Expanding semi-realistic missile AOE detonation! */
   function detonateMissile(mx, my){
     const lv = S.mslLv;
+    const dmgBoost = S.stealthT > 0 ? 1.25 : 1.0;
     const radius = [26, 48, 70, 94][lv] || 26;
-    const splashDmg = [3, 4, 5, 6][lv] || 3;
+    const splashDmg = +(([3, 4, 5, 6][lv] || 3) * dmgBoost).toFixed(2);
     const blastVis = [30, 44, 58, 74][lv] || 30;
     boom(mx, my, blastVis);
     addRing(mx, my, radius * 1.15, lv >= 2 ? 0x63E0FF : 0xFFB347);
@@ -1141,6 +1143,7 @@ export function createArcade(canvas, hud, opts){
       else if (k === 'e' || k === 'x'){ fireMissile(); }
       else if (k === 'f'){ toggleLock(); }
       else if (k === 'shift'){ barrelRoll(); }
+      else if (k === 'r'){ triggerStealth(); }
     }
     const used = ['arrowleft','arrowright','arrowup','arrowdown',' ','a','d','w','s','x','shift'];
     if (used.indexOf(k) >= 0){
@@ -1195,12 +1198,37 @@ export function createArcade(canvas, hud, opts){
 
   let raf = 0, last = 0;
 
-  /* Semi-realistic player gun volley based on gunLv (0..3) & plane quirks */
+  /* Semi-realistic player gun volley based on gunLv (0..3) & plane quirks (incl. PREDATOR wide belly Gatling!) */
   function firePlayerGuns(){
     const lv = S.gunLv;
-    const dmg = activePlane.gunDmg * (lv >= 3 ? 1.15 : 1.0);
-    const heavy = lv >= 3 || activePlane.id === 'warthog';
+    const stealthBoost = S.stealthT > 0 ? 1.25 : 1.0;
+    const dmg = activePlane.gunDmg * (lv >= 3 ? 1.15 : 1.0) * stealthBoost;
+    const heavy = lv >= 3 || activePlane.id === 'warthog' || S.stealthT > 0;
     const hasSplit = lv >= 2 || activePlane.builtInSpread;
+
+    if (activePlane.wideCone){
+      // PREDATOR: Single center rotating belly Gatling firing a WIDER cone than jets!
+      const degs = lv === 0 ? [-16, 0, 16]
+        : (lv === 1 ? [-24, 0, 24]
+        : (lv === 2 ? [-36, -18, 0, 18, 36]
+        : [-46, -23, 0, 23, 46]));
+      const sp = 280;
+      for (let i = 0; i < degs.length; i++){
+        const rad = (degs[i] * Math.PI) / 180;
+        const pDmg = dmg * (degs[i] === 0 ? 1.05 : 0.82);
+        pshots.push({
+          x: S.px, y: S.py + 12,
+          vx: Math.sin(rad) * sp, vy: Math.cos(rad) * sp,
+          dmg: pDmg, heavy: heavy || degs[i] === 0, rot: rad
+        });
+      }
+      S.gunYaw = Math.sin(S.t * 16) * 0.48;
+      S.shotsFired += degs.length;
+      S.muzzleT = 0.045;
+      if (S.shotsFired % 4 < 2) addShells(S.px, S.py);
+      sfx.gun();
+      return;
+    }
 
     // Core forward barrels
     if (lv === 0){
@@ -1407,6 +1435,27 @@ export function createArcade(canvas, hud, opts){
       }
     }
 
+    // PREDATOR [R] Stealth Cloak countdown (8s active -> 60s recharge) & rotor animation
+    if (S.stealthT > 0){
+      S.stealthT -= dt;
+      if (S.stealthT <= 0){
+        S.stealthT = 0;
+        S.stealthCd = activePlane.stealthCd || 60.0;
+        S.waveBanner = 'STEALTH OFFLINE // 60S RECHARGE';
+        S.waveBannerT = 2.0;
+      }
+    } else if (S.stealthCd > 0){
+      S.stealthCd = Math.max(0, S.stealthCd - dt);
+    }
+    if (S.isChopper && player && player.group){
+      animateRotorcraft(player.group, dt, {
+        rpm: ay > 0 ? 1.35 : 1.0,
+        gunYaw: S.gunYaw,
+        firing: S.muzzleT > 0 || S.autoFire
+      });
+      setStealthVisual(player.group, S.stealthT > 0, S.t);
+    }
+
     if (S.mCool > 0) S.mCool -= dt;
 
     // Auto fire (starter speed = 50% RPM, +10% per firerate tier up to 100% max!)
@@ -1455,7 +1504,7 @@ export function createArcade(canvas, hud, opts){
     }
 
     // Player homing AOE missiles
-    const mslDirectDmg = 5 + S.mslLv;
+    const mslDirectDmg = +((5 + S.mslLv) * (S.stealthT > 0 ? 1.25 : 1.0)).toFixed(2);
     for (let i = missiles.length - 1; i >= 0; i--){
       const m = missiles[i];
       m.t += dt;
@@ -1968,14 +2017,33 @@ export function createArcade(canvas, hud, opts){
     sfx.lock();
   }
 
+  function triggerStealth(){
+    if (!S.on || S.paused || S.phase !== 'play' || !S.isChopper) return false;
+    if (S.stealthT > 0 || S.stealthCd > 0) return false;
+    S.stealthT = activePlane.stealthDur || 8.0;
+    addRing(S.px, S.py, 36, 0xC46BFF);
+    S.waveBanner = 'STEALTH CLOAK ACTIVE // 8S';
+    S.waveBannerT = 2.2;
+    sfx.lock();
+    return true;
+  }
+
   function fireMissile(){
     if (!S.on || S.paused || S.phase !== 'play') return;
     if (S.missiles <= 0 || S.mCool > 0) return;
     S.missiles -= 1;
-    S.mCool = 0.34;
+    S.mCool = S.isChopper ? 0.22 : 0.34;
     // Lv 2+ fires a twin homing salvo for the cost of 1 rack slot when locked!
     const twin = S.mslLv >= 2 && (S.lock || S.boss);
-    const offsets = twin ? [-10, 10] : [0];
+    let offsets;
+    if (twin){
+      offsets = S.isChopper ? [-13, 13] : [-10, 10];
+    } else if (S.isChopper){
+      S.mslSide = -S.mslSide;
+      offsets = [S.mslSide * 13];
+    } else {
+      offsets = [0];
+    }
     for (const ox of offsets){
       S.shotsFired += 1;
       const s = sprite(rocketSpriteTex, 24, false);
@@ -2013,7 +2081,8 @@ export function createArcade(canvas, hud, opts){
 
   function damagePlayer(amount){
     if (S.inv > 0 || S.rollT > 0 || S.phase !== 'play') return;
-    S.hp -= amount; S.inv = 0.72; S.dmgFlash = 1.0; S.combo = 0; S.comboT = 0;
+    const dmg = S.stealthT > 0 ? Math.max(1, Math.round(amount * 0.5)) : amount; // 50% less damage during [R] Stealth!
+    S.hp -= dmg; S.inv = 0.72; S.dmgFlash = 1.0; S.combo = 0; S.comboT = 0;
     addShake(0.55); addSparks(S.px, S.py, 7, 100); sfx.thud();
     if (S.hp <= 0) hitPlayer();
     else if (S.hp <= S.hpMax * 0.35){ sfx.lowHull(); comms.say('low_hp'); }
@@ -2280,19 +2349,49 @@ export function createArcade(canvas, hud, opts){
     drawPixelText(g, rTag, blX + 116, blY + 16, 1, rollReady ? '#63E0FF' : '#FFB347', SH);
 
     const rpmPct = 50 + (S.fireRateLv || 0) * 10;
-    drawPixelText(g, 'GUN L' + S.gunLv + ' ' + rpmPct + '%', blX + 6, blY + 26, 1, '#FFB347', SH);
+    drawPixelText(g, (S.isChopper ? 'GAT L' : 'GUN L') + S.gunLv + ' ' + rpmPct + '%', blX + 6, blY + 26, 1, '#FFB347', SH);
     drawPixelText(g, S.autoFire ? 'AUTO [SPC]' : 'MANUAL', blX + 74, blY + 26, 1, S.autoFire ? '#7FD08B' : '#7A8694', SH);
     if (padConnected) drawPixelText(g, 'PAD', blX + 158, blY + 26, 1, '#7FD08B', SH);
+
+    // PREDATOR [R] Stealth Cloak status badge directly above bottom-left cockpit panel
+    if (S.isChopper){
+      const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
+      const stTxt = stAct
+        ? ('CLOAK ' + S.stealthT.toFixed(1) + 'S -50%DMG +25%ATK')
+        : (stRdy ? 'STEALTH READY [R]  (8S)' : ('STEALTH RECHARGE ' + Math.ceil(S.stealthCd) + 'S'));
+      const stCol = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#8FA3B8');
+      drawPanel(g, blX, blY - 17, blW, 14, 'rgba(18,8,28,0.88)', stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#26384A'), stCol);
+      drawPixelText(g, stTxt, blX + 6, blY - 13, 1, stCol, SH);
+    }
 
     // 6B. BOTTOM-CENTER PILOT RADIO COMMS BAY
     drawCommsHUD(g, 196, H - 42, S.t);
 
     // 7. BOTTOM-RIGHT ORDNANCE & RADAR LOCK PANEL
     const brW = 178, brH = 36, brX = W - brW - 6, brY = H - 42;
-    drawPanel(g, brX, brY, brW, brH, 'rgba(7,12,18,0.82)', '#26384A', '#63E0FF');
-    drawPixelText(g, 'MSL LV' + S.mslLv + ' [E]', brX + 6, brY + 5, 1, '#7FD0FF', SH);
-    drawPixelText(g, S.missiles + '/' + S.mslCap, brX + brW - 24, brY + 5, 1, S.missiles > 0 ? '#FFE08A' : '#FF5244', SH);
-    for (let i = 0; i < S.mslCap; i++) drawMiniMissile(g, brX + 6 + i * 9, brY + 15, i < S.missiles);
+    drawPanel(g, brX, brY, brW, brH, 'rgba(7,12,18,0.82)', '#26384A', S.isChopper ? '#C46BFF' : '#63E0FF');
+    drawPixelText(g, (S.isChopper ? 'PODS LV' : 'MSL LV') + S.mslLv + ' [E]', brX + 6, brY + 5, 1, '#7FD0FF', SH);
+    const cntStr = S.missiles + '/' + S.mslCap;
+    drawPixelText(g, cntStr, brX + brW - 6 - textWidth(cntStr, 1), brY + 5, 1, S.missiles > 0 ? '#FFE08A' : '#FF5244', SH);
+    if (S.isChopper){
+      // Compact 2-row 12+12 Left/Right Wing-Pod Missile indicators
+      const halfCap = Math.ceil(S.mslCap / 2);
+      const showCols = Math.min(12, halfCap);
+      const leftMsl = Math.ceil(S.missiles / 2), rightMsl = Math.floor(S.missiles / 2);
+      for (let i = 0; i < showCols; i++){
+        const px = brX + 6 + i * 7;
+        g.fillStyle = i < leftMsl ? '#C46BFF' : '#1E2A35';
+        g.fillRect(px, brY + 16, 4, 5);
+        g.fillStyle = i < leftMsl ? '#FFE08A' : '#1E2A35';
+        g.fillRect(px + 1, brY + 15, 2, 1);
+        g.fillStyle = i < rightMsl ? '#63E0FF' : '#1E2A35';
+        g.fillRect(px, brY + 25, 4, 5);
+        g.fillStyle = i < rightMsl ? '#FFE08A' : '#1E2A35';
+        g.fillRect(px + 1, brY + 24, 2, 1);
+      }
+    } else {
+      for (let i = 0; i < S.mslCap; i++) drawMiniMissile(g, brX + 6 + i * 9, brY + 15, i < S.missiles);
+    }
     const locked = !!(S.lock && enemies.indexOf(S.lock) >= 0);
     drawPixelText(g, locked ? 'LOCK [F]' : 'SCAN [F]', brX + 98, brY + 17, 1, locked ? '#FFB347' : '#6A7C8E', SH);
     drawPixelText(g, locked ? 'TGT ACQ' : 'NO TGT', brX + 98, brY + 26, 1, locked ? '#7FD08B' : '#4E5D6C', SH);
@@ -2355,6 +2454,8 @@ export function createArcade(canvas, hud, opts){
     spawnEnemy: (kind, x, y) => spawnEnemy(kind, x, y, { speed: 40 }),
     spawnBoss: () => spawnBoss(),
     damageBoss: (idx, dmg) => { const bo = bosses[idx || 0]; if (bo) damageBossHull(bo, dmg); },
+    triggerStealth,
+    damagePlayer,
     setPlane: (id) => mountPlayerPlane(id),
     setPaused
   };
@@ -2368,14 +2469,19 @@ export function createArcade(canvas, hud, opts){
 
       S.planeId = activePlane.id;
       S.planeName = activePlane.name;
+      S.isChopper = !!activePlane.isChopper;
       S.tier = Math.max(1, Math.min(20, Math.round(rc.tier || 1)));
       S.gunLv = Math.min(3, activeUpgrades.gun || 0);
       S.fireRateLv = Math.min(5, activeUpgrades.firerate || 0);
       S.mslLv = Math.min(3, activeUpgrades.missiles || 0);
       S.hpMax = activePlane.maxHp + Math.min(3, activeUpgrades.armour || 0) * 15;
       S.hp = S.hpMax;
-      S.mslCap = 6 + S.mslLv;
-      S.missiles = Math.min(S.mslCap, activePlane.startMissiles + S.mslLv);
+      S.mslCap = S.isChopper
+        ? (24 + S.mslLv * 2 + Math.min(3, activeUpgrades.bombs || 0) * 2)
+        : (6 + S.mslLv);
+      S.missiles = S.isChopper ? S.mslCap : Math.min(S.mslCap, activePlane.startMissiles + S.mslLv);
+      S.stealthT = 0; S.stealthCd = 0; S.mslSide = 1; S.gunYaw = 0;
+      if (player && player.group) setStealthVisual(player.group, false, 0);
       S.rollChargesMax = activePlane.rollCharges;
       S.rollCharges = S.rollChargesMax;
       S.rollCdMax = +(activePlane.rollCd * (1 - Math.min(3, activeUpgrades.burn || 0) * 0.12)).toFixed(2);
@@ -2420,6 +2526,7 @@ export function createArcade(canvas, hud, opts){
       else if (act === 'roll') barrelRoll();
       else if (act === 'lock') toggleLock();
       else if (act === 'autofire'){ S.autoFire = !S.autoFire; sfx.lock(); }
+      else if (act === 'stealth'){ triggerStealth(); }
     },
     stop(){
       S.on = false; S.paused = false;

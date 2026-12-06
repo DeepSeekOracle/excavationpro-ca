@@ -165,9 +165,12 @@ button{font:inherit;color:inherit}
 .lo-top .callsign.pilot-tag{margin-left:10px}
 
 .hangar{position:relative;display:flex;flex-direction:column;justify-content:center;padding:8px 18px 4px 0;min-height:0;gap:7px}
-.plane-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-.pchip{display:flex;flex-direction:column;gap:3px;padding:6px 5px;background:rgba(10,16,24,.9);
+.plane-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pchip{display:flex;flex-direction:column;gap:3px;padding:5px 4px;background:rgba(10,16,24,.9);
   border:1px solid var(--line2);cursor:pointer;text-align:left;transition:border-color .12s,background .12s}
+.pchip.apex{border-color:rgba(196,107,255,.55);background:rgba(28,14,42,.88)}
+.pchip.apex b{color:#E4B8FF}
+.pchip.apex.sel,.pchip.apex:hover{border-color:#C46BFF;background:rgba(196,107,255,.18)}
 .pchip b{font:800 8px/1 var(--ui);letter-spacing:.08em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchip span{font:700 7.5px/1 var(--ui);letter-spacing:.1em;color:var(--mute)}
 .pchip.eq span{color:var(--green)}
@@ -510,7 +513,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
   .lo-top{flex-wrap:wrap;gap:6px;flex:none}
   .lo-top .callsign.pilot-tag{display:none}
   .hangar{padding:4px 0;min-width:0;flex:none;justify-content:flex-start}
-  .plane-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .plane-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .jethead{flex-wrap:wrap;gap:6px}
   .bars{grid-template-columns:1fr}
   .brief{border-left:0;border-top:1px solid rgba(30,42,53,.6);padding:12px 0 0;overflow:visible;flex:none}
@@ -717,7 +720,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
             <output id="arcMusicVolV">55%</output>
           </div>
         </div>
-        <div class="phint">WASD / ARROWS move · SPACE auto-fire · E missile<br>F target lock · SHIFT barrel roll · ESC pause</div>
+        <div class="phint">WASD / ARROWS move · SPACE auto-fire · E missile<br>F target lock · SHIFT barrel roll · R stealth (Predator) · ESC pause</div>
       </div>
     </div>
   </div>
@@ -846,7 +849,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
             <output id="fltMusicVolV">55%</output>
           </div>
         </div>
-        <div class="phint">A / D turn · W / S throttle · SHIFT burn · 1 / 2 / 3 altitude<br>SPACE gun · Q bomb · E missile · F next lock · Z land · WHEEL camera</div>
+        <div class="phint">A / D turn · W / S throttle (S hover on Predator) · SHIFT boost · 1/2/3 alt<br>SPACE gun · Q bomb/roll · E missile · F lock · R stealth (Predator) · Z land</div>
       </div>
     </div>
   </div>
@@ -940,7 +943,7 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./assets/radio.js?v=20261206w"></script>
-<script type="module" src="./src/main.js?v=20261206w"></script>
+<script src="./assets/radio.js?v=20261206x"></script>
+<script type="module" src="./src/main.js?v=20261206x"></script>
 </body>
 </html>

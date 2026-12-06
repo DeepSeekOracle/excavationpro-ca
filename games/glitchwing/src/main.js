@@ -1,16 +1,16 @@
-import { createBackdrop } from './backdrop.js?v=20261206w';
-import { createMenuScene } from './menuscene.js?v=20261206w';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206w';
-import * as save from './save.js?v=20261206w';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206w';
-import { getPlane } from './planes.js?v=20261206w';
-import { sfx } from './sfx.js?v=20261206w';
-import { createArcade } from './arcade.js?v=20261206w';
-import * as audio from './audio.js?v=20261206w';
-import { music } from './music.js?v=20261206w';
-import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206w';
-import { initOptions, applySettings } from './options.js?v=20261206w';
-import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206w';
+import { createBackdrop } from './backdrop.js?v=20261206x';
+import { createMenuScene } from './menuscene.js?v=20261206x';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206x';
+import * as save from './save.js?v=20261206x';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206x';
+import { getPlane } from './planes.js?v=20261206x';
+import { sfx } from './sfx.js?v=20261206x';
+import { createArcade } from './arcade.js?v=20261206x';
+import * as audio from './audio.js?v=20261206x';
+import { music } from './music.js?v=20261206x';
+import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206x';
+import { initOptions, applySettings } from './options.js?v=20261206x';
+import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns } from './flight.js?v=20261206x';
 
 const $ = (id) => document.getElementById(id);
 

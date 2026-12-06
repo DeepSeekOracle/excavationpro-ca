@@ -7,8 +7,8 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261206w';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206w';
+import { createJetMesh } from './jetmesh.js?v=20261206x';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261206x';
 
 function wrapCached(id, builderFn){
   const mesh = new THREE.Mesh(
@@ -539,11 +539,358 @@ export const PLANES = [
     accent: '#FFD666',
     nozzles: [[-6.7, -1.0, -30.5], [6.7, -1.0, -30.5]],
     build: () => wrapCached('valkyrie', buildValkyrieGeo)
+  },
+  {
+    id: 'predator',
+    name: 'PREDATOR',
+    role: 'STEALTH ATTACK CHOPPER',
+    cost: 0,
+    unlockRequiresAllJets: true,
+    isChopper: true,
+    noBombs: true,
+    wideCone: true,
+    boostMult: 1.24,
+    stealthDur: 8.0,
+    stealthCd: 60.0,
+    speed: 96, armour: 88, handling: 98, firepower: 96,
+    moveSpd: 182, maxHp: 125, rollCd: 6.0, rollCharges: 2, rollDur: 0.60,
+    gunRate: 0.074, gunDmg: 1.15, startMissiles: 24, builtInSpread: true,
+    quirk: 'HOVER · 24 WING MISSILES (NO BOMBS) · WIDE GATLING · [R] STEALTH (8S)',
+    accent: '#C46BFF',
+    nozzles: [[-7.4, 0.4, -15.5], [7.4, 0.4, -15.5]],
+    build: () => buildPredator()
   }
 ];
 
+export const REQUIRED_JET_IDS = ['kestrel', 'falcon', 'warthog', 'spectre', 'viper', 'valkyrie'];
+
+export function isPredatorUnlocked(store){
+  const jets = (store && store.unlocks && Array.isArray(store.unlocks.jets)) ? store.unlocks.jets : [];
+  return REQUIRED_JET_IDS.every(id => jets.includes(id));
+}
+
 export function getPlane(id){
   return PLANES.find(p => p.id === id) || PLANES[0];
+}
+
+/* =========================================================================
+   7 — PREDATOR: Supersonic Stealth Attack Chopper (gloss obsidian / pearl white)
+   Animated 4-blade main rotor, animated tail rotor, twin turbojet booster pods,
+   stub attack wings with twin 12-tube missile pods (24 total), under-belly
+   wide-cone rotating Gatling turret.
+   ========================================================================= */
+function buildPredatorHullGeo(){
+  // 0:obsidian black, 1:dark gunmetal, 2:deep matte charcoal, 3:pearl white belly,
+  // 4:silver belly trim, 5:canopy cobalt-teal, 6:canopy glint, 7:crimson stripe/sensor,
+  // 8:turbo orange, 9:amber core, 10:cyan plasma, 11:titanium steel
+  const v = new VoxelAirframe([
+    [40,46,58],    [64,72,88],    [24,28,36],    [232,238,246],
+    [176,188,204], [36,134,208],  [164,236,255], [232,56,52],
+    [255,148,48],  [252,216,104], [92,232,255],  [124,136,154]
+  ], 0.94, { ox: 36, oy: 20, oz: 42 });
+
+  // Sleek shark-like supersonic fuselage (obsidian top, pearl-white lower belly!)
+  const PROF = [
+    [ 32, 0.5, 0.4, -1.8], [ 27, 1.8, 1.3, -1.4], [ 21, 3.2, 2.3, -0.8],
+    [ 14, 4.4, 3.4,  0.0], [  6, 5.2, 4.2,  0.5], [ -2, 5.4, 4.5,  0.6],
+    [-10, 4.8, 4.0,  0.5], [-16, 3.4, 2.9,  0.6], [-22, 2.1, 2.0,  0.8],
+    [-29, 1.5, 1.7,  1.1], [-35, 1.2, 1.6,  1.4]
+  ];
+  v.loftFuselage(PROF, { top: 0, mid: 1, belly: 3, exp: 2.6 });
+
+  // Crisp pearl-white high-contrast stealth belly band wrapping lower half of fuselage
+  for (let z = -34; z <= 30; z++){
+    const p = v.sampleProf(PROF, z);
+    const rw = p[1], rh = p[2], cy = p[3];
+    if (rw < 0.4) continue;
+    const minY = Math.floor(cy - rh - 0.5);
+    const splitY = Math.round(cy - rh * 0.10);
+    for (let y = minY; y <= splitY; y++){
+      for (let x = -Math.ceil(rw); x <= Math.ceil(rw); x++){
+        const ny = (y - cy) / Math.max(0.5, rh);
+        const nx = Math.abs(x) / Math.max(0.5, rw);
+        if (Math.pow(nx, 2.6) + Math.pow(Math.abs(ny), 2.6) <= 1.02){
+          v.put(x, y, z, y === splitY ? 4 : 3);
+        }
+      }
+    }
+  }
+
+  // Pointed needle sensor nose + crimson FLIR optical eye
+  v.radome(PROF, 26, 32, 2, 7);
+  v.put(0, -3, 25, 2); v.put(0, -3, 26, 7); v.sym(1, -3, 25, 2);
+
+  // Tandem sloped twin-seat armored bubble canopy (sweeps forward into sleek nose)
+  v.canopy(PROF, 4, 23, 3.3, 2.8, 5, 6, 2, 0.25);
+
+  // Dorsal streamlined engine cowling & main rotor mast turret housing
+  for (let z = -12; z <= 6; z++){
+    const w = z > 2 ? 2 : (z < -8 ? 2 : 3);
+    for (let x = -w; x <= w; x++){
+      v.put(x, 5, z, Math.abs(x) === w ? 1 : 0);
+      if (z >= -8 && z <= 3 && Math.abs(x) <= 2) v.put(x, 6, z, 0);
+    }
+  }
+  // Cylindrical rotor mast collar
+  for (let y = 6; y <= 10; y++){
+    v.sym(0, y, 0, 11); v.sym(1, y, 0, 2); v.sym(0, y, 1, 2); v.sym(0, y, -1, 2);
+  }
+
+  // Twin oversized streamlined supersonic side turbojet booster nacelles (obsidian top / pearl belly!)
+  for (const side of [-1, 1]){
+    const cx = side * 7.4;
+    for (let z = -15; z <= 7; z++){
+      const t = (z + 15) / 22;
+      const r = z > 4 ? 2.2 - (z - 4) * 0.35 : (z < -12 ? 2.6 - (-12 - z) * 0.2 : 3.0);
+      for (let dy = -3; dy <= 3; dy++){
+        for (let dx = -3; dx <= 3; dx++){
+          const d = Math.hypot(dx, dy);
+          if (d > r) continue;
+          const vx = Math.round(cx + dx), vy = Math.round(0.4 + dy);
+          let col = vy >= 0 ? (d > r - 0.9 ? 1 : 0) : (vy === -1 ? 4 : 3);
+          if (z === 7 && d < r - 0.7) col = 2; // dark turbine air intake
+          if (z === -15){
+            col = d < 1.2 ? 9 : (d < 2.0 ? 10 : 2); // cyan-amber supersonic afterburner nozzle!
+          } else if (z === -14 && d < 1.7){
+            col = 8;
+          }
+          v.put(vx, vy, z, col);
+        }
+      }
+    }
+    // Turbojet intake dorsal scoop rim
+    v.put(Math.round(cx), 3, 5, 7);
+    v.put(Math.round(cx), 3, 4, 1);
+  }
+
+  // Angular stub attack wings sweeping out from turbojet pods
+  for (let wx = 9; wx <= 21; wx++){
+    const t = (wx - 9) / 12;
+    const le = 3 - t * 6;
+    const te = -8 - t * 3;
+    const wy = -1 - Math.round(t * 1.4);
+    for (let wz = Math.round(te); wz <= Math.round(le); wz++){
+      let c = wz >= le - 1 ? 1 : 0;
+      if (wx >= 19 && wx <= 21) c = 7; // crimson wingtip tactical flash
+      v.sym(wx, wy, wz, c);
+      v.sym(wx, wy - 1, wz, 3); // pearl-white underside
+    }
+  }
+
+  // Twin heavy 12-tube wing-mounted missile pods (12 missiles per side = 24 total!)
+  for (const px of [15, 19]){
+    for (let z = -9; z <= 3; z++){
+      for (let dy = -4; dy <= -2; dy++){
+        for (let dx = -1; dx <= 1; dx++){
+          let c = (z === 3) ? ((dx === 0 || dy === -3) ? 7 : 11) : (z === -9 ? 2 : (dy === -4 ? 4 : 1));
+          v.sym(px + dx, dy, z, c);
+        }
+      }
+    }
+  }
+
+  // Retracted sleek ventral skid/gear strakes
+  for (let z = -4; z <= 10; z++){
+    v.sym(4, -5, z, 2);
+  }
+
+  // Angular swept vertical tail fin + stealth horizontal stabilizers
+  for (let ty = 2; ty <= 13; ty++){
+    const tle = -26 - ty * 0.52;
+    const tte = -35 - ty * 0.16;
+    for (let tz = Math.round(tte); tz <= Math.round(tle); tz++){
+      const c = ty >= 12 ? 7 : (ty <= 4 ? 3 : (tz >= tle - 1 ? 1 : 0));
+      v.put(0, ty, tz, c);
+      if (ty <= 8) v.sym(1, ty, tz, ty <= 4 ? 4 : 2);
+    }
+  }
+  // Ventral tail skeg fin (pearl white + crimson tip)
+  for (let ty = -4; ty <= -1; ty++){
+    for (let tz = -34; tz <= -28; tz++){
+      v.put(0, ty, tz, ty === -4 ? 7 : 3);
+    }
+  }
+  // Swept horizontal tailplane stabilizers
+  for (let sx = 2; sx <= 11; sx++){
+    const sle = -28 - sx * 0.35;
+    const ste = -34 - sx * 0.15;
+    for (let sz = Math.round(ste); sz <= Math.round(sle); sz++){
+      v.sym(sx, 2, sz, sx >= 10 ? 7 : 0);
+      v.sym(sx, 1, sz, 3);
+    }
+  }
+
+  v.panelPass([0, 1], 1, 2);
+  return v.toGeometry();
+}
+
+function buildPredatorMainRotorGeo(){
+  // 0:carbon black, 1:gunmetal hub, 2:titanium mast, 3:amber blade tip, 4:crimson warning stripe
+  const v = new VoxelAirframe([
+    [28,32,40], [66,74,88], [136,148,164], [255,196,68], [230,58,52]
+  ], 0.94, { ox: 34, oy: 6, oz: 34 });
+  // Sculpted rotor hub dome
+  for (let y = 0; y <= 2; y++){
+    for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++){
+      if (Math.hypot(x, z) <= (y === 2 ? 1.5 : 2.3)) v.put(x, y, z, y === 2 ? 2 : 1);
+    }
+  }
+  // 4 swept aerodynamic black-carbon rotor blades (diameter ~62u!)
+  for (let r = 2; r <= 30; r++){
+    const c = r >= 28 ? 3 : (r >= 26 ? 4 : (r < 6 ? 1 : 0));
+    // +X, -X, +Z, -Z blades with leading-edge thickness
+    v.put( r, 1,  0, c); v.put( r, 1,  1, 0);
+    v.put(-r, 1,  0, c); v.put(-r, 1, -1, 0);
+    v.put( 0, 1,  r, c); v.put(-1, 1,  r, 0);
+    v.put( 0, 1, -r, c); v.put( 1, 1, -r, 0);
+  }
+  return v.toGeometry();
+}
+
+function buildPredatorTailRotorGeo(){
+  const v = new VoxelAirframe([
+    [28,32,40], [136,148,164], [255,196,68], [230,58,52]
+  ], 0.94, { ox: 4, oy: 10, oz: 10 });
+  v.put(0, 0, 0, 1); v.put(-1, 0, 0, 1);
+  for (let r = 1; r <= 7; r++){
+    const c = r >= 6 ? 2 : (r === 5 ? 3 : 0);
+    v.put(-1,  r,  0, c); v.put(-1, -r,  0, c);
+    v.put(-1,  0,  r, c); v.put(-1,  0, -r, c);
+  }
+  return v.toGeometry();
+}
+
+function buildPredatorChinGunGeo(){
+  // Single center belly rotating Gatling turret (titanium barrels + dark housing + amber muzzle ring)
+  const v = new VoxelAirframe([
+    [34,38,48], [136,150,168], [86,98,114], [255,179,71]
+  ], 0.94, { ox: 6, oy: 6, oz: 12 });
+  // Turret gimbal housing
+  for (let z = -3; z <= 2; z++) for (let x = -2; x <= 2; x++) for (let y = -1; y <= 1; y++){
+    v.put(x, y, z, y === 1 ? 2 : 0);
+  }
+  // Multi-barrel rotary Gatling cluster extending forward
+  for (let z = 3; z <= 10; z++){
+    const c = z === 10 ? 3 : (z === 7 ? 2 : 1);
+    v.put( 0,  0, z, c);
+    v.put(-1, -1, z, z === 10 ? 2 : 1);
+    v.put( 1, -1, z, z === 10 ? 2 : 1);
+    v.put( 0,  1, z, z === 10 ? 2 : 1);
+  }
+  return v.toGeometry();
+}
+
+function buildPredator(){
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
+  const hull = new THREE.Mesh(getCachedVoxelGeo('plane_predator_hull', buildPredatorHullGeo), mat);
+
+  // Animated main rotor group + translucent blur disc
+  const mainRotor = new THREE.Group();
+  mainRotor.position.set(0, 10.0, 0);
+  const mrMesh = new THREE.Mesh(
+    getCachedVoxelGeo('plane_predator_mrotor', buildPredatorMainRotorGeo),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
+  );
+  mainRotor.add(mrMesh);
+  const blurDisc = new THREE.Mesh(
+    new THREE.RingGeometry(6.5, 28.8, 28),
+    new THREE.MeshBasicMaterial({ color: 0x16222E, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+  );
+  blurDisc.rotation.x = -Math.PI / 2;
+  blurDisc.position.y = 1.1;
+  blurDisc.userData.isRotorBlur = true;
+  mainRotor.add(blurDisc);
+  const tipRing = new THREE.Mesh(
+    new THREE.RingGeometry(27.2, 28.8, 28),
+    new THREE.MeshBasicMaterial({ color: 0xFFB347, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+  );
+  tipRing.rotation.x = -Math.PI / 2;
+  tipRing.position.y = 1.15;
+  tipRing.userData.isRotorBlur = true;
+  mainRotor.add(tipRing);
+
+  // Animated port tail rotor
+  const tailRotor = new THREE.Group();
+  tailRotor.position.set(-1.9, 5.2, -32.2);
+  const trMesh = new THREE.Mesh(
+    getCachedVoxelGeo('plane_predator_trotor', buildPredatorTailRotorGeo),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
+  );
+  tailRotor.add(trMesh);
+  const tBlur = new THREE.Mesh(
+    new THREE.RingGeometry(1.5, 6.8, 16),
+    new THREE.MeshBasicMaterial({ color: 0x202C3A, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+  );
+  tBlur.rotation.y = Math.PI / 2;
+  tBlur.position.x = -1.0;
+  tBlur.userData.isRotorBlur = true;
+  tailRotor.add(tBlur);
+
+  // Animated under-belly center rotating Gatling gun
+  const chinGun = new THREE.Group();
+  chinGun.position.set(0, -4.6, 17.5);
+  const cgMesh = new THREE.Mesh(
+    getCachedVoxelGeo('plane_predator_chingun', buildPredatorChinGunGeo),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
+  );
+  chinGun.add(cgMesh);
+
+  const bank = new THREE.Group();
+  bank.add(hull);
+  bank.add(mainRotor);
+  bank.add(tailRotor);
+  bank.add(chinGun);
+
+  const group = new THREE.Group();
+  group.add(bank);
+  group.userData.isChopper = true;
+  group.userData.mainRotor = mainRotor;
+  group.userData.tailRotor = tailRotor;
+  group.userData.chinGun = chinGun;
+  return { group, bank, mesh: hull, mainRotor, tailRotor, chinGun };
+}
+
+/* Shared animation helper for PREDATOR rotors + wide-cone belly Gatling in any scene */
+export function animateRotorcraft(root, dt, opts){
+  if (!root || !root.userData || !root.userData.isChopper) return;
+  const o = opts || {};
+  const rpm = o.rpm != null ? o.rpm : 1.0;
+  if (root.userData.mainRotor) root.userData.mainRotor.rotation.y += dt * 26 * rpm;
+  if (root.userData.tailRotor) root.userData.tailRotor.rotation.x += dt * 44 * rpm;
+  if (root.userData.chinGun){
+    const targetYaw = o.gunYaw != null ? o.gunYaw : 0;
+    root.userData.chinGun.rotation.y += (targetYaw - root.userData.chinGun.rotation.y) * Math.min(1, dt * 14);
+    if (o.firing && root.userData.chinGun.children[0]){
+      root.userData.chinGun.children[0].rotation.z += dt * 36;
+    }
+  }
+}
+
+/* Shared translucent holographic cloak visual for PREDATOR [R] Stealth ability */
+export function setStealthVisual(root, active, t){
+  if (!root) return;
+  const pulse = active ? (0.30 + 0.08 * Math.sin((t || 0) * 10)) : 1.0;
+  root.traverse(o => {
+    if (!o.isMesh || !o.material || o.userData.isRotorBlur) return;
+    if (o.material.blending === THREE.AdditiveBlending) return; // keep engine flames bright!
+    const m = o.material;
+    if (active){
+      if (!m.transparent){ m.transparent = true; m.needsUpdate = true; }
+      m.opacity = pulse;
+      if (m.emissive){
+        m.emissive.setHex(0x6C42D8);
+        m.emissiveIntensity = 0.28 + 0.14 * Math.sin((t || 0) * 8);
+      }
+    } else if (m.opacity < 0.99 || (m.emissive && m.emissiveIntensity > 0.01 && m.emissive.getHex() === 0x6C42D8)){
+      m.opacity = 1.0;
+      m.transparent = false;
+      m.needsUpdate = true;
+      if (m.emissive){
+        m.emissive.setHex(0x000000);
+        m.emissiveIntensity = 0;
+      }
+    }
+  });
 }
 
 /* Studio-grade 3D Hangar turntable displaying any of the 6 fine-voxel aircraft */
@@ -606,7 +953,7 @@ export function createHangarTurntable(canvas){
 
   function relight(root){
     root.traverse(o => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || o.userData.isRotorBlur) return;
       const m = o.material;
       // Preserve baked voxel AO/shading while adding subtle specular sheen on the turntable
       o.material = new THREE.MeshStandardMaterial({
@@ -617,6 +964,7 @@ export function createHangarTurntable(canvas){
     });
   }
 
+  let activeBuilt = null;
   function setPlane(id){
     if (id === currentId) return;
     currentId = id;
@@ -624,8 +972,9 @@ export function createHangarTurntable(canvas){
     const spec = getPlane(id);
     const built = spec.build();
     relight(built.group);
-    built.group.scale.setScalar(0.94);
+    built.group.scale.setScalar(spec.isChopper ? 0.88 : 0.94);
     holder.add(built.group);
+    activeBuilt = built.group;
     ringMat.color.set(spec.accent || '#FFB347');
   }
 
@@ -644,6 +993,9 @@ export function createHangarTurntable(canvas){
     holder.rotation.y = yaw;
     holder.position.y = Math.sin(t * 2.0) * 1.2;
     holder.rotation.z = Math.sin(t * 1.35) * 0.055;
+    if (activeBuilt && activeBuilt.userData && activeBuilt.userData.isChopper){
+      animateRotorcraft(activeBuilt, 0.016, { rpm: 0.72, gunYaw: Math.sin(t * 1.6) * 0.42, firing: false });
+    }
     renderer.render(scene, camera);
     raf = requestAnimationFrame(loop);
   }
