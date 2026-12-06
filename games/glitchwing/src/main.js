@@ -1,5 +1,5 @@
 import { createBackdrop } from './backdrop.js?v=20261206zb';
-import { createMenuScene } from './menuscene.js?v=20261206zb';
+import { createMenuScene } from './menuscene.js?v=20261206zc';
 import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206zb';
 import * as save from './save.js?v=20261206zb';
 import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206zb';

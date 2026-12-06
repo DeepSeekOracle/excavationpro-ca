@@ -628,9 +628,9 @@ export function createMenuScene(canvas){
 
   // Smooth tower-buzz trajectory (k in 0..1)
   function flybyPose(k){
-    // sweeps diagonally from south-west runway approach, dips low past the control tower,
-    // then pulls into an exhilarating banked climb toward the sunset
-    const x = -220 + k * 980 + Math.sin(k * Math.PI) * 120;
+    // sweeps diagonally across the right side of the airfield, passes cleanly to the right of
+    // the control tower in the open desert sky, then pulls into a banked climb toward the sunset
+    const x = 20 + k * 980 + Math.sin(k * Math.PI) * 120;
     const z = 1120 - k * 2700;
     const dip = Math.sin(k * Math.PI) * 72;
     const climb = Math.pow(Math.max(0, k - 0.38), 1.85) * 460;
