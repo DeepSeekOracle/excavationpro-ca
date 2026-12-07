@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Path of Exile 2 Launch Guide</title>
+    <link>https://excavationpro.ca/signal/path-of-exile-2-launch-guide-show-part-2/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-launch-guide-show-part-2/</guid>
+    <pubDate>Mon, 07 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and callers from Toronto, Austin, and Melbourne break down Path of Exile 2's free-to-play 1.0 launch on December 11 and the Conquerors of Wraeclast league. From the new Shadow and Duelist classes to essential day-one survival tips like loot filters and resistance caps, here is everything new Exiles need to know.</description>
+    <itunes:duration>13:14</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/path-of-exile-2-launch-guide-show-part-2/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-launch-guide-show-part-2/ai_radio.mp3" length="15901485" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Vice City Rumor Mill</title>
     <link>https://excavationpro.ca/signal/vice-city-rumor-mill/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/vice-city-rumor-mill/</guid>

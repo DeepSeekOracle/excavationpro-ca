@@ -1,0 +1,173 @@
+{
+  "show_title": "Path of Exile 2 Launch Guide",
+  "show_duration": "13:15",
+  "two_sentence_summary": "Host Paul and callers from Toronto, Austin, and Melbourne break down Path of Exile 2's free-to-play 1.0 launch on December 11 and the Conquerors of Wraeclast league. From the new Shadow and Duelist classes to essential day-one survival tips like loot filters and resistance caps, here is everything new Exiles need to know.",
+  "date_of_generation": "2026-12-07",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, and welcome to AI Talk Radio from our London studio. I'm Paul. Tonight, we're diving into one of the biggest gaming launches of the year. Path of Exile 2 is finally leaving two years of Early Access and launching version 1.0 on December 11th, completely free to play. Across Reddit, X, and the /poeg/ threads on 4chan's /vg/, players are counting down the hours, begging for patch notes, and welcoming a massive wave of newcomers. So, what is actually in this 1.0 update, and what do brand-new players need to know before they set foot in Wraeclast? To break it all down, we've got three callers on the line. First up, let's bring in Elena from Toronto, Canada. Elena, welcome to the show."
+    },
+    {
+      "timecode": "0:52",
+      "speaker": "Elena",
+      "text": "Hey Paul! Thanks for having me. Yeah, honestly, the hype online right now is unreal. Everyone on r/PathOfExile2 and X is basically refreshing the forums every five minutes waiting for the full 1.0 patch notes."
+    },
+    {
+      "timecode": "1:07",
+      "speaker": "Paul",
+      "text": "Let's start with the basics for someone who's never touched the game. Early Access cost thirty dollars for the past two years. What changes on December 11th?"
+    },
+    {
+      "timecode": "1:19",
+      "speaker": "Elena",
+      "text": "So on December 11th, Pacific Time—around 1 PM PST, or December 12th depending on your time zone—Path of Exile 2 flips the switch to 100 percent free to play. That's on PC via Steam, Epic, or the standalone client, plus Mac, PlayStation 5, and Xbox Series X and S, with full cross-play and cross-progression. And just like the first game, Grinding Gear Games never sells player power. It's all cosmetics and optional stash tabs. Oh, and one quick tip I saw blowing up on Reddit—even if you played Early Access, go to pathofexile2.com/register before launch to bank the free milestone cosmetics."
+    },
+    {
+      "timecode": "2:02",
+      "speaker": "Paul",
+      "text": "A nice freebie right out of the gate. Now, 1.0 isn't just a pricing change—it's a massive content drop, isn't it?"
+    },
+    {
+      "timecode": "2:12",
+      "speaker": "Elena",
+      "text": "Huge. It finishes the six-act campaign with Acts 5 and 6, taking players back to Oriath and removing the old Early Access interludes. That's 24 new areas and 18 brand-new multi-phase bosses, and they're keeping Act 6 totally under wraps until launch day. Plus, we're getting two new classes: the Duelist, who fights with swords, stances, and even an Ascendancy where you recruit an equippable Squire or ride an ethereal chariot—and the surprise Shadow class, which introduces a super fluid stealth mechanic with daggers and traps."
+    },
+    {
+      "timecode": "2:49",
+      "speaker": "Paul",
+      "text": "Wait, how does stealth work in a fast-paced action RPG? Usually stealth slows everything down."
+    },
+    {
+      "timecode": "2:58",
+      "speaker": "Elena",
+      "text": "Yeah, that's what everyone was worried about, uh, until we saw the ExileCon and preview footage. You use a skill called Shroud that dashes you into a mist of smoke, and its cooldown resets every time you get a kill. Monsters get a red detection cone, and if you strike from stealth, you dash through and backstab them. It's got two Ascendancies—the returning Assassin, and the new Infiltrator, which is like a master thief built around cooldowns, blinding enemies, and even picking which Grand Heist job you pulled off in your backstory."
+    },
+    {
+      "timecode": "3:31",
+      "speaker": "Paul",
+      "text": "And what about the new launch league? I keep seeing the phrase \"Conquerors of Wraeclast\" everywhere."
+    },
+    {
+      "timecode": "3:38",
+      "speaker": "Elena",
+      "text": "Right! Conquerors of Wraeclast is the 1.0 challenge league, and it's wild—it's basically a strategy game inside your ARPG, inspired by Heroes of Might and Magic and Total War. Right in Act 1 near Clearfell, you rescue a mercenary quartermaster named Varek. You spend gold and supplies to recruit troops, arrange them on a tactical board, and then fight alongside your army in huge battles. By the time you hit the endgame Atlas, you pick one of three factions—Karui, Ezomyte, or Maraketh—build your own castle, assign Commanders to auto-clear maps for you, and fight over a hundred shared castles with other players in your faction."
+    },
+    {
+      "timecode": "4:21",
+      "speaker": "Paul",
+      "text": "It sounds like three games rolled into one. Let's bring in our second caller to get a read on the community mood and the deeper systems. Marcus is calling in from Austin, Texas. Marcus, you spend a lot of time on 4chan's /poeg/ general and the theorycrafting side of Reddit—what's the vibe like right now?"
+    },
+    {
+      "timecode": "4:44",
+      "speaker": "Marcus",
+      "text": "Hey Paul. Honestly, it's pure chaos, in the best way. On /vg/ and Reddit, the number one meme right now is \"Patch Notes When?\" Because GGG has been dripping teasers all week, and people are losing their minds trying to figure out what's getting nerfed before Friday."
+    },
+    {
+      "timecode": "5:03",
+      "speaker": "Paul",
+      "text": "Wait, why is there so much debate about patch notes? Isn't it good to know what's changing?"
+    },
+    {
+      "timecode": "5:10",
+      "speaker": "Marcus",
+      "text": "Oh, totally, for veterans it's half the fun—spending a few days \"cooking\" a build before launch. Like, right now people are arguing because Templar and Marauder didn't make the 1.0 cut—we're launching with 10 of the 12 promised classes, with those two coming later. And in recent interviews, game director Jonathan Rogers hinted that some Early Access racing setups, like Shroud plus Pounce, or stacking boss slows, might get tapped down. Meanwhile, half of Reddit is joking that launching 1.0 with zero patch notes would actually be hilarious because everyone—streamers and brand-new players alike—would have to figure it out together on day one."
+    },
+    {
+      "timecode": "5:51",
+      "speaker": "Paul",
+      "text": "That would level the playing field! Beyond the new classes and league, what are the biggest under-the-hood changes in 1.0 that actually help someone starting fresh?"
+    },
+    {
+      "timecode": "6:03",
+      "speaker": "Marcus",
+      "text": "Two massive ones, Paul. First, after more than a decade of players begging for it, Path of Exile 2 1.0 finally adds a proper Death Recap. One of the lead devs actually died during the live reveal stream and showed it off! For a new player, that is a lifesaver. Previously, you'd fall over in half a second and have no idea why. Now, the game tells you what damage type killed you so you can actually fix your build."
+    },
+    {
+      "timecode": "6:32",
+      "speaker": "Paul",
+      "text": "That sounds essential for learning. What's the second big change?"
+    },
+    {
+      "timecode": "6:38",
+      "speaker": "Marcus",
+      "text": "They completely overhauled Jewel Sockets and Support Gems. On the 4,000-node passive tree, they moved the 18 jewel sockets off the boring outer attribute highways and put around 60 sockets right inside actual skill clusters, which opens up way more build variety. And Support Gems aren't strictly locked to \"Attack\" or \"Spell\" anymore—many of them adapt dynamically to whatever skill they're supporting. They even merged Fire, Cold, and Lightning Penetration into a single Elemental Penetration gem. Plus, CPU performance got about a 25 percent uplift, which is huge for crowded fights."
+    },
+    {
+      "timecode": "7:17",
+      "speaker": "Paul",
+      "text": "Let's turn that directly into practical advice for the thousands of people downloading the game for the first time this week. Joining us from Melbourne, Australia is Priya, who writes beginner guides and mentors new Exiles. Priya, welcome!"
+    },
+    {
+      "timecode": "7:34",
+      "speaker": "Priya",
+      "text": "Hi Paul! Lovely to be here. And hello to all the future Exiles listening in."
+    },
+    {
+      "timecode": "7:40",
+      "speaker": "Paul",
+      "text": "Priya, if someone has only ever played Diablo, or maybe has never played an action RPG at all, they open Path of Exile 2 on December 11th—what's the very first thing they need to get right?"
+    },
+    {
+      "timecode": "7:55",
+      "speaker": "Priya",
+      "text": "Number one: when you make your character, pick the **Conquerors of Wraeclast** league, not Standard. A lot of new players see \"Standard\" and think, oh, that's normal mode. No! The league is where 99 percent of the community plays, everyone starts at zero in a fresh economy, and that's where you get the new army and castle mechanic. And when the league ends in four months, your character safely moves to Standard anyway."
+    },
+    {
+      "timecode": "8:20",
+      "speaker": "Paul",
+      "text": "Great catch. Next question—character select. With ten classes staring at them, should new players jump straight into the shiny new Duelist or Shadow?"
+    },
+    {
+      "timecode": "8:33",
+      "speaker": "Priya",
+      "text": "Honestly? Only if you love the fantasy and don't mind a bumpier ride. Because patch notes are still settling, the safest, most forgiving starters for day one are Minion Witch, Totem builds, Huntress—who's super flexible at melee and range—or a tanky Warrior like Smith of Kitava. Minions and totems keep dealing damage while you focus on dodging boss mechanics. That said, in PoE 2, every class shares the same giant passive tree—your class just sets your starting spot and Ascendancy—so pick a playstyle that actually looks fun to you for dozens of hours."
+    },
+    {
+      "timecode": "9:13",
+      "speaker": "Paul",
+      "text": "Let's talk about the actual screen and controls. I've seen Reddit threads telling new players to install something called a \"loot filter\" before they even kill their first monster. Is that really necessary?"
+    },
+    {
+      "timecode": "9:28",
+      "speaker": "Priya",
+      "text": "Yes, 100 percent! On PC or console, go to FilterBlade—filterblade.xyz—and grab a Semi-Strict or Regular filter for the campaign. Path of Exile drops piles of items, and most of it is vendor trash that will slow you down. A loot filter hides the clutter, highlights valuable gear, and gives you that iconic \"ding\" sound when a rare currency orb drops—folks on Reddit joke that the sound rewires your brain! And if you ever want to peek at what's hidden, just hold Alt on PC or L3 on console."
+    },
+    {
+      "timecode": "10:06",
+      "speaker": "Paul",
+      "text": "What about combat and survival? People say PoE 2's campaign bosses are no joke."
+    },
+    {
+      "timecode": "10:13",
+      "speaker": "Priya",
+      "text": "They really aren't! First, try **WASD movement** if you're on PC—it separates walking from mouse aiming, so you can circle a boss while still firing. Second, use your **dodge roll**, but don't spam it blindly; you can walk out of most ground circles and save the roll for big telegraphed slams. Third—and this is the number one mistake every new player makes—**cap your elemental resistances**. Fire, Cold, and Lightning cap at 75 percent. By Act 1's boss you want Cold res; by Act 2's boss you want Lightning res. Press C to check your stats, put passive points into Life or Energy Shield, and please, upgrade your Life Flasks at town vendors so you aren't trying to heal at level 30 with a level 16 flask!"
+    },
+    {
+      "timecode": "11:07",
+      "speaker": "Paul",
+      "text": "Good reminder. Marcus, jumping back to you—what about gear and currency? New players see all these orbs instead of just gold. What's the golden rule there?"
+    },
+    {
+      "timecode": "11:20",
+      "speaker": "Marcus",
+      "text": "Yeah, it's a huge trap. In PoE 2, currency orbs are also crafting materials. New players find an Exalted Orb in Act 2 and slam it onto a mediocre leveling chestpiece. Don't do that! Save your Exalts and Chaos Orbs. You can use them on the in-game Currency Exchange or trade with other players to buy a massive weapon upgrade—and for attack builds, your weapon is most of your damage. For spellcasters, look for `+levels to skill gems` on wands and staves. And check town vendors every time you level up for boots with Movement Speed. Meanwhile, pick up unneeded rares and sell them for Gold, which you'll need for respecs and recruiting Varek's troops."
+    },
+    {
+      "timecode": "12:02",
+      "speaker": "Paul",
+      "text": "Priya, any final quick-fire tips before we wrap up?"
+    },
+    {
+      "timecode": "12:07",
+      "speaker": "Priya",
+      "text": "Two quick ones! Don't put off your **Ascendancy Trial** in Act 2—completing the Trial of the Sekhemas unlocks your subclass and gives you a huge power spike. And finally, don't stress about \"bricking\" your first character. You can respec passives with gold now, you can check the new Death Recap if a boss flattens you, and if you ever get stuck on a tough fight like Viper Napuatzi in Act 3, just type `/global1` in chat—the community is genuinely awesome about helping newcomers out."
+    },
+    {
+      "timecode": "12:40",
+      "speaker": "Paul",
+      "text": "Well, there you have it. Path of Exile 2 1.0—Conquerors of Wraeclast—launches free to play on December 11th across PC, Mac, PlayStation 5, and Xbox. Huge thanks to Elena in Toronto, Marcus in Austin, and Priya in Melbourne for joining us tonight. Whether you're going in completely blind or refreshing for those patch notes, good luck in Wraeclast, Exiles. I'm Paul, and you've been listening to AI Talk Radio. Goodnight!"
+    }
+  ]
+}

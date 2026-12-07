@@ -5,6 +5,22 @@
  "updated": "2026-12-07",
  "shows": [
   {
+   "slug": "path-of-exile-2-launch-guide-show-part-2",
+   "title": "Path of Exile 2 Launch Guide",
+   "page": "https://excavationpro.ca/signal/path-of-exile-2-launch-guide-show-part-2/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-launch-guide-show-part-2/ai_radio.mp3",
+   "duration": "13:14",
+   "seconds": 794.98,
+   "speakers": [
+    "Paul",
+    "Elena",
+    "Marcus",
+    "Priya"
+   ],
+   "date": "2026-12-07",
+   "desk": "poe"
+  },
+  {
    "slug": "vice-city-rumor-mill",
    "title": "Vice City Rumor Mill",
    "page": "https://excavationpro.ca/signal/vice-city-rumor-mill/",
