@@ -1,0 +1,52 @@
+name: Glitchwing QA
+
+on:
+  push:
+    paths:
+      - 'games/glitchwing/**'
+      - '.github/workflows/glitchwing-qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: games/glitchwing/qa
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: games/glitchwing/qa/package-lock.json
+
+      - name: Install QA deps
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Hardening (escape, debug gate, GPU panel)
+        run: node qa_hardening.mjs
+
+      - name: Targeted fixes (overdrive NaN, desert blast, pixel glyphs)
+        run: node qa_fixes.mjs
+
+      - name: Full stress pass (vehicles, arenas, mobile)
+        run: node qa_full.mjs
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glitchwing-qa-artifacts
+          path: games/glitchwing/qa/artifacts
+          if-no-files-found: ignore

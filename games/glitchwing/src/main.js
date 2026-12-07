@@ -1,26 +1,27 @@
-import { createBackdrop } from './backdrop.js?v=20261207l';
-import { createMenuScene } from './menuscene.js?v=20261207l';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207l';
-import * as save from './save.js?v=20261207l';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207l';
-import { getPlane } from './planes.js?v=20261207l';
-import { sfx } from './sfx.js?v=20261207l';
-import { createArcade } from './arcade.js?v=20261207l';
-import * as audio from './audio.js?v=20261207l';
-import { music } from './music.js?v=20261207l';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207l';
-import { initOptions, applySettings } from './options.js?v=20261207l';
+import { createBackdrop } from './backdrop.js?v=20261207m';
+import { createMenuScene } from './menuscene.js?v=20261207m';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207m';
+import * as save from './save.js?v=20261207m';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207m';
+import { getPlane } from './planes.js?v=20261207m';
+import { sfx } from './sfx.js?v=20261207m';
+import { createArcade } from './arcade.js?v=20261207m';
+import * as audio from './audio.js?v=20261207m';
+import { music } from './music.js?v=20261207m';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207m';
+import { initOptions, applySettings } from './options.js?v=20261207m';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207l';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207l';
-import { createPvpArena } from './pvp.js?v=20261207l';
-import { getPvpMap } from './pvp_maps.js?v=20261207l';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207l';
+} from './flight.js?v=20261207m';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207m';
+import { createPvpArena } from './pvp.js?v=20261207m';
+import { getPvpMap } from './pvp_maps.js?v=20261207m';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207m';
+import { esc, safeTeam } from './escape.js?v=20261207m';
 
 const $ = (id) => document.getElementById(id);
 
@@ -361,8 +362,9 @@ function boot(){
     if (menu3d && menu3d.setFocus) menu3d.setFocus(nx, ny);
   });
 
-  // expose a tiny debug surface for QA
-  window.__gw = {
+  // QA surface — only with ?debug=1. A shipped build must not expose state control.
+  const DEBUG = new URLSearchParams(location.search).has('debug');
+  if (DEBUG) window.__gw = {
     screen: function(){ return screen; },
     save: function(){ return store; },
     music: function(){ return music.state(); },
@@ -662,7 +664,7 @@ function bindPvpLobby(){
         ['AIRFRAME', res.plane || 'KESTREL PX-01'],
         ['KILLS / DEATHS', kd + ((res.bestStreak || 0) >= 2 ? (' · BEST ' + res.bestStreak + 'X') : '')],
         ['RIVAL DOMINATED', res.topVictim ? (res.topVictim + ' (' + res.topVictimKills + 'X)') : '—'],
-        ['TOP PILOT', (res.standings && res.standings[0]) ? (res.standings[0].callsign + ' (' + res.standings[0].kills + 'K)') : '—']
+        ['TOP PILOT', (res.standings && res.standings[0]) ? (esc(res.standings[0].callsign) + ' (' + esc(res.standings[0].kills) + 'K)') : '—']
       ];
       const title = document.querySelector('#summary h3');
       if (title) title.textContent = res.won ? 'PVP ARENA VICTORY!' : 'PVP MATCH COMPLETE';
@@ -748,10 +750,11 @@ function bindPvpLobby(){
         rBox.innerHTML = st.roster.map(p => {
           const isMe = p.id === st.myId;
           const ping = p.isHost ? 'HOST' : ((p.rtt || 0) ? (p.rtt + 'MS') : 'P2P');
-          return '<div class="pvp-prow"><span class="pr-cs">' + p.callsign + (isMe ? ' (YOU)' : '') +
-            '</span><span class="pr-pl">' + getPlane(p.plane).name.split(' ')[0] +
-            '</span><span class="pr-tm ' + p.team + '">' + p.team.toUpperCase() +
-            '</span><span class="pr-ping">' + ping + '</span></div>';
+          const team = safeTeam(p.team);
+          return '<div class="pvp-prow"><span class="pr-cs">' + esc(p.callsign) + (isMe ? ' (YOU)' : '') +
+            '</span><span class="pr-pl">' + esc(getPlane(p.plane).name.split(' ')[0]) +
+            '</span><span class="pr-tm ' + team + '">' + team.toUpperCase() +
+            '</span><span class="pr-ping">' + esc(ping) + '</span></div>';
         }).join('');
       }
     }

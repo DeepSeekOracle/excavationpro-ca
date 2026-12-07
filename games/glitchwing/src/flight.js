@@ -10,20 +10,21 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207l';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207l';
-import { createCombat } from './combat.js?v=20261207l';
-import { createHomeBase } from './homebase.js?v=20261207l';
-import { createAirForce } from './enemies.js?v=20261207l';
+} from './worldgen.js?v=20261207m';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207m';
+import { createCombat } from './combat.js?v=20261207m';
+import { createHomeBase } from './homebase.js?v=20261207m';
+import { createAirForce } from './enemies.js?v=20261207m';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207l';
-import { sfx } from './sfx.js?v=20261207l';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207l';
-import { comms, drawCommsHUD } from './comms.js?v=20261207l';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207l';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207l';
+} from './structures.js?v=20261207m';
+import { sfx } from './sfx.js?v=20261207m';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207m';
+import { comms, drawCommsHUD } from './comms.js?v=20261207m';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207m';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207m';
+import { guardContext } from './gpu.js?v=20261207m';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -230,6 +231,7 @@ function awardPts(base, x, y, z, labelCol){
 function init(){
   const gl = document.getElementById('gl');
   renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  guardContext(renderer);
   renderer.setPixelRatio(1);
   renderer.setSize(VW, VH, false);
   THREE.ColorManagement.enabled = false;

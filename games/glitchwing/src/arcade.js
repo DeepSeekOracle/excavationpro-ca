@@ -5,13 +5,14 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207l';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207l';
-import { sfx } from './sfx.js?v=20261207l';
-import { BOMBERS } from './bombers.js?v=20261207l';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207l';
-import { comms, drawCommsHUD } from './comms.js?v=20261207l';
-import { music } from './music.js?v=20261207l';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207m';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207m';
+import { sfx } from './sfx.js?v=20261207m';
+import { BOMBERS } from './bombers.js?v=20261207m';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207m';
+import { guardContext } from './gpu.js?v=20261207m';
+import { comms, drawCommsHUD } from './comms.js?v=20261207m';
+import { music } from './music.js?v=20261207m';
 
 const W = 640, H = 360;
 const VIEW_H = 360;
@@ -412,6 +413,7 @@ function drawMiniMissile(g, x, y, loaded){
 /* ============================================================================ */
 export function createArcade(canvas, hud, opts){
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+guardContext(renderer);
   renderer.setPixelRatio(1);
   renderer.setSize(W, H, false);
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -3392,7 +3394,7 @@ export function createArcade(canvas, hud, opts){
     raf = requestAnimationFrame(frame);
   }
 
-  window.__arcadeDebug = {
+  if (window.__gw) window.__arcadeDebug = {
     scene, camera, S, bosses, bossHazards, BOSS_SPECIALS, playerGroup: player.group, homers, drops,
     spawnDrop: (x, y, kind) => spawnDrop(x, y, kind || 'missile'),
     spawnHealth: (x, y) => spawnDrop(x, y, 'health'),
@@ -3530,6 +3532,7 @@ export function createArcade(canvas, hud, opts){
         wingmanY: coop.wing ? Math.round(coop.wing.y) : 0
       };
     },
-    state(){ return getSummary(S.win); }
+    state(){ return getSummary(S.win); },
+    debugHull(){ return { hp: Math.round(S.hp), hpMax: S.hpMax }; }
   };
 }

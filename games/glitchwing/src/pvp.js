@@ -5,15 +5,16 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207l';
-import { createCombat } from './combat.js?v=20261207l';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207l';
-import { sfx } from './sfx.js?v=20261207l';
-import { announcer } from './announcer.js?v=20261207l';
-import { getPvpMap } from './pvp_maps.js?v=20261207l';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207l';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207l';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207l';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207m';
+import { createCombat } from './combat.js?v=20261207m';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207m';
+import { sfx } from './sfx.js?v=20261207m';
+import { announcer } from './announcer.js?v=20261207m';
+import { getPvpMap } from './pvp_maps.js?v=20261207m';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207m';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207m';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207m';
+import { guardContext } from './gpu.js?v=20261207m';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -450,6 +451,7 @@ export function createPvpArena(p2p, opts){
     inited = true;
     const gl = document.getElementById('pvpGl');
     renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  guardContext(renderer);
     renderer.setPixelRatio(1);
     renderer.setSize(VW, VH, false);
     THREE.ColorManagement.enabled = false;

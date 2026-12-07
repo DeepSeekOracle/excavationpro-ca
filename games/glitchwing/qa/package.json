@@ -1,0 +1,15 @@
+{
+  "name": "glitchwing-qa",
+  "private": true,
+  "type": "module",
+  "description": "Browser QA for GLITCHWING. Serves the repo copy, drives the real game, exits non-zero on findings.",
+  "scripts": {
+    "test": "node qa_hardening.mjs && node qa_fixes.mjs && node qa_full.mjs",
+    "hardening": "node qa_hardening.mjs",
+    "fixes": "node qa_fixes.mjs",
+    "full": "node qa_full.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1"
+  }
+}
