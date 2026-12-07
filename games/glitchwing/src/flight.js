@@ -10,18 +10,18 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207f';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207f';
-import { createCombat } from './combat.js?v=20261207f';
-import { createHomeBase } from './homebase.js?v=20261207f';
-import { createAirForce } from './enemies.js?v=20261207f';
+} from './worldgen.js?v=20261207g';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207g';
+import { createCombat } from './combat.js?v=20261207g';
+import { createHomeBase } from './homebase.js?v=20261207g';
+import { createAirForce } from './enemies.js?v=20261207g';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207f';
-import { sfx } from './sfx.js?v=20261207f';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207f';
-import { comms, drawCommsHUD } from './comms.js?v=20261207f';
+} from './structures.js?v=20261207g';
+import { sfx } from './sfx.js?v=20261207g';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207g';
+import { comms, drawCommsHUD } from './comms.js?v=20261207g';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;

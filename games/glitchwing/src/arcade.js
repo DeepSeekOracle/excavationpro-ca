@@ -5,13 +5,13 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207f';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207f';
-import { sfx } from './sfx.js?v=20261207f';
-import { BOMBERS } from './bombers.js?v=20261207f';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207f';
-import { comms, drawCommsHUD } from './comms.js?v=20261207f';
-import { music } from './music.js?v=20261207f';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207g';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207g';
+import { sfx } from './sfx.js?v=20261207g';
+import { BOMBERS } from './bombers.js?v=20261207g';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207g';
+import { comms, drawCommsHUD } from './comms.js?v=20261207g';
+import { music } from './music.js?v=20261207g';
 
 const W = 640, H = 360;
 const VIEW_H = 300;
@@ -695,7 +695,9 @@ export function createArcade(canvas, hud, opts){
   /* Expanding semi-realistic missile AOE detonation! */
   function detonateMissile(mx, my){
     const lv = S.mslLv;
-    const dmgBoost = S.stealthT > 0 ? 1.25 : 1.0;
+    const specId = activePlane.special ? activePlane.special.id : 'overdrive';
+    const specActive = S.stealthT > 0;
+    const dmgBoost = specActive ? (specId === 'aegis' ? 1.45 : 1.25) : 1.0;
     const radius = [26, 48, 70, 94][lv] || 26;
     const splashDmg = +(([3, 4, 5, 6][lv] || 3) * dmgBoost).toFixed(2);
     const blastVis = [30, 44, 58, 74][lv] || 30;
@@ -1202,7 +1204,8 @@ export function createArcade(canvas, hud, opts){
   /* Semi-realistic player gun volley based on gunLv (0..3) & plane quirks (incl. PREDATOR wide belly Gatling!) */
   function firePlayerGuns(){
     const lv = S.gunLv;
-    const stealthBoost = S.stealthT > 0 ? 1.25 : 1.0;
+    const specId = activePlane.special ? activePlane.special.id : 'overdrive';
+    const stealthBoost = S.stealthT > 0 ? (specId === 'aegis' ? 1.45 : 1.25) : 1.0;
     const dmg = activePlane.gunDmg * (lv >= 3 ? 1.15 : 1.0) * stealthBoost;
     const heavy = lv >= 3 || activePlane.id === 'warthog' || S.stealthT > 0;
     const hasSplit = lv >= 2 || activePlane.builtInSpread;
@@ -1436,14 +1439,15 @@ export function createArcade(canvas, hud, opts){
       }
     }
 
-    // PREDATOR [R] Stealth Cloak countdown (8s active -> 60s recharge) & rotor animation
+    // Signature [R] Special Ability countdown (all 7 vehicles!) & rotor animation
     if (S.stealthT > 0){
       S.stealthT -= dt;
       if (S.stealthT <= 0){
+        const sp = activePlane.special || { name: 'SPECIAL', cd: 18 };
         S.stealthT = 0;
-        S.stealthCd = activePlane.stealthCd || 60.0;
-        S.waveBanner = 'STEALTH OFFLINE // 60S RECHARGE';
-        S.waveBannerT = 2.0;
+        S.stealthCd = S.isChopper ? (activePlane.stealthCd || 45.0) : (sp.cd || 18.0);
+        S.waveBanner = sp.name + ' OFFLINE // ' + Math.round(S.stealthCd) + 'S CD';
+        S.waveBannerT = 1.8;
       }
     } else if (S.stealthCd > 0){
       S.stealthCd = Math.max(0, S.stealthCd - dt);
@@ -1459,10 +1463,11 @@ export function createArcade(canvas, hud, opts){
 
     if (S.mCool > 0) S.mCool -= dt;
 
-    // Auto fire (starter speed = 50% RPM, +10% per firerate tier up to 100% max!)
+    // Auto fire (starter speed = 50% RPM, +10% per firerate tier up to 100% max; Overdrive/Cobra boost ROF!)
     S.cool -= dt;
     if (S.autoFire && S.cool <= 0 && S.phase === 'play'){
-      const rpmMult = 0.50 + 0.10 * (S.fireRateLv || 0);
+      const spId = activePlane.special ? activePlane.special.id : '';
+      const rpmMult = (0.50 + 0.10 * (S.fireRateLv || 0)) * (S.stealthT > 0 && (spId === 'overdrive' || spId === 'cobra') ? 1.42 : 1.0);
       S.cool = activePlane.gunRate / rpmMult;
       firePlayerGuns();
     }
@@ -2019,12 +2024,30 @@ export function createArcade(canvas, hud, opts){
   }
 
   function triggerStealth(){
-    if (!S.on || S.paused || S.phase !== 'play' || !S.isChopper) return false;
+    if (!S.on || S.paused || S.phase !== 'play') return false;
     if (S.stealthT > 0 || S.stealthCd > 0) return false;
-    S.stealthT = activePlane.stealthDur || 8.0;
-    addRing(S.px, S.py, 36, 0xC46BFF);
-    S.waveBanner = 'STEALTH CLOAK ACTIVE // 8S';
-    S.waveBannerT = 2.2;
+    const sp = activePlane.special || { id: 'overdrive', name: 'OVERDRIVE CORE', dur: 6.5, cd: 16, hex: 0xFFB347 };
+    S.stealthT = S.isChopper ? (activePlane.stealthDur || 8.0) : (sp.dur || 6.0);
+    addRing(S.px, S.py, 42, sp.hex || 0xC46BFF);
+    if (sp.id === 'overdrive'){
+      S.hp = Math.min(S.maxHp, S.hp + 20);
+      S.rollCharges = S.rollChargesMax; S.rollCd = 0;
+    } else if (sp.id === 'blink'){
+      S.invuln = Math.max(S.invuln || 0, 1.4);
+      for (let i = eShots.length - 1; i >= 0; i--){
+        if (Math.hypot(eShots[i].x - S.px, eShots[i].y - S.py) < 90){
+          scene.remove(eShots[i].s); eShots.splice(i, 1);
+        }
+      }
+    } else if (sp.id === 'aegis'){
+      S.hp = Math.min(S.maxHp, S.hp + 25);
+    } else if (sp.id === 'salvo'){
+      S.missiles = Math.min(S.mslCap, S.missiles + 2);
+      S.mCool = 0;
+      fireMissile();
+    }
+    S.waveBanner = sp.name + ' ACTIVE // ' + Math.round(S.stealthT) + 'S';
+    S.waveBannerT = 2.0;
     sfx.lock();
     return true;
   }
@@ -2354,14 +2377,15 @@ export function createArcade(canvas, hud, opts){
     drawPixelText(g, S.autoFire ? 'AUTO [SPC]' : 'MANUAL', blX + 74, blY + 26, 1, S.autoFire ? '#7FD08B' : '#7A8694', SH);
     if (padConnected) drawPixelText(g, 'PAD', blX + 158, blY + 26, 1, '#7FD08B', SH);
 
-    // PREDATOR [R] Stealth Cloak status badge directly above bottom-left cockpit panel
-    if (S.isChopper){
+    // Signature [R] Special Ability badge directly above bottom-left cockpit panel (all 7 vehicles!)
+    const sp = activePlane.special;
+    if (sp){
       const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
       const stTxt = stAct
-        ? ('CLOAK ' + S.stealthT.toFixed(1) + 'S -50%DMG +25%ATK')
-        : (stRdy ? 'STEALTH READY [R]  (8S)' : ('STEALTH RECHARGE ' + Math.ceil(S.stealthCd) + 'S'));
-      const stCol = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#8FA3B8');
-      drawPanel(g, blX, blY - 17, blW, 14, 'rgba(18,8,28,0.88)', stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#26384A'), stCol);
+        ? (sp.name + ' ' + S.stealthT.toFixed(1) + 'S')
+        : (stRdy ? ('[R] ' + sp.name + ' READY') : (sp.name.split(' ')[0] + ' CD ' + Math.ceil(S.stealthCd) + 'S'));
+      const stCol = stAct ? '#FFFFFF' : (stRdy ? (sp.col || '#63E0FF') : '#8FA3B8');
+      drawPanel(g, blX, blY - 17, blW, 14, 'rgba(10,16,26,0.88)', stAct ? (sp.col || '#FFD666') : (stRdy ? (sp.col || '#63E0FF') : '#26384A'), stCol);
       drawPixelText(g, stTxt, blX + 6, blY - 13, 1, stCol, SH);
     }
 

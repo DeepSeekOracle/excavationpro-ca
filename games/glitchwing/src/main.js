@@ -1,25 +1,26 @@
-import { createBackdrop } from './backdrop.js?v=20261207f';
-import { createMenuScene } from './menuscene.js?v=20261207f';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207f';
-import * as save from './save.js?v=20261207f';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207f';
-import { getPlane } from './planes.js?v=20261207f';
-import { sfx } from './sfx.js?v=20261207f';
-import { createArcade } from './arcade.js?v=20261207f';
-import * as audio from './audio.js?v=20261207f';
-import { music } from './music.js?v=20261207f';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207f';
-import { initOptions, applySettings } from './options.js?v=20261207f';
+import { createBackdrop } from './backdrop.js?v=20261207g';
+import { createMenuScene } from './menuscene.js?v=20261207g';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207g';
+import * as save from './save.js?v=20261207g';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207g';
+import { getPlane } from './planes.js?v=20261207g';
+import { sfx } from './sfx.js?v=20261207g';
+import { createArcade } from './arcade.js?v=20261207g';
+import * as audio from './audio.js?v=20261207g';
+import { music } from './music.js?v=20261207g';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207g';
+import { initOptions, applySettings } from './options.js?v=20261207g';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207f';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207f';
-import { createPvpArena } from './pvp.js?v=20261207f';
-import { getPvpMap } from './pvp_maps.js?v=20261207f';
+} from './flight.js?v=20261207g';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207g';
+import { createPvpArena } from './pvp.js?v=20261207g';
+import { getPvpMap } from './pvp_maps.js?v=20261207g';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207g';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,6 +31,20 @@ let arcade = null;
 let optApi = null;
 let p2p = null;
 let pvpArena = null;
+let lastTrophyCard = null;
+
+function setSummaryTrophy(cardData){
+  try {
+    lastTrophyCard = buildTrophyCard(Object.assign({ callsign: store.callsign || 'PILOT' }, cardData || {}));
+    const img = $('sumCardImg');
+    if (img) img.src = lastTrophyCard.dataUrl;
+    const msg = $('sumCardMsg');
+    if (msg) msg.textContent = '';
+  } catch (err) {
+    console.error('[trophy]', err);
+    lastTrophyCard = null;
+  }
+}
 
 function exitArcade(won){
   const res = arcade ? arcade.state() : { score: 0, level: 1, tier: store.selectedTier || 1, kills: 0, bosses: 0, maxCombo: 0, accuracy: 0, bestWave: 0, stagesCleared: 0, plane: getPlane(store.selectedPlane).name };
@@ -97,9 +112,35 @@ function showArcadeResult(res, pts, won, tierUnlockedNow){
     : (won
       ? 'All ten flagships destroyed! Record logged to the Hall of Fame.'
       : 'Score logged to the Hall of Fame & points banked — upgrade weapons or unlock jets in the hangar.');
+  const planeName = (res && res.plane) || getPlane(store.selectedPlane).name;
+  const bragLine = tierUnlockedNow
+    ? ('UNLOCKED STAGE LEVEL ' + String(tierUnlockedNow).padStart(2, '0') + ' · ' + score.toLocaleString() + ' SCORE')
+    : (won
+      ? ('CLEARED ALL 10 FLAGSHIPS · LVL ' + String(tier).padStart(2, '0') + ' ' + tierLabel(tier))
+      : ('REACHED STAGE ' + (res.level || 1) + '/10 · X' + Math.max(1, res.maxCombo || 1) + ' MAX COMBO'));
+  const arcMedals = [];
+  if (won) arcMedals.push('FLEET BREAKER');
+  if (tierUnlockedNow) arcMedals.push('TIER LVL ' + tierUnlockedNow);
+  if ((res.bosses || 0) > 0) arcMedals.push(res.bosses + ' BOSS DOWN');
+  if ((res.maxCombo || 0) >= 15) arcMedals.push('X' + res.maxCombo + ' COMBO');
+  setSummaryTrophy({
+    planeId: store.selectedPlane || 'kestrel',
+    modeBadge: 'ARCADE STRIKE · LVL ' + String(tier).padStart(2, '0'),
+    headline: tierUnlockedNow ? ('LEVEL ' + String(tierUnlockedNow).padStart(2, '0') + ' UNLOCKED!') : (won ? 'SEA ASSAULT VICTORY' : 'ARCADE SORTIE RECORD'),
+    won: !!won || !!tierUnlockedNow,
+    bragLine,
+    points: pts,
+    medals: arcMedals,
+    stats: [
+      { label: 'FINAL SCORE', value: score.toLocaleString(), col: '#FFD666' },
+      { label: 'STAGE / WAVE', value: 'STG ' + (res.level || 1) + '/10 · W' + (res.bestWave || 0), col: '#63E0FF' },
+      { label: 'HOSTILES / COMBO', value: (res.kills || 0) + ' KILLS · X' + Math.max(1, res.maxCombo || 1), col: '#7FD08B' },
+      { label: 'POINTS BANKED', value: '+' + pts, col: '#FFB347' }
+    ]
+  });
   updateShareRow('sumShare', {
     url: canonicalGameUrl(),
-    text: 'Just scored ' + score + ' in GLITCHWING Sea Assault (LVL ' + tier + ' · Stage ' + (res.level || 1) + '/10 · ' + ((res && res.plane) || 'KESTREL PX-01') + ')! Play free in browser:'
+    text: 'Just scored ' + score.toLocaleString() + ' in GLITCHWING Sea Assault (LVL ' + tier + ' · Stage ' + (res.level || 1) + '/10 · ' + planeName + ')! Play free in browser:'
   });
   openModal('summary');
 }
@@ -334,6 +375,7 @@ function boot(){
     leaveFlight: leaveFlight,
     p2p: () => p2p,
     pvp: () => pvpArena,
+    trophy: () => lastTrophyCard,
   };
 }
 
@@ -396,6 +438,26 @@ function showSummary(s){
         ? 'Command bunker neutralized and extracted (+400 bonus). Spend points in the Hangar!'
         : 'All open-world destruction points banked safely at the airfield. Upgrade weapons or unlock new jets!');
   }
+  const dMedals = [];
+  if (s.completed) dMedals.push('THEATER EXTRACTED');
+  if ((s.bunkersDone || 0) > 0) dMedals.push(s.bunkersDone + '/3 BUNKERS');
+  if ((s.bossKills || 0) > 0) dMedals.push(s.bossKills + ' BOSS SLAIN');
+  if ((s.convoysKilled || 0) > 0) dMedals.push(s.convoysKilled + ' CONVOYS');
+  setSummaryTrophy({
+    planeId: store.selectedPlane || 'kestrel',
+    modeBadge: 'DESERT SORTIE · CAMP #' + (s.campaign || 1),
+    headline: s.failed ? 'BLACK-BOX SALVAGE' : (s.completed ? 'THEATER EXTRACTED' : 'DESERT SORTIE LOG'),
+    won: !!s.completed,
+    bragLine: (s.townsDone || 0) + '/18 ZONES LIBERATED · ' + (s.bunkersDone || 0) + '/3 BUNKERS CRUSHED',
+    points: s.points,
+    medals: dMedals,
+    stats: [
+      { label: 'ZONES CLEARED', value: (s.townsDone || 0) + ' / ' + (s.townsTotal || 18), col: '#7FD08B' },
+      { label: 'BUNKERS / BOSSES', value: (s.bunkersDone || 0) + '/3 · ' + (s.bossKills || 0) + ' BOSS', col: '#FFB347' },
+      { label: 'STRUCTS / AIR', value: (s.structs || 0) + ' / ' + (s.kills || 0), col: '#63E0FF' },
+      { label: 'POINTS BANKED', value: '+' + s.points, col: '#FFD666' }
+    ]
+  });
   updateShareRow('sumShare', {
     url: canonicalGameUrl(),
     text: 'Just banked +' + s.points + ' PTS in GLITCHWING Jet Fighter (' + (s.plane || 'KESTREL PX-01') + ' · ' + (s.townsDone || 0) + '/18 zones cleared)! Play free in browser:'
@@ -563,12 +625,22 @@ function bindPvpLobby(){
       showLoadout(store);
       setLoadoutTab('pvp');
       paintProfile();
+      const bragParts = [];
+      if (res.topVictim && (res.topVictimKills || 0) >= 2) bragParts.push('DOMINATED ' + res.topVictim + ' ' + res.topVictimKills + 'X');
+      else if (res.topVictim) bragParts.push('SPLASHED ' + res.topVictim);
+      if ((res.bestStreak || 0) >= 3) bragParts.push(res.bestStreak + '-KILL STREAK');
+      if ((res.nemesisSlain || 0) > 0) bragParts.push('NEMESIS AVENGED');
+      if (!bragParts.length) bragParts.push((res.won ? 'VICTORY ON ' : 'FOUGHT ON ') + (res.mapName || 'REDLINE CANYON'));
+      const pvpBrag = bragParts.join(' · ');
+      const kd = res.kills + ' / ' + res.deaths;
+      const modeLabel = res.mode === 'tdm' ? 'SQUADRON TDM' : (res.mode === 'kotc' ? 'KING OF CANYON' : 'FFA DOGFIGHT');
       const rows = [
         ['ARENA', res.mapName || 'REDLINE CANYON'],
-        ['MODE', res.mode === 'tdm' ? 'SQUADRON TDM' : (res.mode === 'kotc' ? 'KING OF CANYON' : 'FFA DOGFIGHT')],
+        ['MODE', modeLabel],
         ['RESULT', res.won ? 'VICTORY (+250 BONUS)' : 'MATCH COMPLETE'],
         ['AIRFRAME', res.plane || 'KESTREL PX-01'],
-        ['KILLS / DEATHS', res.kills + ' / ' + res.deaths],
+        ['KILLS / DEATHS', kd + ((res.bestStreak || 0) >= 2 ? (' · BEST ' + res.bestStreak + 'X') : '')],
+        ['RIVAL DOMINATED', res.topVictim ? (res.topVictim + ' (' + res.topVictimKills + 'X)') : '—'],
         ['TOP PILOT', (res.standings && res.standings[0]) ? (res.standings[0].callsign + ' (' + res.standings[0].kills + 'K)') : '—']
       ];
       const title = document.querySelector('#summary h3');
@@ -576,10 +648,25 @@ function bindPvpLobby(){
       $('sumRows').innerHTML = rows.map(r => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
       $('sumPts').textContent = '+' + (res.pointsEarned || 0);
       const note = $('sumNote');
-      if (note) note.textContent = 'PVP kills and match bonuses bank straight into your Hangar unlock points.';
+      if (note) note.textContent = 'Share your 3D Combat Trophy Card below — PVP kills bank straight into Hangar unlock points.';
+      setSummaryTrophy({
+        planeId: res.planeId || store.selectedPlane || 'kestrel',
+        modeBadge: 'PVP ESPORTS · ' + modeLabel,
+        headline: res.won ? 'PVP ARENA CHAMPION' : 'PVP COMBAT RECORD',
+        won: !!res.won,
+        bragLine: pvpBrag,
+        points: res.pointsEarned || 0,
+        medals: res.medals || [],
+        stats: [
+          { label: 'KILLS / DEATHS', value: kd, col: '#7FD08B' },
+          { label: 'ESPORTS ARENA', value: res.mapName || 'REDLINE CANYON', col: '#63E0FF' },
+          { label: 'BEST STREAK', value: Math.max(res.bestStreak || 0, res.kills ? 1 : 0) + 'X STREAK', col: '#FFB347' },
+          { label: 'POINTS BANKED', value: '+' + (res.pointsEarned || 0), col: '#FFD666' }
+        ]
+      });
       updateShareRow('sumShare', {
         url: canonicalGameUrl(),
-        text: (res.won ? 'Just won a ' : 'Just flew a ') + 'GLITCHWING PVP Dogfight on ' + (res.mapName || 'REDLINE CANYON') + ' (' + res.kills + ' kills · ' + (res.plane || 'KESTREL PX-01') + ')! Challenge me in free browser P2P multiplayer:'
+        text: (res.won ? 'Just won a ' : 'Just flew a ') + 'GLITCHWING PVP Dogfight on ' + (res.mapName || 'REDLINE CANYON') + ' (' + res.kills + 'K/' + res.deaths + 'D · ' + pvpBrag + ' · ' + (res.plane || 'KESTREL PX-01') + ')! Challenge me free in browser:'
       });
       openModal('summary');
     }
@@ -939,6 +1026,40 @@ function bindShareBars(){
       });
     }
   }
+
+  const bShare = $('btnShareCard');
+  if (bShare) bShare.addEventListener('click', async () => {
+    if (!lastTrophyCard) return;
+    audio.click();
+    const row = $('sumShare');
+    const res = await shareTrophyCard(lastTrophyCard, {
+      url: (row && row.dataset.shareUrl) || canonicalGameUrl(),
+      text: (row && row.dataset.shareText) || lastTrophyCard.shareText
+    });
+    const m = $('sumCardMsg');
+    if (m){
+      if (res.method === 'native') m.textContent = '★ TROPHY CARD SHARED!';
+      else if (res.method === 'clipboard') m.textContent = '★ TROPHY IMAGE COPIED — CTRL+V INTO DISCORD, X, OR FACEBOOK!';
+      else if (res.method === 'download') m.textContent = '★ TROPHY PNG SAVED (' + lastTrophyCard.filename + ') — POST IT ANYWHERE!';
+    }
+  });
+  const bCopyImg = $('btnCopyCard');
+  if (bCopyImg) bCopyImg.addEventListener('click', async () => {
+    if (!lastTrophyCard) return;
+    audio.click();
+    const ok = await copyTrophyImage(lastTrophyCard);
+    const m = $('sumCardMsg');
+    if (m) m.textContent = ok ? '★ IMAGE COPIED TO CLIPBOARD — PASTE DIRECTLY INTO SOCIALS!' : 'CLIPBOARD IMAGE BLOCKED — CLICK SAVE PNG INSTEAD!';
+    if (!ok) downloadTrophyCard(lastTrophyCard);
+  });
+  const bSaveImg = $('btnSaveCard');
+  if (bSaveImg) bSaveImg.addEventListener('click', () => {
+    if (!lastTrophyCard) return;
+    audio.click();
+    downloadTrophyCard(lastTrophyCard);
+    const m = $('sumCardMsg');
+    if (m) m.textContent = '★ SAVED ' + lastTrophyCard.filename;
+  });
 }
 
 boot();

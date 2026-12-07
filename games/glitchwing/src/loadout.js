@@ -3,10 +3,10 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261207f';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261207f';
-import * as audio from './audio.js?v=20261207f';
-import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261207f';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261207g';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261207g';
+import * as audio from './audio.js?v=20261207g';
+import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261207g';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -255,13 +255,18 @@ function renderHangar(){
     });
   }
 
-  // Name, role, quirk & unlock/equip button
+  // Name, role, quirk, signature [R] special & unlock/equip button
   const nameEl = document.getElementById('loJetName');
   const roleEl = document.getElementById('loJetRole');
   const quirkEl = document.getElementById('loJetQuirk');
+  const specEl = document.getElementById('loJetSpec');
   if (nameEl) nameEl.textContent = spec.name;
   if (roleEl){ roleEl.textContent = spec.role; roleEl.style.color = spec.accent; }
   if (quirkEl) quirkEl.textContent = spec.quirk;
+  if (specEl && spec.special){
+    specEl.innerHTML = '<b style="color:' + spec.special.col + '">[R] ' + spec.special.name + '</b> · ' + spec.special.short + ' (' + spec.special.dur + 'S / ' + spec.special.cd + 'S CD)';
+    specEl.style.borderLeftColor = spec.special.col;
+  }
 
   const ubtn = document.getElementById('btnUnlockPlane');
   const lockBadge = document.getElementById('turnLockBadge');

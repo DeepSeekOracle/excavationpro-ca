@@ -7,8 +7,8 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261207f';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207f';
+import { createJetMesh } from './jetmesh.js?v=20261207g';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207g';
 
 function wrapCached(id, builderFn){
   const mesh = new THREE.Mesh(
@@ -471,6 +471,11 @@ export const PLANES = [
     moveSpd: 152, maxHp: 100, rollCd: 9.0, rollCharges: 1, rollDur: 0.55,
     gunRate: 0.085, gunDmg: 1.0, startMissiles: 3, builtInSpread: false,
     quirk: 'BALANCED FRAME · RELIABLE ALL-ROUNDER',
+    special: {
+      id: 'overdrive', name: 'OVERDRIVE CORE', dur: 6.5, cd: 16, col: '#FFB347', hex: 0xFFB347,
+      short: '+45 SHD · +40% ROF · +25% SPD',
+      desc: 'Starter duelist clutch: +45 Shield, +40% Vulcan ROF, +25% Speed, resets Roll & +1 Flare'
+    },
     accent: '#FFB347',
     nozzles: [[-6.5, -1.5, -28], [6.5, -1.5, -28]],
     build: () => createJetMesh()
@@ -484,6 +489,11 @@ export const PLANES = [
     moveSpd: 182, maxHp: 85, rollCd: 6.2, rollCharges: 2, rollDur: 0.55,
     gunRate: 0.072, gunDmg: 1.0, startMissiles: 3, builtInSpread: false,
     quirk: '2X ROLL CHARGES · FAST RECHARGE · RAPID VULCAN',
+    special: {
+      id: 'blink', name: 'MACH BLINK', dur: 2.6, cd: 13, col: '#63E0FF', hex: 0x63E0FF,
+      short: '1.55X SURGE · BREAK LOCKS · 1S PHASE',
+      desc: 'Supersonic phase surge: 1.55x speed, breaks all locks, 1.0s phase i-frames & full burn'
+    },
     accent: '#63E0FF',
     nozzles: [[-3.8, -1.0, -29.5], [3.8, -1.0, -29.5]],
     build: () => wrapCached('falcon', buildFalconGeo)
@@ -497,6 +507,11 @@ export const PLANES = [
     moveSpd: 132, maxHp: 135, rollCd: 10.5, rollCharges: 1, rollDur: 0.52,
     gunRate: 0.095, gunDmg: 1.35, startMissiles: 4, builtInSpread: false,
     quirk: '+35 MAX HULL · HEAVY 30MM ROUNDS (+35% DMG)',
+    special: {
+      id: 'aegis', name: 'AEGIS FORTRESS', dur: 6.0, cd: 17, col: '#98D87A', hex: 0x98D87A,
+      short: '+75 SHD · -50% DMG · +45% 30MM',
+      desc: 'Armored juggernaut: +75 Shield, 50% damage reduction & +45% 30mm rotary cannon punch'
+    },
     accent: '#98D87A',
     nozzles: [[-8.5, 4.7, -24], [8.5, 4.7, -24]],
     build: () => wrapCached('warthog', buildWarthogGeo)
@@ -510,6 +525,11 @@ export const PLANES = [
     moveSpd: 170, maxHp: 105, rollCd: 7.4, rollCharges: 1, rollDur: 0.74,
     gunRate: 0.082, gunDmg: 1.1, startMissiles: 5, builtInSpread: false,
     quirk: '+2 START MISSILES · EXTENDED STEALTH ROLL I-FRAMES',
+    special: {
+      id: 'ecm', name: 'ECM GHOST JAM', dur: 5.5, cd: 16, col: '#FF6B5C', hex: 0xFF6B5C,
+      short: 'OFF-RADAR · BREAK LOCKS · +20% AMBUSH',
+      desc: 'Breaks missile locks, jams enemy radar & lock-on, +20% ambush gun damage'
+    },
     accent: '#FF6B5C',
     nozzles: [[-4.7, 0.0, -26.5], [4.7, 0.0, -26.5]],
     build: () => wrapCached('spectre', buildSpectreGeo)
@@ -523,6 +543,11 @@ export const PLANES = [
     moveSpd: 178, maxHp: 100, rollCd: 5.8, rollCharges: 2, rollDur: 0.58,
     gunRate: 0.080, gunDmg: 1.05, startMissiles: 4, builtInSpread: true,
     quirk: '2X FAST ROLL · BUILT-IN 45° WING-POD SPREAD',
+    special: {
+      id: 'cobra', name: 'COBRA SNAP-TURN', dur: 4.5, cd: 14, col: '#FF9E44', hex: 0xFF9E44,
+      short: '1.85X TURN RATE · TRI-SPREAD BARRAGE',
+      desc: 'Thrust-vectoring ace turn (1.85x turn rate) + 3-way wide wing-pod cannon fan'
+    },
     accent: '#FF9E44',
     nozzles: [[-3.8, -1.0, -28.5], [3.8, -1.0, -28.5]],
     build: () => wrapCached('viper', buildViperGeo)
@@ -536,6 +561,11 @@ export const PLANES = [
     moveSpd: 174, maxHp: 130, rollCd: 6.8, rollCharges: 2, rollDur: 0.64,
     gunRate: 0.074, gunDmg: 1.25, startMissiles: 5, builtInSpread: true,
     quirk: '2X ROLL · HEAVY ARMOUR · FULL SPLIT-FIRE + HIGH-YIELD',
+    special: {
+      id: 'salvo', name: 'SALVO LOCK', dur: 3.5, cd: 20, col: '#FFD666', hex: 0xFFD666,
+      short: 'TWIN MISSILE SALVO · +2 RACK RELOAD',
+      desc: 'Instant twin Sidewinder burst + reloads 2 missiles (longest 20s esports cooldown)'
+    },
     accent: '#FFD666',
     nozzles: [[-6.7, -1.0, -30.5], [6.7, -1.0, -30.5]],
     build: () => wrapCached('valkyrie', buildValkyrieGeo)
@@ -555,7 +585,12 @@ export const PLANES = [
     speed: 96, armour: 88, handling: 98, firepower: 96,
     moveSpd: 182, maxHp: 125, rollCd: 6.0, rollCharges: 2, rollDur: 0.60,
     gunRate: 0.074, gunDmg: 1.15, startMissiles: 24, builtInSpread: true,
-    quirk: 'HOVER · 24 WING MISSILES (NO BOMBS) · WIDE GATLING · [R] STEALTH (8S)',
+    quirk: 'HOVER · 24 WING MISSILES (NO BOMBS) · WIDE GATLING · STEALTH CHOPPER',
+    special: {
+      id: 'stealth', name: 'OPTICAL STEALTH', dur: 7.0, cd: 18, col: '#C46BFF', hex: 0xC46BFF,
+      short: 'INVISIBLE CLOAK · -45% DMG · +20% ATK',
+      desc: 'Translucent holographic cloak, off-radar, 45% damage reduction & +20% ambush strike'
+    },
     accent: '#C46BFF',
     nozzles: [[-7.4, 0.4, -15.5], [7.4, 0.4, -15.5]],
     build: () => buildPredator()
@@ -1045,4 +1080,62 @@ export function createHangarTurntable(canvas){
     start(){ if (running) return; running = true; loop(); },
     stop(){ running = false; cancelAnimationFrame(raf); }
   };
+}
+
+/* Studio-lit transparent 3D hero snapshot of any aircraft/chopper for Shareable Trophy Cards! */
+const SNAP_CACHE = new Map();
+export function renderPlaneSnapshot(planeId){
+  const spec = getPlane(planeId);
+  if (SNAP_CACHE.has(spec.id)) return SNAP_CACHE.get(spec.id);
+  const W = 520, H = 380;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  } catch (_) { return null; }
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H, false);
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, W / H, 1, 500);
+  camera.position.set(0, 31, 90);
+  camera.lookAt(0, 0, 0);
+
+  scene.add(new THREE.HemisphereLight(0xE2F2FF, 0x1E2A3A, 1.65));
+  const key = new THREE.DirectionalLight(0xFFF6E4, 2.75);
+  key.position.set(55, 92, 70);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(new THREE.Color(spec.accent || '#63E0FF'), 2.0);
+  rim.position.set(-70, 38, -50);
+  scene.add(rim);
+  const warm = new THREE.DirectionalLight(0xFFB347, 0.9);
+  warm.position.set(-24, -20, 52);
+  scene.add(warm);
+
+  const built = spec.build();
+  built.group.traverse(o => {
+    if (!o.isMesh || o.userData.isRotorBlur) return;
+    const m = o.material;
+    o.material = new THREE.MeshStandardMaterial({
+      color: m && m.color ? m.color.clone() : new THREE.Color(0xffffff),
+      vertexColors: !!(m && m.vertexColors),
+      roughness: 0.62, metalness: 0.16, side: THREE.DoubleSide
+    });
+  });
+  built.group.scale.setScalar(spec.isChopper ? 0.94 : 1.02);
+  built.group.rotation.y = 0.62;
+  built.group.rotation.z = -0.10;
+  built.group.rotation.x = 0.05;
+  scene.add(built.group);
+
+  renderer.render(scene, camera);
+  const snap = document.createElement('canvas');
+  snap.width = W; snap.height = H;
+  snap.getContext('2d').drawImage(cv, 0, 0);
+  renderer.dispose();
+  SNAP_CACHE.set(spec.id, snap);
+  return snap;
 }

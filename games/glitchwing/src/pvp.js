@@ -6,13 +6,17 @@
    velocity dead-reckoning P2P smoothing, shared pickup/gate sync, mobile touch HUD & Ring Announcer. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207f';
-import { createCombat } from './combat.js?v=20261207f';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207f';
-import { sfx } from './sfx.js?v=20261207f';
-import { announcer } from './announcer.js?v=20261207f';
-import { getPvpMap } from './pvp_maps.js?v=20261207f';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207f';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207g';
+import { createCombat } from './combat.js?v=20261207g';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207g';
+import { sfx } from './sfx.js?v=20261207g';
+import { announcer } from './announcer.js?v=20261207g';
+import { getPvpMap } from './pvp_maps.js?v=20261207g';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207g';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207g';
+
+// Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
+preloadPvpModels();
 
 const VW = 640, VH = 360;
 const ALT = [64, 122, 188];
@@ -43,13 +47,16 @@ function sectorAt(x, z){
   return curMap.sectorAt ? curMap.sectorAt(x, z) : 'ARENA';
 }
 
-/* Exact 3-tier stepped radius of a mountain at altitude y (matches structures.js mesa() geometry!) */
+/* Exact 3D collision radius at altitude y for Skyscrapers, Citadels, and Craggy Mountain Massifs! */
 function mountainRadiusAt(m, y){
-  const mw = m[2], mh = m[3];
+  const mw = m[2], mh = m[3], kind = m[4] || 'mountain';
   if (y >= mh + 2) return 0;
-  if (y < mh * 0.42) return mw * 0.54;
-  if (y < mh * 0.74) return mw * 0.42;
-  return mw * 0.30;
+  if (kind === 'skyscraper' || kind === 'citadel'){
+    return y < mh * 0.90 ? mw * 0.46 : mw * 0.34;
+  }
+  if (y < mh * 0.40) return mw * 0.52;
+  if (y < mh * 0.72) return mw * 0.38;
+  return mw * 0.24;
 }
 
 /* Swept 3D segment vs solid mountain test — prevents fast bullets/missiles from ever tunneling through cliffs! */
@@ -201,9 +208,12 @@ function makeArenaFloorTex(mapDef){
     g.strokeStyle = op.col; g.lineWidth = 2; g.strokeRect(x0 + 2, y0 + 2, s - 4, s - 4);
   }
 
-  g.strokeStyle = theme === 'basalt' ? 'rgba(255,179,71,0.78)' : 'rgba(99,224,255,0.72)';
-  g.lineWidth = 4;
+  // Subtle tactical plaza markings at arena center (the real 3D Citadel Tower stands here!)
+  g.strokeStyle = theme === 'basalt' ? 'rgba(255,179,71,0.34)' : 'rgba(99,224,255,0.30)';
+  g.lineWidth = 2;
+  g.setLineDash([12, 10]);
   g.beginPath(); g.arc(toPx(0), toPx(0), toPx(kotcR) - toPx(0), 0, Math.PI * 2); g.stroke();
+  g.setLineDash([]);
 
   const t = new THREE.CanvasTexture(c);
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
@@ -253,7 +263,7 @@ export function createPvpArena(p2p, opts){
     alive: true, respawnT: 0, spawnProtT: 0, outCombatT: 0, terrainCd: 0, terrainWarn: false, burn: 1, slipstreamT: 0,
     missiles: 6, maxMissiles: 6, flares: 6, maxFlares: 6,
     gunCd: 0, mslCd: 0, flareCd: 0, rollT: 0, rollCd: 0, rollDir: 1,
-    stealthT: 0, stealthCd: 0, overchargeT: 0,
+    stealthT: 0, stealthCd: 0, specT: 0, specCd: 0, phaseT: 0, specialUses: 0, overchargeT: 0,
     kills: 0, deaths: 0, pts: 0, streak: 0, bestStreak: 0,
     multiCount: 0, multiTimer: 0, lastKillerId: '',
     lockId: null, shake: 0, hitFlash: 0, hitMarkT: 0, hitMarkCol: '#FFE08A', hitMarkBig: false,
@@ -266,8 +276,11 @@ export function createPvpArena(p2p, opts){
   let camFovCur = 38;
   const touch = { turn: 0, gun: false, burn: false };
 
-  // Nemesis tracker: peerId -> consecutive unanswered deaths to that peer
+  // Nemesis & Bragging-Rights combat log trackers (power Shareable Trophy Cards!)
   const killedByCount = Object.create(null);
+  const victimCounts = Object.create(null);
+  let medalsEarned = [];
+  let nemesisSlain = 0;
   let nemesisId = '';
 
   const peers = new Map();
@@ -427,6 +440,23 @@ export function createPvpArena(p2p, opts){
     scene.fog = new THREE.Fog(curMap.fogColor, curMap.fogNear, curMap.fogFar);
     camera = new THREE.PerspectiveCamera(38, VW / VH, 6, 8500);
 
+    // Studio 3-point aviation lighting for real PBR CC0 skyscrapers, mountains, hangars & refineries!
+    scene.add(new THREE.HemisphereLight(0xFFF3E2, 0x3A2E2A, 1.38));
+    const sun = new THREE.DirectionalLight(0xFFF4DC, 2.25);
+    sun.position.set(680, 960, 520);
+    scene.add(sun);
+    const rim = new THREE.DirectionalLight(0x7CC8FF, 1.05);
+    rim.position.set(-640, 420, -580);
+    scene.add(rim);
+
+    preloadPvpModels().then(() => {
+      if (inited && builtMapId && mapGroup && !mapGroup.userData.hasRealModels){
+        const curId = builtMapId;
+        builtMapId = '';
+        buildArenaMap(curId);
+      }
+    });
+
     combat = createCombat(scene);
     MSL_TEX = makeSpriteTex('#E0574C', '#FFD666', 12);
     FLR_TEX = makeSpriteTex('#FFB347', '#FFFFFF', 14);
@@ -493,10 +523,11 @@ export function createPvpArena(p2p, opts){
     scene.fog.near = curMap.fogNear;
     scene.fog.far = curMap.fogFar;
 
-    if (builtMapId === curMap.id && mapGroup) return;
+    if (builtMapId === curMap.id && mapGroup && mapGroup.userData.hasRealModels === (loadedModelCount() > 0)) return;
     if (mapGroup){
       scene.remove(mapGroup);
       mapGroup.traverse(o => {
+        if (o.userData && o.userData.sharedGlb) return;
         if (o.isMesh && o.geometry) o.geometry.dispose();
         if (o.isMesh && o.material && !o.material.userData?.sharedStructMat){
           if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
@@ -505,7 +536,10 @@ export function createPvpArena(p2p, opts){
       });
     }
     mapGroup = new THREE.Group();
+    const hasGlb = loadedModelCount() > 0;
+    mapGroup.userData.hasRealModels = hasGlb;
     builtMapId = curMap.id;
+    beaconRing = null;
 
     // High-res themed esports arena floor
     const floor = new THREE.Mesh(
@@ -515,55 +549,63 @@ export function createPvpArena(p2p, opts){
     floor.rotation.x = -Math.PI / 2;
     mapGroup.add(floor);
 
-    // Solid 3D stepped mountains / basalt pillars
+    // Solid 3D Centerpiece Citadel Towers, High-Rise Skyscrapers & Craggy Mountain Massifs!
+    const kR = curMap.kotcR || 760;
     for (let i = 0; i < MESAS.length; i++){
-      const [mx, mz, mw, mh] = MESAS[i];
-      const m = mesaMesh(mw, mh, mw, 100 + i * 37, curMap.biomeNum);
-      m.position.set(mx, 0, mz);
-      mapGroup.add(m);
+      const [mx, mz, mw, mh, kind, modelKey] = MESAS[i];
+      if (hasGlb && kind === 'citadel'){
+        const cit = buildCenterCitadel(curMap.theme, mw, mh, kR);
+        cit.group.position.set(mx, 0, mz);
+        mapGroup.add(cit.group);
+        beaconRing = cit.capRing;
+      } else if (hasGlb && kind === 'skyscraper'){
+        const sky = buildSkyscraperObstacle(modelKey, mw, mh, curMap.theme === 'basalt' ? 0xFFB347 : 0x63E0FF, (i * Math.PI) / 2);
+        sky.position.set(mx, 0, mz);
+        mapGroup.add(sky);
+      } else if (hasGlb){
+        const mtn = buildMountainMassif(mw, mh, curMap.theme, 100 + i * 37);
+        mtn.position.set(mx, 0, mz);
+        mapGroup.add(mtn);
+      } else {
+        const m = mesaMesh(mw, mh, mw, 100 + i * 37, curMap.biomeNum);
+        m.position.set(mx, 0, mz);
+        mapGroup.add(m);
+      }
     }
 
-    // Airbase & flank industrial landmarks
+    // Airbase Hangars, Control Domes & Industrial Refinery Landmarks (real CC0 GLBs!)
     for (const lm of (curMap.landmarks || [])){
       let mesh = null;
-      if (lm.kind === 'radar') mesh = radarTower(lm.w, lm.d, lm.seed);
-      else if (lm.kind === 'wh') mesh = warehouse(lm.w, lm.d, lm.h || 34, lm.seed);
-      else if (lm.kind === 'fuel') mesh = fuelDepot(lm.w, lm.d, lm.seed);
-      else if (lm.kind === 'plant') mesh = powerPlant(lm.w, lm.d, lm.seed);
+      if (hasGlb && (lm.kind === 'hangar_a' || lm.kind === 'hangar_dome' || lm.kind === 'ind_refinery' || lm.kind === 'ind_factory' || lm.kind === 'ind_chimney' || lm.kind === 'ind_tank')){
+        mesh = instantiateAsset(lm.kind, { w: lm.w || 110, h: lm.h || 70, d: lm.d || lm.w || 110, rotY: lm.rotY || 0 });
+      } else if (lm.kind === 'radar' || lm.kind === 'hangar_dome') mesh = radarTower(lm.w || 46, lm.d || 46, lm.seed || 21);
+      else if (lm.kind === 'wh' || lm.kind === 'hangar_a') mesh = warehouse(lm.w || 90, lm.d || 64, lm.h || 34, lm.seed || 41);
+      else if (lm.kind === 'fuel' || lm.kind === 'ind_tank') mesh = fuelDepot(lm.w || 64, lm.d || 64, lm.seed || 71);
+      else mesh = powerPlant(lm.w || 100, lm.d || 90, lm.seed || 305);
       if (mesh){ mesh.position.set(lm.x, 0, lm.z); mapGroup.add(mesh); }
     }
 
-    // Glowing Slipstream Boost Gates
+    // Glowing Slipstream Boost Gates framed by real CC0 Sci-Fi Portal Arches!
     gateObjs = BOOST_GATES.map((gt) => {
       const grp = new THREE.Group();
       grp.position.set(gt.x, ALT[1], gt.z);
       grp.rotation.y = gt.ang;
+      if (hasGlb){
+        const arch = instantiateAsset('gate_arch', { w: 225, h: 175, d: 75 });
+        if (arch){
+          arch.position.y = -ALT[1];
+          grp.add(arch);
+        }
+      }
       const ringMat = new THREE.MeshBasicMaterial({ color: 0x63E0FF, side: THREE.DoubleSide, transparent: true, opacity: 0.85, fog: true });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(82, 8, 6, 18), ringMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(82, 7, 6, 18), ringMat);
       grp.add(ring);
       const innerMat = new THREE.MeshBasicMaterial({ color: 0xFFD666, side: THREE.DoubleSide, transparent: true, opacity: 0.45, fog: true });
-      const inner = new THREE.Mesh(new THREE.TorusGeometry(62, 4, 6, 16), innerMat);
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(62, 3.5, 6, 16), innerMat);
       grp.add(inner);
       mapGroup.add(grp);
       return { ...gt, grp, ring, inner, ringMat, cd: 0 };
     });
-
-    // Central Beacon Ring & Spire
-    const kR = curMap.kotcR || 760;
-    beaconRing = new THREE.Mesh(
-      new THREE.RingGeometry(kR - 42, kR, 48),
-      new THREE.MeshBasicMaterial({ color: curMap.theme === 'basalt' ? 0xFFB347 : 0x63E0FF, side: THREE.DoubleSide, transparent: true, opacity: 0.58, fog: true })
-    );
-    beaconRing.rotation.x = -Math.PI / 2;
-    beaconRing.position.y = 5;
-    mapGroup.add(beaconRing);
-
-    const spire = new THREE.Mesh(
-      new THREE.CylinderGeometry(8, 22, 260, 8),
-      new THREE.MeshBasicMaterial({ color: curMap.theme === 'basalt' ? 0xFFB347 : 0x63E0FF, transparent: true, opacity: 0.34, fog: true })
-    );
-    spire.position.y = 130;
-    mapGroup.add(spire);
 
     // High-Visibility Tactical Pickups
     pickups = PICKUP_SPOTS.map((p) => {
@@ -739,7 +781,7 @@ export function createPvpArena(p2p, opts){
     me.hp = me.maxHp; me.shield = 0; me.alive = true; me.respawnT = 0;
     me.spawnProtT = 2.2; me.outCombatT = 0; me.slipstreamT = 0;
     me.burn = 1; me.missiles = me.maxMissiles; me.flares = me.maxFlares;
-    me.rollT = 0; me.stealthT = 0; me.overchargeT = 0;
+    me.rollT = 0; me.stealthT = 0; me.specT = 0; me.phaseT = 0; me.overchargeT = 0;
     me.streak = 0; me.multiCount = 0; me.multiTimer = 0;
     if (me.rig) me.rig.group.visible = true;
     camPos.set(me.x - Math.sin(me.h) * 380, me.y + 520, me.z - Math.cos(me.h) * 380);
@@ -804,12 +846,87 @@ export function createPvpArena(p2p, opts){
         dir.set(ax - origin.x, ay - origin.y, az - origin.z).normalize();
       }
     }
-    const mult = (me.overchargeT > 0 ? 1.35 : 1.0) * (me.stealthT > 0 ? 1.2 : 1.0);
-    const dmg = Math.round(11 * mult);
-    const vel = dir.multiplyScalar(2350);
-    spawnBullet(myId, myTeam, origin, vel, dmg, me.overchargeT > 0 ? 0xE070FF : 0xFFE9A8);
+    const spId = (me.spec && me.spec.special) ? me.spec.special.id : '';
+    const specBonus = me.specT > 0
+      ? (spId === 'aegis' ? 1.45 : (spId === 'ecm' || spId === 'stealth' ? 1.20 : (spId === 'overdrive' ? 1.10 : 1.0)))
+      : 1.0;
+    const mult = (me.overchargeT > 0 ? 1.35 : 1.0) * specBonus;
+    const dmg = Math.round(11 * (me.spec ? (me.spec.gunDmg || 1.0) : 1.0) * mult);
+    const bCol = me.overchargeT > 0 ? 0xE070FF : (me.specT > 0 && me.spec && me.spec.special ? me.spec.special.hex : 0xFFE9A8);
+    // VIPER-V [R] Cobra Snap-Turn fires a 3-way Tri-Spread Wing Pod Barrage!
+    const angles = (me.specT > 0 && spId === 'cobra') ? [-0.14, 0, 0.14] : [0];
+    for (const ang of angles){
+      let dVec = dir.clone();
+      if (ang !== 0){
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        dVec.set(dVec.x * ca - dVec.z * sa, dVec.y, dVec.x * sa + dVec.z * ca).normalize();
+      }
+      const vel = dVec.multiplyScalar(2350);
+      spawnBullet(myId, myTeam, origin, vel, ang === 0 ? dmg : Math.round(dmg * 0.75), bCol);
+      p2p.sendEvent('fire', { x: Math.round(origin.x), y: Math.round(origin.y), z: Math.round(origin.z), vx: Math.round(vel.x), vy: Math.round(vel.y), vz: Math.round(vel.z) });
+    }
     sfx.gun();
-    p2p.sendEvent('fire', { x: Math.round(origin.x), y: Math.round(origin.y), z: Math.round(origin.z), vx: Math.round(vel.x), vy: Math.round(vel.y), vz: Math.round(vel.z) });
+  }
+
+  /* Unified Esports-Balanced Signature [R] Special Ability for ALL 7 Vehicles! */
+  function activateMySpecial(){
+    if (!me.alive || !me.spec || !me.spec.special) return false;
+    if (me.specT > 0 || me.specCd > 0) return false;
+    const sp = me.spec.special;
+    me.specT = sp.dur;
+    me.specialUses++;
+    spawnShieldRing(me.x, me.y, me.z, sp.hex || 0x63E0FF);
+    sfx.pickup();
+
+    const breakLocks = () => {
+      let broken = 0;
+      for (const m of missiles){
+        if (m.targetId === myId && !m.decoy){
+          m.decoy = new THREE.Vector3(me.x + (Math.random() - 0.5) * 260, 20, me.z + (Math.random() - 0.5) * 260);
+          m.life = Math.min(m.life, 0.7);
+          broken++;
+        }
+      }
+      return broken;
+    };
+
+    if (sp.id === 'overdrive'){
+      me.shield = Math.min(me.maxShield, me.shield + 45);
+      me.rollCd = 0;
+      me.flares = Math.min(me.maxFlares, me.flares + 1);
+      me.burn = 1.0;
+    } else if (sp.id === 'blink'){
+      me.phaseT = 1.0;
+      me.burn = 1.0;
+      breakLocks();
+    } else if (sp.id === 'aegis'){
+      me.shield = Math.min(me.maxShield, me.shield + 75);
+    } else if (sp.id === 'ecm'){
+      me.stealthT = sp.dur;
+      breakLocks();
+    } else if (sp.id === 'cobra'){
+      me.burn = Math.min(1.0, me.burn + 0.45);
+    } else if (sp.id === 'salvo'){
+      me.missiles = Math.min(me.maxMissiles, me.missiles + 2);
+      const tgt = me.lockId ? peers.get(me.lockId) : null;
+      if (tgt && tgt.alive && !isFriendly(tgt)){
+        const fx = Math.sin(me.h), fz = Math.cos(me.h), rx = Math.cos(me.h), rz = -Math.sin(me.h);
+        for (const sgn of [-1, 1]){
+          const pos = new THREE.Vector3(me.x + fx * 26 + rx * sgn * 16, me.y - 3, me.z + fz * 26 + rz * sgn * 16);
+          const d = new THREE.Vector3(tgt.x - pos.x, tgt.y - pos.y, tgt.z - pos.z).normalize();
+          spawnMissileObj(myId, myTeam, pos, d, tgt.id);
+          p2p.sendEvent('missile', { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z), dx: +d.x.toFixed(3), dy: +d.y.toFixed(3), dz: +d.z.toFixed(3), targetId: tgt.id });
+        }
+        sfx.missile();
+      }
+    } else if (sp.id === 'stealth'){
+      me.stealthT = sp.dur;
+      breakLocks();
+    }
+
+    me.msg = sp.name + ' ACTIVE! (' + sp.short + ')';
+    me.msgT = 2.0;
+    return true;
   }
 
   function fireMyMissile(){
@@ -854,6 +971,8 @@ export function createPvpArena(p2p, opts){
     if (me.multiTimer > 0) me.multiCount++;
     else me.multiCount = 1;
     me.multiTimer = 7.5;
+    const vKey = victimName || 'RIVAL';
+    victimCounts[vKey] = (victimCounts[vKey] || 0) + 1;
 
     let medalTitle = '';
     let medalSub = 'SPLASH ' + (victimName || 'RIVAL');
@@ -867,6 +986,7 @@ export function createPvpArena(p2p, opts){
     if (victimId) killedByCount[victimId] = 0;
     if (wasNemesis){
       nemesisId = '';
+      nemesisSlain++;
       me.pts += 25;
       medalTitle = 'NEMESIS AVENGED!';
       medalSub = victimName + ' PAYBACK +25 PTS';
@@ -924,7 +1044,11 @@ export function createPvpArena(p2p, opts){
       me.msgT = 1.9;
     }
 
-    if (medalTitle) showMedal(medalTitle, medalSub, medalCol);
+    if (medalTitle){
+      showMedal(medalTitle, medalSub, medalCol);
+      const cleanM = medalTitle.replace(/!+$/, '');
+      if (!medalsEarned.includes(cleanM)) medalsEarned.push(cleanM);
+    }
     if (annCat) announcer.say(annCat, { priority: annPrio });
     updateLeaderChange();
   }
@@ -946,9 +1070,11 @@ export function createPvpArena(p2p, opts){
   }
 
   function applyLocalDamage(dmg, attackerId, attackerName, weapon, isTerrain){
-    if (!me.alive || (!isTerrain && (me.rollT > 0 || me.spawnProtT > 0))) return;
+    if (!me.alive || (!isTerrain && (me.rollT > 0 || me.spawnProtT > 0 || me.phaseT > 0))) return;
     me.outCombatT = 0;
-    let eff = Math.round(dmg * ((!isTerrain && me.stealthT > 0) ? 0.55 : 1.0));
+    const spId = (me.spec && me.spec.special) ? me.spec.special.id : '';
+    const dr = isTerrain ? 1.0 : ((me.specT > 0 && spId === 'aegis') ? 0.50 : (me.stealthT > 0 ? 0.55 : 1.0));
+    let eff = Math.round(dmg * dr);
     if (me.shield > 0 && !isTerrain){
       const absorbed = Math.min(me.shield, eff);
       me.shield -= absorbed;
@@ -1059,6 +1185,10 @@ export function createPvpArena(p2p, opts){
     p2p.endMatchLobby();
     stop();
     if (onMatchEnd){
+      let topVictim = null, topVictimKills = 0;
+      for (const k in victimCounts){
+        if (victimCounts[k] > topVictimKills){ topVictimKills = victimCounts[k]; topVictim = k; }
+      }
       onMatchEnd({
         mode: settings.mode,
         map: curMap.id,
@@ -1071,7 +1201,14 @@ export function createPvpArena(p2p, opts){
         bestStreak: me.bestStreak,
         pointsEarned: ptsEarned,
         standings,
-        plane: me.spec ? me.spec.name : 'KESTREL PX-01'
+        planeId: myPlaneId,
+        plane: me.spec ? me.spec.name : 'KESTREL PX-01',
+        specialName: (me.spec && me.spec.special) ? me.spec.special.name : 'OVERDRIVE CORE',
+        topVictim,
+        topVictimKills,
+        nemesisSlain,
+        specialUses: me.specialUses,
+        medals: medalsEarned.slice(0, 4)
       });
     }
   }
@@ -1388,13 +1525,16 @@ export function createPvpArena(p2p, opts){
       const wantBurn = !!(keys.ShiftLeft || keys.ShiftRight || touch.burn || (pad && pad.burn)) && me.burn > 0.05;
       const spdMult = me.spec ? (me.spec.moveSpd / 152) : 1.0;
       const turnMult = me.spec ? (me.spec.handling / 76) : 1.0;
+      const spId = (me.spec && me.spec.special) ? me.spec.special.id : '';
+      const specSpdMult = me.specT > 0 ? (spId === 'blink' ? 1.55 : (spId === 'overdrive' ? 1.25 : 1.0)) : 1.0;
+      const specTurnMult = (me.specT > 0 && spId === 'cobra') ? 1.85 : 1.0;
       const slipMult = me.slipstreamT > 0 ? 1.38 : 1.0;
-      const targetSpd = (wantBurn ? 625 : bnd.speed) * Math.min(1.16, Math.max(0.90, spdMult)) * slipMult;
+      const targetSpd = (wantBurn ? 625 : bnd.speed) * Math.min(1.16, Math.max(0.90, spdMult)) * slipMult * specSpdMult;
       me.spd = THREE.MathUtils.lerp(me.spd, targetSpd, dt * 4.5);
-      if (wantBurn && me.slipstreamT <= 0) me.burn = Math.max(0, me.burn - dt * 0.30);
+      if (wantBurn && me.slipstreamT <= 0 && !(me.specT > 0 && spId === 'blink')) me.burn = Math.max(0, me.burn - dt * 0.30);
       else me.burn = Math.min(1, me.burn + dt * 0.24);
 
-      const turnRate = (bnd.turn * Math.PI / 180) * Math.min(1.16, Math.max(0.90, turnMult));
+      const turnRate = (bnd.turn * Math.PI / 180) * Math.min(1.16, Math.max(0.90, turnMult)) * specTurnMult;
       me.h -= turn * turnRate * dt;
       me.bank = THREE.MathUtils.lerp(me.bank, turn * 0.72, dt * 6);
       me.y = THREE.MathUtils.lerp(me.y, ALT[me.altBand], dt * 4);
@@ -1457,11 +1597,21 @@ export function createPvpArena(p2p, opts){
       me.mslCd = Math.max(0, me.mslCd - dt);
       me.flareCd = Math.max(0, me.flareCd - dt);
       me.rollCd = Math.max(0, me.rollCd - dt);
-      if (me.stealthT > 0){ me.stealthT = Math.max(0, me.stealthT - dt); if (me.stealthT === 0) me.stealthCd = 16; }
-      else me.stealthCd = Math.max(0, me.stealthCd - dt);
+      me.phaseT = Math.max(0, me.phaseT - dt);
+      if (me.specT > 0){
+        me.specT = Math.max(0, me.specT - dt);
+        if (me.specT === 0){
+          me.specCd = (me.spec && me.spec.special) ? me.spec.special.cd : 16;
+          me.stealthT = 0;
+        }
+      } else {
+        me.specCd = Math.max(0, me.specCd - dt);
+        if (me.stealthT > 0) me.stealthT = Math.max(0, me.stealthT - dt);
+      }
       me.overchargeT = Math.max(0, me.overchargeT - dt);
 
-      if ((keys.Space || touch.gun || (pad && pad.gun)) && me.gunCd <= 0){ fireMyGun(); me.gunCd = 0.085; }
+      const gunRate = (me.specT > 0 && spId === 'overdrive') ? 0.058 : 0.085;
+      if ((keys.Space || touch.gun || (pad && pad.gun)) && me.gunCd <= 0){ fireMyGun(); me.gunCd = gunRate; }
 
       // Update local 3D jet visual + ground shadow + wingtip contrails + damage smoke
       if (me.rig){
@@ -1891,7 +2041,7 @@ export function createPvpArena(p2p, opts){
       panel(g, Math.round(VW / 2 - lw / 2 - 8), 10, lw + 16, 16, '#FF3850', '#FFD666');
       drawPixelText(g, warn, Math.round(VW / 2 - lw / 2), 14, 1, '#FFD666', SH);
     } else if (me.terrainWarn && me.alive){
-      const warn = '! MOUNTAIN AHEAD — CLIMB [3] / BANK !';
+      const warn = '! OBSTACLE AHEAD — CLIMB [3] / BANK !';
       const lw = textWidth(warn, 1);
       panel(g, Math.round(VW / 2 - lw / 2 - 8), 10, lw + 16, 16, '#FFB347', '#FF483E');
       drawPixelText(g, warn, Math.round(VW / 2 - lw / 2), 14, 1, '#FFE08A', SH);
@@ -1907,17 +2057,20 @@ export function createPvpArena(p2p, opts){
       if (me.medal.sub) drawPixelText(g, me.medal.sub, Math.round(VW / 2 - tw2 / 2), my0 + 23, 1, '#FFFFFF', SH);
     }
 
-    // Bottom-left Cockpit Panel (Hull + Shield + Burn + Weapons + Predator Cloak / Spawn Prot)
+    // Bottom-left Cockpit Panel (Hull + Shield + Burn + Weapons + Signature [R] Special for ALL 7 Vehicles!)
     let badgeY = VH - 74;
-    if (me.spec && me.spec.isChopper){
-      const stAct = me.stealthT > 0, stRdy = !stAct && me.stealthCd <= 0;
-      const stTxt = stAct
-        ? ('STEALTH CLOAK ' + me.stealthT.toFixed(1) + 'S')
-        : (stRdy ? 'STEALTH READY [R] (7S)' : ('STEALTH RECHARGE ' + Math.ceil(me.stealthCd) + 'S'));
-      const stCol = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#8FA3B8');
-      panel(g, 6, badgeY, 232, 14, stCol, stCol);
-      drawPixelText(g, stTxt, 12, badgeY + 4, 1, stCol, SH);
-    } else if (me.spawnProtT > 0 || me.slipstreamT > 0 || me.overchargeT > 0){
+    const spDef = me.spec && me.spec.special;
+    if (spDef){
+      const spAct = me.specT > 0, spRdy = !spAct && me.specCd <= 0;
+      const spTxt = spAct
+        ? (spDef.name + ' ' + me.specT.toFixed(1) + 'S')
+        : (spRdy ? ('[R] ' + spDef.name + ' READY') : (spDef.name + ' CD ' + Math.ceil(me.specCd) + 'S'));
+      const spCol = spAct ? '#FFFFFF' : (spRdy ? (spDef.col || '#63E0FF') : '#8FA3B8');
+      panel(g, 6, badgeY, 232, 14, spAct ? (spDef.col || '#FFD666') : (spRdy ? (spDef.col || '#63E0FF') : '#243444'), spCol);
+      drawPixelText(g, spTxt, 12, badgeY + 4, 1, spCol, SH);
+      badgeY -= 16;
+    }
+    if (me.spawnProtT > 0 || me.slipstreamT > 0 || me.overchargeT > 0){
       const bTxt = me.spawnProtT > 0 ? ('SPAWN SHIELD ' + me.spawnProtT.toFixed(1) + 'S')
         : (me.slipstreamT > 0 ? ('SLIPSTREAM SURGE ' + me.slipstreamT.toFixed(1) + 'S')
         : ('OVERCHARGE +35% DMG ' + me.overchargeT.toFixed(1) + 'S'));
@@ -1967,7 +2120,7 @@ export function createPvpArena(p2p, opts){
       g.fillStyle = col;
       g.fillRect(px - sz / 2, py - sz / 2, sz, sz);
     };
-    // Plot solid mountain footprints dimly on radar so players read canyon corridors & cover!
+    // Plot solid Skyscrapers/Citadels (squares) & Mountains (circles) on radar so players read urban vs peak cover!
     for (let mi = 0; mi < MESAS.length; mi++){
       const m = MESAS[mi];
       const dx = m[0] - me.x, dz = m[1] - me.z;
@@ -1975,9 +2128,15 @@ export function createPvpArena(p2p, opts){
       const dist = Math.hypot(rightD, fwdD);
       if (dist > radarRange * 0.95) continue;
       const px = cx + (rightD / radarRange) * rad, py = cy - (fwdD / radarRange) * rad;
-      const pr = Math.max(2.0, (m[2] * 0.5 / radarRange) * rad);
-      g.fillStyle = me.y < m[3] ? 'rgba(186,112,72,0.52)' : 'rgba(120,90,68,0.25)';
-      g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+      const pr = Math.max(2.2, (m[2] * 0.48 / radarRange) * rad);
+      const isBldg = (m[4] === 'skyscraper' || m[4] === 'citadel');
+      if (isBldg){
+        g.fillStyle = me.y < m[3] ? 'rgba(130,210,245,0.68)' : 'rgba(95,130,155,0.34)';
+        g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+      } else {
+        g.fillStyle = me.y < m[3] ? 'rgba(196,118,74,0.56)' : 'rgba(120,90,68,0.26)';
+        g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+      }
     }
     plot(0, 0, '#63E0FF', 4); // Central Citadel Beacon
     for (const gt of gateObjs) if (gt.cd <= 0) plot(gt.x, gt.z, '#3CF28C', 2.5);
@@ -2032,12 +2191,17 @@ export function createPvpArena(p2p, opts){
       g.beginPath(); g.arc(tcx, tcy, kRad, 0, Math.PI * 2); g.stroke();
       const mapX = (wx) => tcx + (wx / ARENA_R) * tr;
       const mapZ = (wz) => tcy - (wz / ARENA_R) * tr;
-      // Solid mountain footprints (bright terracotta = above your altitude, dim = clearable)
+      // Solid Skyscrapers/Citadels (cyan-silver squares) & Mountain Massifs (terracotta circles)
       for (const m of MESAS){
         const mx = mapX(m[0]), mz = mapZ(m[1]);
-        const mr = Math.max(3, (m[2] * 0.52 / ARENA_R) * tr);
-        g.fillStyle = me.y < m[3] ? 'rgba(218,126,76,0.78)' : 'rgba(120,96,78,0.38)';
-        g.beginPath(); g.arc(mx, mz, mr, 0, Math.PI * 2); g.fill();
+        const mr = Math.max(3, (m[2] * 0.50 / ARENA_R) * tr);
+        if (m[4] === 'skyscraper' || m[4] === 'citadel'){
+          g.fillStyle = m[4] === 'citadel' ? '#63E0FF' : (me.y < m[3] ? 'rgba(162,216,248,0.85)' : 'rgba(96,136,162,0.45)');
+          g.fillRect(mx - mr, mz - mr, mr * 2, mr * 2);
+        } else {
+          g.fillStyle = me.y < m[3] ? 'rgba(218,126,76,0.78)' : 'rgba(120,96,78,0.38)';
+          g.beginPath(); g.arc(mx, mz, mr, 0, Math.PI * 2); g.fill();
+        }
       }
       // Slipstream Boost Gates
       for (const gt of gateObjs){
@@ -2075,7 +2239,7 @@ export function createPvpArena(p2p, opts){
       g.fillStyle = '#FFFFFF';
       g.beginPath(); g.moveTo(0, -5); g.lineTo(3.5, 4); g.lineTo(0, 1.5); g.lineTo(-3.5, 4); g.closePath(); g.fill();
       g.restore();
-      drawPixelText(g, 'ORANGE=PEAK  GREEN=GATE  [M] CLOSE', bx + 10, by + ms + 10, 1, '#9FB3C8', SH);
+      drawPixelText(g, 'CYAN=TOWER ORANGE=PEAK [M] CLOSE', bx + 10, by + ms + 10, 1, '#9FB3C8', SH);
     }
 
     if (me.hitFlash > 0){
@@ -2120,6 +2284,7 @@ export function createPvpArena(p2p, opts){
     if (edge('msl', b(3))) fireMyMissile();
     if (edge('lock', b(4))) cycleLock();
     if (edge('flr', b(11) || b(14))) popMyFlares();
+    if (edge('spec', b(5) || b(10))) activateMySpecial();
     if (edge('roll', b(1)) && me.alive && me.rollCd <= 0){ me.rollDir = ax >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = 6.0; sfx.roll(); }
     return { turn: ax, burn: b(0), gun: b(2) };
   }
@@ -2145,9 +2310,7 @@ export function createPvpArena(p2p, opts){
       me.rollT = 0.55; me.rollCd = 6.0;
       sfx.roll();
     }
-    if (e.code === 'KeyR' && me.alive && me.spec && me.spec.isChopper && me.stealthT <= 0 && me.stealthCd <= 0){
-      me.stealthT = 7.0; sfx.lock(); me.msg = 'STEALTH CLOAK ACTIVE (7S)'; me.msgT = 1.8;
-    }
+    if (e.code === 'KeyR') activateMySpecial();
     if (e.code === 'Escape'){
       if (showTacMap){ showTacMap = false; return; }
       if (isHost) p2p.endMatchLobby();
@@ -2284,11 +2447,14 @@ export function createPvpArena(p2p, opts){
     firstBloodDone = false; finalMinCalled = false; curLeaderId = '';
     me.kills = 0; me.deaths = 0; me.pts = 0; me.streak = 0; me.bestStreak = 0;
     me.multiCount = 0; me.multiTimer = 0; me.lastKillerId = ''; me.medal = null;
+    me.specT = 0; me.specCd = 0; me.phaseT = 0; me.specialUses = 0;
     me.msg = ''; me.msgT = 0; me.terrainWarn = false; me.hitFlash = 0; me.hitMarkT = 0; me.shake = 0;
     showTacMap = false;
     camFovCur = 38; camera.fov = 38; camera.updateProjectionMatrix();
     touch.turn = 0; touch.gun = false; touch.burn = false;
     for (const k in killedByCount) delete killedByCount[k];
+    for (const k in victimCounts) delete victimCounts[k];
+    medalsEarned = []; nemesisSlain = 0;
     nemesisId = '';
     killFeed = []; dmgNums = [];
     bullets = [];
@@ -2362,6 +2528,7 @@ export function createPvpArena(p2p, opts){
       if (!running) return;
       if (act === 'missile') fireMyMissile();
       else if (act === 'flare') popMyFlares();
+      else if (act === 'special') activateMySpecial();
       else if (act === 'lock') cycleLock();
       else if (act === 'map'){ showTacMap = !showTacMap; sfx.lock(); }
       else if (act === 'alt'){ me.altBand = (me.altBand + 1) % 3; sfx.lock(); }
@@ -2377,6 +2544,9 @@ export function createPvpArena(p2p, opts){
       pickupsAlive: pickups.map(pk => pk.alive),
       myId, myCallsign, myTeam,
       sector: sectorAt(me.x, me.z),
+      loadedModels: loadedModelCount(),
+      specialName: (me.spec && me.spec.special) ? me.spec.special.name : '',
+      specT: +me.specT.toFixed(2), specCd: +me.specCd.toFixed(2), specialUses: me.specialUses,
       x: Math.round(me.x), z: Math.round(me.z), hp: Math.round(me.hp), maxHp: me.maxHp, shield: Math.round(me.shield),
       kills: me.kills, deaths: me.deaths, pts: me.pts, streak: me.streak,
       nemesisId, medal: me.medal ? me.medal.title : null,
@@ -2395,6 +2565,12 @@ export function createPvpArena(p2p, opts){
     },
     debugTriggerBoost(){
       me.slipstreamT = 2.8; me.spd = 680;
+    },
+    debugActivateSpecial(){
+      return activateMySpecial();
+    },
+    debugEndMatch(){
+      finishMatch('QA COMPLETE');
     },
     debugFireAtPeer(targetId){
       const p = peers.get(targetId) || [...peers.values()][0];

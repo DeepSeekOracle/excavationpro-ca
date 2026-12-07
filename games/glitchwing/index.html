@@ -447,6 +447,21 @@ button{font:inherit;color:inherit}
 .pvp-pill.on{border-color:var(--amber);color:var(--amber);background:rgba(255,179,71,.12)}
 .pvp-mapdesc{margin:-3px 0 8px;padding:5px 8px;background:rgba(8,14,22,.85);border-left:2px solid var(--cyan);
   font:600 8px/1.35 var(--ui);letter-spacing:.1em;color:var(--dim)}
+.spec-badge{margin:4px 0 8px;padding:5px 8px;background:rgba(8,15,24,.92);border:1px solid rgba(42,62,84,.7);
+  border-left:3px solid var(--amber);font:700 8px/1.35 var(--ui);letter-spacing:.11em;color:var(--dim)}
+.trophy-box{margin:0 0 12px;padding:8px;background:rgba(6,12,20,.94);border:1px solid rgba(99,224,255,.45);
+  box-shadow:0 0 24px -10px rgba(99,224,255,.35)}
+#sumCardImg{display:block;width:100%;height:auto;border:1px solid rgba(54,82,108,.75);margin-bottom:8px;background:#050A12}
+.trophy-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.trophy-cta{flex:1 1 170px;padding:9px 12px;background:linear-gradient(180deg,#FFD666,#E5952B);border:1px solid #FFE8A3;
+  color:#080D14;font:900 9px/1 var(--ui);letter-spacing:.16em;text-transform:uppercase;cursor:pointer;
+  box-shadow:0 0 18px -4px rgba(255,179,71,.65);transition:filter .12s,transform .1s}
+.trophy-cta:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.trophy-sub{padding:8px 10px;background:rgba(12,20,30,.95);border:1px solid var(--cyan);color:var(--cyan);
+  font:800 8px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.trophy-sub:hover{background:rgba(99,224,255,.15);color:#EDF4FB}
+.trophy-msg{width:100%;margin-top:4px;font:700 8px/1.3 var(--ui);letter-spacing:.12em;color:var(--green);min-height:11px}
+#summary .sheet{width:min(540px,94vw);max-height:92vh;overflow-y:auto}
 .pvp-roster{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;max-height:140px;overflow-y:auto}
 .pvp-prow{display:grid;grid-template-columns:1fr 84px 54px 48px;align-items:center;gap:6px;padding:6px 8px;
   background:rgba(10,16,24,.88);border:1px solid var(--line2);font:700 8.5px/1 var(--ui)}
@@ -644,7 +659,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.0.0</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.1.0</b></span>
     </div>
   </section>
 </main>
@@ -687,6 +702,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <button id="btnUnlockPlane" class="pbtn is-eq" type="button" disabled>EQUIPPED</button>
     </div>
     <div id="loJetQuirk" class="quirk">BALANCED FRAME · RELIABLE ALL-ROUNDER</div>
+    <div id="loJetSpec" class="spec-badge"><b>[R] OVERDRIVE CORE</b> · +45 SHD · +40% ROF · +25% SPD</div>
     <div class="bars">
       <div class="bar"><span>SPEED</span><div class="track"><div id="barSpd" class="fill" style="width:78%"></div></div><em id="valSpd">78</em></div>
       <div class="bar"><span>HULL</span><div class="track"><div id="barArm" class="fill green" style="width:62%"></div></div><em id="valArm">100 HP</em></div>
@@ -1032,6 +1048,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <button type="button" class="t-btn cyan" data-pvp-act="missile">MSL</button>
       <button type="button" class="t-btn" data-pvp-act="flare">FLARE</button>
       <button type="button" class="t-btn cyan" data-pvp-act="roll">ROLL</button>
+      <button type="button" class="t-btn amber" data-pvp-act="special">SPEC [R]</button>
       <button type="button" class="t-btn" data-pvp-act="lock">LOCK</button>
     </div>
   </div>
@@ -1071,6 +1088,15 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 <div id="summary" class="modal">
   <div class="sheet">
     <h3>RUN COMPLETE</h3>
+    <div id="sumTrophy" class="trophy-box">
+      <img id="sumCardImg" alt="Glitchwing Combat Trophy Card" />
+      <div class="trophy-acts">
+        <button type="button" id="btnShareCard" class="trophy-cta">★ SHARE TROPHY CARD</button>
+        <button type="button" id="btnCopyCard" class="trophy-sub">COPY IMAGE</button>
+        <button type="button" id="btnSaveCard" class="trophy-sub">SAVE PNG</button>
+      </div>
+      <div id="sumCardMsg" class="trophy-msg"></div>
+    </div>
     <div id="sumRows" class="sumrows"></div>
     <div class="sumpoints"><span>POINTS EARNED</span><b id="sumPts">0</b></div>
     <p id="sumNote" style="margin:6px 0 10px;font-size:11px;color:var(--mute)">Fewer deaths, more points. Spend them on upgrades in the loadout.</p>
@@ -1127,8 +1153,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./vendor/peerjs.min.js?v=20261207f"></script>
-<script src="./assets/radio.js?v=20261207f"></script>
-<script type="module" src="./src/main.js?v=20261207f"></script>
+<script src="./vendor/peerjs.min.js?v=20261207g"></script>
+<script src="./assets/radio.js?v=20261207g"></script>
+<script type="module" src="./src/main.js?v=20261207g"></script>
 </body>
 </html>
