@@ -1,25 +1,25 @@
-import { createBackdrop } from './backdrop.js?v=20261207e';
-import { createMenuScene } from './menuscene.js?v=20261207e';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207e';
-import * as save from './save.js?v=20261207e';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207e';
-import { getPlane } from './planes.js?v=20261207e';
-import { sfx } from './sfx.js?v=20261207e';
-import { createArcade } from './arcade.js?v=20261207e';
-import * as audio from './audio.js?v=20261207e';
-import { music } from './music.js?v=20261207e';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207e';
-import { initOptions, applySettings } from './options.js?v=20261207e';
+import { createBackdrop } from './backdrop.js?v=20261207f';
+import { createMenuScene } from './menuscene.js?v=20261207f';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207f';
+import * as save from './save.js?v=20261207f';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207f';
+import { getPlane } from './planes.js?v=20261207f';
+import { sfx } from './sfx.js?v=20261207f';
+import { createArcade } from './arcade.js?v=20261207f';
+import * as audio from './audio.js?v=20261207f';
+import { music } from './music.js?v=20261207f';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207f';
+import { initOptions, applySettings } from './options.js?v=20261207f';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207e';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207e';
-import { createPvpArena } from './pvp.js?v=20261207e';
-import { getPvpMap } from './pvp_maps.js?v=20261207e';
+} from './flight.js?v=20261207f';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207f';
+import { createPvpArena } from './pvp.js?v=20261207f';
+import { getPvpMap } from './pvp_maps.js?v=20261207f';
 
 const $ = (id) => document.getElementById(id);
 
@@ -836,6 +836,18 @@ function bindTouchControls(){
     btn.addEventListener('pointerdown', e => {
       e.preventDefault();
       triggerTouch(btn.dataset.fltAct);
+    });
+  });
+
+  // PVP Arena mobile touch controls
+  hold('pvpLeft',  () => pvpArena && pvpArena.setTouchInput({ turn: -1 }), () => pvpArena && pvpArena.setTouchInput({ turn: 0 }));
+  hold('pvpRight', () => pvpArena && pvpArena.setTouchInput({ turn:  1 }), () => pvpArena && pvpArena.setTouchInput({ turn: 0 }));
+  hold('pvpGun',   () => pvpArena && pvpArena.setTouchInput({ gun: true }), () => pvpArena && pvpArena.setTouchInput({ gun: false }));
+  hold('pvpBurn',  () => pvpArena && pvpArena.setTouchInput({ burn: true }), () => pvpArena && pvpArena.setTouchInput({ burn: false }));
+  document.querySelectorAll('[data-pvp-act]').forEach(btn => {
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (pvpArena && pvpArena.triggerTouch) pvpArena.triggerTouch(btn.dataset.pvpAct);
     });
   });
 }

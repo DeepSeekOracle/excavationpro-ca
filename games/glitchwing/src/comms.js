@@ -3,8 +3,8 @@
    blip-talk mode / fallback) and renders a crisp animated pixel pilot portrait +
    waveform + typewriter radio box directly onto any 640x360 HUD canvas. */
 
-import { sfx } from './sfx.js?v=20261207e';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207e';
+import { sfx } from './sfx.js?v=20261207f';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207f';
 
 const SPEAKERS = {
   viper:    { call: 'VIPER-1',  role: 'LEAD',    col: '#FFB347', visor: '#FFB347', suit: '#46586A', pitch: 280 },

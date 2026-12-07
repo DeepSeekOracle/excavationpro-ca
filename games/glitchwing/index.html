@@ -644,7 +644,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v1.9.0</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.0.0</b></span>
     </div>
   </section>
 </main>
@@ -1018,6 +1018,23 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     <canvas id="pvpGl" width="640" height="360"></canvas>
     <canvas id="pvpHud" width="640" height="360"></canvas>
   </div>
+  <div id="pvpTouch" class="touch-hud" style="z-index:46" aria-label="PVP arena touch controls">
+    <div class="t-steer">
+      <button type="button" class="t-btn cyan" id="pvpLeft">◀ LEFT</button>
+      <button type="button" class="t-btn cyan" id="pvpRight">RIGHT ▶</button>
+      <button type="button" class="t-btn amber" id="pvpBurn">BURN</button>
+      <button type="button" class="t-btn" data-pvp-act="alt">ALT ⇅</button>
+      <button type="button" class="t-btn cyan" data-pvp-act="map">MAP</button>
+      <button type="button" class="t-btn" data-pvp-act="exit">EXIT</button>
+    </div>
+    <div class="t-btns">
+      <button type="button" class="t-btn amber" id="pvpGun">GUN</button>
+      <button type="button" class="t-btn cyan" data-pvp-act="missile">MSL</button>
+      <button type="button" class="t-btn" data-pvp-act="flare">FLARE</button>
+      <button type="button" class="t-btn cyan" data-pvp-act="roll">ROLL</button>
+      <button type="button" class="t-btn" data-pvp-act="lock">LOCK</button>
+    </div>
+  </div>
 </section>
 
 <div id="landPrompt"><b>Z</b> LAND AT BASE</div>
@@ -1110,8 +1127,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./vendor/peerjs.min.js?v=20261207e"></script>
-<script src="./assets/radio.js?v=20261207e"></script>
-<script type="module" src="./src/main.js?v=20261207e"></script>
+<script src="./vendor/peerjs.min.js?v=20261207f"></script>
+<script src="./assets/radio.js?v=20261207f"></script>
+<script type="module" src="./src/main.js?v=20261207f"></script>
 </body>
 </html>

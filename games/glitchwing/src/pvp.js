@@ -1,17 +1,18 @@
-/* GLITCHWING PVP WARFARE ARENA (v1.9.0) — Serverless WebRTC P2P Dogfight Mode (2–6 pilots + AI bots).
-   3 Competitive Esports Battle Maps (IRON ANVIL Medium 4.8 KM · REDLINE CANYON Large 7.2 KM ·
-   SALTFLAT TITAN Very Large 10.8 KM) with solid 3D tiered mountain cover, spawn baffles, Slipstream
-   Boost Gates, labeled tactical pickups, extended-TTK 220-290 HP + Shield dogfights, Arcade Medals /
-   Killstreaks / Nemesis / Leader Crown, and Ring Announcer. */
+/* GLITCHWING PVP WARFARE ARENA (v2.0.0) — Studio Visual & Smoothness Overhaul.
+   3 Competitive Esports Battle Maps (IRON ANVIL Med 4.8 KM · REDLINE CANYON Lrg 7.2 KM ·
+   SALTFLAT TITAN XL 10.8 KM), Zero-GC pooled bullet & wingtip contrail renderers, sun-offset
+   ground shadows on all jets, afterburner flames on all peers, parallax cloud wisps, FOV boost kick,
+   shield shimmer rings, predictive gun lead-pip, crosshair hit-markers, [M] Tactical Arena Map,
+   velocity dead-reckoning P2P smoothing, shared pickup/gate sync, mobile touch HUD & Ring Announcer. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207e';
-import { createCombat } from './combat.js?v=20261207e';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207e';
-import { sfx } from './sfx.js?v=20261207e';
-import { announcer } from './announcer.js?v=20261207e';
-import { getPvpMap } from './pvp_maps.js?v=20261207e';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207e';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207f';
+import { createCombat } from './combat.js?v=20261207f';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207f';
+import { sfx } from './sfx.js?v=20261207f';
+import { announcer } from './announcer.js?v=20261207f';
+import { getPvpMap } from './pvp_maps.js?v=20261207f';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207f';
 
 const VW = 640, VH = 360;
 const ALT = [64, 122, 188];
@@ -255,10 +256,15 @@ export function createPvpArena(p2p, opts){
     stealthT: 0, stealthCd: 0, overchargeT: 0,
     kills: 0, deaths: 0, pts: 0, streak: 0, bestStreak: 0,
     multiCount: 0, multiTimer: 0, lastKillerId: '',
-    lockId: null, shake: 0, hitFlash: 0, msg: '', msgT: 0,
+    lockId: null, shake: 0, hitFlash: 0, hitMarkT: 0, hitMarkCol: '#FFE08A', hitMarkBig: false,
+    msg: '', msgT: 0,
     medal: null, // { title, sub, col, life }
-    rig: null, flames: []
+    rig: null, flames: [], shadow: null,
+    lw: null, rw: null, smokeAcc: 0
   };
+  let showTacMap = false;
+  let camFovCur = 38;
+  const touch = { turn: 0, gun: false, burn: false };
 
   // Nemesis tracker: peerId -> consecutive unanswered deaths to that peer
   const killedByCount = Object.create(null);
@@ -270,13 +276,112 @@ export function createPvpArena(p2p, opts){
   let flares = [];
   let pickups = [];
   let gateObjs = [];
+  let clouds = [];
   let killFeed = [];
   let dmgNums = [];
+
+  // Zero-GC pooled renderers (1 draw call for all bullets, 1 draw call for all wingtip contrails, 8 reusable shield rings!)
+  const MAX_BULLETS = 220;
+  let bulletPosArr = null, bulletColArr = null, bulletGeo = null, bulletMesh = null;
+  const MAX_TRAILS = 440;
+  let trailPosArr = null, trailColArr = null, trailGeo = null, trailMesh = null;
+  const trails = [];
+  const shieldRings = [];
 
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   const camPosCur = new THREE.Vector3(), camLookCur = new THREE.Vector3();
   const tmpV = new THREE.Vector3();
-  let MSL_TEX = null, FLR_TEX = null, FLAME_TEX = null;
+  let MSL_TEX = null, FLR_TEX = null, FLAME_TEX = null, SHADOW_TEX = null, CLOUD_TEX = null;
+
+  function shadowTex(){
+    if (SHADOW_TEX) return SHADOW_TEX;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 4, 32, 32, 28);
+    gr.addColorStop(0, 'rgba(4,6,10,0.88)');
+    gr.addColorStop(0.55, 'rgba(4,6,10,0.46)');
+    gr.addColorStop(1, 'rgba(4,6,10,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    SHADOW_TEX = new THREE.CanvasTexture(c);
+    SHADOW_TEX.magFilter = THREE.LinearFilter; SHADOW_TEX.minFilter = THREE.LinearFilter;
+    return SHADOW_TEX;
+  }
+
+  function cloudTex(){
+    if (CLOUD_TEX) return CLOUD_TEX;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    for (const [cx, cy, r] of [[24, 30, 16], [36, 28, 18], [44, 36, 14], [28, 38, 14]]){
+      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, r);
+      gr.addColorStop(0, 'rgba(255,255,255,0.82)');
+      gr.addColorStop(0.65, 'rgba(255,255,255,0.34)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    }
+    CLOUD_TEX = new THREE.CanvasTexture(c);
+    CLOUD_TEX.magFilter = THREE.LinearFilter; CLOUD_TEX.minFilter = THREE.LinearFilter;
+    return CLOUD_TEX;
+  }
+
+  function syncJetShadow(sh, x, y, z, h, alive, stealth){
+    if (!sh) return;
+    sh.visible = !!alive && !stealth;
+    if (!sh.visible) return;
+    sh.position.set(x + y * 0.44, 2.6, z + y * 0.36);
+    sh.rotation.y = h;
+    const altK = Math.max(0, Math.min(1, (y - 50) / 160));
+    const sc = 0.86 + altK * 0.46;
+    sh.scale.set(sc, sc, 1);
+    sh.material.opacity = 0.48 - altK * 0.24;
+  }
+
+  function spawnShieldRing(x, y, z, colHex){
+    let slot = null;
+    for (let i = 0; i < shieldRings.length; i++){
+      if (shieldRings[i].life <= 0){ slot = shieldRings[i]; break; }
+    }
+    if (!slot) slot = shieldRings[0];
+    if (!slot) return;
+    slot.life = 0.34;
+    slot.maxLife = 0.34;
+    slot.mesh.visible = true;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.scale.setScalar(1.0);
+    slot.mesh.material.color.setHex(colHex || 0x63E0FF);
+    slot.mesh.material.opacity = 0.85;
+  }
+
+  function pushTrailSeg(ax, ay, az, bx, by, bz, r, g, b, maxLife){
+    if (trails.length >= MAX_TRAILS) trails.shift();
+    trails.push({ ax, ay, az, bx, by, bz, r, g, b, life: maxLife, maxLife });
+  }
+
+  function emitWingTrails(ent, active, colR, colG, colB){
+    if (!ent.alive || ent.stealth || !ent.rig){ ent.lw = null; ent.rw = null; return; }
+    const rx = Math.cos(ent.h), rz = -Math.sin(ent.h);
+    const fx = Math.sin(ent.h), fz = Math.cos(ent.h);
+    const span = (ent.spec && ent.spec.isChopper) ? 14 : 20;
+    const rollLift = Math.sin(ent.bank || 0) * span * 0.55;
+    const lx = ent.x - rx * span - fx * 10, ly = ent.y - rollLift, lz = ent.z - rz * span - fz * 10;
+    const rxx = ent.x + rx * span - fx * 10, ryy = ent.y + rollLift, rzz = ent.z + rz * span - fz * 10;
+    if (active && ent.lw && ent.rw){
+      const dL = Math.hypot(lx - ent.lw[0], lz - ent.lw[2]);
+      if (dL > 4 && dL < 220){
+        pushTrailSeg(ent.lw[0], ent.lw[1], ent.lw[2], lx, ly, lz, colR, colG, colB, 0.42);
+        pushTrailSeg(ent.rw[0], ent.rw[1], ent.rw[2], rxx, ryy, rzz, colR, colG, colB, 0.42);
+      }
+    }
+    ent.lw = [lx, ly, lz];
+    ent.rw = [rxx, ryy, rzz];
+  }
+
+  function flashHitMarker(col, big){
+    me.hitMarkT = big ? 0.28 : 0.16;
+    me.hitMarkCol = col || '#FFE08A';
+    me.hitMarkBig = !!big;
+  }
 
   function flameTex(){
     if (FLAME_TEX) return FLAME_TEX;
@@ -325,6 +430,50 @@ export function createPvpArena(p2p, opts){
     combat = createCombat(scene);
     MSL_TEX = makeSpriteTex('#E0574C', '#FFD666', 12);
     FLR_TEX = makeSpriteTex('#FFB347', '#FFFFFF', 14);
+
+    // Zero-GC pooled bullet LineSegments (1 draw call for up to 220 tracer rounds!)
+    bulletPosArr = new Float32Array(MAX_BULLETS * 6);
+    bulletColArr = new Float32Array(MAX_BULLETS * 6);
+    bulletGeo = new THREE.BufferGeometry();
+    const bpAttr = new THREE.BufferAttribute(bulletPosArr, 3);
+    const bcAttr = new THREE.BufferAttribute(bulletColArr, 3);
+    bpAttr.setUsage(THREE.DynamicDrawUsage);
+    bcAttr.setUsage(THREE.DynamicDrawUsage);
+    bulletGeo.setAttribute('position', bpAttr);
+    bulletGeo.setAttribute('color', bcAttr);
+    bulletGeo.setDrawRange(0, 0);
+    bulletMesh = new THREE.LineSegments(bulletGeo, new THREE.LineBasicMaterial({ vertexColors: true, fog: true }));
+    bulletMesh.frustumCulled = false;
+    scene.add(bulletMesh);
+
+    // Zero-GC pooled wingtip contrail LineSegments (1 draw call for up to 440 ribbon segments!)
+    trailPosArr = new Float32Array(MAX_TRAILS * 6);
+    trailColArr = new Float32Array(MAX_TRAILS * 6);
+    trailGeo = new THREE.BufferGeometry();
+    const tpAttr = new THREE.BufferAttribute(trailPosArr, 3);
+    const tcAttr = new THREE.BufferAttribute(trailColArr, 3);
+    tpAttr.setUsage(THREE.DynamicDrawUsage);
+    tcAttr.setUsage(THREE.DynamicDrawUsage);
+    trailGeo.setAttribute('position', tpAttr);
+    trailGeo.setAttribute('color', tcAttr);
+    trailGeo.setDrawRange(0, 0);
+    trailMesh = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, fog: true
+    }));
+    trailMesh.frustumCulled = false;
+    scene.add(trailMesh);
+
+    // Pooled Energy Shield / Slipstream shockwave rings (8 reusable meshes, zero runtime alloc)
+    const ringGeo = new THREE.RingGeometry(24, 34, 24);
+    for (let i = 0; i < 8; i++){
+      const rm = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+        color: 0x63E0FF, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: true
+      }));
+      rm.rotation.x = -Math.PI / 2;
+      rm.visible = false;
+      scene.add(rm);
+      shieldRings.push({ mesh: rm, life: 0, maxLife: 0.34 });
+    }
 
     hud = document.getElementById('pvpHud');
     hctx = hud.getContext('2d');
@@ -442,6 +591,30 @@ export function createPvpArena(p2p, opts){
       return { ...p, y: ALT[1], grp, pad, beam, icon, alive: true, respawnAt: 0 };
     });
 
+    // High-altitude parallax cloud wisps (speed & altitude depth cue per biome!)
+    clouds = [];
+    const cloudCol = curMap.theme === 'basalt' ? 0xB8A69A : (curMap.theme === 'saltflat' ? 0xFFFDF6 : 0xF5D9BC);
+    const cGeo = new THREE.PlaneGeometry(520, 340);
+    const cMat = new THREE.MeshBasicMaterial({
+      map: cloudTex(), color: cloudCol, transparent: true, opacity: curMap.theme === 'saltflat' ? 0.20 : 0.24,
+      depthWrite: false, fog: true
+    });
+    const cCount = curMap.id === 'titan' ? 34 : (curMap.id === 'anvil' ? 18 : 24);
+    for (let i = 0; i < cCount; i++){
+      const ang = (i * 2.39996) % (Math.PI * 2);
+      const rad = (0.15 + ((i * 0.61803) % 0.95)) * ARENA_R;
+      const cm = new THREE.Mesh(cGeo, cMat);
+      cm.rotation.x = -Math.PI / 2;
+      cm.rotation.z = (i * 1.17) % (Math.PI * 2);
+      const cy = 268 + (i % 5) * 18;
+      cm.position.set(Math.cos(ang) * rad, cy, Math.sin(ang) * rad);
+      const sc = 0.75 + (i % 4) * 0.35;
+      cm.scale.set(sc, sc, 1);
+      cm.renderOrder = 4;
+      mapGroup.add(cm);
+      clouds.push({ mesh: cm, vx: 14 + (i % 3) * 6, vz: 6 + (i % 2) * 5 });
+    }
+
     scene.add(mapGroup);
   }
 
@@ -450,7 +623,7 @@ export function createPvpArena(p2p, opts){
     const rig = spec.build();
     scene.add(rig.group);
     const fls = [];
-    if (attachFlames){
+    if (attachFlames !== false){
       const fGeo = new THREE.PlaneGeometry(9, 22);
       fGeo.translate(0, -11, 0);
       fGeo.rotateX(Math.PI / 2);
@@ -458,7 +631,7 @@ export function createPvpArena(p2p, opts){
       for (const [nx, ny, nz] of nozzles){
         const f = new THREE.Mesh(fGeo.clone(), new THREE.MeshBasicMaterial({
           map: flameTex(), transparent: true, depthWrite: false,
-          blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true, opacity: 0.65
+          blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true, opacity: 0.68
         }));
         f.position.set(nx, ny, nz);
         f.renderOrder = 3;
@@ -467,15 +640,27 @@ export function createPvpArena(p2p, opts){
       }
       fGeo.dispose();
     }
-    return { rig, spec, flames: fls };
+    const sh = new THREE.Mesh(
+      new THREE.PlaneGeometry(66, 76),
+      new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, opacity: 0.36, depthWrite: false, fog: true })
+    );
+    sh.rotation.order = 'YXZ';
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 2.6;
+    sh.renderOrder = 1;
+    scene.add(sh);
+    return { rig, spec, flames: fls, shadow: sh };
   }
 
   function mountMyPlane(planeId){
     if (me.rig){ scene.remove(me.rig.group); me.rig = null; me.flames = []; }
+    if (me.shadow){ scene.remove(me.shadow); me.shadow.geometry.dispose(); me.shadow.material.dispose(); me.shadow = null; }
     const built = buildPlayerRig(planeId, true);
     me.rig = built.rig;
     me.flames = built.flames;
+    me.shadow = built.shadow;
     me.spec = built.spec;
+    me.lw = null; me.rw = null;
     // Extended dogfight hull: 220..290 HP so battles reward maneuvering & escapes!
     me.maxHp = Math.round(220 + (built.spec.maxHp - 100) * 1.15);
     me.hp = me.maxHp;
@@ -485,7 +670,7 @@ export function createPvpArena(p2p, opts){
   function ensurePeer(info){
     let p = peers.get(info.id);
     if (!p){
-      const built = buildPlayerRig(info.plane || 'kestrel', false);
+      const built = buildPlayerRig(info.plane || 'kestrel', true);
       const botMax = Math.round(215 + (built.spec.maxHp - 100) * 0.9);
       p = {
         id: info.id,
@@ -495,11 +680,13 @@ export function createPvpArena(p2p, opts){
         isBot: !!info.isBot,
         x: info.x || 0, y: info.y || ALT[1], z: info.z || 2200,
         tx: info.x || 0, ty: info.y || ALT[1], tz: info.z || 2200,
+        vx: 0, vy: 0, vz: 0, lastRx: performance.now(),
         h: info.h || Math.PI, th: info.h || Math.PI,
         bank: 0, tb: 0, spd: 360,
         hp: botMax, maxHp: botMax, shield: 0, alive: true, respawnT: 0,
         stealth: false, kills: 0, deaths: 0, pts: 0, streak: 0,
-        rig: built.rig, spec: built.spec,
+        rig: built.rig, spec: built.spec, flames: built.flames, shadow: built.shadow,
+        lw: null, rw: null, smokeAcc: 0,
         gunCd: 0.4, mslCd: 5 + Math.random() * 4
       };
       peers.set(info.id, p);
@@ -508,8 +695,9 @@ export function createPvpArena(p2p, opts){
       if (info.team) p.team = info.team;
       if (info.plane && info.plane !== p.planeId){
         scene.remove(p.rig.group);
-        const built = buildPlayerRig(info.plane, false);
-        p.rig = built.rig; p.spec = built.spec; p.planeId = info.plane;
+        if (p.shadow){ scene.remove(p.shadow); p.shadow.geometry.dispose(); p.shadow.material.dispose(); }
+        const built = buildPlayerRig(info.plane, true);
+        p.rig = built.rig; p.spec = built.spec; p.flames = built.flames; p.shadow = built.shadow; p.planeId = info.plane;
       }
     }
     return p;
@@ -519,6 +707,7 @@ export function createPvpArena(p2p, opts){
     const p = peers.get(id);
     if (!p) return;
     if (p.rig) scene.remove(p.rig.group);
+    if (p.shadow){ scene.remove(p.shadow); p.shadow.geometry.dispose(); p.shadow.material.dispose(); }
     peers.delete(id);
   }
 
@@ -563,11 +752,15 @@ export function createPvpArena(p2p, opts){
   }
 
   function spawnBullet(ownerId, ownerTeam, pos, vel, dmg, colHex){
-    const geo = new THREE.BufferGeometry().setFromPoints([pos.clone(), pos.clone()]);
-    const mat = new THREE.LineBasicMaterial({ color: colHex || 0xFFE9A8, fog: true });
-    const line = new THREE.Line(geo, mat);
-    scene.add(line);
-    bullets.push({ ownerId, ownerTeam, pos: pos.clone(), vel: vel.clone(), dmg, life: 0.72, line });
+    if (bullets.length >= MAX_BULLETS) bullets.shift();
+    const c = colHex || 0xFFE9A8;
+    const r = ((c >> 16) & 255) / 255, g = ((c >> 8) & 255) / 255, b = (c & 255) / 255;
+    bullets.push({
+      ownerId, ownerTeam,
+      px: pos.x, py: pos.y, pz: pos.z,
+      vx: vel.x, vy: vel.y, vz: vel.z,
+      r, g, b, dmg, life: 0.72
+    });
   }
 
   function spawnMissileObj(ownerId, ownerTeam, pos, dir, targetId){
@@ -603,8 +796,12 @@ export function createPvpArena(p2p, opts){
     if (lockP && lockP.alive && !isFriendly(lockP)){
       const dx = lockP.x - me.x, dz = lockP.z - me.z;
       const d = Math.hypot(dx, dz);
-      if (d < 1350 && (dx / d) * fx + (dz / d) * fz > 0.84 && !losBlockedByMesa(me.x, me.y, me.z, lockP.x, lockP.y, lockP.z)){
-        dir.set(lockP.x - origin.x, lockP.y - origin.y, lockP.z - origin.z).normalize();
+      if (d < 1380 && (dx / d) * fx + (dz / d) * fz > 0.84 && !losBlockedByMesa(me.x, me.y, me.z, lockP.x, lockP.y, lockP.z)){
+        const tLead = Math.min(0.45, d / 2350);
+        const ax = lockP.x + (lockP.vx || 0) * tLead;
+        const ay = lockP.y + (lockP.vy || 0) * tLead;
+        const az = lockP.z + (lockP.vz || 0) * tLead;
+        dir.set(ax - origin.x, ay - origin.y, az - origin.z).normalize();
       }
     }
     const mult = (me.overchargeT > 0 ? 1.35 : 1.0) * (me.stealthT > 0 ? 1.2 : 1.0);
@@ -756,7 +953,10 @@ export function createPvpArena(p2p, opts){
       const absorbed = Math.min(me.shield, eff);
       me.shield -= absorbed;
       eff -= absorbed;
-      if (absorbed > 0) addDmg(me.x, me.y + 22, me.z, '-' + absorbed + ' SHD', '#63E0FF');
+      if (absorbed > 0){
+        addDmg(me.x, me.y + 22, me.z, '-' + absorbed + ' SHD', '#63E0FF');
+        spawnShieldRing(me.x, me.y, me.z, 0x63E0FF);
+      }
     }
     if (eff > 0){
       me.hp -= eff;
@@ -943,8 +1143,12 @@ export function createPvpArena(p2p, opts){
       b.h += stepH;
       b.bank = THREE.MathUtils.lerp(b.bank, -Math.sign(stepH) * 0.65, dt * 5);
       const spd = 345;
-      b.x += Math.sin(b.h) * spd * dt;
-      b.z += Math.cos(b.h) * spd * dt;
+      b.spd = spd;
+      b.vx = Math.sin(b.h) * spd;
+      b.vz = Math.cos(b.h) * spd;
+      b.vy = 0;
+      b.x += b.vx * dt;
+      b.z += b.vz * dt;
       // Check solid mountain crash for AI bots!
       for (const m of MESAS){
         const rM = mountainRadiusAt(m, b.y);
@@ -989,18 +1193,18 @@ export function createPvpArena(p2p, opts){
     for (let i = bullets.length - 1; i >= 0; i--){
       const b = bullets[i];
       b.life -= dt;
-      const px0 = b.pos.x, py0 = b.pos.y, pz0 = b.pos.z;
-      b.pos.addScaledVector(b.vel, dt);
+      const px0 = b.px, py0 = b.py, pz0 = b.pz;
+      b.px += b.vx * dt; b.py += b.vy * dt; b.pz += b.vz * dt;
       let hit = false;
       // Swept-segment solid mountain check: bullets NEVER pass through canyon mountains!
-      const mHit = segmentHitsMountain(px0, py0, pz0, b.pos.x, b.pos.y, b.pos.z, 4);
+      const mHit = segmentHitsMountain(px0, py0, pz0, b.px, b.py, b.pz, 4);
       if (mHit){
         hit = true;
         combat.puff(mHit.x, mHit.y, mHit.z, 14, 0.55);
       }
       const isBotBullet = typeof b.ownerId === 'string' && b.ownerId.startsWith('bot_');
       if (!hit && isBotBullet && me.alive && !(settings.mode === 'tdm' && b.ownerTeam === myTeam)){
-        if (Math.hypot(b.pos.x - me.x, b.pos.y - me.y, b.pos.z - me.z) < 36){
+        if (Math.hypot(b.px - me.x, b.py - me.y, b.pz - me.z) < 36){
           applyLocalDamage(b.dmg, b.ownerId, peers.get(b.ownerId)?.callsign, 'GUN');
           hit = true;
         }
@@ -1008,8 +1212,12 @@ export function createPvpArena(p2p, opts){
       if (!hit && b.ownerId === myId){
         for (const p of peers.values()){
           if (!p.alive || isFriendly(p)) continue;
-          if (Math.hypot(b.pos.x - p.x, b.pos.y - p.y, b.pos.z - p.z) < 42){
+          if (Math.hypot(b.px - p.x, b.py - p.y, b.pz - p.z) < 42){
             sfx.hit();
+            combat.puff(b.px, b.py, b.pz, 10, 0.35);
+            const killedNow = p.isBot && isHost && (p.hp - b.dmg <= 0);
+            flashHitMarker(killedNow ? '#FF483E' : ((p.shield || 0) > 0 ? '#63E0FF' : '#FFE08A'), killedNow);
+            if ((p.shield || 0) > 0) spawnShieldRing(p.x, p.y, p.z, 0x63E0FF);
             if (p.isBot && isHost){
               damageBot(p, b.dmg, myId, myCallsign, 'GUN');
             } else {
@@ -1025,21 +1233,34 @@ export function createPvpArena(p2p, opts){
         for (const p of peers.values()){
           if (!p.isBot || !p.alive || p.id === b.ownerId) continue;
           if (settings.mode === 'tdm' && p.team === b.ownerTeam) continue;
-          if (Math.hypot(b.pos.x - p.x, b.pos.y - p.y, b.pos.z - p.z) < 40){
+          if (Math.hypot(b.px - p.x, b.py - p.y, b.pz - p.z) < 40){
             damageBot(p, b.dmg, b.ownerId, peers.get(b.ownerId)?.callsign, 'GUN');
             hit = true;
             break;
           }
         }
       }
-      const pa = b.line.geometry.attributes.position;
-      pa.setXYZ(0, b.pos.x, b.pos.y, b.pos.z);
-      pa.setXYZ(1, b.pos.x - b.vel.x * 0.025, b.pos.y - b.vel.y * 0.025, b.pos.z - b.vel.z * 0.025);
-      pa.needsUpdate = true;
       if (hit || b.life <= 0){
-        scene.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose();
         bullets.splice(i, 1);
       }
+    }
+    // Single-draw-call pooled bullet LineSegments buffer upload (zero GC!)
+    if (bulletGeo && bulletPosArr){
+      const n = Math.min(bullets.length, MAX_BULLETS);
+      for (let i = 0; i < n; i++){
+        const b = bullets[i], o = i * 6;
+        bulletPosArr[o]     = b.px;
+        bulletPosArr[o + 1] = b.py;
+        bulletPosArr[o + 2] = b.pz;
+        bulletPosArr[o + 3] = b.px - b.vx * 0.032;
+        bulletPosArr[o + 4] = b.py - b.vy * 0.032;
+        bulletPosArr[o + 5] = b.pz - b.vz * 0.032;
+        bulletColArr[o] = b.r; bulletColArr[o + 1] = b.g; bulletColArr[o + 2] = b.b;
+        bulletColArr[o + 3] = b.r * 0.35; bulletColArr[o + 4] = b.g * 0.35; bulletColArr[o + 5] = b.b * 0.35;
+      }
+      bulletGeo.setDrawRange(0, n * 2);
+      bulletGeo.attributes.position.needsUpdate = true;
+      bulletGeo.attributes.color.needsUpdate = true;
     }
 
     // Homing missiles (can be broken by weaving behind canyon mesas OR Boost Gates OR Flares!)
@@ -1084,6 +1305,8 @@ export function createPvpArena(p2p, opts){
         const tp = peers.get(m.targetId);
         if (tp && tp.alive && Math.hypot(m.pos.x - tp.x, m.pos.y - tp.y, m.pos.z - tp.z) < 46){
           sfx.hit();
+          const killedNow = tp.isBot && isHost && (tp.hp - 46 <= 0);
+          flashHitMarker(killedNow ? '#FF483E' : '#FFD666', true);
           if (tp.isBot && isHost) damageBot(tp, 46, myId, myCallsign, 'MSL');
           else {
             addDmg(tp.x, tp.y + 18, tp.z, '46', '#FFD666');
@@ -1157,12 +1380,12 @@ export function createPvpArena(p2p, opts){
         me.hp = Math.min(me.maxHp * 0.45, me.hp + 5 * dt);
       }
 
-      let turn = pad ? pad.turn : 0;
+      let turn = (pad ? pad.turn : 0) + (touch.turn || 0);
       if (keys.KeyA || keys.ArrowLeft) turn -= 1;
       if (keys.KeyD || keys.ArrowRight) turn += 1;
       turn = Math.max(-1, Math.min(1, turn));
       const bnd = BANDS[me.band];
-      const wantBurn = !!(keys.ShiftLeft || keys.ShiftRight || (pad && pad.burn)) && me.burn > 0.05;
+      const wantBurn = !!(keys.ShiftLeft || keys.ShiftRight || touch.burn || (pad && pad.burn)) && me.burn > 0.05;
       const spdMult = me.spec ? (me.spec.moveSpd / 152) : 1.0;
       const turnMult = me.spec ? (me.spec.handling / 76) : 1.0;
       const slipMult = me.slipstreamT > 0 ? 1.38 : 1.0;
@@ -1238,23 +1461,33 @@ export function createPvpArena(p2p, opts){
       else me.stealthCd = Math.max(0, me.stealthCd - dt);
       me.overchargeT = Math.max(0, me.overchargeT - dt);
 
-      if ((keys.Space || (pad && pad.gun)) && me.gunCd <= 0){ fireMyGun(); me.gunCd = 0.085; }
+      if ((keys.Space || touch.gun || (pad && pad.gun)) && me.gunCd <= 0){ fireMyGun(); me.gunCd = 0.085; }
 
-      // Update local 3D jet visual
+      // Update local 3D jet visual + ground shadow + wingtip contrails + damage smoke
       if (me.rig){
         me.rig.group.position.set(me.x, me.y, me.z);
         me.rig.group.rotation.y = me.h;
         me.rig.bank.rotation.z = me.bank + (me.rollT > 0 ? (me.rollT / 0.55) * Math.PI * 2 * me.rollDir : 0);
         if (me.spec && me.spec.isChopper){
-          animateRotorcraft(me.rig.group, dt, { rpm: wantBurn ? 1.45 : 1.05, firing: !!(keys.Space || (pad && pad.gun)) });
+          animateRotorcraft(me.rig.group, dt, { rpm: wantBurn ? 1.45 : 1.05, firing: !!(keys.Space || touch.gun || (pad && pad.gun)) });
           setStealthVisual(me.rig.group, me.stealthT > 0, performance.now() * 0.001);
         }
-        const fScale = (wantBurn || me.slipstreamT > 0) ? 1.75 : (0.65 + me.band * 0.25);
+        const fScale = (wantBurn || me.slipstreamT > 0) ? 1.85 : (0.65 + me.band * 0.25);
         for (const f of me.flames) f.scale.set(1, fScale, 1);
       }
+      syncJetShadow(me.shadow, me.x, me.y, me.z, me.h, me.alive, me.stealthT > 0);
+      const trailActive = Math.abs(me.bank) > 0.22 || wantBurn || me.slipstreamT > 0 || me.spd > 430;
+      if (me.overchargeT > 0) emitWingTrails(me, trailActive, 0.90, 0.45, 1.0);
+      else if (me.slipstreamT > 0 || wantBurn) emitWingTrails(me, trailActive, 0.38, 0.90, 1.0);
+      else emitWingTrails(me, trailActive, 0.85, 0.94, 1.0);
+      if (me.hp < me.maxHp * 0.44){
+        me.smokeAcc += dt;
+        if (me.smokeAcc >= 0.11){ me.smokeAcc = 0; combat.puff(me.x, me.y - 2, me.z, 15, 0.55); }
+      }
 
-      // 4 Slipstream Boost Gates (escape corridors: speed burst + breaks active missile locks!)
-      for (const gt of gateObjs){
+      // Slipstream Boost Gates (escape corridors: speed burst + breaks active missile locks + P2P synced!)
+      for (let gi = 0; gi < gateObjs.length; gi++){
+        const gt = gateObjs[gi];
         gt.inner.rotation.z += dt * (gt.cd > 0 ? 0.5 : 3.2);
         if (gt.cd > 0){
           gt.cd = Math.max(0, gt.cd - dt);
@@ -1266,18 +1499,21 @@ export function createPvpArena(p2p, opts){
           gt.ringMat.color.setHex(0x4E5C6B);
           me.burn = 1.0;
           me.slipstreamT = 2.8;
+          spawnShieldRing(gt.x, me.y, gt.z, 0x63E0FF);
           let broken = 0;
           for (const m of missiles){
             if (m.targetId === myId && !m.decoy){ m.decoy = new THREE.Vector3(gt.x, 20, gt.z); m.life = Math.min(m.life, 0.7); broken++; }
           }
           sfx.pickup();
+          p2p.sendEvent('gate', { idx: gi });
           me.msg = broken > 0 ? 'SLIPSTREAM ESCAPE! MISSILE LOCK BROKEN!' : 'SLIPSTREAM BOOST SURGE!';
           me.msgT = 2.0;
         }
       }
 
-      // 10 Tactical Pickups
-      for (const pk of pickups){
+      // Tactical Pickups (P2P synced across all players for competitive esports orb control!)
+      for (let pi = 0; pi < pickups.length; pi++){
+        const pk = pickups[pi];
         if (!pk.alive){
           pk.respawnAt -= dt;
           if (pk.respawnAt <= 0){ pk.alive = true; pk.icon.visible = true; pk.beam.visible = true; pk.pad.material.opacity = 0.72; }
@@ -1288,6 +1524,8 @@ export function createPvpArena(p2p, opts){
         if (Math.hypot(pk.x - me.x, pk.z - me.z) < 88){
           pk.alive = false; pk.icon.visible = false; pk.beam.visible = false; pk.pad.material.opacity = 0.2; pk.respawnAt = curMap.pickupRespawn || 20;
           sfx.pickup();
+          spawnShieldRing(pk.x, me.y, pk.z, pk.col);
+          p2p.sendEvent('pickup', { idx: pi });
           if (pk.kind === 'repair'){ me.hp = Math.min(me.maxHp, me.hp + 80); me.msg = '+80 HULL REPAIRED'; }
           else if (pk.kind === 'shield'){ me.shield = Math.min(me.maxShield, me.shield + 55); me.msg = '+55 ENERGY SHIELD'; }
           else if (pk.kind === 'missile'){ me.missiles = Math.min(me.maxMissiles, me.missiles + 3); me.msg = '+3 SIDEWINDERS'; }
@@ -1317,43 +1555,112 @@ export function createPvpArena(p2p, opts){
         }
       }
     } else {
+      syncJetShadow(me.shadow, me.x, me.y, me.z, me.h, false, false);
+      me.lw = null; me.rw = null;
       me.respawnT -= dt;
       if (me.respawnT <= 0) respawnMe();
     }
 
-    // Bots & remote peer interpolation
+    // Bots & velocity dead-reckoning remote peer interpolation
     updateBots(dt);
+    const nowMs = performance.now();
+    const peerBlend = 1 - Math.exp(-14 * dt);
     for (const p of peers.values()){
       if (!p.isBot){
-        p.x = THREE.MathUtils.lerp(p.x, p.tx, Math.min(1, dt * 12));
-        p.y = THREE.MathUtils.lerp(p.y, p.ty, Math.min(1, dt * 12));
-        p.z = THREE.MathUtils.lerp(p.z, p.tz, Math.min(1, dt * 12));
-        p.h = angLerp(p.h, p.th, Math.min(1, dt * 12));
-        p.bank = THREE.MathUtils.lerp(p.bank, p.tb, Math.min(1, dt * 10));
+        const age = Math.min(0.14, Math.max(0, (nowMs - (p.lastRx || nowMs)) / 1000));
+        const ex = p.tx + (p.vx || 0) * age;
+        const ez = p.tz + (p.vz || 0) * age;
+        p.x = THREE.MathUtils.lerp(p.x, ex, peerBlend);
+        p.y = THREE.MathUtils.lerp(p.y, p.ty, peerBlend);
+        p.z = THREE.MathUtils.lerp(p.z, ez, peerBlend);
+        p.h = angLerp(p.h, p.th, peerBlend);
+        p.bank = THREE.MathUtils.lerp(p.bank, p.tb, 1 - Math.exp(-11 * dt));
       }
       if (p.rig){
         p.rig.group.visible = !!p.alive;
         p.rig.group.position.set(p.x, p.y, p.z);
         p.rig.group.rotation.y = p.h;
         p.rig.bank.rotation.z = p.bank;
+        if (p.flames && p.flames.length){
+          const pf = (p.spd || 360) > 480 ? 1.55 : 0.95;
+          for (const f of p.flames) f.scale.set(1, pf, 1);
+        }
         if (p.spec && p.spec.isChopper){
           animateRotorcraft(p.rig.group, dt, { rpm: 1.1 });
-          setStealthVisual(p.rig.group, !!p.stealth, performance.now() * 0.001);
+          setStealthVisual(p.rig.group, !!p.stealth, nowMs * 0.001);
         }
       }
+      syncJetShadow(p.shadow, p.x, p.y, p.z, p.h, p.alive, p.stealth);
+      emitWingTrails(p, Math.abs(p.bank || 0) > 0.25 || (p.spd || 360) > 440, 0.85, 0.90, 0.95);
+      if (p.alive && p.hp < (p.maxHp || 220) * 0.44){
+        p.smokeAcc = (p.smokeAcc || 0) + dt;
+        if (p.smokeAcc >= 0.13){ p.smokeAcc = 0; combat.puff(p.x, p.y - 2, p.z, 14, 0.5); }
+      }
+    }
+
+    // Update pooled wingtip contrails (1 draw call!)
+    if (trailGeo && trailPosArr){
+      for (let i = trails.length - 1; i >= 0; i--){
+        trails[i].life -= dt;
+        if (trails[i].life <= 0) trails.splice(i, 1);
+      }
+      const tn = Math.min(trails.length, MAX_TRAILS);
+      for (let i = 0; i < tn; i++){
+        const tr = trails[i], o = i * 6;
+        const a = Math.max(0, tr.life / tr.maxLife);
+        trailPosArr[o] = tr.ax; trailPosArr[o + 1] = tr.ay; trailPosArr[o + 2] = tr.az;
+        trailPosArr[o + 3] = tr.bx; trailPosArr[o + 4] = tr.by; trailPosArr[o + 5] = tr.bz;
+        trailColArr[o] = tr.r * a * 0.45; trailColArr[o + 1] = tr.g * a * 0.45; trailColArr[o + 2] = tr.b * a * 0.45;
+        trailColArr[o + 3] = tr.r * a; trailColArr[o + 4] = tr.g * a; trailColArr[o + 5] = tr.b * a;
+      }
+      trailGeo.setDrawRange(0, tn * 2);
+      trailGeo.attributes.position.needsUpdate = true;
+      trailGeo.attributes.color.needsUpdate = true;
+    }
+
+    // Update pooled shield / shockwave rings + parallax cloud drift
+    for (let i = 0; i < shieldRings.length; i++){
+      const sr = shieldRings[i];
+      if (sr.life <= 0) continue;
+      sr.life = Math.max(0, sr.life - dt);
+      if (sr.life <= 0){ sr.mesh.visible = false; continue; }
+      const prog = 1 - sr.life / sr.maxLife;
+      sr.mesh.scale.setScalar(1.0 + prog * 2.4);
+      sr.mesh.material.opacity = (1 - prog) * 0.85;
+    }
+    const cloudLim = ARENA_R * 1.2;
+    for (let i = 0; i < clouds.length; i++){
+      const cl = clouds[i];
+      cl.mesh.position.x += cl.vx * dt;
+      cl.mesh.position.z += cl.vz * dt;
+      if (cl.mesh.position.x > cloudLim) cl.mesh.position.x = -cloudLim;
+      if (cl.mesh.position.z > cloudLim) cl.mesh.position.z = -cloudLim;
     }
 
     updateProjectiles(dt);
     updateLock();
     combat.update(dt, { targets: [], onBlast: () => {} });
 
-    // Camera follow
+    // Dynamic cinematic camera follow (FOV boost kick + turn/target look-ahead!)
     const fx = Math.sin(me.h), fz = Math.cos(me.h);
-    const zm = BANDS[me.band].zoom * (me.slipstreamT > 0 ? 0.91 : 1.0);
+    const rx = Math.cos(me.h), rz = -Math.sin(me.h);
+    const zm = BANDS[me.band].zoom * (me.slipstreamT > 0 ? 0.90 : 1.0);
+    const targetFov = me.slipstreamT > 0 ? 47 : (me.spd > 520 ? 43 : 38);
+    if (Math.abs(camFovCur - targetFov) > 0.04){
+      camFovCur = THREE.MathUtils.lerp(camFovCur, targetFov, 1 - Math.exp(-5 * dt));
+      camera.fov = camFovCur;
+      camera.updateProjectionMatrix();
+    }
+    let lookBiasX = -rx * me.bank * 55, lookBiasZ = -rz * me.bank * 55;
+    const lkP = me.lockId ? peers.get(me.lockId) : null;
+    if (lkP && lkP.alive){
+      const ldx = lkP.x - me.x, ldz = lkP.z - me.z;
+      if (Math.hypot(ldx, ldz) < 950){ lookBiasX += ldx * 0.09; lookBiasZ += ldz * 0.09; }
+    }
     camPos.set(me.x - fx * 395 * zm, me.y + 625 * zm, me.z - fz * 395 * zm);
-    camLook.set(me.x + fx * 335, 0, me.z + fz * 335);
-    camPosCur.lerp(camPos, 1 - Math.exp(-5 * dt));
-    camLookCur.lerp(camLook, 1 - Math.exp(-7.5 * dt));
+    camLook.set(me.x + fx * 335 + lookBiasX, 0, me.z + fz * 335 + lookBiasZ);
+    camPosCur.lerp(camPos, 1 - Math.exp(-5.5 * dt));
+    camLookCur.lerp(camLook, 1 - Math.exp(-8 * dt));
     camera.position.copy(camPosCur);
     if (me.shake > 0){
       me.shake = Math.max(0, me.shake - dt * 2.5);
@@ -1363,6 +1670,7 @@ export function createPvpArena(p2p, opts){
     camera.lookAt(camLookCur);
 
     if (me.hitFlash > 0) me.hitFlash = Math.max(0, me.hitFlash - dt * 2.2);
+    if (me.hitMarkT > 0) me.hitMarkT = Math.max(0, me.hitMarkT - dt);
     if (me.msgT > 0) me.msgT = Math.max(0, me.msgT - dt);
     for (let i = killFeed.length - 1; i >= 0; i--){
       killFeed[i].life -= dt;
@@ -1373,12 +1681,13 @@ export function createPvpArena(p2p, opts){
       if (dmgNums[i].life <= 0) dmgNums.splice(i, 1);
     }
 
-    // 20 Hz P2P state broadcast
+    // 20 Hz P2P state broadcast (includes velocity for zero-stutter dead-reckoning!)
     sendAcc += dt;
     if (sendAcc >= 0.05){
       sendAcc = 0;
       p2p.sendState({
         x: Math.round(me.x), y: Math.round(me.y), z: Math.round(me.z),
+        vx: Math.round(Math.sin(me.h) * me.spd), vz: Math.round(Math.cos(me.h) * me.spd), spd: Math.round(me.spd),
         h: +me.h.toFixed(3), b: +me.bank.toFixed(2),
         hp: Math.round(me.hp), maxHp: me.maxHp, shd: Math.round(me.shield), alive: me.alive,
         stealth: me.stealthT > 0, team: myTeam, plane: myPlaneId,
@@ -1389,6 +1698,7 @@ export function createPvpArena(p2p, opts){
           if (!bot.isBot) continue;
           p2p.sendState({
             botId: bot.id, x: Math.round(bot.x), y: Math.round(bot.y), z: Math.round(bot.z),
+            vx: Math.round(bot.vx || 0), vz: Math.round(bot.vz || 0), spd: Math.round(bot.spd || 345),
             h: +bot.h.toFixed(3), b: +bot.bank.toFixed(2),
             hp: Math.round(bot.hp), maxHp: bot.maxHp, alive: bot.alive,
             team: bot.team, plane: bot.planeId, cs: bot.callsign,
@@ -1468,6 +1778,23 @@ export function createPvpArena(p2p, opts){
           g.strokeStyle = '#FFD666'; g.lineWidth = 1.5;
           g.strokeRect(pr[0] - 15, pr[1] - 4, 30, 30);
           drawPixelText(g, 'LOCK [E]', Math.round(pr[0] - 22), Math.round(pr[1] + 29), 1, '#FFD666', SH);
+          // Predictive Vulcan Gun Lead-Pip Reticle!
+          const distP = Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z);
+          if (distP < 1450 && (Math.abs(p.vx || 0) > 15 || Math.abs(p.vz || 0) > 15)){
+            const tLead = Math.min(0.60, distP / 2350);
+            const lp = project(p.x + (p.vx || 0) * tLead, p.y + (p.vy || 0) * tLead, p.z + (p.vz || 0) * tLead);
+            if (lp[2] < 1 && lp[0] > 10 && lp[0] < VW - 10 && lp[1] > 10 && lp[1] < VH - 10){
+              g.save();
+              g.strokeStyle = 'rgba(99,224,255,0.72)'; g.lineWidth = 1;
+              g.setLineDash([2, 3]);
+              g.beginPath(); g.moveTo(pr[0], pr[1] + 11); g.lineTo(lp[0], lp[1]); g.stroke();
+              g.setLineDash([]);
+              g.strokeStyle = '#63E0FF'; g.lineWidth = 1.2;
+              g.beginPath(); g.arc(lp[0], lp[1], 6, 0, Math.PI * 2); g.stroke();
+              g.fillStyle = '#FFE08A'; g.fillRect(Math.round(lp[0]) - 1, Math.round(lp[1]) - 1, 2, 2);
+              g.restore();
+            }
+          }
         }
       } else {
         const dx = p.x - me.x, dz = p.z - me.z;
@@ -1489,10 +1816,38 @@ export function createPvpArena(p2p, opts){
       if (pr[2] < 1) drawPixelText(g, d.txt, Math.round(pr[0] - 6), Math.round(pr[1]), 1, d.col, SH);
     }
 
-    // Center reticle
+    // Supersonic edge speed-lines during Slipstream Surge or full Afterburner!
+    if (me.alive && (me.slipstreamT > 0 || me.spd > 520)){
+      const tNow = performance.now() * 0.012;
+      const intensity = me.slipstreamT > 0 ? 0.42 : 0.22;
+      g.strokeStyle = me.slipstreamT > 0 ? ('rgba(99,224,255,' + intensity + ')') : ('rgba(255,214,102,' + intensity + ')');
+      g.lineWidth = 1;
+      for (let i = 0; i < 14; i++){
+        const ang = (i / 14) * Math.PI * 2 + Math.sin(tNow + i) * 0.04;
+        const r0 = 230 + ((tNow * 14 + i * 37) % 60);
+        const r1 = r0 + (me.slipstreamT > 0 ? 58 : 34);
+        g.beginPath();
+        g.moveTo(VW / 2 + Math.cos(ang) * r0, VH / 2 + Math.sin(ang) * r0 * 0.56);
+        g.lineTo(VW / 2 + Math.cos(ang) * r1, VH / 2 + Math.sin(ang) * r1 * 0.56);
+        g.stroke();
+      }
+    }
+
+    // Center reticle + snappy Hit-Marker (X) flash
     g.fillStyle = 'rgba(255,179,71,0.9)';
     g.fillRect(VW / 2 - 7, VH / 2, 5, 1); g.fillRect(VW / 2 + 3, VH / 2, 5, 1);
     g.fillRect(VW / 2, VH / 2 - 7, 1, 5); g.fillRect(VW / 2, VH / 2 + 3, 1, 5);
+    if (me.hitMarkT > 0){
+      const hm = me.hitMarkBig ? 10 : 7;
+      g.strokeStyle = me.hitMarkCol || '#FFE08A';
+      g.lineWidth = me.hitMarkBig ? 2 : 1.5;
+      g.beginPath();
+      g.moveTo(VW / 2 - hm, VH / 2 - hm); g.lineTo(VW / 2 - 3, VH / 2 - 3);
+      g.moveTo(VW / 2 + hm, VH / 2 - hm); g.lineTo(VW / 2 + 3, VH / 2 - 3);
+      g.moveTo(VW / 2 - hm, VH / 2 + hm); g.lineTo(VW / 2 - 3, VH / 2 + 3);
+      g.moveTo(VW / 2 + hm, VH / 2 + hm); g.lineTo(VW / 2 + 3, VH / 2 + 3);
+      g.stroke();
+    }
 
     // Top-left Match Status + Esports Arena + Tactical Sector panel
     const mm = Math.floor(matchTime / 60), ss = String(Math.floor(matchTime % 60)).padStart(2, '0');
@@ -1513,7 +1868,7 @@ export function createPvpArena(p2p, opts){
       drawPixelText(g, 'LEAD ' + (top ? top.callsign.slice(0, 9) + ' ' + top.kills : '0') + '/' + (settings.killLimit || 10), 12, 46, 1, '#FFD666', SH);
     }
     drawPixelText(g, 'K ' + me.kills + '  D ' + me.deaths + '  STK ' + me.streak + '  ' + (st.roomCode || 'SOLO'), 12, 57, 1, '#CFE0F0', SH);
-    drawPixelText(g, '[TAB] SCORES   [ESC] EXIT', 12, 68, 1, '#7A8C9E', SH);
+    drawPixelText(g, '[TAB] SCORES [M] MAP [ESC]', 12, 68, 1, '#7A8C9E', SH);
 
     // Top-right Pilot telemetry + Kill Feed
     panel(g, VW - 114, 6, 108, 50, '#243444', '#FFB347');
@@ -1661,6 +2016,68 @@ export function createPvpArena(p2p, opts){
       });
     }
 
+    // [M] Tactical Esports Arena Map Overlay (mountains, boost gates, live pickup timers, all pilots!)
+    if (showTacMap){
+      const ms = 224, bx = Math.round(VW / 2 - ms / 2), by = Math.round(VH / 2 - ms / 2 - 4);
+      const tcx = bx + ms / 2, tcy = by + ms / 2 + 8, tr = ms / 2 - 14;
+      panel(g, bx, by, ms, ms + 22, '#63E0FF', '#FFB347');
+      const mHdr = curMap.name + '  ' + curMap.sizeLabel;
+      drawPixelText(g, mHdr, bx + 10, by + 6, 1, '#63E0FF', SH);
+      g.fillStyle = '#243444'; g.fillRect(bx + 8, by + 16, ms - 16, 1);
+      // Arena perimeter & KOTC ring
+      g.strokeStyle = 'rgba(99,224,255,0.45)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(tcx, tcy, tr, 0, Math.PI * 2); g.stroke();
+      const kRad = ((curMap.kotcR || 760) / ARENA_R) * tr;
+      g.strokeStyle = 'rgba(255,179,71,0.55)';
+      g.beginPath(); g.arc(tcx, tcy, kRad, 0, Math.PI * 2); g.stroke();
+      const mapX = (wx) => tcx + (wx / ARENA_R) * tr;
+      const mapZ = (wz) => tcy - (wz / ARENA_R) * tr;
+      // Solid mountain footprints (bright terracotta = above your altitude, dim = clearable)
+      for (const m of MESAS){
+        const mx = mapX(m[0]), mz = mapZ(m[1]);
+        const mr = Math.max(3, (m[2] * 0.52 / ARENA_R) * tr);
+        g.fillStyle = me.y < m[3] ? 'rgba(218,126,76,0.78)' : 'rgba(120,96,78,0.38)';
+        g.beginPath(); g.arc(mx, mz, mr, 0, Math.PI * 2); g.fill();
+      }
+      // Slipstream Boost Gates
+      for (const gt of gateObjs){
+        const gx = mapX(gt.x), gz = mapZ(gt.z);
+        g.strokeStyle = gt.cd > 0 ? '#556474' : '#3CF28C'; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(gx, gz, 4, 0, Math.PI * 2); g.stroke();
+      }
+      // Tactical Pickups + Respawn Timers
+      for (const pk of pickups){
+        const px = mapX(pk.x), pz = mapZ(pk.z);
+        if (pk.alive){
+          g.fillStyle = pk.hex;
+          g.fillRect(px - 2.5, pz - 2.5, 5, 5);
+        } else {
+          g.strokeStyle = 'rgba(180,196,212,0.5)'; g.lineWidth = 1;
+          g.beginPath(); g.arc(px, pz, 3.5, 0, Math.PI * 2); g.stroke();
+          drawPixelText(g, String(Math.ceil(pk.respawnAt)), Math.round(px - 3), Math.round(pz - 3), 1, '#9FB3C8', SH);
+        }
+      }
+      // Live Pilots
+      for (const p of peers.values()){
+        if (!p.alive || p.stealth) continue;
+        const px = mapX(p.x), pz = mapZ(p.z);
+        const pCol = isFriendly(p) ? '#63E0FF' : (p.id === nemesisId ? '#FF3850' : (p.id === curLeaderId ? '#FFD666' : '#FF5244'));
+        g.fillStyle = pCol;
+        g.fillRect(px - 2.5, pz - 2.5, 5, 5);
+        if (p.id === nemesisId || p.id === curLeaderId){
+          g.strokeStyle = pCol; g.lineWidth = 1;
+          g.beginPath(); g.arc(px, pz, 5.5, 0, Math.PI * 2); g.stroke();
+        }
+      }
+      // Local Pilot Directional Arrow
+      const ux = mapX(me.x), uz = mapZ(me.z);
+      g.save(); g.translate(ux, uz); g.rotate(me.h);
+      g.fillStyle = '#FFFFFF';
+      g.beginPath(); g.moveTo(0, -5); g.lineTo(3.5, 4); g.lineTo(0, 1.5); g.lineTo(-3.5, 4); g.closePath(); g.fill();
+      g.restore();
+      drawPixelText(g, 'ORANGE=PEAK  GREEN=GATE  [M] CLOSE', bx + 10, by + ms + 10, 1, '#9FB3C8', SH);
+    }
+
     if (me.hitFlash > 0){
       g.fillStyle = 'rgba(210,45,35,' + (me.hitFlash * 0.22).toFixed(2) + ')';
       g.fillRect(0, 0, VW, VH);
@@ -1722,6 +2139,7 @@ export function createPvpArena(p2p, opts){
     if (e.code === 'KeyF') cycleLock();
     if (e.code === 'KeyE') fireMyMissile();
     if (e.code === 'KeyG') popMyFlares();
+    if (e.code === 'KeyM'){ showTacMap = !showTacMap; sfx.lock(); }
     if (e.code === 'KeyQ' && me.alive && me.rollCd <= 0){
       me.rollDir = (keys.KeyD || keys.ArrowRight) ? 1 : -1;
       me.rollT = 0.55; me.rollCd = 6.0;
@@ -1731,6 +2149,7 @@ export function createPvpArena(p2p, opts){
       me.stealthT = 7.0; sfx.lock(); me.msg = 'STEALTH CLOAK ACTIVE (7S)'; me.msgT = 1.8;
     }
     if (e.code === 'Escape'){
+      if (showTacMap){ showTacMap = false; return; }
       if (isHost) p2p.endMatchLobby();
       stop();
       if (onExit) onExit();
@@ -1783,7 +2202,11 @@ export function createPvpArena(p2p, opts){
       if (msg.isBot && isHost) return;
       const p = ensurePeer({ id: pid, callsign: msg.cs, plane: msg.plane, team: msg.team, isBot: !!msg.isBot, x: msg.x, y: msg.y, z: msg.z, h: msg.h });
       p.tx = msg.x; p.ty = msg.y; p.tz = msg.z; p.th = msg.h; p.tb = msg.b || 0;
-      p.hp = msg.hp; p.maxHp = msg.maxHp || 220; p.alive = !!msg.alive;
+      if (typeof msg.vx === 'number') p.vx = msg.vx;
+      if (typeof msg.vz === 'number') p.vz = msg.vz;
+      if (typeof msg.spd === 'number') p.spd = msg.spd;
+      p.lastRx = performance.now();
+      p.hp = msg.hp; p.maxHp = msg.maxHp || 220; p.shield = msg.shd || 0; p.alive = !!msg.alive;
       p.stealth = !!msg.stealth;
       if (typeof msg.k === 'number') p.kills = msg.k;
       if (typeof msg.d === 'number') p.deaths = msg.d;
@@ -1806,6 +2229,16 @@ export function createPvpArena(p2p, opts){
         if (ev.targetId === myId) sfx.alarm();
       } else if (ev.kind === 'flare'){
         spawnFlareBurst(ev.x, ev.y, ev.z, ev.h || 0);
+      } else if (ev.kind === 'pickup' && typeof ev.idx === 'number'){
+        const pk = pickups[ev.idx];
+        if (pk && pk.alive){
+          pk.alive = false; pk.icon.visible = false; pk.beam.visible = false; pk.pad.material.opacity = 0.2;
+          pk.respawnAt = curMap.pickupRespawn || 20;
+          spawnShieldRing(pk.x, pk.y, pk.z, pk.col);
+        }
+      } else if (ev.kind === 'gate' && typeof ev.idx === 'number'){
+        const gt = gateObjs[ev.idx];
+        if (gt){ gt.cd = 10.0; gt.ringMat.color.setHex(0x4E5C6B); }
       } else if (ev.kind === 'hit' && ev.targetId === myId){
         applyLocalDamage(ev.dmg || 12, ev.from, ev.attackerName, ev.weapon);
       } else if (ev.kind === 'hit' && isHost && typeof ev.targetId === 'string' && ev.targetId.startsWith('bot_')){
@@ -1851,12 +2284,18 @@ export function createPvpArena(p2p, opts){
     firstBloodDone = false; finalMinCalled = false; curLeaderId = '';
     me.kills = 0; me.deaths = 0; me.pts = 0; me.streak = 0; me.bestStreak = 0;
     me.multiCount = 0; me.multiTimer = 0; me.lastKillerId = ''; me.medal = null;
-    me.msg = ''; me.msgT = 0; me.terrainWarn = false; me.hitFlash = 0; me.shake = 0;
+    me.msg = ''; me.msgT = 0; me.terrainWarn = false; me.hitFlash = 0; me.hitMarkT = 0; me.shake = 0;
+    showTacMap = false;
+    camFovCur = 38; camera.fov = 38; camera.updateProjectionMatrix();
+    touch.turn = 0; touch.gun = false; touch.burn = false;
     for (const k in killedByCount) delete killedByCount[k];
     nemesisId = '';
     killFeed = []; dmgNums = [];
-    for (const b of bullets){ scene.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose(); }
     bullets = [];
+    if (bulletGeo) bulletGeo.setDrawRange(0, 0);
+    trails.length = 0;
+    if (trailGeo) trailGeo.setDrawRange(0, 0);
+    for (const sr of shieldRings){ sr.life = 0; sr.mesh.visible = false; }
     for (const m of missiles){ scene.remove(m.sprite); m.sprite.material.dispose(); }
     missiles = [];
     for (const f of flares){ scene.remove(f.sprite); f.sprite.material.dispose(); }
@@ -1916,9 +2355,26 @@ export function createPvpArena(p2p, opts){
     start,
     stop,
     isRunning: () => running,
+    setTouchInput(patch){
+      if (patch) Object.assign(touch, patch);
+    },
+    triggerTouch(act){
+      if (!running) return;
+      if (act === 'missile') fireMyMissile();
+      else if (act === 'flare') popMyFlares();
+      else if (act === 'lock') cycleLock();
+      else if (act === 'map'){ showTacMap = !showTacMap; sfx.lock(); }
+      else if (act === 'alt'){ me.altBand = (me.altBand + 1) % 3; sfx.lock(); }
+      else if (act === 'roll' && me.alive && me.rollCd <= 0){ me.rollDir = touch.turn >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = 6.0; sfx.roll(); }
+      else if (act === 'exit'){ if (isHost) p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
+    },
     getState: () => ({
       running, mode: settings.mode, map: curMap.id, mapName: curMap.name, arenaR: ARENA_R,
       mesaCount: MESAS.length, gateCount: BOOST_GATES.length, pickupCount: PICKUP_SPOTS.length,
+      showTacMap, activeBullets: bullets.length, activeTrails: trails.length,
+      hasShadows: !!me.shadow && [...peers.values()].every(p => !!p.shadow),
+      hasAllFlames: me.flames.length > 0 && [...peers.values()].every(p => p.flames && p.flames.length > 0),
+      pickupsAlive: pickups.map(pk => pk.alive),
       myId, myCallsign, myTeam,
       sector: sectorAt(me.x, me.z),
       x: Math.round(me.x), z: Math.round(me.z), hp: Math.round(me.hp), maxHp: me.maxHp, shield: Math.round(me.shield),
@@ -1928,6 +2384,18 @@ export function createPvpArena(p2p, opts){
       peers: [...peers.values()].map(p => ({ id: p.id, callsign: p.callsign, isBot: p.isBot, team: p.team, x: Math.round(p.x), z: Math.round(p.z), hp: Math.round(p.hp), maxHp: p.maxHp, alive: p.alive, kills: p.kills })),
       killFeed: killFeed.slice()
     }),
+    debugTriggerPickup(idx){
+      const pk = pickups[idx];
+      if (!pk || !pk.alive) return false;
+      me.x = pk.x; me.z = pk.z;
+      return true;
+    },
+    debugToggleTacMap(on){
+      showTacMap = (on != null) ? !!on : !showTacMap;
+    },
+    debugTriggerBoost(){
+      me.slipstreamT = 2.8; me.spd = 680;
+    },
     debugFireAtPeer(targetId){
       const p = peers.get(targetId) || [...peers.values()][0];
       if (!p) return false;
