@@ -1,24 +1,24 @@
-import { createBackdrop } from './backdrop.js?v=20261207a';
-import { createMenuScene } from './menuscene.js?v=20261207a';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207a';
-import * as save from './save.js?v=20261207a';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207a';
-import { getPlane } from './planes.js?v=20261207a';
-import { sfx } from './sfx.js?v=20261207a';
-import { createArcade } from './arcade.js?v=20261207a';
-import * as audio from './audio.js?v=20261207a';
-import { music } from './music.js?v=20261207a';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207a';
-import { initOptions, applySettings } from './options.js?v=20261207a';
+import { createBackdrop } from './backdrop.js?v=20261207b';
+import { createMenuScene } from './menuscene.js?v=20261207b';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207b';
+import * as save from './save.js?v=20261207b';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207b';
+import { getPlane } from './planes.js?v=20261207b';
+import { sfx } from './sfx.js?v=20261207b';
+import { createArcade } from './arcade.js?v=20261207b';
+import * as audio from './audio.js?v=20261207b';
+import { music } from './music.js?v=20261207b';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207b';
+import { initOptions, applySettings } from './options.js?v=20261207b';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207a';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207a';
-import { createPvpArena } from './pvp.js?v=20261207a';
+} from './flight.js?v=20261207b';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207b';
+import { createPvpArena } from './pvp.js?v=20261207b';
 
 const $ = (id) => document.getElementById(id);
 
@@ -628,6 +628,13 @@ function bindPvpLobby(){
   });
 
   const prof = () => ({ callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' });
+  const bBar = $('btnPvpBar');
+  if (bBar) bBar.addEventListener('click', () => {
+    audio.click();
+    const st = p2p.getState();
+    if (st.role === 'host') p2p.launchMatch();
+    else setLoadoutTab('pvp');
+  });
   const bPub = $('btnPvpPublic');
   if (bPub) bPub.addEventListener('click', () => { audio.click(); p2p.joinPublic(prof()).catch(() => {}); });
   const bHost = $('btnPvpHost');
@@ -696,6 +703,7 @@ function bindMenu(){
   const b = function(id, fn){ const n = $(id); if (n) n.addEventListener('click', fn); };
 
   b('btnStart', toLoadout);
+  b('btnMenuPvp', function(){ toLoadout(); setLoadoutTab('pvp'); });
   b('btnOptions', function(){ openModal('options'); });
   b('btnHow', function(){ openModal('howto'); });
   b('btnRadio', function(){

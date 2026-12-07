@@ -4,11 +4,11 @@
    Syncs 20 Hz flight snapshots + combat events (guns, missiles, flares, hits, kills) over net_p2p.js. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207a';
-import { createCombat } from './combat.js?v=20261207a';
-import { mesa as mesaMesh, radarTower } from './structures.js?v=20261207a';
-import { sfx } from './sfx.js?v=20261207a';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207b';
+import { createCombat } from './combat.js?v=20261207b';
+import { mesa as mesaMesh, radarTower } from './structures.js?v=20261207b';
+import { sfx } from './sfx.js?v=20261207b';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207b';
 
 const VW = 640, VH = 360;
 const ARENA_R = 2850;
