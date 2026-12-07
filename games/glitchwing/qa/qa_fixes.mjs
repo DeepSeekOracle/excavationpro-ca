@@ -135,7 +135,7 @@ try {
   console.log('DESERT_HARPY_1ST:', JSON.stringify({ mode: desert1st.mode, camMode: desert1st.camMode, camModeName: desert1st.camModeName, armour: desert1st.armour, flares: desert1st.flares }));
   console.log('ERRORS:', JSON.stringify({ consoleErrors, pageErrors, httpErrors }));
   if (consoleErrors.length || pageErrors.length || httpErrors.length) process.exitCode = 1;
-  else console.log('ALL v2.5.2 FIXES VERIFIED!');
+  else console.log('ALL TARGETED FIXES VERIFIED!');
 } finally {
   await browser.close();
   srv.close();

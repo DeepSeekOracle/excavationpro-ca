@@ -5,14 +5,14 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207m';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207m';
-import { sfx } from './sfx.js?v=20261207m';
-import { BOMBERS } from './bombers.js?v=20261207m';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207m';
-import { guardContext } from './gpu.js?v=20261207m';
-import { comms, drawCommsHUD } from './comms.js?v=20261207m';
-import { music } from './music.js?v=20261207m';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207n';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207n';
+import { sfx } from './sfx.js?v=20261207n';
+import { BOMBERS } from './bombers.js?v=20261207n';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207n';
+import { guardContext } from './gpu.js?v=20261207n';
+import { comms, drawCommsHUD } from './comms.js?v=20261207n';
+import { music } from './music.js?v=20261207n';
 
 const W = 640, H = 360;
 const VIEW_H = 360;
@@ -444,7 +444,7 @@ guardContext(renderer);
   rim.position.set(110, 60, -100);
   scene.add(rim);
 
-  function relight(root){
+  function relight(root, disposeOld){
     root.traverse(function(o){
       if (!o.isMesh || o.userData.isRotorBlur) return;
       const m = o.material;
@@ -454,7 +454,25 @@ guardContext(renderer);
         roughness: 0.78, metalness: 0.12, side: THREE.DoubleSide,
         emissive: new THREE.Color(0x000000), emissiveIntensity: 0
       });
+      if (disposeOld && m && m.dispose) m.dispose();
     });
+  }
+
+  /* Enemy visuals own exactly two things: their material and their shadow plane.
+     The voxel geometry is shared per kind, so it is deliberately NOT disposed here. */
+  function releaseEnemyVisual(e){
+    if (!e) return;
+    const mesh = e.mesh;
+    if (mesh && mesh.traverse){
+      mesh.traverse(function(o){
+        if ((o.isMesh || o.isSprite) && o.material && o.material.dispose) o.material.dispose();
+      });
+    }
+    const sh = e.shadow;
+    if (sh){
+      if (sh.geometry && sh.geometry.dispose) sh.geometry.dispose();
+      if (sh.material && sh.material.dispose) sh.material.dispose();
+    }
   }
 
   /* ---- Parallax ocean props + drifting clouds ---- */
@@ -863,6 +881,7 @@ guardContext(renderer);
     const e = enemies[j];
     if (!e) return;
     if (S.lock === e) S.lock = null;
+    releaseEnemyVisual(e);
     if (e.mesh) scene.remove(e.mesh);
     if (e.shadow) scene.remove(e.shadow);
     enemies.splice(j, 1);
@@ -901,7 +920,7 @@ guardContext(renderer);
   }
 
   function clearAll(){
-    for (const e of enemies){ if (e.mesh) scene.remove(e.mesh); if (e.shadow) scene.remove(e.shadow); }
+    for (const e of enemies){ releaseEnemyVisual(e); if (e.mesh) scene.remove(e.mesh); if (e.shadow) scene.remove(e.shadow); }
     enemies.length = 0;
     for (const m of missiles){ if (m.s) scene.remove(m.s); if (m.fl) scene.remove(m.fl); }
     missiles.length = 0;
@@ -924,7 +943,7 @@ guardContext(renderer);
     const lv = LEVELS[S.level] || LEVELS[0];
     const hpBoost = spec.elite ? Math.round(S.level * 4) : (S.level >= 5 ? 1 : 0);
     const mesh = spec.mesh();
-    relight(mesh);
+    relight(mesh, true);
     mesh.scale.setScalar(spec.scale);
     const maxHp = spec.hp + hpBoost;
     const e = {
@@ -1018,7 +1037,7 @@ guardContext(renderer);
     S.camZoom = 1.0; S.camZoomTarget = 1.0;
     camera.zoom = 1.0; camera.updateProjectionMatrix();
     clearBoss();
-    for (const e of enemies){ if (e.mesh) scene.remove(e.mesh); if (e.shadow) scene.remove(e.shadow); }
+    for (const e of enemies){ releaseEnemyVisual(e); if (e.mesh) scene.remove(e.mesh); if (e.shadow) scene.remove(e.shadow); }
     enemies.length = 0;
     for (const b of eshots){ if (b.s) scene.remove(b.s); }
     eshots.length = 0;
@@ -3533,6 +3552,9 @@ guardContext(renderer);
       };
     },
     state(){ return getSummary(S.win); },
-    debugHull(){ return { hp: Math.round(S.hp), hpMax: S.hpMax }; }
+    debugHull(){ return { hp: Math.round(S.hp), hpMax: S.hpMax }; },
+    debugInfo(){ return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+      programs: renderer.info.programs ? renderer.info.programs.length : -1,
+      calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }
   };
 }

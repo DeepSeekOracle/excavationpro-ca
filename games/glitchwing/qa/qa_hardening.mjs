@@ -54,7 +54,10 @@ try {
   ok('window.__gw hidden without ?debug=1', noDebug === 'undefined', noDebug);
 
   const badge = await page.locator('text=/BUILD/').first().innerText().catch(() => '');
-  ok('build badge is v2.5.2', /v2\.5\.2/.test(badge), badge);
+  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'games', 'catalog.json'), 'utf8'));
+  const gw = (catalog.games || []).find((g) => g.id === 'glitchwing') || {};
+  ok('build badge matches catalog.json version',
+    !!gw.version && badge.includes('v' + gw.version), { badge, catalog: gw.version });
 
   const dbg = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await dbg.goto(base + '?debug=1', { waitUntil: 'networkidle', timeout: 90000 });
