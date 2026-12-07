@@ -5,15 +5,15 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207o';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207o';
-import { sfx } from './sfx.js?v=20261207o';
-import { BOMBERS } from './bombers.js?v=20261207o';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207o';
-import { guardContext } from './gpu.js?v=20261207o';
-import { fx } from './fx.js?v=20261207o';
-import { comms, drawCommsHUD } from './comms.js?v=20261207o';
-import { music } from './music.js?v=20261207o';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207p';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207p';
+import { sfx } from './sfx.js?v=20261207p';
+import { BOMBERS } from './bombers.js?v=20261207p';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207p';
+import { guardContext } from './gpu.js?v=20261207p';
+import { fx } from './fx.js?v=20261207p';
+import { comms, drawCommsHUD } from './comms.js?v=20261207p';
+import { music } from './music.js?v=20261207p';
 
 const W = 640, H = 360;
 const VIEW_H = 360;

@@ -10,22 +10,22 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207o';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207o';
-import { createCombat } from './combat.js?v=20261207o';
-import { createHomeBase } from './homebase.js?v=20261207o';
-import { createAirForce } from './enemies.js?v=20261207o';
+} from './worldgen.js?v=20261207p';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207p';
+import { createCombat } from './combat.js?v=20261207p';
+import { createHomeBase } from './homebase.js?v=20261207p';
+import { createAirForce } from './enemies.js?v=20261207p';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207o';
-import { sfx } from './sfx.js?v=20261207o';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207o';
-import { comms, drawCommsHUD } from './comms.js?v=20261207o';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207o';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207o';
-import { guardContext } from './gpu.js?v=20261207o';
-import { fx } from './fx.js?v=20261207o';
+} from './structures.js?v=20261207p';
+import { sfx } from './sfx.js?v=20261207p';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207p';
+import { comms, drawCommsHUD } from './comms.js?v=20261207p';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207p';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207p';
+import { guardContext } from './gpu.js?v=20261207p';
+import { fx } from './fx.js?v=20261207p';
 
 /* Flight exposes deep scene handles for QA; a shipped build keeps them out of reach. */
 const GW_DEBUG = new URLSearchParams(location.search).has('debug');

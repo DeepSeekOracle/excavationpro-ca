@@ -6,6 +6,7 @@
 const { app, BrowserWindow, protocol, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { initSteam, isEnabled } = require('./steam');
 
 const SCHEME = 'glitchwing';
 const GAME_ROOT = app.isPackaged
@@ -30,6 +31,7 @@ protocol.registerSchemesAsPrivileged([{
 }]);
 
 let win = null;
+let steamReady = false;
 
 function createWindow() {
   win = new BrowserWindow({
@@ -45,6 +47,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: [`--gw-steam=${steamReady ? '1' : '0'}`],
       preload: path.join(__dirname, 'preload.js'),
     },
   });
@@ -102,6 +105,8 @@ if (!app.requestSingleInstanceLock()) {
       }
     });
 
+    steamReady = !!initSteam();
+    if (steamReady) console.log('[steam] enabled', { configured: isEnabled() });
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });

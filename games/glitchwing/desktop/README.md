@@ -29,6 +29,12 @@ npm run dist     # NSIS installer in desktop\dist\
 - External links (SUPPORT, socials, radio hub) open in the system browser — never inside the shell.
 - `F11` toggles fullscreen; single-instance lock; window state sane at 1600×900 with a 960×540 floor.
 
+## Steam
+
+The runtime layer is written and inert (`steam.js`, `STEAM_ENABLED = false`), the preload reports
+`glitchwingDesktop.steam` truthfully, and the achievements/cloud/input/depot steps are in
+`STEAM-CHECKLIST.md`. Content rights and the TTS disclosure are in `../CREDITS.md`.
+
 ## What is still Steam-specific (after approval)
 
 | item | where |

@@ -6,17 +6,13 @@
 
 const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PEER_PREFIX = 'ep-gw-pvp-';
+import { ICE_SERVERS, hasRelay } from './rtc.js?v=20261207n';
+
 const MAX_PLAYERS = 16;
 
 const PEER_CFG = {
   debug: 0,
-  config: {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:stun.cloudflare.com:3478' }
-    ]
-  }
+  config: { iceServers: ICE_SERVERS }
 };
 
 export function randomRoomCode(){
@@ -388,7 +384,7 @@ export function createP2PClient(){
             settled = true;
             clearTimeout(to);
             leave(true);
-            setStatus('error', 'CONNECTION FAILED (STRICT NAT OR CLOSED ROOM)');
+            setStatus('error', 'CONNECTION FAILED (STRICT NAT OR CLOSED ROOM)' + (hasRelay() ? '' : ' · NO RELAY CONFIGURED'));
             reject(err);
           }
         });

@@ -4,7 +4,7 @@
    no back-to-back clip repeats, and zero stale clip queuing. */
 
 const BASE = './assets/announcer/';
-const TAG = '?v=20261207o';
+const TAG = '?v=20261207p';
 
 const BANK = {
   start:    ['start_1', 'start_2', 'start_3'],
