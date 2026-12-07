@@ -474,7 +474,7 @@
       "slug": "glitchwing",
       "title": "Glitchwing Jet Fighter",
       "tagline": "6 jets + Predator chopper",
-      "blurb": "Retro 3D pixel combat with 6 fine-voxel fighter jets plus the unlockable PREDATOR stealth attack chopper, dynamic 3-track OST, and three full modes: 10-stage Sea Assault (Stage Levels 1–20), persistent 64×64 KM Open-World Desert Sortie (18 cities/towns/refineries, 10 moving highway convoys, 16 SAM batteries, [G] Decoy Flares, [X] Cluster Bombs, live AWACS contracts, FOB fast-travel & clickable [M] Theater Map), and serverless WebRTC P2P PVP Warfare Arena (2–6 pilots + AI bots, canyon escape corridors & boost gates, extended-hull dogfights, Arcade streaks, Nemesis system & Ring Announcer).",
+      "blurb": "Retro 3D pixel combat with 6 fine-voxel fighter jets plus the unlockable PREDATOR stealth attack chopper, dynamic 3-track OST, and three full modes: 10-stage Sea Assault (Stage Levels 1–20), persistent 64×64 KM Open-World Desert Sortie (18 cities/towns/refineries, 10 moving highway convoys, 16 SAM batteries, [G] Decoy Flares, [X] Cluster Bombs, live AWACS contracts, FOB fast-travel & clickable [M] Theater Map), and serverless WebRTC P2P PVP Esports Arena with 3 hand-crafted symmetrical Battle Maps (IRON ANVIL Medium, REDLINE CANYON Large, SALTFLAT TITAN Very Large — solid 3D mountain cover, boost gates, tactical pickups, Nemesis system & Ring Announcer).",
       "status": "live",
       "featured": true,
       "order": 92,
@@ -488,7 +488,7 @@
         "multiplayer"
       ],
       "players": "1-6 (P2P PVP)",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "links": []
     }
   ]

@@ -5,13 +5,13 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207d';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207d';
-import { sfx } from './sfx.js?v=20261207d';
-import { BOMBERS } from './bombers.js?v=20261207d';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207d';
-import { comms, drawCommsHUD } from './comms.js?v=20261207d';
-import { music } from './music.js?v=20261207d';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207e';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207e';
+import { sfx } from './sfx.js?v=20261207e';
+import { BOMBERS } from './bombers.js?v=20261207e';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207e';
+import { comms, drawCommsHUD } from './comms.js?v=20261207e';
+import { music } from './music.js?v=20261207e';
 
 const W = 640, H = 360;
 const VIEW_H = 300;

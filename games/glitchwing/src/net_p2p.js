@@ -40,7 +40,7 @@ export function createP2PClient(){
   let statusMsg = 'OFFLINE · HOST OR JOIN A ROOM';
   let inMatch = false;
   let myProfile = { callsign: 'PILOT', plane: 'kestrel', team: 'blue' };
-  let settings = { mode: 'ffa', bots: 2, killLimit: 10, timeLimit: 300 };
+  let settings = { mode: 'ffa', map: 'canyon', bots: 2, killLimit: 10, timeLimit: 300 };
   let roster = [];              // [{ id, callsign, plane, team, isHost, ready, rtt }]
   let pingTimer = 0;
 
@@ -428,9 +428,10 @@ export function createP2PClient(){
   }
 
   function updateSettings(patch){
-    if (role !== 'host') return;
+    if (role === 'client') return;
     settings = Object.assign({}, settings, patch || {});
-    rebuildHostRoster();
+    if (role === 'host') rebuildHostRoster();
+    else emit('settings', Object.assign({}, settings));
   }
 
   function launchMatch(){

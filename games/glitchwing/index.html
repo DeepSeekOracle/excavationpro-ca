@@ -445,6 +445,8 @@ button{font:inherit;color:inherit}
 .pvp-pill{padding:5px 8px;background:rgba(10,16,24,.9);border:1px solid var(--line);color:var(--dim);
   font:700 8px/1 var(--ui);letter-spacing:.12em;cursor:pointer}
 .pvp-pill.on{border-color:var(--amber);color:var(--amber);background:rgba(255,179,71,.12)}
+.pvp-mapdesc{margin:-3px 0 8px;padding:5px 8px;background:rgba(8,14,22,.85);border-left:2px solid var(--cyan);
+  font:600 8px/1.35 var(--ui);letter-spacing:.1em;color:var(--dim)}
 .pvp-roster{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;max-height:140px;overflow-y:auto}
 .pvp-prow{display:grid;grid-template-columns:1fr 84px 54px 48px;align-items:center;gap:6px;padding:6px 8px;
   background:rgba(10,16,24,.88);border:1px solid var(--line2);font:700 8.5px/1 var(--ui)}
@@ -642,7 +644,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v1.8.0</b></span>
+      <span>BUILD <b style="color:var(--green)">v1.9.0</b></span>
     </div>
   </section>
 </main>
@@ -746,7 +748,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     </div>
 
     <div class="lo-pane" data-pane="pvp">
-      <div class="op">SERVERLESS WEBRTC P2P · 2–6 PILOTS · CANYON ARENA</div>
+      <div class="op">SERVERLESS WEBRTC P2P · 2–6 PILOTS · 3 ESPORTS ARENAS</div>
       <h3>Direct Browser Dogfight Lobby</h3>
       <div id="pvpStatus" class="pvp-status">
         <span id="pvpStatusTxt">OFFLINE · HOST, JOIN CODE, OR QUICK PUBLIC ARENA</span>
@@ -770,6 +772,13 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
         <button type="button" class="pvp-pill on" data-pvp-bots="2">2</button>
         <button type="button" class="pvp-pill" data-pvp-bots="4">4</button>
       </div>
+      <div class="pvp-cfg">
+        <span class="pvp-lbl">ARENA</span>
+        <button type="button" class="pvp-pill" data-pvp-map="anvil">IRON ANVIL (MED)</button>
+        <button type="button" class="pvp-pill on" data-pvp-map="canyon">REDLINE CANYON (LRG)</button>
+        <button type="button" class="pvp-pill" data-pvp-map="titan">SALTFLAT TITAN (XL)</button>
+      </div>
+      <div id="pvpMapDesc" class="pvp-mapdesc">LARGE · 7.2 KM · 2v2 / 3v3 classic 3-lane canyon · 16 mountains · 4 escape boost gates · 10 pickups</div>
       <div id="pvpRoster" class="pvp-roster">
         <div class="hof-empty">Host a private room to get a 4-letter invite code, or click QUICK PUBLIC ARENA to auto-match online pilots!</div>
       </div>
@@ -1101,8 +1110,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./vendor/peerjs.min.js?v=20261207d"></script>
-<script src="./assets/radio.js?v=20261207d"></script>
-<script type="module" src="./src/main.js?v=20261207d"></script>
+<script src="./vendor/peerjs.min.js?v=20261207e"></script>
+<script src="./assets/radio.js?v=20261207e"></script>
+<script type="module" src="./src/main.js?v=20261207e"></script>
 </body>
 </html>

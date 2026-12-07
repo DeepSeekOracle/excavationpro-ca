@@ -1,24 +1,25 @@
-import { createBackdrop } from './backdrop.js?v=20261207d';
-import { createMenuScene } from './menuscene.js?v=20261207d';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207d';
-import * as save from './save.js?v=20261207d';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207d';
-import { getPlane } from './planes.js?v=20261207d';
-import { sfx } from './sfx.js?v=20261207d';
-import { createArcade } from './arcade.js?v=20261207d';
-import * as audio from './audio.js?v=20261207d';
-import { music } from './music.js?v=20261207d';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207d';
-import { initOptions, applySettings } from './options.js?v=20261207d';
+import { createBackdrop } from './backdrop.js?v=20261207e';
+import { createMenuScene } from './menuscene.js?v=20261207e';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207e';
+import * as save from './save.js?v=20261207e';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207e';
+import { getPlane } from './planes.js?v=20261207e';
+import { sfx } from './sfx.js?v=20261207e';
+import { createArcade } from './arcade.js?v=20261207e';
+import * as audio from './audio.js?v=20261207e';
+import { music } from './music.js?v=20261207e';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207e';
+import { initOptions, applySettings } from './options.js?v=20261207e';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207d';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207d';
-import { createPvpArena } from './pvp.js?v=20261207d';
+} from './flight.js?v=20261207e';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207e';
+import { createPvpArena } from './pvp.js?v=20261207e';
+import { getPvpMap } from './pvp_maps.js?v=20261207e';
 
 const $ = (id) => document.getElementById(id);
 
@@ -563,6 +564,7 @@ function bindPvpLobby(){
       setLoadoutTab('pvp');
       paintProfile();
       const rows = [
+        ['ARENA', res.mapName || 'REDLINE CANYON'],
         ['MODE', res.mode === 'tdm' ? 'SQUADRON TDM' : (res.mode === 'kotc' ? 'KING OF CANYON' : 'FFA DOGFIGHT')],
         ['RESULT', res.won ? 'VICTORY (+250 BONUS)' : 'MATCH COMPLETE'],
         ['AIRFRAME', res.plane || 'KESTREL PX-01'],
@@ -577,7 +579,7 @@ function bindPvpLobby(){
       if (note) note.textContent = 'PVP kills and match bonuses bank straight into your Hangar unlock points.';
       updateShareRow('sumShare', {
         url: canonicalGameUrl(),
-        text: (res.won ? 'Just won a ' : 'Just flew a ') + 'GLITCHWING PVP Canyon Dogfight (' + res.kills + ' kills · ' + (res.plane || 'KESTREL PX-01') + ')! Challenge me in free browser P2P multiplayer:'
+        text: (res.won ? 'Just won a ' : 'Just flew a ') + 'GLITCHWING PVP Dogfight on ' + (res.mapName || 'REDLINE CANYON') + ' (' + res.kills + ' kills · ' + (res.plane || 'KESTREL PX-01') + ')! Challenge me in free browser P2P multiplayer:'
       });
       openModal('summary');
     }
@@ -616,11 +618,18 @@ function bindPvpLobby(){
       b.classList.toggle('on', Number(b.dataset.pvpBots) === Number(st.settings.bots));
       b.disabled = st.role === 'client';
     });
+    const curMap = getPvpMap(st.settings.map || 'canyon');
+    document.querySelectorAll('[data-pvp-map]').forEach(b => {
+      b.classList.toggle('on', curMap.id === b.dataset.pvpMap);
+      b.disabled = st.role === 'client';
+    });
+    const mapDesc = $('pvpMapDesc');
+    if (mapDesc) mapDesc.textContent = curMap.sizeLabel + ' · ' + curMap.desc;
     const rBox = $('pvpRoster');
     const roomUrl = st.roomCode ? (canonicalGameUrl() + '?pvp=' + st.roomCode) : canonicalGameUrl();
     const pvpShareTxt = st.roomCode
-      ? ('Join my live GLITCHWING Jet Fighter PVP dogfight! Room ' + st.roomCode + ' — free browser P2P multiplayer, no download:')
-      : 'Play GLITCHWING Jet Fighter — free 3D retro jet combat & serverless 2–6P PVP dogfights in your browser:';
+      ? ('Join my live GLITCHWING Jet Fighter PVP dogfight on ' + curMap.name + '! Room ' + st.roomCode + ' — free browser P2P multiplayer, no download:')
+      : 'Play GLITCHWING Jet Fighter — free 3D retro jet combat & serverless 2–6P PVP esports arenas in your browser:';
     const pvpLbl = $('pvpShareLbl');
     if (pvpLbl) pvpLbl.textContent = st.roomCode ? ('INVITE ' + st.roomCode) : 'SHARE PVP';
     updateShareRow('pvpShare', { url: roomUrl, text: pvpShareTxt });
@@ -689,7 +698,7 @@ function bindPvpLobby(){
   if (bSolo) bSolo.addEventListener('click', () => {
     audio.click();
     const cur = p2p.getState().settings;
-    launchPvpMatch({ mode: cur.mode || 'ffa', bots: Math.max(2, cur.bots || 2), killLimit: 10, timeLimit: 300 });
+    launchPvpMatch({ mode: cur.mode || 'ffa', map: cur.map || 'canyon', bots: Math.max(2, cur.bots || 2), killLimit: 10, timeLimit: 300 });
   });
 
   document.querySelectorAll('[data-pvp-mode]').forEach(btn => {
@@ -697,6 +706,9 @@ function bindPvpLobby(){
   });
   document.querySelectorAll('[data-pvp-bots]').forEach(btn => {
     btn.addEventListener('click', () => { audio.click(); p2p.updateSettings({ bots: Number(btn.dataset.pvpBots) }); renderPvpUI(); });
+  });
+  document.querySelectorAll('[data-pvp-map]').forEach(btn => {
+    btn.addEventListener('click', () => { audio.click(); p2p.updateSettings({ map: btn.dataset.pvpMap }); renderPvpUI(); });
   });
   renderPvpUI();
 }

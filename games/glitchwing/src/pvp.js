@@ -1,19 +1,19 @@
-/* GLITCHWING PVP WARFARE ARENA (v1.8) — Serverless WebRTC P2P Dogfight Mode (2–6 pilots + AI bots).
-   7.2x7.2 KM tactical Red-Rock Canyon Warfare map with 4 Canyon Escape Corridors, 4 Slipstream Boost Gates
-   (lock-breaking escape rings), mesa line-of-sight missile cover, twin fortified airbases, East Refinery,
-   West Outpost, 10 labeled tactical pickups (Repair, Shield, Missiles, Flares, Overcharge), extended-TTK
-   220-290 HP + Shield dogfights, Arcade Medals / Killstreaks / Nemesis / Leader Crown, and Ring Announcer. */
+/* GLITCHWING PVP WARFARE ARENA (v1.9.0) — Serverless WebRTC P2P Dogfight Mode (2–6 pilots + AI bots).
+   3 Competitive Esports Battle Maps (IRON ANVIL Medium 4.8 KM · REDLINE CANYON Large 7.2 KM ·
+   SALTFLAT TITAN Very Large 10.8 KM) with solid 3D tiered mountain cover, spawn baffles, Slipstream
+   Boost Gates, labeled tactical pickups, extended-TTK 220-290 HP + Shield dogfights, Arcade Medals /
+   Killstreaks / Nemesis / Leader Crown, and Ring Announcer. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207d';
-import { createCombat } from './combat.js?v=20261207d';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207d';
-import { sfx } from './sfx.js?v=20261207d';
-import { announcer } from './announcer.js?v=20261207d';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207d';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207e';
+import { createCombat } from './combat.js?v=20261207e';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207e';
+import { sfx } from './sfx.js?v=20261207e';
+import { announcer } from './announcer.js?v=20261207e';
+import { getPvpMap } from './pvp_maps.js?v=20261207e';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207e';
 
 const VW = 640, VH = 360;
-const ARENA_R = 3600;
 const ALT = [64, 122, 188];
 const ALT_NAMES = ['LOW', 'MID', 'HIGH'];
 const BANDS = [
@@ -24,49 +24,12 @@ const BANDS = [
 const BOT_CALLSIGNS = ['BOT-APEX', 'BOT-VIPER', 'BOT-GHOST', 'BOT-HAWK'];
 const BOT_PLANES = ['falcon', 'spectre', 'viper', 'valkyrie'];
 
-// 6 wide tactical spawn approaches around North/South Airbases & flanking canyon mouths
-const SPAWNS = [
-  { x: 0, z: -2750, h: 0 },
-  { x: 0, z:  2750, h: Math.PI },
-  { x: -2450, z: -1350, h:  Math.PI * 0.32 },
-  { x:  2450, z:  1350, h: -Math.PI * 0.68 },
-  { x:  2450, z: -1350, h: -Math.PI * 0.32 },
-  { x: -2450, z:  1350, h:  Math.PI * 0.68 },
-];
-
-// 16 Solid Red-Rock Mountains forming 4 canyon escape valleys, central ring chicanes & true 3D cover
-// [x, z, width, height] — heights 168..238: LOW(64) & MID(122) must weave around all 16; HIGH(188) clears shorter peaks but must dodge the 8 towering 210–238 peaks!
-const MESAS = [
-  // Inner canyon ring peaks (4 corners around Central Gorge -> break locks & gun cover!)
-  [-1040, -1040, 230, 172], [1040, -1040, 240, 215], [-1040, 1040, 240, 215], [1040, 1040, 230, 172],
-  // Towering escape valley walls (frame the 4 diagonal high-speed canyon escape chutes)
-  [-2080, -760, 265, 228],  [2080, -760, 265, 228],  [-2080, 760, 265, 228],  [2080, 760, 265, 228],
-  [-760, -2060, 245, 170],  [760, -2060, 245, 170],  [-760, 2060, 245, 170],  [760, 2060, 245, 170],
-  // Outer flank mountain massifs
-  [-2520, -2120, 280, 238], [2520, -2120, 280, 238], [-2520, 2120, 280, 238], [2520, 2120, 280, 238],
-];
-
-// 4 Slipstream Boost Gates positioned inside the 4 canyon escape routes (fly through to surge + break missile locks!)
-const BOOST_GATES = [
-  { id: 'nw', name: 'NW ESCAPE GATE', x: -1620, z: -1620, ang:  Math.PI * 0.25 },
-  { id: 'ne', name: 'NE ESCAPE GATE', x:  1620, z: -1620, ang: -Math.PI * 0.25 },
-  { id: 'sw', name: 'SW ESCAPE GATE', x: -1620, z:  1620, ang: -Math.PI * 0.25 },
-  { id: 'se', name: 'SE ESCAPE GATE', x:  1620, z:  1620, ang:  Math.PI * 0.25 },
-];
-
-// 10 Strategic Pickups: repairs on escape routes, shields at flank bases, missiles/flares & center overcharge
-const PICKUP_SPOTS = [
-  { x: -1450, z: -2250, kind: 'repair',     label: '+80 REPAIR',   col: 0x6CE08A, hex: '#6CE08A' },
-  { x:  1450, z:  2250, kind: 'repair',     label: '+80 REPAIR',   col: 0x6CE08A, hex: '#6CE08A' },
-  { x: -2420, z:     0, kind: 'shield',     label: '+55 SHIELD',   col: 0x63E0FF, hex: '#63E0FF' },
-  { x:  2420, z:     0, kind: 'shield',     label: '+55 SHIELD',   col: 0x63E0FF, hex: '#63E0FF' },
-  { x:  -920, z:     0, kind: 'missile',    label: '+3 MISSILES',  col: 0xFFB347, hex: '#FFB347' },
-  { x:   920, z:     0, kind: 'missile',    label: '+3 MISSILES',  col: 0xFFB347, hex: '#FFB347' },
-  { x:     0, z: -1420, kind: 'flare',      label: '+3 FLARES',    col: 0xFFD666, hex: '#FFD666' },
-  { x:     0, z:  1420, kind: 'flare',      label: '+3 FLARES',    col: 0xFFD666, hex: '#FFD666' },
-  { x:  -460, z:  -460, kind: 'overcharge', label: 'OVERCHARGE',   col: 0xE070FF, hex: '#E070FF' },
-  { x:   460, z:   460, kind: 'overcharge', label: 'OVERCHARGE',   col: 0xE070FF, hex: '#E070FF' },
-];
+let curMap = getPvpMap('canyon');
+let ARENA_R = curMap.arenaR;
+let SPAWNS = curMap.spawns;
+let MESAS = curMap.mesas;
+let BOOST_GATES = curMap.boostGates;
+let PICKUP_SPOTS = curMap.pickups;
 
 function angLerp(a, b, t){
   let d = (b - a) % (Math.PI * 2);
@@ -76,16 +39,7 @@ function angLerp(a, b, t){
 }
 
 function sectorAt(x, z){
-  const r = Math.hypot(x, z);
-  if (r < 840) return 'CENTRAL GORGE';
-  if (z < -2250 && Math.abs(x) < 900) return 'NORTH AIRBASE';
-  if (z >  2250 && Math.abs(x) < 900) return 'SOUTH AIRBASE';
-  if (x >  1950 && Math.abs(z) < 950) return 'EAST REFINERY';
-  if (x < -1950 && Math.abs(z) < 950) return 'WEST OUTPOST';
-  if (x < 0 && z < 0) return 'NW ESCAPE VALLEY';
-  if (x > 0 && z < 0) return 'NE ESCAPE VALLEY';
-  if (x < 0 && z > 0) return 'SW ESCAPE VALLEY';
-  return 'SE ESCAPE VALLEY';
+  return curMap.sectorAt ? curMap.sectorAt(x, z) : 'ARENA';
 }
 
 /* Exact 3-tier stepped radius of a mountain at altitude y (matches structures.js mesa() geometry!) */
@@ -131,8 +85,10 @@ function losBlockedByMesa(ax, ay, az, bx, by, bz){
   return !!segmentHitsMountain(ax, ay, az, bx, by, bz, 4);
 }
 
-/* Crisp 1024x1024 Bayer-dithered tactical canyon warfare terrain texture */
-function makeArenaFloorTex(){
+/* Crisp 1024x1024 Bayer-dithered theme-aware esports arena floor texture */
+const FLOOR_TEX_CACHE = new Map();
+function makeArenaFloorTex(mapDef){
+  if (FLOOR_TEX_CACHE.has(mapDef.id)) return FLOOR_TEX_CACHE.get(mapDef.id);
   const SZ = 1024;
   const c = document.createElement('canvas'); c.width = SZ; c.height = SZ;
   const g = c.getContext('2d');
@@ -152,50 +108,56 @@ function makeArenaFloorTex(){
     const a = hash(ix, iy), b = hash(ix + 1, iy), c0 = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
     return (a + (b - a) * ux) + ((c0 + (d - c0) * ux) - (a + (b - a) * ux)) * uy;
   };
-  const PAL_CANYON = [
-    [92, 48, 34], [124, 66, 44], [158, 88, 56], [186, 114, 70], [210, 144, 92], [228, 174, 118]
-  ];
-  const PAL_VALLEY = [
-    [138, 108, 72], [166, 132, 88], [192, 158, 108], [214, 184, 132], [230, 206, 158]
-  ];
-  const PAL_BASIN = [
-    [156, 144, 122], [182, 172, 148], [206, 198, 176], [226, 218, 198]
-  ];
+  const theme = mapDef.theme || 'canyon';
+  const PAL_MAIN = theme === 'basalt'
+    ? [[54,50,52], [72,66,66], [92,82,78], [116,100,90], [138,118,104]]
+    : (theme === 'saltflat'
+      ? [[164,156,138], [186,180,160], [208,202,184], [226,220,204], [240,236,222]]
+      : [[92,48,34], [124,66,44], [158,88,56], [186,114,70], [210,144,92], [228,174,118]]);
+  const PAL_VALLEY = theme === 'basalt'
+    ? [[88,78,66], [114,98,80], [140,120,94], [166,142,108]]
+    : (theme === 'saltflat'
+      ? [[128,96,68], [156,118,82], [184,142,98], [208,166,118]]
+      : [[138,108,72], [166,132,88], [192,158,108], [214,184,132], [230,206,158]]);
+  const PAL_BASIN = theme === 'basalt'
+    ? [[64,72,82], [78,88,100], [96,108,120], [114,126,138]]
+    : (theme === 'saltflat'
+      ? [[118,176,186], [152,196,204], [188,214,218], [216,226,222]]
+      : [[156,144,122], [182,172,148], [206,198,176], [226,218,198]]);
 
-  const HALF = ARENA_R * 1.15;
+  const R = mapDef.arenaR;
+  const HALF = R * 1.15;
+  const kotcR = mapDef.kotcR || 760;
   for (let py = 0; py < SZ; py++){
     const wz = ((py / SZ) * 2 - 1) * HALF;
     for (let px = 0; px < SZ; px++){
       const wx = ((px / SZ) * 2 - 1) * HALF;
       const r = Math.hypot(wx, wz);
-      const n1 = vnoise(wx * 0.0014, wz * 0.0014);
-      const n2 = vnoise(wx * 0.0042 + 17, wz * 0.0042 - 11);
+      const n1 = vnoise(wx * 0.0012, wz * 0.0012);
+      const n2 = vnoise(wx * 0.0038 + 17, wz * 0.0038 - 11);
       const fbm = n1 * 0.65 + n2 * 0.35;
       const bayer = (BAYER[py & 3][px & 3] / 16 - 0.5) * 0.14;
 
-      // Diagonal escape canyon corridors (NW, NE, SW, SE winding sandy riverbeds)
       const diag1 = Math.abs(wx - wz) / 1.414;
       const diag2 = Math.abs(wx + wz) / 1.414;
       const wadiDist = Math.min(diag1, diag2) + (n1 - 0.5) * 260;
+      const orbitalRing = theme === 'saltflat' && Math.abs(r - 3450) < 230;
+      const flankLane = theme === 'basalt' && Math.abs(Math.abs(wx) - 1160) < 170 && Math.abs(wz) < 1500;
 
       let rgb;
-      if (r > ARENA_R - 80){
-        // Outer dark volcanic canyon cliff rim
-        const k = Math.min(1, (r - (ARENA_R - 80)) / 320);
-        rgb = [Math.round(86 - k * 34), Math.round(48 - k * 20), Math.round(38 - k * 14)];
-      } else if (r < 780){
-        // Sun-bleached Central Citadel Basin
+      if (r > R - 90){
+        const k = Math.min(1, (r - (R - 90)) / 320);
+        rgb = [Math.round(76 - k * 34), Math.round(44 - k * 20), Math.round(38 - k * 14)];
+      } else if (r < kotcR){
         const t = Math.max(0, Math.min(0.999, fbm + bayer));
         rgb = PAL_BASIN[Math.floor(t * PAL_BASIN.length)];
-      } else if (wadiDist < 260 && r > 650 && r < 3100){
-        // Bright sandy escape valley floor (clearly marks escape routes from the air!)
+      } else if (flankLane || orbitalRing || (wadiDist < 260 && r > kotcR * 0.9 && r < R * 0.88)){
         const t = Math.max(0, Math.min(0.999, 0.25 + fbm * 0.7 + bayer));
         rgb = PAL_VALLEY[Math.floor(t * PAL_VALLEY.length)];
       } else {
-        // Layered terraced red-rock canyon ridges
-        const ridge = Math.sin(r * 0.0045 + n1 * 4.0) * 0.22 + fbm * 0.78 + bayer;
+        const ridge = Math.sin(r * 0.0042 + n1 * 4.0) * 0.22 + fbm * 0.78 + bayer;
         const t = Math.max(0, Math.min(0.999, ridge));
-        rgb = PAL_CANYON[Math.floor(t * PAL_CANYON.length)];
+        rgb = PAL_MAIN[Math.floor(t * PAL_MAIN.length)];
       }
       const grain = (hash(px, py) > 0.92 ? -8 : (hash(px, py) < 0.08 ? 6 : 0));
       const o = (py * SZ + px) * 4;
@@ -208,46 +170,44 @@ function makeArenaFloorTex(){
   g.putImageData(img, 0, 0);
 
   const toPx = (w) => ((w / HALF) * 0.5 + 0.5) * SZ;
-  // Tactical supply highways linking Airbases, East Refinery, West Outpost & Central Basin
-  g.strokeStyle = 'rgba(42,38,34,0.86)';
+  const maxRoad = R * 0.80;
+  g.strokeStyle = 'rgba(38,34,32,0.86)';
   g.lineWidth = 7;
   g.beginPath();
-  g.moveTo(toPx(0), toPx(-2950)); g.lineTo(toPx(0), toPx(2950));
-  g.moveTo(toPx(-2650), toPx(0)); g.lineTo(toPx(2650), toPx(0));
+  g.moveTo(toPx(0), toPx(-maxRoad)); g.lineTo(toPx(0), toPx(maxRoad));
+  g.moveTo(toPx(-maxRoad), toPx(0)); g.lineTo(toPx(maxRoad), toPx(0));
   g.stroke();
-  g.strokeStyle = 'rgba(235,190,96,0.75)';
+  g.strokeStyle = theme === 'basalt' ? 'rgba(99,224,255,0.65)' : 'rgba(235,190,96,0.75)';
   g.lineWidth = 1.5;
   g.setLineDash([8, 8]);
   g.beginPath();
-  g.moveTo(toPx(0), toPx(-2400)); g.lineTo(toPx(0), toPx(2400));
-  g.moveTo(toPx(-2300), toPx(0)); g.lineTo(toPx(2300), toPx(0));
+  g.moveTo(toPx(0), toPx(-maxRoad * 0.85)); g.lineTo(toPx(0), toPx(maxRoad * 0.85));
+  g.moveTo(toPx(-maxRoad * 0.85), toPx(0)); g.lineTo(toPx(maxRoad * 0.85), toPx(0));
   g.stroke();
   g.setLineDash([]);
 
-  // North (BLUE) & South (RED) Airbase runways + aprons
-  for (const [bz, accent] of [[-2800, '#63E0FF'], [2800, '#FF6254']]){
-    const rx = toPx(-220), rz = toPx(bz - 360), rw = toPx(220) - rx, rh = toPx(bz + 360) - rz;
+  for (const ab of (mapDef.airbases || [])){
+    const rx = toPx(-210), rz = toPx(ab.z - 320), rw = toPx(210) - rx, rh = toPx(ab.z + 320) - rz;
     g.fillStyle = '#343A42'; g.fillRect(rx, rz, rw, rh);
-    g.strokeStyle = accent; g.lineWidth = 2; g.strokeRect(rx + 2, rz + 2, rw - 4, rh - 4);
-    g.fillStyle = '#1F242A'; g.fillRect(toPx(-52), rz + 4, toPx(52) - toPx(-52), rh - 8);
+    g.strokeStyle = ab.accent; g.lineWidth = 2; g.strokeRect(rx + 2, rz + 2, rw - 4, rh - 4);
+    g.fillStyle = '#1F242A'; g.fillRect(toPx(-48), rz + 4, toPx(48) - toPx(-48), rh - 8);
     g.fillStyle = '#FFD666';
     for (let k = 0; k < 8; k++) g.fillRect(toPx(-4), rz + 10 + k * ((rh - 20) / 8), 3, 6);
   }
-
-  // East Refinery & West Outpost concrete pads
-  for (const [ox, col] of [[2420, '#FFB347'], [-2420, '#63E0FF']]){
-    const x0 = toPx(ox - 260), y0 = toPx(-260), s = toPx(ox + 260) - x0;
+  for (const op of (mapDef.outposts || [])){
+    const x0 = toPx(op.x - 250), y0 = toPx(op.z - 250), s = toPx(op.x + 250) - x0;
     g.fillStyle = '#3A3E44'; g.fillRect(x0, y0, s, s);
-    g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(x0 + 2, y0 + 2, s - 4, s - 4);
+    g.strokeStyle = op.col; g.lineWidth = 2; g.strokeRect(x0 + 2, y0 + 2, s - 4, s - 4);
   }
 
-  // Central Citadel ring painted tactical tarmac
-  g.strokeStyle = 'rgba(99,224,255,0.65)'; g.lineWidth = 4;
-  g.beginPath(); g.arc(toPx(0), toPx(0), toPx(755) - toPx(0), 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = theme === 'basalt' ? 'rgba(255,179,71,0.78)' : 'rgba(99,224,255,0.72)';
+  g.lineWidth = 4;
+  g.beginPath(); g.arc(toPx(0), toPx(0), toPx(kotcR) - toPx(0), 0, Math.PI * 2); g.stroke();
 
   const t = new THREE.CanvasTexture(c);
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
   t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace;
+  FLOOR_TEX_CACHE.set(mapDef.id, t);
   return t;
 }
 
@@ -266,12 +226,12 @@ export function createPvpArena(p2p, opts){
   const onExit = opts && opts.onExit;
   const onMatchEnd = opts && opts.onMatchEnd;
 
-  let renderer, scene, camera, hud, hctx, combat, beaconRing;
+  let renderer, scene, camera, hud, hctx, combat, beaconRing, mapGroup = null, builtMapId = '';
   let inited = false, running = false, paused = false, raf = 0, last = 0;
   let keys = Object.create(null);
   let unsubs = [];
 
-  let settings = { mode: 'ffa', bots: 2, killLimit: 10, timeLimit: 300 };
+  let settings = { mode: 'ffa', map: 'canyon', bots: 2, killLimit: 10, timeLimit: 300 };
   let isHost = true;
   let myId = 'local';
   let myCallsign = 'PILOT';
@@ -358,55 +318,73 @@ export function createPvpArena(p2p, opts){
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
     scene = new THREE.Scene();
-    const haze = 0xB86A4C;
-    scene.background = new THREE.Color(haze);
-    scene.fog = new THREE.Fog(haze, 1300, 3800);
-    camera = new THREE.PerspectiveCamera(38, VW / VH, 6, 7200);
+    scene.background = new THREE.Color(curMap.fogColor);
+    scene.fog = new THREE.Fog(curMap.fogColor, curMap.fogNear, curMap.fogFar);
+    camera = new THREE.PerspectiveCamera(38, VW / VH, 6, 8500);
 
-    // High-res tactical canyon floor
+    combat = createCombat(scene);
+    MSL_TEX = makeSpriteTex('#E0574C', '#FFD666', 12);
+    FLR_TEX = makeSpriteTex('#FFB347', '#FFFFFF', 14);
+
+    hud = document.getElementById('pvpHud');
+    hctx = hud.getContext('2d');
+    hud.width = VW; hud.height = VH;
+  }
+
+  function buildArenaMap(mapId){
+    curMap = getPvpMap(mapId);
+    ARENA_R = curMap.arenaR;
+    SPAWNS = curMap.spawns;
+    MESAS = curMap.mesas;
+    BOOST_GATES = curMap.boostGates;
+    PICKUP_SPOTS = curMap.pickups;
+
+    scene.background.setHex(curMap.fogColor);
+    scene.fog.color.setHex(curMap.fogColor);
+    scene.fog.near = curMap.fogNear;
+    scene.fog.far = curMap.fogFar;
+
+    if (builtMapId === curMap.id && mapGroup) return;
+    if (mapGroup){
+      scene.remove(mapGroup);
+      mapGroup.traverse(o => {
+        if (o.isMesh && o.geometry) o.geometry.dispose();
+        if (o.isMesh && o.material && !o.material.userData?.sharedStructMat){
+          if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+          else o.material.dispose();
+        }
+      });
+    }
+    mapGroup = new THREE.Group();
+    builtMapId = curMap.id;
+
+    // High-res themed esports arena floor
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_R * 2.3, ARENA_R * 2.3),
-      new THREE.MeshBasicMaterial({ map: makeArenaFloorTex(), fog: true })
+      new THREE.MeshBasicMaterial({ map: makeArenaFloorTex(curMap), fog: true })
     );
     floor.rotation.x = -Math.PI / 2;
-    scene.add(floor);
+    mapGroup.add(floor);
 
-    // 16 Solid Red-Rock Mountains (biome 3 = rich terracotta red rock!)
+    // Solid 3D stepped mountains / basalt pillars
     for (let i = 0; i < MESAS.length; i++){
       const [mx, mz, mw, mh] = MESAS[i];
-      const m = mesaMesh(mw, mh, mw, 100 + i * 37, 3);
+      const m = mesaMesh(mw, mh, mw, 100 + i * 37, curMap.biomeNum);
       m.position.set(mx, 0, mz);
-      scene.add(m);
+      mapGroup.add(m);
     }
 
-    // Twin North & South Airbase structures (hangars, fuel depots, radar towers)
-    for (const tz of [-2800, 2800]){
-      const rt = radarTower(46, 46, 21 + Math.abs(tz));
-      rt.position.set(170, 0, tz);
-      scene.add(rt);
-      const wh = warehouse(92, 64, 34, 41 + Math.abs(tz));
-      wh.position.set(-155, 0, tz - 120);
-      scene.add(wh);
-      const fd = fuelDepot(64, 64, 73 + Math.abs(tz));
-      fd.position.set(-155, 0, tz + 140);
-      scene.add(fd);
+    // Airbase & flank industrial landmarks
+    for (const lm of (curMap.landmarks || [])){
+      let mesh = null;
+      if (lm.kind === 'radar') mesh = radarTower(lm.w, lm.d, lm.seed);
+      else if (lm.kind === 'wh') mesh = warehouse(lm.w, lm.d, lm.h || 34, lm.seed);
+      else if (lm.kind === 'fuel') mesh = fuelDepot(lm.w, lm.d, lm.seed);
+      else if (lm.kind === 'plant') mesh = powerPlant(lm.w, lm.d, lm.seed);
+      if (mesh){ mesh.position.set(lm.x, 0, lm.z); mapGroup.add(mesh); }
     }
 
-    // East Refinery & West Radar Outpost landmarks
-    const eastPlant = powerPlant(110, 96, 305);
-    eastPlant.position.set(2480, 0, -110);
-    scene.add(eastPlant);
-    const eastFuel = fuelDepot(78, 78, 319);
-    eastFuel.position.set(2440, 0, 125);
-    scene.add(eastFuel);
-    const westRadar = radarTower(58, 58, 411);
-    westRadar.position.set(-2460, 0, -90);
-    scene.add(westRadar);
-    const westWh = warehouse(100, 70, 38, 427);
-    westWh.position.set(-2440, 0, 115);
-    scene.add(westWh);
-
-    // 4 Glowing Slipstream Boost Gates inside the 4 escape valleys
+    // Glowing Slipstream Boost Gates
     gateObjs = BOOST_GATES.map((gt) => {
       const grp = new THREE.Group();
       grp.position.set(gt.x, ALT[1], gt.z);
@@ -417,31 +395,28 @@ export function createPvpArena(p2p, opts){
       const innerMat = new THREE.MeshBasicMaterial({ color: 0xFFD666, side: THREE.DoubleSide, transparent: true, opacity: 0.45, fog: true });
       const inner = new THREE.Mesh(new THREE.TorusGeometry(62, 4, 6, 16), innerMat);
       grp.add(inner);
-      scene.add(grp);
+      mapGroup.add(grp);
       return { ...gt, grp, ring, inner, ringMat, cd: 0 };
     });
 
-    // Central Citadel Beacon Ring & Spire
+    // Central Beacon Ring & Spire
+    const kR = curMap.kotcR || 760;
     beaconRing = new THREE.Mesh(
-      new THREE.RingGeometry(720, 765, 48),
-      new THREE.MeshBasicMaterial({ color: 0x63E0FF, side: THREE.DoubleSide, transparent: true, opacity: 0.55, fog: true })
+      new THREE.RingGeometry(kR - 42, kR, 48),
+      new THREE.MeshBasicMaterial({ color: curMap.theme === 'basalt' ? 0xFFB347 : 0x63E0FF, side: THREE.DoubleSide, transparent: true, opacity: 0.58, fog: true })
     );
     beaconRing.rotation.x = -Math.PI / 2;
     beaconRing.position.y = 5;
-    scene.add(beaconRing);
+    mapGroup.add(beaconRing);
 
     const spire = new THREE.Mesh(
       new THREE.CylinderGeometry(8, 22, 260, 8),
-      new THREE.MeshBasicMaterial({ color: 0x63E0FF, transparent: true, opacity: 0.34, fog: true })
+      new THREE.MeshBasicMaterial({ color: curMap.theme === 'basalt' ? 0xFFB347 : 0x63E0FF, transparent: true, opacity: 0.34, fog: true })
     );
     spire.position.y = 130;
-    scene.add(spire);
+    mapGroup.add(spire);
 
-    combat = createCombat(scene);
-    MSL_TEX = makeSpriteTex('#E0574C', '#FFD666', 12);
-    FLR_TEX = makeSpriteTex('#FFB347', '#FFFFFF', 14);
-
-    // 10 High-Visibility Tactical Pickups (ground ring + beacon beam + rotating crystal)
+    // High-Visibility Tactical Pickups
     pickups = PICKUP_SPOTS.map((p) => {
       const grp = new THREE.Group();
       grp.position.set(p.x, 0, p.z);
@@ -463,13 +438,11 @@ export function createPvpArena(p2p, opts){
       );
       icon.position.y = ALT[1];
       grp.add(icon);
-      scene.add(grp);
+      mapGroup.add(grp);
       return { ...p, y: ALT[1], grp, pad, beam, icon, alive: true, respawnAt: 0 };
     });
 
-    hud = document.getElementById('pvpHud');
-    hctx = hud.getContext('2d');
-    hud.width = VW; hud.height = VH;
+    scene.add(mapGroup);
   }
 
   function buildPlayerRig(planeId, attachFlames){
@@ -888,6 +861,8 @@ export function createPvpArena(p2p, opts){
     if (onMatchEnd){
       onMatchEnd({
         mode: settings.mode,
+        map: curMap.id,
+        mapName: curMap.name,
         won,
         reason,
         kills: me.kills,
@@ -1311,7 +1286,7 @@ export function createPvpArena(p2p, opts){
         pk.icon.rotation.y += dt * 2.4;
         pk.icon.position.y = pk.y + Math.sin(performance.now() * 0.004 + pk.x) * 9;
         if (Math.hypot(pk.x - me.x, pk.z - me.z) < 88){
-          pk.alive = false; pk.icon.visible = false; pk.beam.visible = false; pk.pad.material.opacity = 0.2; pk.respawnAt = 20;
+          pk.alive = false; pk.icon.visible = false; pk.beam.visible = false; pk.pad.material.opacity = 0.2; pk.respawnAt = curMap.pickupRespawn || 20;
           sfx.pickup();
           if (pk.kind === 'repair'){ me.hp = Math.min(me.maxHp, me.hp + 80); me.msg = '+80 HULL REPAIRED'; }
           else if (pk.kind === 'shield'){ me.shield = Math.min(me.maxShield, me.shield + 55); me.msg = '+55 ENERGY SHIELD'; }
@@ -1327,10 +1302,11 @@ export function createPvpArena(p2p, opts){
         kotcAcc += dt;
         if (kotcAcc >= 0.5){
           kotcAcc = 0;
-          const insideMe = Math.hypot(me.x, me.z) < 765;
+          const kCapR = curMap.kotcR || 760;
+          const insideMe = Math.hypot(me.x, me.z) < kCapR;
           let hostilesIn = 0;
           for (const p of peers.values()){
-            if (p.alive && !isFriendly(p) && Math.hypot(p.x, p.z) < 765) hostilesIn++;
+            if (p.alive && !isFriendly(p) && Math.hypot(p.x, p.z) < kCapR) hostilesIn++;
           }
           if (insideMe && hostilesIn === 0){
             me.pts += 2;
@@ -1451,7 +1427,7 @@ export function createPvpArena(p2p, opts){
       const d = Math.hypot(pk.x - me.x, pk.z - me.z);
       if (d > 1400) continue;
       const pr = project(pk.x, pk.y + 38, pk.z);
-      if (pr[2] < 1 && pr[0] > 18 && pr[0] < VW - 18 && pr[1] > 16 && pr[1] < VH - 68 && !(pr[0] < 196 && pr[1] < 84)){
+      if (pr[2] < 1 && pr[0] > 18 && pr[0] < VW - 18 && pr[1] > 16 && pr[1] < VH - 68 && !(pr[0] < 208 && pr[1] < 92)){
         const tw = textWidth(pk.label, 1);
         drawPixelText(g, pk.label, Math.round(pr[0] - tw / 2), Math.round(pr[1]), 1, pk.hex, SH);
       }
@@ -1461,7 +1437,7 @@ export function createPvpArena(p2p, opts){
       const d = Math.hypot(gt.x - me.x, gt.z - me.z);
       if (d > 1500) continue;
       const pr = project(gt.x, ALT[1] + 95, gt.z);
-      if (pr[2] < 1 && pr[0] > 20 && pr[0] < VW - 20 && pr[1] > 16 && pr[1] < VH - 68 && !(pr[0] < 196 && pr[1] < 84)){
+      if (pr[2] < 1 && pr[0] > 20 && pr[0] < VW - 20 && pr[1] > 16 && pr[1] < VH - 68 && !(pr[0] < 208 && pr[1] < 92)){
         const lbl = 'BOOST ESCAPE';
         const tw = textWidth(lbl, 1);
         drawPixelText(g, lbl, Math.round(pr[0] - tw / 2), Math.round(pr[1]), 1, '#63E0FF', SH);
@@ -1518,24 +1494,26 @@ export function createPvpArena(p2p, opts){
     g.fillRect(VW / 2 - 7, VH / 2, 5, 1); g.fillRect(VW / 2 + 3, VH / 2, 5, 1);
     g.fillRect(VW / 2, VH / 2 - 7, 1, 5); g.fillRect(VW / 2, VH / 2 + 3, 1, 5);
 
-    // Top-left Match Status + Tactical Sector panel
+    // Top-left Match Status + Esports Arena + Tactical Sector panel
     const mm = Math.floor(matchTime / 60), ss = String(Math.floor(matchTime % 60)).padStart(2, '0');
     const modeTitle = settings.mode === 'tdm' ? 'SQUADRON TDM' : (settings.mode === 'kotc' ? 'KING OF CANYON' : 'PVP DOGFIGHT');
+    const sizeTag = curMap.id === 'anvil' ? 'MED' : (curMap.id === 'titan' ? 'XL' : 'LRG');
     const st = p2p.getState();
-    panel(g, 6, 6, 178, 69, '#243444', '#63E0FF');
+    panel(g, 6, 6, 192, 78, '#243444', '#63E0FF');
     drawPixelText(g, modeTitle + '  ' + mm + ':' + ss, 12, 11, 1, matchTime <= 60 ? '#FF7870' : '#63E0FF', SH);
-    g.fillStyle = '#243444'; g.fillRect(11, 20, 166, 1);
-    drawPixelText(g, sectorAt(me.x, me.z), 12, 24, 1, '#FFB347', SH);
+    g.fillStyle = '#243444'; g.fillRect(11, 20, 180, 1);
+    drawPixelText(g, curMap.name + ' [' + sizeTag + ']', 12, 24, 1, '#7FD08B', SH);
+    drawPixelText(g, sectorAt(me.x, me.z), 12, 35, 1, '#FFB347', SH);
     if (settings.mode === 'tdm'){
-      drawPixelText(g, 'BLUE ' + getTeamScore('blue') + '  VS  RED ' + getTeamScore('red'), 12, 35, 1, '#FFE08A', SH);
+      drawPixelText(g, 'BLUE ' + getTeamScore('blue') + '  VS  RED ' + getTeamScore('red'), 12, 46, 1, '#FFE08A', SH);
     } else if (settings.mode === 'kotc'){
-      drawPixelText(g, 'PTS ' + me.pts + '/200  HOLD: ' + (kotcHolder || 'OPEN').slice(0, 8), 12, 35, 1, '#FFD666', SH);
+      drawPixelText(g, 'PTS ' + me.pts + '/200  HOLD: ' + (kotcHolder || 'OPEN').slice(0, 8), 12, 46, 1, '#FFD666', SH);
     } else {
       const top = getStandings()[0];
-      drawPixelText(g, 'LEAD ' + (top ? top.callsign.slice(0, 9) + ' ' + top.kills : '0') + '/' + (settings.killLimit || 10), 12, 35, 1, '#FFD666', SH);
+      drawPixelText(g, 'LEAD ' + (top ? top.callsign.slice(0, 9) + ' ' + top.kills : '0') + '/' + (settings.killLimit || 10), 12, 46, 1, '#FFD666', SH);
     }
-    drawPixelText(g, 'K ' + me.kills + '  D ' + me.deaths + '  STK ' + me.streak + '  ' + (st.roomCode || 'SOLO'), 12, 47, 1, '#CFE0F0', SH);
-    drawPixelText(g, '[TAB] SCORES   [ESC] EXIT', 12, 59, 1, '#7A8C9E', SH);
+    drawPixelText(g, 'K ' + me.kills + '  D ' + me.deaths + '  STK ' + me.streak + '  ' + (st.roomCode || 'SOLO'), 12, 57, 1, '#CFE0F0', SH);
+    drawPixelText(g, '[TAB] SCORES   [ESC] EXIT', 12, 68, 1, '#7A8C9E', SH);
 
     // Top-right Pilot telemetry + Kill Feed
     panel(g, VW - 114, 6, 108, 50, '#243444', '#FFB347');
@@ -1622,11 +1600,12 @@ export function createPvpArena(p2p, opts){
     g.strokeStyle = 'rgba(54,196,112,0.28)'; g.lineWidth = 1;
     g.beginPath(); g.arc(cx, cy, rad * 0.5, 0, Math.PI * 2); g.stroke();
     const sh = Math.sin(me.h), ch = Math.cos(me.h);
+    const radarRange = Math.max(2200, ARENA_R * 0.94);
     const plot = (wx, wz, col, sz, ring) => {
       const dx = wx - me.x, dz = wz - me.z;
       const fwdD = dx * sh + dz * ch, rightD = -dx * ch + dz * sh;
       const dist = Math.hypot(rightD, fwdD);
-      const norm = Math.min(0.92, dist / 3300);
+      const norm = Math.min(0.92, dist / radarRange);
       const ux = dist > 0.1 ? rightD / dist : 0, uy = dist > 0.1 ? -fwdD / dist : 0;
       const px = cx + ux * norm * rad, py = cy + uy * norm * rad;
       if (ring){ g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); g.arc(px, py, sz + 2.5, 0, Math.PI * 2); g.stroke(); }
@@ -1639,9 +1618,9 @@ export function createPvpArena(p2p, opts){
       const dx = m[0] - me.x, dz = m[1] - me.z;
       const fwdD = dx * sh + dz * ch, rightD = -dx * ch + dz * sh;
       const dist = Math.hypot(rightD, fwdD);
-      if (dist > 3150) continue;
-      const px = cx + (rightD / 3300) * rad, py = cy - (fwdD / 3300) * rad;
-      const pr = Math.max(2.2, (m[2] * 0.5 / 3300) * rad);
+      if (dist > radarRange * 0.95) continue;
+      const px = cx + (rightD / radarRange) * rad, py = cy - (fwdD / radarRange) * rad;
+      const pr = Math.max(2.0, (m[2] * 0.5 / radarRange) * rad);
       g.fillStyle = me.y < m[3] ? 'rgba(186,112,72,0.52)' : 'rgba(120,90,68,0.25)';
       g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
     }
@@ -1860,7 +1839,8 @@ export function createPvpArena(p2p, opts){
   function start(cfg){
     initThree();
     const st = p2p.getState();
-    settings = Object.assign({ mode: 'ffa', bots: 2, killLimit: 10, timeLimit: 300 }, (cfg && cfg.settings) || st.settings || {});
+    settings = Object.assign({ mode: 'ffa', map: 'canyon', bots: 2, killLimit: 10, timeLimit: 300 }, (cfg && cfg.settings) || st.settings || {});
+    buildArenaMap(settings.map || 'canyon');
     isHost = (st.role !== 'client');
     myId = st.myId || 'solo-host';
     myCallsign = (cfg && cfg.callsign) || (st.profile && st.profile.callsign) || 'PILOT';
@@ -1871,6 +1851,7 @@ export function createPvpArena(p2p, opts){
     firstBloodDone = false; finalMinCalled = false; curLeaderId = '';
     me.kills = 0; me.deaths = 0; me.pts = 0; me.streak = 0; me.bestStreak = 0;
     me.multiCount = 0; me.multiTimer = 0; me.lastKillerId = ''; me.medal = null;
+    me.msg = ''; me.msgT = 0; me.terrainWarn = false; me.hitFlash = 0; me.shake = 0;
     for (const k in killedByCount) delete killedByCount[k];
     nemesisId = '';
     killFeed = []; dmgNums = [];
@@ -1936,7 +1917,9 @@ export function createPvpArena(p2p, opts){
     stop,
     isRunning: () => running,
     getState: () => ({
-      running, mode: settings.mode, myId, myCallsign, myTeam,
+      running, mode: settings.mode, map: curMap.id, mapName: curMap.name, arenaR: ARENA_R,
+      mesaCount: MESAS.length, gateCount: BOOST_GATES.length, pickupCount: PICKUP_SPOTS.length,
+      myId, myCallsign, myTeam,
       sector: sectorAt(me.x, me.z),
       x: Math.round(me.x), z: Math.round(me.z), hp: Math.round(me.hp), maxHp: me.maxHp, shield: Math.round(me.shield),
       kills: me.kills, deaths: me.deaths, pts: me.pts, streak: me.streak,
