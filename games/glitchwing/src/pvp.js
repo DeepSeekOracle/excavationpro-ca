@@ -5,17 +5,17 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207p';
-import { createCombat } from './combat.js?v=20261207p';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207p';
-import { sfx } from './sfx.js?v=20261207p';
-import { announcer } from './announcer.js?v=20261207p';
-import { getPvpMap } from './pvp_maps.js?v=20261207p';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207p';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207p';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207p';
-import { guardContext } from './gpu.js?v=20261207p';
-import { fx } from './fx.js?v=20261207p';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207q';
+import { createCombat } from './combat.js?v=20261207q';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207q';
+import { sfx } from './sfx.js?v=20261207q';
+import { announcer } from './announcer.js?v=20261207q';
+import { getPvpMap } from './pvp_maps.js?v=20261207q';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207q';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207q';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207q';
+import { guardContext } from './gpu.js?v=20261207q';
+import { fx } from './fx.js?v=20261207q';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();

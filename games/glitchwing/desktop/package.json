@@ -1,7 +1,7 @@
 {
   "name": "glitchwing-desktop",
   "productName": "Glitchwing Jet Fighter",
-  "version": "2.5.5",
+  "version": "2.5.6",
   "private": true,
   "description": "Offline desktop shell for GLITCHWING (Electron). Serves the game from a stable privileged origin so saves and WebRTC keep working.",
   "main": "main.js",

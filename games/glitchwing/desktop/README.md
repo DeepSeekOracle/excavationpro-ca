@@ -49,6 +49,14 @@ The runtime layer is written and inert (`steam.js`, `STEAM_ENABLED = false`), th
 **Nothing in this folder runs the Steam runtime today.** The shell is a plain offline game until an
 appid is approved and `steam.js` is switched on, so a rejection costs nothing.
 
+## Optional TURN relay
+
+The shell serves `rtc-config.js` itself: if `turn.json` exists next to `main.js` (dev) or in
+`resources/` (packaged), its contents become `window.GLITCHWING_TURN` and PVP/co-op use that relay.
+Copy `turn.json.example` → `turn.json` and fill in the relay. Without the file the page gets an inert
+stub and the game runs on public STUN exactly like the browser build. Validate the JSON — a broken file
+is ignored on purpose.
+
 ## Saves
 
 The game writes `localStorage['glitchwing.save.v1']` under the `glitchwing://` origin

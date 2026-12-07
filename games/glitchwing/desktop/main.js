@@ -9,6 +9,10 @@ const path = require('node:path');
 const { initSteam, isEnabled } = require('./steam');
 
 const SCHEME = 'glitchwing';
+const TURN_FILE = path.join(
+  app.isPackaged ? process.resourcesPath : __dirname,
+  'turn.json',
+);
 const GAME_ROOT = app.isPackaged
   ? path.join(process.resourcesPath, 'game')
   : path.resolve(__dirname, '..');
@@ -89,6 +93,20 @@ if (!app.requestSingleInstanceLock()) {
     protocol.handle(SCHEME, async (request) => {
       const url = new URL(request.url);
       const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+
+      // Optional TURN relay for PVP/co-op: desktop/turn.json becomes window.GLITCHWING_TURN.
+      if (rel === 'rtc-config.js') {
+        let relay = 'null';
+        try {
+          const raw = await fs.promises.readFile(TURN_FILE, 'utf8');
+          JSON.parse(raw); // validate before injecting
+          relay = raw.trim();
+        } catch (_) { /* no relay configured */ }
+        return new Response(`window.GLITCHWING_TURN = ${relay};\n`, {
+          status: 200,
+          headers: { 'content-type': 'application/javascript; charset=utf-8' },
+        });
+      }
       const file = path.normalize(path.join(GAME_ROOT, rel));
       if (!file.startsWith(path.normalize(GAME_ROOT))) {
         return new Response('forbidden', { status: 403 });
