@@ -1,7 +1,8 @@
-import * as audio from './audio.js?v=20261207n';
-import { sfx, setVolume as setSfxVolume } from './sfx.js?v=20261207n';
-import { comms } from './comms.js?v=20261207n';
-import { music } from './music.js?v=20261207n';
+import * as audio from './audio.js?v=20261207o';
+import { sfx, setVolume as setSfxVolume } from './sfx.js?v=20261207o';
+import { comms } from './comms.js?v=20261207o';
+import { music } from './music.js?v=20261207o';
+import { applyFxSettings } from './fx.js?v=20261207o';
 
 let save = null;
 
@@ -32,6 +33,7 @@ export function applySettings(s){
     volume: master * commsVol,
     subtitles: s.subtitles !== false
   });
+  applyFxSettings(s);
   const grain = document.getElementById('grain');
   if (grain) grain.style.display = s.scanlines === false ? 'none' : '';
 }
@@ -61,6 +63,7 @@ export function initOptions(current, onChange){
     setSeg(document.getElementById('segCommsMode'), st.commsMode || 'voice');
     setSeg(document.getElementById('segSubtitles'), st.subtitles === false ? 0 : 1);
     setSeg(document.getElementById('segShake'),     st.shake === false ? 0 : 1);
+    setSeg(document.getElementById('segFlash'),     st.flashFx === false ? 0 : 1);
     setSeg(document.getElementById('segScanlines'), st.scanlines === false ? 0 : 1);
     setSeg(document.getElementById('segHitNums'),   st.hitNumbers === false ? 0 : 1);
     setSeg(document.getElementById('segAutoFire'),  st.autoFire === false ? 0 : 1);
@@ -119,6 +122,7 @@ export function initOptions(current, onChange){
   bindSeg('segCommsMode', v => { save.settings.commsMode = v; });
   bindSeg('segSubtitles', v => { save.settings.subtitles = v === '1'; });
   bindSeg('segShake',     v => { save.settings.shake = v === '1'; });
+  bindSeg('segFlash',     v => { save.settings.flashFx = v === '1'; applyFxSettings(save.settings); });
   bindSeg('segScanlines', v => { save.settings.scanlines = v === '1'; });
   bindSeg('segHitNums',   v => { save.settings.hitNumbers = v === '1'; });
   bindSeg('segAutoFire',  v => { save.settings.autoFire = v === '1'; });

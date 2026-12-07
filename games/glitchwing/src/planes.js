@@ -7,8 +7,8 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261207n';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207n';
+import { createJetMesh } from './jetmesh.js?v=20261207o';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207o';
 
 function wrapCached(id, builderFn){
   const mesh = new THREE.Mesh(

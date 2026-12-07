@@ -5,16 +5,17 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207n';
-import { createCombat } from './combat.js?v=20261207n';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207n';
-import { sfx } from './sfx.js?v=20261207n';
-import { announcer } from './announcer.js?v=20261207n';
-import { getPvpMap } from './pvp_maps.js?v=20261207n';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207n';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207n';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207n';
-import { guardContext } from './gpu.js?v=20261207n';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207o';
+import { createCombat } from './combat.js?v=20261207o';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207o';
+import { sfx } from './sfx.js?v=20261207o';
+import { announcer } from './announcer.js?v=20261207o';
+import { getPvpMap } from './pvp_maps.js?v=20261207o';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207o';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207o';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207o';
+import { guardContext } from './gpu.js?v=20261207o';
+import { fx } from './fx.js?v=20261207o';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -2730,7 +2731,7 @@ export function createPvpArena(p2p, opts){
     }
 
     if (me.hitFlash > 0){
-      g.fillStyle = 'rgba(210,45,35,' + (me.hitFlash * 0.22).toFixed(2) + ')';
+      g.fillStyle = 'rgba(210,45,35,' + (me.hitFlash * 0.22 * fx.flash).toFixed(2) + ')';
       g.fillRect(0, 0, VW, VH);
     }
   }
@@ -3095,6 +3096,12 @@ export function createPvpArena(p2p, opts){
     debugToggleTacMap(on){
       showTacMap = (on != null) ? !!on : !showTacMap;
     },
+    debugInfo(){ return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+
+      programs: renderer.info.programs ? renderer.info.programs.length : -1,
+
+      calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+
     debugSetCamMode(m){
       camMode = Math.max(0, Math.min(CAM_MODES.length - 1, m | 0));
       try { localStorage.setItem('gw_cam_mode', String(camMode)); } catch(e){}

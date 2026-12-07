@@ -1,0 +1,52 @@
+{
+  "name": "glitchwing-desktop",
+  "productName": "Glitchwing Jet Fighter",
+  "version": "2.5.4",
+  "private": true,
+  "description": "Offline desktop shell for GLITCHWING (Electron). Serves the game from a stable privileged origin so saves and WebRTC keep working.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "ca.excavationpro.glitchwing",
+    "productName": "Glitchwing Jet Fighter",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "steam.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "game",
+        "filter": [
+          "index.html",
+          "og.jpg",
+          "src/**",
+          "assets/**",
+          "vendor/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

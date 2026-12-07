@@ -64,6 +64,24 @@ try {
   await dbg.waitForFunction(() => !!window.__gw, undefined, { timeout: 20000 });
   ok('window.__gw present with ?debug=1', true);
 
+  // --- accessibility: FLASH EFFECTS setting reduces the damage flash, note is in the help panel
+  const segFlash = await page.locator('#segFlash').count();
+  ok('FLASH EFFECTS control exists', segFlash === 1, segFlash);
+  const helpNote = await page.locator('#howto').innerText().catch(() => '');
+  ok('photosensitivity note in HOW TO PLAY', /PHOTOSENSITIVITY/i.test(helpNote), helpNote.slice(0, 80));
+
+  const lowFlash = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await lowFlash.addInitScript(() => {
+    localStorage.setItem('glitchwing.save.v1', JSON.stringify({
+      v: 1, callsign: 'PILOT', settings: { flashFx: false },
+    }));
+  });
+  await lowFlash.goto(base + '?debug=1', { waitUntil: 'networkidle', timeout: 90000 });
+  await lowFlash.waitForFunction(() => !!window.__gw, undefined, { timeout: 20000 });
+  const flashVal = await lowFlash.evaluate(() => window.__gw.fx().flash);
+  ok('REDUCED flash setting halves the effect to 0.2', flashVal === 0.2, flashVal);
+  await lowFlash.close();
+
   // --- GPU context loss shows the blocking panel
   const lost = await dbg.evaluate(async () => {
     const canvases = [...document.querySelectorAll('canvas')];

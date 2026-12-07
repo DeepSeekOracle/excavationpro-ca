@@ -7,6 +7,7 @@ Browser QA that drives the real game over a throwaway static server — no mocks
 | `qa_hardening.mjs` | peer strings are escaped (unit), debug surface hidden without `?debug=1`, GPU context-loss panel appears, build badge matches the release |
 | `qa_fixes.mjs` | Arcade `[R]` overdrive cannot leave HULL as NaN, Desert Harpy 1st-person flak pulse does not crash, PVP canyon banner renders |
 | `qa_full.mjs` | all 10 vehicles, 7 upgrade cards, trophy card + 8 share links, Desert 3rd person, all 4 PVP arenas (`hasNaN: false`), mobile 390×844 layout |
+| `qa_soak.mjs` | long 8v8 PVP soak (15 bots): fps floor, heap, renderer counters, NaN state. Not in the push gate — run by hand: `node qa_soak.mjs 300 30` |
 
 Every suite exits **non-zero** on any finding, console error, page error or HTTP 404, so CI can gate on it.
 Screenshots land in `qa/artifacts/` (gitignored).

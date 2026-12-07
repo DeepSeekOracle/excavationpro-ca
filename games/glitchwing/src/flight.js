@@ -10,21 +10,25 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207n';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207n';
-import { createCombat } from './combat.js?v=20261207n';
-import { createHomeBase } from './homebase.js?v=20261207n';
-import { createAirForce } from './enemies.js?v=20261207n';
+} from './worldgen.js?v=20261207o';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207o';
+import { createCombat } from './combat.js?v=20261207o';
+import { createHomeBase } from './homebase.js?v=20261207o';
+import { createAirForce } from './enemies.js?v=20261207o';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207n';
-import { sfx } from './sfx.js?v=20261207n';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207n';
-import { comms, drawCommsHUD } from './comms.js?v=20261207n';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207n';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207n';
-import { guardContext } from './gpu.js?v=20261207n';
+} from './structures.js?v=20261207o';
+import { sfx } from './sfx.js?v=20261207o';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207o';
+import { comms, drawCommsHUD } from './comms.js?v=20261207o';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207o';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207o';
+import { guardContext } from './gpu.js?v=20261207o';
+import { fx } from './fx.js?v=20261207o';
+
+/* Flight exposes deep scene handles for QA; a shipped build keeps them out of reach. */
+const GW_DEBUG = new URLSearchParams(location.search).has('debug');
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -290,7 +294,7 @@ function init(){
     rig.group.position.set(af.x, 0, af.z);
     baseRigs.push({ af, rig });
   }
-  window.__baseGroup = baseRigs[0].rig.group;
+  if (GW_DEBUG) window.__baseGroup = baseRigs[0].rig.group;
 
   combat = createCombat(scene);
 
@@ -311,7 +315,7 @@ function init(){
     });
   }
   airforce = createAirForce(scene, { worldSize: WORLD, squads });
-  window.__airforce = airforce;
+  if (GW_DEBUG) window.__airforce = airforce;
   spawnFlaks();
   spawnSams();
   spawnConvoys();
@@ -336,10 +340,10 @@ function init(){
       box: { x0: bk.x-78, x1: bk.x+78, y0: 0, y1: 48, z0: bk.z-70, z1: bk.z+70 }
     });
   }
-  window.__bunkers = bunkers;
-  window.__flaks = flaks;
-  window.__pickups = pickups;
-  window.__targets = targets;
+  if (GW_DEBUG) window.__bunkers = bunkers;
+  if (GW_DEBUG) window.__flaks = flaks;
+  if (GW_DEBUG) window.__pickups = pickups;
+  if (GW_DEBUG) window.__targets = targets;
 
   hud = document.getElementById('hud');
   hctx = hud.getContext('2d');
@@ -1043,7 +1047,7 @@ function spawnSams(){
       });
     }
   }
-  window.__sams = samSites;
+  if (GW_DEBUG) window.__sams = samSites;
 }
 
 function killSam(sm){
@@ -1232,7 +1236,7 @@ function spawnConvoys(){
     }
     convoys.push(conv);
   }
-  window.__convoys = convoyVehicles;
+  if (GW_DEBUG) window.__convoys = convoyVehicles;
 }
 
 function reviveConvoy(conv){
@@ -1790,7 +1794,7 @@ function fireGun(){
     }
   }
   sfx.gun();
-  window.__shot = { hit: null,
+  if (GW_DEBUG) window.__shot = { hit: null,
     origin: [Math.round(gunOrigin.x), Math.round(gunOrigin.y), Math.round(gunOrigin.z)],
     dir: [+gunDir.x.toFixed(2), +gunDir.y.toFixed(2), +gunDir.z.toFixed(2)],
     air: airTarget ? [Math.round(airTarget.center.x), Math.round(airTarget.center.y), Math.round(airTarget.center.z)] : null };
@@ -3530,7 +3534,7 @@ function drawHUD(){
   }
 
   if (S.hitFlash > 0){
-    g.fillStyle = 'rgba(200,40,30,' + (S.hitFlash*0.18).toFixed(2) + ')';
+    g.fillStyle = 'rgba(200,40,30,' + (S.hitFlash*0.18*fx.flash).toFixed(2) + ')';
     g.fillRect(0,0,VW,VH);
   }
 }

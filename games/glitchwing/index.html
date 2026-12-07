@@ -689,7 +689,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.5.3</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.5.4</b></span>
     </div>
   </section>
 </main>
@@ -971,6 +971,8 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     <div class="opt-sec">VISUALS &amp; ARCADE</div>
     <div class="row"><label>SCREEN SHAKE</label>
       <div class="seg" id="segShake"><button data-v="1" class="on">ON</button><button data-v="0">OFF</button></div></div>
+    <div class="row"><label>FLASH EFFECTS</label>
+      <div class="seg" id="segFlash"><button data-v="1" class="on">ON</button><button data-v="0">REDUCED</button></div></div>
     <div class="row"><label>CRT SCANLINES</label>
       <div class="seg" id="segScanlines"><button data-v="1" class="on">ON</button><button data-v="0">OFF</button></div></div>
     <div class="row"><label>DAMAGE &amp; SCORE POPUPS</label>
@@ -1027,7 +1029,8 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       A / RT auto-fire · B / RB barrel roll · X / Y missile · LB lock · <b>LT / L3 / R3</b> Vehicle Special [R] · START pause.
       PVP Arena: Left Stick turn · RT / LT throttle · A burn · X gun · B roll · Y missile · LB lock · <b>RB / L3</b> Signature Special [R] · <b>D-Left</b> Flares [G] · <b>R3 / D-Right</b> Camera [V] (Tactical / 3rd / 1st) · <b>BACK</b> Arena Map [M] · START exit.</p>
     <p style="margin-top:8px;color:var(--dim)"><b style="color:var(--green)">COMBAT TIPS</b> — Glowing emerald <b>ELITE</b> jets drop <b>+35 HULL</b> repair kits. On Stages 4–10, shoot off Left &amp; Right <b>Boss Wing Turrets</b> for bonus points and lighter bullet patterns.</p>
-    <button class="close" data-close="howto">GOT IT</button>
+    <p style="margin-top:8px;color:var(--dim)"><b style="color:#FFB347">PHOTOSENSITIVITY</b> — this game contains flashing damage effects and rapid motion. Options → VISUALS &amp; ARCADE → FLASH EFFECTS reduces them.</p>
+<button class="close" data-close="howto">GOT IT</button>
   </div>
 </div>
 
@@ -1206,8 +1209,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./vendor/peerjs.min.js?v=20261207n"></script>
-<script src="./assets/radio.js?v=20261207n"></script>
-<script type="module" src="./src/main.js?v=20261207n"></script>
+<script src="./vendor/peerjs.min.js?v=20261207o"></script>
+<script src="./assets/radio.js?v=20261207o"></script>
+<script type="module" src="./src/main.js?v=20261207o"></script>
 </body>
 </html>

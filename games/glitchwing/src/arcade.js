@@ -5,14 +5,15 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207n';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207n';
-import { sfx } from './sfx.js?v=20261207n';
-import { BOMBERS } from './bombers.js?v=20261207n';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207n';
-import { guardContext } from './gpu.js?v=20261207n';
-import { comms, drawCommsHUD } from './comms.js?v=20261207n';
-import { music } from './music.js?v=20261207n';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207o';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207o';
+import { sfx } from './sfx.js?v=20261207o';
+import { BOMBERS } from './bombers.js?v=20261207o';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207o';
+import { guardContext } from './gpu.js?v=20261207o';
+import { fx } from './fx.js?v=20261207o';
+import { comms, drawCommsHUD } from './comms.js?v=20261207o';
+import { music } from './music.js?v=20261207o';
 
 const W = 640, H = 360;
 const VIEW_H = 360;
@@ -3363,10 +3364,10 @@ guardContext(renderer);
     }
 
     if (S.dmgFlash > 0){
-      const a = Math.min(0.45, S.dmgFlash * 0.35);
+      const a = Math.min(0.45, S.dmgFlash * 0.35) * fx.flash;
       g.fillStyle = 'rgba(224,52,42,' + a.toFixed(2) + ')';
       g.fillRect(0, 0, W, 8); g.fillRect(0, H - 8, W, 8); g.fillRect(0, 8, 8, H - 16); g.fillRect(W - 8, 8, 8, H - 16);
-      if (S.dmgFlash > 0.78){ g.fillStyle = 'rgba(255,220,200,0.16)'; g.fillRect(0, 0, W, H); }
+      if (S.dmgFlash > 0.78 && fx.flash > 0){ g.fillStyle = 'rgba(255,220,200,' + (0.16 * fx.flash).toFixed(2) + ')'; g.fillRect(0, 0, W, H); }
     }
 
     // 2P Co-Op Wingman Callsign + Hull Bar + Revive Banner

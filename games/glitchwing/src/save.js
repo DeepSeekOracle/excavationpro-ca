@@ -24,7 +24,7 @@ const DEFAULTS = {
     musicSource: 'game', musicVol: 0.55,
     commsMode: 'voice', subtitles: true,
     shake: true, scanlines: true, hitNumbers: true, autoFire: true,
-    scale: 'auto'
+    scale: 'auto', flashFx: true
   },
 };
 
