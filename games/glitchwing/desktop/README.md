@@ -51,5 +51,13 @@ file and point `steam.js` at it — do not move the live save until the cloud pa
 
 ## Notes
 
+- If the app exits immediately with `Cannot read properties of undefined (reading 'isPackaged')`, the
+  shell has `ELECTRON_RUN_AS_NODE=1` set and Electron ran as plain Node. Clear it first:
+  `Remove-Item Env:\ELECTRON_RUN_AS_NODE` (PowerShell) or `set ELECTRON_RUN_AS_NODE=` (cmd).
+- Verified here with Electron 45.6.1: window title `GLITCHWING JET FIGHTER — Excavationpro`, URL
+  `glitchwing://app/index.html`, build v2.5.4, 0 console/page errors, and a localStorage value that
+  survived a reload (stable origin works). CDP check: launch with `--remote-debugging-port=9444` and
+  connect over `http://127.0.0.1:9444`.
+
 - `electron` and `electron-builder` are dev-only; they are not shipped inside the game folder.
 - `desktop/node_modules` and `desktop/dist` are gitignored.
