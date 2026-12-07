@@ -474,7 +474,7 @@
       "slug": "glitchwing",
       "title": "Glitchwing Jet Fighter",
       "tagline": "6 jets + Predator chopper",
-      "blurb": "Retro 3D pixel combat with 6 fine-voxel fighter jets plus the unlockable PREDATOR stealth attack chopper (animated rotors, hover, supersonic boost, wide belly Gatling, 24 auto-seeking wing-pod missiles, and [R] 8s Stealth Cloak), 10 enemy classes, Stage Levels 1–20 with chained 50%-HP multi-boss reinforcements & camera zoom-out, dynamic 3-track OST, and two full modes: Sea Assault & the 64×64 KM 5-biome Open-World Desert Sortie (18 cities/towns/refineries, 3 Command Bunkers, 3 friendly airfields, [M] Theater Map & live unlock points).",
+      "blurb": "Retro 3D pixel combat with 6 fine-voxel fighter jets plus the unlockable PREDATOR stealth attack chopper (animated rotors, hover, supersonic boost, wide belly Gatling, 24 auto-seeking wing-pod missiles, and [R] 8s Stealth Cloak), 10 enemy classes, Stage Levels 1–20 with chained 50%-HP multi-boss reinforcements & camera zoom-out, dynamic 3-track OST, and two full modes: Sea Assault & the persistent 64×64 KM 5-biome Open-World Desert Sortie (18 cities/towns/refineries, 10 moving highway convoys, Heavy Gunship air bosses, [X] Cluster Bombs, clickable [M] Theater Waypoint Map & 3 friendly airfields).",
       "status": "live",
       "featured": true,
       "order": 92,
@@ -487,7 +487,7 @@
         "arcade"
       ],
       "players": "1",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "links": []
     }
   ]

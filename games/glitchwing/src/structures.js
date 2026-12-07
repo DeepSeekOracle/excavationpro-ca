@@ -402,3 +402,39 @@ export function monument(seed){
   b.box(2.2, 2.2, 2.2, 0, 37.5, 0, seed % 2 ? C.hazard : C.glassLit); // sunlit finial
   return b.mesh();
 }
+
+/* --- 14. moving armored highway convoy vehicles ('tanker', 'cargo', 'guntruck') --- */
+export function convoyTruck(kind){
+  const b = new Build();
+  // Heavy 6-wheel desert chassis + wheels (nose faces +z)
+  b.box(13, 3.2, 30, 0, 3.2, 0, C.gun);
+  for (const wz of [-10, 0, 10]){
+    b.box(15.2, 4.0, 5.0, 0, 2.2, wz, '#1E2228');
+  }
+  // Armored cab at front (+z)
+  const cabCol = kind === 'tanker' ? C.white : (kind === 'guntruck' ? C.steel : C.shed);
+  b.box(12.2, 6.5, 9.5, 0, 7.6, 10.2, cabCol);
+  b.box(10.8, 3.0, 1.4, 0, 8.6, 14.8, C.glassLit); // windshield
+  b.box(12.6, 1.2, 1.6, 0, 4.4, 15.4, C.hazard);   // front bumper bar
+
+  if (kind === 'tanker'){
+    // Volatile white/red fuel tanker drum (chain-explosive!)
+    b.cyl(5.8, 5.8, 18.5, 10, 0, 9.2, -4.5, C.white);
+    b.box(12.2, 11.8, 4.2, 0, 9.2, -4.5, C.red);   // hazard red band
+    b.box(11.4, 1.6, 16, 0, 14.8, -4.5, C.hazard); // top catwalk stripe
+  } else if (kind === 'guntruck'){
+    // Armored AA escort bed with elevated twin cannons
+    b.box(12.4, 4.6, 17, 0, 6.8, -4.5, C.shedDark);
+    b.box(8.4, 4.2, 8.4, 0, 10.6, -4.5, C.steel);
+    b.box(1.6, 1.6, 15, -2.0, 12.6, -1.0, C.gun);
+    b.box(1.6, 1.6, 15,  2.0, 12.6, -1.0, C.gun);
+    b.box(2.4, 2.4, 2.8, -2.0, 12.6,  6.5, C.red);
+    b.box(2.4, 2.4, 2.8,  2.0, 12.6,  6.5, C.red);
+  } else {
+    // Munitions / ordnance supply flatbed with tarp & hazard crates
+    b.box(12.6, 7.2, 18.5, 0, 8.2, -4.5, C.sandDark);
+    b.box(11.6, 2.0, 17.5, 0, 12.2, -4.5, C.sand);
+    b.box(12.8, 1.6, 3.2, 0, 9.0, -4.5, C.hazard);
+  }
+  return b.mesh();
+}

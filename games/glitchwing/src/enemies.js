@@ -147,8 +147,10 @@ export function gunshipMesh(){
 }
 
 const KIND = {
-  hornet: { hp: 60, speed: 240, turn: 38, fire: 560, gunDmg: 1.6, missile: false, scale: 1.25 },
-  stealth: { hp: 80, speed: 285, turn: 42, fire: 600, gunDmg: 1.8, missile: true, scale: 1.32 },
+  hornet:   { hp: 60,  speed: 240, turn: 38, fire: 560, gunDmg: 1.6, missile: false, scale: 1.25, pts: 55,  rad: 26, isBoss: false, label: 'HORNET' },
+  stealth:  { hp: 80,  speed: 285, turn: 42, fire: 600, gunDmg: 1.8, missile: true,  scale: 1.32, pts: 85,  rad: 28, isBoss: false, label: 'STEALTH' },
+  gunship:  { hp: 260, speed: 195, turn: 26, fire: 780, gunDmg: 2.6, missile: true,  scale: 1.55, pts: 320, rad: 40, isBoss: true,  label: 'HEAVY GUNSHIP' },
+  overlord: { hp: 460, speed: 185, turn: 22, fire: 860, gunDmg: 3.2, missile: true,  scale: 1.95, pts: 550, rad: 52, isBoss: true,  label: 'CITADEL OVERLORD' },
 };
 
 export function createAirForce(scene, opts){
@@ -158,23 +160,26 @@ export function createAirForce(scene, opts){
     x: s.x, z: s.z, r: s.r, name: s.name,
     baseWanted: s.wanted != null ? s.wanted : (i < 3 ? 1 : 1),
     wanted: s.wanted != null ? s.wanted : 1,
+    boss: s.boss || null,
+    bossDeadAt: -999,
     spawnAt: 0
   }));
   let t = 0, escalate = 0, stealthAlive = 0, difficulty = 1, bonus = 0;
 
   function makeJet(kind, squad){
-    const mesh = kind === 'stealth' ? stealthMesh() : hornetMesh();
-    const cfg = KIND[kind];
+    const mesh = kind === 'stealth' ? stealthMesh() : ((kind === 'gunship' || kind === 'overlord') ? gunshipMesh() : hornetMesh());
+    const cfg = KIND[kind] || KIND.hornet;
     mesh.scale.setScalar(cfg.scale);
     scene.add(mesh);
     const ang = Math.random()*Math.PI*2;
     const j = {
-      kind, cfg, mesh, squad, alive: true, isAir: true,
+      kind, cfg, mesh, squad, alive: true, isAir: true, isBoss: !!cfg.isBoss,
+      label: cfg.label, pts: cfg.pts, h: cfg.isBoss ? 22 : 12,
       x: squad.x + Math.cos(ang)*squad.r*0.5,
       z: squad.z + Math.sin(ang)*squad.r*0.5,
-      y: 110, heading: ang + Math.PI/2, speed: cfg.speed*0.7,
+      y: cfg.isBoss ? 128 : 110, heading: ang + Math.PI/2, speed: cfg.speed*0.7,
       hp: cfg.hp, maxHp: cfg.hp, state: 'patrol',
-      patrolAng: ang, fireCd: 0, missileCd: 12 + Math.random()*10,
+      patrolAng: ang, fireCd: 0, missileCd: cfg.isBoss ? 8 : (12 + Math.random()*10),
       center: new THREE.Vector3(), box: { x0:0,x1:0,y0:0,y1:0,z0:0,z1:0 },
       deadAt: 0, alertT: 0
     };
@@ -187,6 +192,7 @@ export function createAirForce(scene, opts){
     if (!j.alive) return;
     j.alive = false;
     j.deadAt = t;
+    if (j.isBoss && j.squad) j.squad.bossDeadAt = t;
     scene.remove(j.mesh);
     if (j.mesh.geometry) j.mesh.geometry.dispose();
     if (j.mesh.material) j.mesh.material.dispose();
@@ -278,8 +284,17 @@ export function createAirForce(scene, opts){
         if (totalAlive >= cap) break;
         const dSquad = Math.hypot(s.x - P.x, s.z - P.z);
         if (dSquad > 13500) continue;
-        const alive = jets.filter(j => j.alive && j.squad === s).length;
-        const pending = jets.some(j => !j.alive && j.squad === s && t - j.deadAt < 28);
+        // Regional Heavy Gunship / Citadel Overlord air boss over major cities & bunkers
+        if (s.boss){
+          const bossUp = jets.some(j => j.alive && j.squad === s && j.isBoss);
+          if (!bossUp && t - (s.bossDeadAt || -999) > 180 && t > s.spawnAt){
+            makeJet(s.boss, s);
+            s.spawnAt = t + 2;
+            totalAlive++;
+          }
+        }
+        const alive = jets.filter(j => j.alive && j.squad === s && !j.isBoss).length;
+        const pending = jets.some(j => !j.alive && !j.isBoss && j.squad === s && t - j.deadAt < 28);
         if (alive < s.wanted && !pending && t > s.spawnAt){
           const stealthWant = Math.floor(bonus / 75) + (s.baseWanted >= 2 ? 1 : 0);
           const squadStealth = jets.filter(j => j.alive && j.squad === s && j.kind === 'stealth').length;
@@ -351,25 +366,26 @@ export function createAirForce(scene, opts){
         j.mesh.rotation.z = Math.max(-0.6, Math.min(0.6, -d*2.2));
 
         // hit box + lock centre
+        const rad = j.cfg.rad || 26;
         j.center.set(j.x, j.y, j.z);
-        j.box.x0 = j.x - 26; j.box.x1 = j.x + 26;
-        j.box.z0 = j.z - 26; j.box.z1 = j.z + 26;
-        j.box.y0 = j.y - 8;  j.box.y1 = j.y + 8;
+        j.box.x0 = j.x - rad; j.box.x1 = j.x + rad;
+        j.box.z0 = j.z - rad; j.box.z1 = j.z + rad;
+        j.box.y0 = j.y - (j.isBoss ? 14 : 8); j.box.y1 = j.y + (j.isBoss ? 14 : 8);
 
         // guns
         j.fireCd -= dt;
-        const aim = Math.abs(d) < 0.22 && distP < j.cfg.fire && !inBase;
+        const aim = Math.abs(d) < (j.isBoss ? 0.34 : 0.22) && distP < j.cfg.fire && !inBase;
         if (aim && j.fireCd <= 0){
-          j.fireCd = 0.15;
+          j.fireCd = j.isBoss ? 0.22 : 0.15;
           if (ctx.tracer) ctx.tracer(j);
           if (Math.random() < 0.60) ctx.onPlayerHit(j.cfg.gunDmg, j);
         }
 
-        // stealth missiles
+        // stealth & boss missiles
         if (j.cfg.missile && j.state === 'pursue' && !inBase){
           j.missileCd -= dt;
-          if (j.missileCd <= 0 && distP < 1400){
-            j.missileCd = 30;
+          if (j.missileCd <= 0 && distP < (j.isBoss ? 1700 : 1400)){
+            j.missileCd = j.isBoss ? 18 : 30;
             ctx.spawnMissile(j);
           }
         }

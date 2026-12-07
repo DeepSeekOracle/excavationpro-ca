@@ -3,10 +3,10 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261206zb';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206zb';
-import * as audio from './audio.js?v=20261206zb';
-import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261206zb';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261206zd';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206zd';
+import * as audio from './audio.js?v=20261206zd';
+import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261206zd';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -14,6 +14,7 @@ let previewId = 'kestrel';
 let activeTab = 'arcade';
 let onStoreChange = null;
 let onOpenUpgrades = null;
+let onResetDesert = null;
 
 const STAGE_ROSTER = [
   ['01', 'MANTIS-25',   'PACIFIC ATOLL'],
@@ -89,22 +90,27 @@ function drawMap(){
   for (const o of OASES){
     g.beginPath(); g.arc(ox + (o.x/WORLD)*ms, oy + (o.z/WORLD)*ms, 1.8, 0, Math.PI*2); g.fill();
   }
-  // Settlements: Major Cities (gold square), Towns (amber), Industrial/Military (cyan)
-  for (const t of TOWNS){
+  // Settlements: Major Cities (gold square), Towns (amber), Industrial/Military (cyan), Cleared (emerald)
+  const clrTowns = new Set((currentStore && currentStore.desert && currentStore.desert.clearedTowns) || []);
+  const clrBunks = new Set((currentStore && currentStore.desert && currentStore.desert.clearedBunkers) || []);
+  for (let ti = 0; ti < TOWNS.length; ti++){
+    const t = TOWNS[ti];
     const tx = ox + (t.x/WORLD)*ms, ty = oy + (t.z/WORLD)*ms;
+    const isClr = clrTowns.has(ti);
     if (t.tier === 'city'){
-      g.fillStyle = 'rgba(255,214,102,0.38)'; g.fillRect(tx-4, ty-4, 8, 8);
-      g.strokeStyle = '#FFD666'; g.strokeRect(tx-4, ty-4, 8, 8);
+      g.fillStyle = isClr ? 'rgba(108,224,138,0.45)' : 'rgba(255,214,102,0.38)'; g.fillRect(tx-4, ty-4, 8, 8);
+      g.strokeStyle = isClr ? '#6CE08A' : '#FFD666'; g.strokeRect(tx-4, ty-4, 8, 8);
     } else {
-      g.fillStyle = t.tier === 'town' ? '#FFB347' : '#63E0FF';
+      g.fillStyle = isClr ? '#6CE08A' : (t.tier === 'town' ? '#FFB347' : '#63E0FF');
       g.fillRect(tx-2, ty-2, 4, 4);
     }
   }
-  // 3 Command Bunkers (red squares)
+  // 3 Command Bunkers (red squares; green when cleared)
   for (const bk of BUNKERS){
     const bx = ox + (bk.x/WORLD)*ms, by = oy + (bk.z/WORLD)*ms;
-    g.fillStyle = '#FF483E'; g.fillRect(bx-3, by-3, 6, 6);
-    g.strokeStyle = '#FFFFFF'; g.strokeRect(bx-3.5, by-3.5, 7, 7);
+    const isClr = clrBunks.has(bk.id);
+    g.fillStyle = isClr ? '#4A8858' : '#FF483E'; g.fillRect(bx-3, by-3, 6, 6);
+    g.strokeStyle = isClr ? '#6CE08A' : '#FFFFFF'; g.strokeRect(bx-3.5, by-3.5, 7, 7);
   }
   // 3 Friendly Airfields (green crosses)
   for (const af of AIRFIELDS){
@@ -114,18 +120,19 @@ function drawMap(){
   }
 
   // Right-side concise theater stats on the map canvas (bold & legible at any scale)
+  const camp = (currentStore && currentStore.desert && currentStore.desert.campaign) || 1;
   const sx = ox + ms + 10;
   g.font = '800 10px ui-monospace, Consolas, monospace';
-  g.fillStyle = '#FFB347'; g.fillText('64x64 KM WORLD', sx, 24);
+  g.fillStyle = '#FFB347'; g.fillText('CAMPAIGN #' + camp, sx, 22);
   g.font = '700 9.5px ui-monospace, Consolas, monospace';
-  g.fillStyle = '#9FB3C8'; g.fillText('5 DESERT BIOMES', sx, 43);
-  g.fillStyle = '#FFD666'; g.fillText('5 MAJOR CITIES', sx, 62);
-  g.fillStyle = '#FFB347'; g.fillText('5 DESERT TOWNS', sx, 79);
-  g.fillStyle = '#63E0FF'; g.fillText('8 REFINERIES', sx, 96);
-  g.fillStyle = '#FF6254'; g.fillText('3 CMD BUNKERS', sx, 113);
-  g.fillStyle = '#6CE08A'; g.fillText('3 AIRFIELDS [Z]', sx, 130);
-  g.fillStyle = '#8FA3B8'; g.fillText('[M] THEATER MAP', sx, 152);
-  g.fillText('[C] 10KM RADAR', sx, 166);
+  g.fillStyle = '#6CE08A'; g.fillText('ZONES  ' + clrTowns.size + '/' + TOWNS.length, sx, 40);
+  g.fillStyle = '#FF6254'; g.fillText('BUNK   ' + clrBunks.size + '/' + BUNKERS.length, sx, 56);
+  g.fillStyle = '#FFD666'; g.fillText('5 MAJOR CITIES', sx, 76);
+  g.fillStyle = '#FFB347'; g.fillText('10 HWY CONVOYS', sx, 92);
+  g.fillStyle = '#63E0FF'; g.fillText('AIR BOSSES +320', sx, 108);
+  g.fillStyle = '#6CE08A'; g.fillText('3 AIRFIELDS [Z]', sx, 124);
+  g.fillStyle = '#8FA3B8'; g.fillText('[M] CLICK WP MAP', sx, 146);
+  g.fillText('[X] CLUSTER BOMB', sx, 162);
 }
 
 export function initLoadout(){
@@ -417,21 +424,33 @@ function renderHangar(){
     });
   }
 
-  // Hall of Fame Top-5 Leaderboard
+  // Hall of Fame Top Leaderboard (Arcade Strike + Open-World Desert Sortie runs!)
   const lbBox = document.getElementById('hallOfFame');
   if (lbBox){
     const rows = currentStore.leaderboard || [];
     if (!rows.length){
-      lbBox.innerHTML = '<div class="hof-empty">NO RECORDED SORTIES YET. LAUNCH ARCADE STRIKE TO SET A RECORD.</div>';
+      lbBox.innerHTML = '<div class="hof-empty">NO RECORDED SORTIES YET. LAUNCH DESERT SORTIE OR ARCADE STRIKE TO SET A RECORD.</div>';
     } else {
-      lbBox.innerHTML = rows.map((r, i) =>
-        '<div class="hof-row"><b>#' + (i + 1) + '</b><span class="hof-call">' + r.callsign +
-        '</span><span class="hof-pl">' + r.plane.split(' ')[0] + '</span><span class="hof-stg">L' +
-        String(r.tier || 1).padStart(2, '0') + ' S' + String(r.stage || 1).padStart(2, '0') +
-        '</span><em>' + pad6(r.score) + '</em></div>'
-      ).join('');
+      lbBox.innerHTML = rows.map((r, i) => {
+        const tag = r.mode === 'desert'
+          ? ('DSRT ' + (r.zones || 0) + 'Z')
+          : ('L' + String(r.tier || 1).padStart(2, '0') + ' S' + String(r.stage || 1).padStart(2, '0'));
+        return '<div class="hof-row"><b>#' + (i + 1) + '</b><span class="hof-call">' + r.callsign +
+          '</span><span class="hof-pl">' + (r.plane || 'KESTREL').split(' ')[0] + '</span><span class="hof-stg">' +
+          tag + '</span><em>' + pad6(r.score) + '</em></div>';
+      }).join('');
     }
   }
+
+  // Live persistent Desert Campaign badge on Desert Sortie tab
+  const dStat = document.getElementById('desertCampStat');
+  if (dStat){
+    const d = currentStore.desert || {};
+    const zc = (d.clearedTowns && d.clearedTowns.length) || 0;
+    const bc = (d.clearedBunkers && d.clearedBunkers.length) || 0;
+    dStat.textContent = 'CAMPAIGN #' + (d.campaign || 1) + ' · ZONES ' + zc + '/' + TOWNS.length + ' · BUNKERS ' + bc + '/' + BUNKERS.length;
+  }
+  if (activeTab === 'desert') drawMap();
 
   const csBest = document.getElementById('hofBestScore');
   const csStg  = document.getElementById('hofBestStage');
@@ -464,7 +483,10 @@ export function hideLoadout(){
 export function bindLoadout(handlers){
   onStoreChange = handlers.onSave || null;
   onOpenUpgrades = handlers.onUpgrades || null;
+  onResetDesert = handlers.onResetDesert || null;
   document.getElementById('btnBack').addEventListener('click', function(){ audio.back(); handlers.back(); });
+  const rdb = document.getElementById('btnResetDesert');
+  if (rdb) rdb.addEventListener('click', function(){ if (onResetDesert) onResetDesert(); });
   const launch = document.getElementById('btnLaunch');
   launch.addEventListener('click', function(){
     audio.click();

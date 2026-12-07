@@ -1,16 +1,16 @@
-import { createBackdrop } from './backdrop.js?v=20261206zb';
-import { createMenuScene } from './menuscene.js?v=20261206zc';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206zb';
-import * as save from './save.js?v=20261206zb';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore } from './save.js?v=20261206zb';
-import { getPlane } from './planes.js?v=20261206zb';
-import { sfx } from './sfx.js?v=20261206zb';
-import { createArcade } from './arcade.js?v=20261206zb';
-import * as audio from './audio.js?v=20261206zb';
-import { music } from './music.js?v=20261206zb';
-import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206zb';
-import { initOptions, applySettings } from './options.js?v=20261206zb';
-import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns, toggleTheaterMap } from './flight.js?v=20261206zb';
+import { createBackdrop } from './backdrop.js?v=20261206zd';
+import { createMenuScene } from './menuscene.js?v=20261206zd';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206zd';
+import * as save from './save.js?v=20261206zd';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261206zd';
+import { getPlane } from './planes.js?v=20261206zd';
+import { sfx } from './sfx.js?v=20261206zd';
+import { createArcade } from './arcade.js?v=20261206zd';
+import * as audio from './audio.js?v=20261206zd';
+import { music } from './music.js?v=20261206zd';
+import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206zd';
+import { initOptions, applySettings } from './options.js?v=20261206zd';
+import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, setProgressHandler, resetCampaignState, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns, listConvoys, listBosses, toggleTheaterMap, setWaypoint, dropClusterBomb } from './flight.js?v=20261206zd';
 
 const $ = (id) => document.getElementById(id);
 
@@ -175,6 +175,10 @@ function boot(){
   window.addEventListener('pointerdown', kickAudio, { once: true });
   window.addEventListener('keydown', kickAudio, { once: true });
   setRunEndHandler(showSummary);
+  setProgressHandler(function(desert){
+    store.desert = Object.assign(store.desert || {}, desert);
+    save.save(store);
+  });
   setLoadout(store);
   $('btnArcade').addEventListener('click', launchArcade);
   $('btnArcBack').addEventListener('click', function(){ exitArcade(false); });
@@ -223,7 +227,15 @@ function boot(){
     back: toMenu,
     launch: toFlight,
     onSave: (next) => { store = next; save.save(store); setLoadout(store); paintProfile(); },
-    onUpgrades: () => { audio.click(); renderUpgrades(); openModal('upgrades'); }
+    onUpgrades: () => { audio.click(); renderUpgrades(); openModal('upgrades'); },
+    onResetDesert: () => {
+      resetDesertCampaign(store);
+      resetCampaignState();
+      setLoadout(store);
+      showLoadout(store);
+      paintProfile();
+      audio.click();
+    }
   });
   bindModals();
   bindTouchControls();
@@ -270,7 +282,12 @@ function boot(){
     hurt: hurtPlayer,
     buildings: listBuildings,
     towns: listTowns,
+    convoys: listConvoys,
+    bosses: listBosses,
+    waypoint: setWaypoint,
+    cluster: dropClusterBomb,
     theaterMap: toggleTheaterMap,
+    resetDesert: function(){ resetDesertCampaign(store); resetCampaignState(); setLoadout(store); },
     leaveFlight: leaveFlight,
   };
 }
@@ -307,6 +324,7 @@ function showSummary(s){
   store.stats.missions = (store.stats.missions || 0) + 1;
   store.stats.kills = (store.stats.kills || 0) + s.kills;
   store.stats.deaths = (store.stats.deaths || 0) + s.deaths;
+  recordDesertScore(store, s);
   save.save(store);
 
   const mm = Math.floor(s.time/60), ss = String(s.time % 60).padStart(2,'0');

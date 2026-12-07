@@ -641,16 +641,18 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     </div>
 
     <div class="lo-pane" data-pane="desert">
-      <div class="op">OPEN-WORLD THEATER · 64 KM × 64 KM (4,096 KM²)</div>
+      <div class="op" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span id="desertCampStat">CAMPAIGN #1 · ZONES 0/18 · BUNKERS 0/3</span>
+        <button type="button" id="btnResetDesert" style="background:rgba(16,23,32,.9);border:1px solid var(--line2);color:var(--dim);font:700 7.5px/1 var(--ui);letter-spacing:.14em;padding:4px 7px;cursor:pointer">RESET THEATER</button>
+      </div>
       <h3>Conquer the 5-biome desert frontier.</h3>
-      <p>Roam freely across <b>Golden Dunes, Red Rock Canyons, Alkali Salt Flats, Basalt Oil Fields,</b> and
-        <b>Citadel Highlands</b>. Flatten <b>5 sprawling cities</b>, <b>13 towns &amp; refineries</b>, and
-        <b>3 Command Bunkers</b> for massive unlock points. Refuel &amp; bank points at any of <b>3 friendly airfields</b>.</p>
+      <p>Persistent <b>64×64 KM</b> open world across 5 dynamic biomes. Crush <b>5 cities</b>, <b>13 towns &amp; refineries</b>,
+        <b>10 moving highway convoys</b>, <b>Heavy Gunship air bosses</b>, and <b>3 Command Bunkers</b>. Progress saves automatically when you land!</p>
       <ul class="obj">
-        <li><i></i>DESTROY 5 MAJOR CITIES &amp; 13 TOWNS / REFINERIES <b>+300–1,200 PTS</b></li>
-        <li><i></i>DETONATE VOLATILE OIL REFINERIES FOR CHAIN BLASTS</li>
-        <li><i></i>NEUTRALIZE 3 REGIONAL COMMAND BUNKERS <b>0/3</b></li>
-        <li><i></i>LAND AT ANY AIRFIELD [Z] TO BANK POINTS OR EXTRACT AT EDGE</li>
+        <li><i></i>DESTROY 5 CITIES &amp; 13 TOWNS / REFINERIES <b>+300–1,200 PTS</b></li>
+        <li><i></i>AMBUSH HIGHWAY CONVOYS &amp; HEAVY GUNSHIP BOSSES <b>+200–550 PTS</b></li>
+        <li><i></i>USE [X] CLUSTER BOMBS &amp; CLICK [M] MAP TO PIN WAYPOINTS</li>
+        <li><i></i>LAND AT ANY AIRFIELD [Z] TO SAVE PROGRESS &amp; BANK POINTS</li>
       </ul>
       <div class="meta">
         <div>THEATER<b>64×64 KM</b></div>
@@ -802,10 +804,10 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <b>SHIFT</b><span>Afterburn</span>
       <b>1 / 2 / 3</b><span>Altitude LOW · MID · HIGH</span>
       <b>SPACE</b><span>Machine gun (hold)</span>
-      <b>Q</b><span>Bomb (hold for salvo)</span>
+      <b>Q / X</b><span>Bomb (hold for salvo) · [X] 5-bomblet Cluster Carpet</span>
       <b>E</b><span>Missile (fires at the lock)</span>
       <b>F</b><span>Next lock target</span>
-      <b>C / M</b><span>Toggle 10KM Radar / 64KM Map · [M] Full Theater Map</span>
+      <b>C / M</b><span>Toggle 10KM Radar / 64KM Map · [M] Clickable Waypoint Map</span>
       <b>Z</b><span>Land at nearest friendly Airfield (refuel, rearm &amp; bank points)</span>
       <b>ESC</b><span>Pause / close map</span>
     </div>
@@ -852,7 +854,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
             <output id="fltMusicVolV">55%</output>
           </div>
         </div>
-        <div class="phint">A / D turn · W / S throttle (S hover on Predator) · SHIFT boost · 1/2/3 alt<br>SPACE gun · Q bomb/roll · E missile · F lock · C radar/map · M full map · R stealth · Z land</div>
+        <div class="phint">A / D turn · W / S throttle · SHIFT boost · 1/2/3 alt · SPACE gun · Q bomb/roll · X cluster<br>E missile · F lock · C radar/map · M clickable waypoint map · R stealth · Z land</div>
       </div>
     </div>
   </div>
@@ -888,7 +890,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <div class="re-slot"><b>M61 VULCAN</b><span>∞</span></div>
       <div class="re-slot"><b>MK-82 BOMB</b><span id="reBomb">0</span></div>
       <div class="re-slot"><b>SIDEWINDER</b><span id="reMsl">0</span></div>
-      <div class="re-slot ghost"><b>MORE ORDNANCE</b><span>SOON</span></div>
+      <div class="re-slot"><b id="reSpecName">CLUSTER BOMB [X]</b><span id="reSpecVal">2</span></div>
     </div>
     <div class="re-actions">
       <button id="btnTakeoff" disabled>TAKE OFF ▸</button>
@@ -947,7 +949,7 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./assets/radio.js?v=20261206zb"></script>
-<script type="module" src="./src/main.js?v=20261206zc"></script>
+<script src="./assets/radio.js?v=20261206zd"></script>
+<script type="module" src="./src/main.js?v=20261206zd"></script>
 </body>
 </html>

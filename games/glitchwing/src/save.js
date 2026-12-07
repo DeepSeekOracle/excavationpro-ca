@@ -16,6 +16,7 @@ const DEFAULTS = {
   upgrades: { armour: 0, bombs: 0, missiles: 0, gun: 0, firerate: 0, burn: 0 },
   best: { score: 0, time: 0, objectives: 0, arcadeStage: 0, maxCombo: 1 },
   unlocks: { jets: ['kestrel', 'falcon', 'warthog'], bombs: ['mk82'], missiles: ['sidewinder'] },
+  desert: { campaign: 1, clearedTowns: [], clearedBunkers: [], destroyedKeys: [], lastBase: 'home', totalClearedRuns: 0, bestPoints: 0 },
   leaderboard: [],
   stats: { missions: 0, arcadeRuns: 0, wins: 0, kills: 0, deaths: 0, flightSeconds: 0 },
   settings: {
@@ -105,6 +106,15 @@ export function load(){
     if (Array.isArray(s.leaderboard)){
       base.leaderboard = s.leaderboard.slice(0, 8);
     }
+    if (s.desert && typeof s.desert === 'object'){
+      base.desert.campaign = Math.max(1, Math.round(s.desert.campaign || 1));
+      base.desert.clearedTowns = Array.isArray(s.desert.clearedTowns) ? Array.from(new Set(s.desert.clearedTowns.filter(n => typeof n === 'number' && n >= 0 && n < 32))) : [];
+      base.desert.clearedBunkers = Array.isArray(s.desert.clearedBunkers) ? Array.from(new Set(s.desert.clearedBunkers.filter(id => typeof id === 'string'))) : [];
+      base.desert.destroyedKeys = Array.isArray(s.desert.destroyedKeys) ? Array.from(new Set(s.desert.destroyedKeys.filter(k => typeof k === 'string'))).slice(0, 1500) : [];
+      if (typeof s.desert.lastBase === 'string') base.desert.lastBase = s.desert.lastBase;
+      base.desert.totalClearedRuns = Math.max(0, Math.round(s.desert.totalClearedRuns || 0));
+      base.desert.bestPoints = Math.max(0, Math.round(s.desert.bestPoints || 0));
+    }
     if (typeof s.points === 'number') base.points = Math.max(0, Math.round(s.points));
     if (typeof s.level === 'number') base.level = Math.max(1, Math.round(s.level));
     if (typeof s.unlockedTier === 'number') base.unlockedTier = Math.max(1, Math.min(TIER_MAX, Math.round(s.unlockedTier)));
@@ -142,6 +152,37 @@ export function recordArcadeScore(store, entry){
   store.stats.arcadeRuns = (store.stats.arcadeRuns || 0) + 1;
   store.stats.kills = (store.stats.kills || 0) + (entry.kills || 0);
   if (entry.win) store.stats.wins = (store.stats.wins || 0) + 1;
+  save(store);
+}
+
+export function recordDesertScore(store, entry){
+  if (!store.leaderboard) store.leaderboard = [];
+  const pts = Math.max(0, Math.round(entry.points || 0));
+  if (pts > 0){
+    store.leaderboard.push({
+      mode: 'desert',
+      callsign: store.callsign || 'PILOT',
+      plane: entry.plane || 'KESTREL PX-01',
+      zones: entry.townsDone || 0,
+      bunkers: entry.bunkersDone || 0,
+      score: pts,
+      win: !!entry.completed
+    });
+    store.leaderboard.sort((a, b) => (b.score || 0) - (a.score || 0));
+    store.leaderboard = store.leaderboard.slice(0, 6);
+  }
+  if (pts > (store.best.score || 0)) store.best.score = pts;
+  if (!store.desert) store.desert = clone(DEFAULTS.desert);
+  if (pts > (store.desert.bestPoints || 0)) store.desert.bestPoints = pts;
+  save(store);
+}
+
+export function resetDesertCampaign(store){
+  if (!store.desert) store.desert = clone(DEFAULTS.desert);
+  store.desert.clearedTowns = [];
+  store.desert.clearedBunkers = [];
+  store.desert.destroyedKeys = [];
+  store.desert.lastBase = 'home';
   save(store);
 }
 

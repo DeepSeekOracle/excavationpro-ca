@@ -10,21 +10,29 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261206zb';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206zb';
-import { createCombat } from './combat.js?v=20261206zb';
-import { createHomeBase } from './homebase.js?v=20261206zb';
-import { createAirForce } from './enemies.js?v=20261206zb';
+} from './worldgen.js?v=20261206zd';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206zd';
+import { createCombat } from './combat.js?v=20261206zd';
+import { createHomeBase } from './homebase.js?v=20261206zd';
+import { createAirForce } from './enemies.js?v=20261206zd';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
-  flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh
-} from './structures.js?v=20261206zb';
-import { sfx } from './sfx.js?v=20261206zb';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206zb';
-import { comms, drawCommsHUD } from './comms.js?v=20261206zb';
+  flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck
+} from './structures.js?v=20261206zd';
+import { sfx } from './sfx.js?v=20261206zd';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261206zd';
+import { comms, drawCommsHUD } from './comms.js?v=20261206zd';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
+const BIOME_HAZE = {
+  'GOLDEN DUNES':      new THREE.Color(0xC98A5A),
+  'RED ROCK CANYONS':  new THREE.Color(0xB86A4C),
+  'ALKALI SALT FLATS': new THREE.Color(0xD4C8AE),
+  'BASALT OIL FIELDS': new THREE.Color(0x8C7866),
+  'CITADEL HIGHLANDS': new THREE.Color(0xA66C52),
+};
+const curFogColor = new THREE.Color(HAZE);
 
 const BANDS = [
   { name: 'SLOW',  speed: 195, turn: 96, burn: 0.10, zoom: 1.06 },
@@ -83,18 +91,23 @@ const S = {
   heading: Math.PI + 0.35, bank: 0, pitch: 0,
   band: 1, speed: 350, altBand: 1,
   fuel: 100, armour: 100, t: 0, dist: 0,
-  bombs: 10, missiles: 6, deaths: 0, bonus: 0, townsDone: 0, bunkersDone: 0,
-  pts: 0,
-  gunCd: 0, bombCd: 0, missileCd: 0,
+  bombs: 10, missiles: 6, clusters: 2, deaths: 0, bonus: 0, townsDone: 0, bunkersDone: 0,
+  pts: 0, convoysKilled: 0, bossKills: 0, campaign: 1,
+  gunCd: 0, bombCd: 0, missileCd: 0, clusterCd: 0,
   lock: null, shake: 0, destroyed: 0, airKills: 0, frozen: false, shots: 0, bombsDropped: 0,
   burn: 1, hitFlash: 0, zoom: 1, zoomTarget: 1, zoomHud: 0,
   stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
-  scopeMode: 'radar', theaterMap: false,
+  scopeMode: 'radar', theaterMap: false, waypoint: null,
   mode: 'fly', seq: null, nearBase: false, nearBaseName: 'HOME BASE', refuel: 0,
 };
 
-let renderer, scene, camera, jet, hud, hctx, minimap, shadow, combat, airforce;
+let renderer, scene, camera, jet, hud, hctx, minimap, shadow, combat, airforce, skirtMesh;
 let baseRigs = [];
+let convoys = [];
+let convoyVehicles = [];
+let onProgressSave = null;
+let savedDesertState = null;
+let rubbleSmokeT = 0;
 let jMissiles = [];
 let flames = [];
 let smokeT = 0;
@@ -102,7 +115,7 @@ let dmgNums = [];
 let loadout = {
   planeId: 'kestrel', plane: getPlane('kestrel'),
   isChopper: false, noBombs: false, wideCone: false, boostMult: 1.0, rollCdMax: 6.0,
-  maxArmour: 100, maxBombs: 10, maxMissiles: 6,
+  maxArmour: 100, maxBombs: 10, maxMissiles: 6, maxClusters: 2,
   gunDmg: 6, gunLv: 0, missileLv: 0, gunRate: 0.062,
   speedMult: 1, turnMult: 1, burnCap: 1, builtInSpread: false,
   shakeEnabled: true, hitNumbersEnabled: true, level: 1
@@ -211,13 +224,13 @@ function init(){
 
   camera = new THREE.PerspectiveCamera(36, VW/VH, 6, 7200);
 
-  const skirt = new THREE.Mesh(
+  skirtMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(WORLD * 2, WORLD * 2),
     new THREE.MeshBasicMaterial({ color: HAZE, fog: false })
   );
-  skirt.rotation.x = -Math.PI/2;
-  skirt.position.set(WORLD / 2, -6, WORLD / 2);
-  scene.add(skirt);
+  skirtMesh.rotation.x = -Math.PI/2;
+  skirtMesh.position.set(WORLD / 2, -6, WORLD / 2);
+  scene.add(skirtMesh);
 
   mountPlane(loadout.planeId);
 
@@ -246,21 +259,26 @@ function init(){
 
   combat = createCombat(scene);
 
-  // Build patrol squadrons for every settlement & command bunker across the 64 KM world
+  // Build patrol squadrons + regional Heavy Gunship & Citadel Overlord bosses across the 64 KM world
   const squads = [];
   for (const tw of TOWNS){
     squads.push({
       name: tw.name, x: tw.x, z: tw.z,
       r: tw.tier === 'city' ? 1800 : 1200,
-      wanted: tw.tier === 'city' ? 2 : 1
+      wanted: tw.tier === 'city' ? 2 : 1,
+      boss: tw.tier === 'city' ? 'gunship' : null
     });
   }
   for (const bk of BUNKERS){
-    squads.push({ name: bk.name, x: bk.x, z: bk.z, r: 1400, wanted: 2 });
+    squads.push({
+      name: bk.name, x: bk.x, z: bk.z, r: 1400, wanted: 2,
+      boss: bk.id === 'citadel' ? 'overlord' : 'gunship'
+    });
   }
   airforce = createAirForce(scene, { worldSize: WORLD, squads });
   window.__airforce = airforce;
   spawnFlaks();
+  spawnConvoys();
 
   // Three Regional Command Bunkers + Central Plaza Monuments for Major Cities
   for (const tw of TOWNS){
@@ -290,6 +308,7 @@ function init(){
   hud = document.getElementById('hud');
   hctx = hud.getContext('2d');
   hud.width = VW; hud.height = VH;
+  hud.addEventListener('pointerdown', onHudClick);
 
   minimap = buildMinimap();
 
@@ -324,8 +343,70 @@ function toggleScopeMode(){
 
 export function toggleTheaterMap(){
   S.theaterMap = !S.theaterMap;
+  if (hud) hud.style.pointerEvents = S.theaterMap ? 'auto' : 'none';
   sfx.lock();
   return S.theaterMap;
+}
+
+export function setWaypoint(x, z, name, kind, meta){
+  if (x == null || z == null){ S.waypoint = null; return null; }
+  S.waypoint = Object.assign({ x, z, name: name || 'GPS MARK', kind: kind || 'custom' }, meta || {});
+  sfx.lock();
+  return S.waypoint;
+}
+
+function onHudClick(e){
+  if (!S.theaterMap || !hud) return;
+  const rect = hud.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const hx = ((e.clientX - rect.left) / rect.width) * VW;
+  const hy = ((e.clientY - rect.top) / rect.height) * VH;
+
+  const pw = 496, ph = 304;
+  const ox = Math.round((VW - pw) / 2), oy = Math.round((VH - ph) / 2);
+  const ms = 274, mx = ox + 10, my = oy + 23;
+
+  // Click [M] CLOSE header button
+  if (hx >= ox + pw - 64 && hx <= ox + pw && hy >= oy && hy <= oy + 20){
+    toggleTheaterMap();
+    return;
+  }
+  // Click [CLR WP] in sidebar
+  const sx = mx + ms + 12;
+  if (S.waypoint && hx >= sx && hx <= ox + pw - 8 && hy >= my + 120 && hy <= my + 158){
+    S.waypoint = null;
+    sfx.lock();
+    return;
+  }
+  // Click anywhere inside the 274x274 64KM map square to pin/toggle a GPS Waypoint!
+  if (hx >= mx && hx <= mx + ms && hy >= my && hy <= my + ms){
+    const wx = ((hx - mx) / ms) * WORLD;
+    const wz = ((hy - my) / ms) * WORLD;
+    let best = null, bestPx = 15;
+    for (let i = 0; i < TOWNS.length; i++){
+      const t = TOWNS[i];
+      const d = Math.hypot((t.x / WORLD) * ms - (hx - mx), (t.z / WORLD) * ms - (hy - my));
+      if (d < bestPx){ bestPx = d; best = { x: t.x, z: t.z, name: t.name, kind: t.tier, townIdx: i }; }
+    }
+    for (const bk of bunkers){
+      const d = Math.hypot((bk.x / WORLD) * ms - (hx - mx), (bk.z / WORLD) * ms - (hy - my));
+      if (d < bestPx){ bestPx = d; best = { x: bk.x, z: bk.z, name: bk.name, kind: 'bunker', bunkerId: bk.id }; }
+    }
+    for (const af of AIRFIELDS){
+      const d = Math.hypot((af.x / WORLD) * ms - (hx - mx), (af.z / WORLD) * ms - (hy - my));
+      if (d < bestPx){ bestPx = d; best = { x: af.x, z: af.z, name: af.name, kind: 'base' }; }
+    }
+    if (best && S.waypoint && S.waypoint.name === best.name){
+      S.waypoint = null;
+      sfx.lock();
+    } else if (best){
+      setWaypoint(best.x, best.z, best.name, best.kind, best);
+      S.msg = 'WAYPOINT SET: ' + best.name; S.msgT = 2.0;
+    } else {
+      setWaypoint(Math.round(wx), Math.round(wz), 'GPS ' + Math.round(wx/1000) + ',' + Math.round(wz/1000), 'custom');
+      S.msg = 'WAYPOINT PINNED ON MAP'; S.msgT = 1.8;
+    }
+  }
 }
 
 function triggerFlightStealth(){
@@ -363,12 +444,17 @@ function onKey(e){
     if (loadout.noBombs) triggerFlightRoll();
     else if (S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
   }
+  if (e.code === 'KeyX'){
+    if (!loadout.noBombs && S.clusterCd <= 0 && S.clusters > 0 && S.mode === 'fly'){
+      dropClusterBomb();
+    }
+  }
   if (e.code === 'KeyE' && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){
     fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6;
   }
   if (e.code === 'KeyZ' && S.nearBase) startLanding();
   if (e.code === 'Escape'){
-    if (S.theaterMap){ S.theaterMap = false; sfx.lock(); }
+    if (S.theaterMap){ toggleTheaterMap(); }
     else togglePause();
   }
   if (e.code === 'KeyP'){ togglePause(); }
@@ -712,6 +798,232 @@ function updateFlaks(dt){
   }
 }
 
+/* ---------------- moving armored highway convoys ---------------- */
+const CONVOY_ROADS = [0, 1, 3, 5, 7, 12, 15, 21, 28, 32]; // 10 major highways across all 5 biomes
+
+function spawnConvoys(){
+  for (const v of convoyVehicles){
+    scene.remove(v.mesh);
+    if (v.mesh.geometry) v.mesh.geometry.dispose();
+  }
+  convoys = [];
+  convoyVehicles = [];
+  for (let ci = 0; ci < CONVOY_ROADS.length; ci++){
+    const r = ROADS[CONVOY_ROADS[ci]];
+    if (!r) continue;
+    const dx = r[2] - r[0], dz = r[3] - r[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const ux = dx / len, uz = dz / len;
+    const conv = {
+      id: ci, x1: r[0], z1: r[1], x2: r[2], z2: r[3], ux, uz, len,
+      pos: len * (0.25 + (ci % 4) * 0.16),
+      dir: (ci % 2 === 0) ? 1 : -1,
+      speed: 46 + (ci % 3) * 6,
+      respawnAt: 0,
+      vehicles: []
+    };
+    const kinds = len > 10500 ? ['guntruck', 'tanker', 'cargo', 'tanker'] : ['guntruck', 'tanker', 'cargo'];
+    for (let vi = 0; vi < kinds.length; vi++){
+      const kind = kinds[vi];
+      const mesh = convoyTruck(kind);
+      scene.add(mesh);
+      const hp = kind === 'guntruck' ? 85 : (kind === 'tanker' ? 60 : 70);
+      const v = {
+        convoy: conv, kind, offset: -vi * 64, mesh,
+        alive: true, isConvoy: true, volatile: kind === 'tanker',
+        hp, maxHp: hp, pts: kind === 'guntruck' ? 55 : (kind === 'tanker' ? 50 : 45),
+        cd: 1.5 + Math.random() * 2,
+        x: r[0], z: r[1], h: 16,
+        center: new THREE.Vector3(r[0], 8, r[1]),
+        box: { x0: r[0]-16, x1: r[0]+16, y0: 0, y1: 16, z0: r[1]-16, z1: r[1]+16 }
+      };
+      conv.vehicles.push(v);
+      convoyVehicles.push(v);
+    }
+    convoys.push(conv);
+  }
+  window.__convoys = convoyVehicles;
+}
+
+function reviveConvoy(conv){
+  conv.pos = conv.len * 0.2;
+  conv.dir = 1;
+  for (const v of conv.vehicles){
+    v.alive = true; v.hp = v.maxHp; v.mesh.visible = true;
+  }
+}
+
+function killConvoyVehicle(v){
+  if (!v || !v.alive) return;
+  v.alive = false;
+  v.mesh.visible = false;
+  S.destroyed += 1;
+  combat.blast(v.x, 10, v.z, v.volatile ? 175 : 115);
+  const g = awardPts(v.pts || 45, v.x, 20, v.z, v.volatile ? '#FF8A3D' : '#FFE08A');
+  if (v.volatile && blastDepth < 3){
+    blastDepth++;
+    addDmg(v.x, 34, v.z, 'TANKER BLAST!', '#FF7A28');
+    onBlast(v.x, 10, v.z, 185, 180);
+    blastDepth--;
+    spawnPickup(v.x, v.z, 'fuel');
+  } else if (v.kind === 'guntruck'){
+    spawnPickup(v.x, v.z, 'repair');
+  } else {
+    spawnPickup(v.x, v.z, Math.random() < 0.55 ? 'bomb' : 'missile');
+  }
+  S.shake = Math.max(S.shake, v.volatile ? 0.65 : 0.35);
+  // Check if entire convoy is wiped!
+  const conv = v.convoy;
+  if (conv && conv.vehicles.every(u => !u.alive)){
+    conv.respawnAt = S.t + 180;
+    S.convoysKilled += 1;
+    const bonusG = awardPts(200);
+    S.msg = 'SUPPLY CONVOY WIPED!  +' + bonusG + ' PTS';
+    S.msgT = 2.8;
+  } else {
+    S.msg = 'CONVOY ' + v.kind.toUpperCase() + ' DESTROYED  +' + g + ' PTS';
+    S.msgT = 1.6;
+  }
+}
+
+function updateConvoys(dt){
+  for (const conv of convoys){
+    const anyAlive = conv.vehicles.some(v => v.alive);
+    if (!anyAlive){
+      if (conv.respawnAt > 0 && S.t > conv.respawnAt) reviveConvoy(conv);
+      continue;
+    }
+    conv.pos += conv.dir * conv.speed * dt;
+    if (conv.pos > conv.len - 220){ conv.pos = conv.len - 220; conv.dir = -1; }
+    else if (conv.pos < 220){ conv.pos = 220; conv.dir = 1; }
+    const heading = Math.atan2(conv.ux * conv.dir, conv.uz * conv.dir);
+
+    for (const v of conv.vehicles){
+      if (!v.alive) continue;
+      const distAlong = Math.max(40, Math.min(conv.len - 40, conv.pos + v.offset * conv.dir));
+      const vx = conv.x1 + conv.ux * distAlong;
+      const vz = conv.z1 + conv.uz * distAlong;
+      v.x = vx; v.z = vz;
+      v.center.set(vx, 8, vz);
+      v.box.x0 = vx - 16; v.box.x1 = vx + 16;
+      v.box.z0 = vz - 16; v.box.z1 = vz + 16;
+
+      const dP = Math.hypot(S.x - vx, S.z - vz);
+      v.mesh.visible = dP < 2800;
+      if (v.mesh.visible){
+        v.mesh.position.set(vx, 0, vz);
+        v.mesh.rotation.y = heading;
+      }
+      if (v.kind === 'guntruck' && S.mode === 'fly' && dP < 520 && S.y < 160){
+        v.cd -= dt;
+        if (v.cd <= 0){
+          v.cd = 3.1;
+          sfx.flak();
+          const bx = S.x + (Math.random()-0.5)*140;
+          const bz = S.z + (Math.random()-0.5)*140;
+          combat.blast(bx, S.y, bz, 58);
+          if (Math.hypot(S.x - bx, S.z - bz) < 46) playerHit(5);
+        }
+      }
+    }
+  }
+}
+
+/* ---------------- persistent open-world campaign progress ---------------- */
+function exportDesertProgress(){
+  const clearedTowns = [];
+  for (let i = 0; i < townCleared.length; i++) if (townCleared[i]) clearedTowns.push(i);
+  const clearedBunkers = [];
+  for (const bk of bunkers) if (!bk.alive) clearedBunkers.push(bk.id);
+  return {
+    campaign: S.campaign || 1,
+    clearedTowns,
+    clearedBunkers,
+    destroyedKeys: Array.from(destroyedKeys).slice(0, 1500),
+    lastBase: activeBase ? activeBase.id : 'home'
+  };
+}
+
+function emitProgress(){
+  savedDesertState = exportDesertProgress();
+  if (onProgressSave) onProgressSave(savedDesertState);
+}
+
+function applySavedProgress(d){
+  if (!d) return;
+  S.campaign = Math.max(1, d.campaign || 1);
+  destroyedKeys.clear();
+  townCleared = TOWNS.map(() => false);
+  townDestroyed = TOWNS.map(() => 0);
+
+  if (Array.isArray(d.destroyedKeys)){
+    for (const k of d.destroyedKeys) destroyedKeys.add(k);
+  }
+  if (Array.isArray(d.clearedTowns)){
+    for (const ti of d.clearedTowns){
+      if (ti >= 0 && ti < TOWNS.length){
+        townCleared[ti] = true;
+        for (const k of townKeys[ti]) destroyedKeys.add(k);
+      }
+    }
+  }
+  S.townsDone = 0;
+  for (let ti = 0; ti < TOWNS.length; ti++){
+    let cnt = 0;
+    for (const k of townKeys[ti]) if (destroyedKeys.has(k)) cnt++;
+    townDestroyed[ti] = cnt;
+    if (townCleared[ti] || cnt >= townTotals[ti]){
+      townCleared[ti] = true;
+      S.townsDone++;
+    }
+  }
+  const doneB = new Set(Array.isArray(d.clearedBunkers) ? d.clearedBunkers : []);
+  S.bunkersDone = 0;
+  for (const bk of bunkers){
+    if (doneB.has(bk.id)){
+      bk.alive = false; bk.hp = 0; bk.mesh.visible = false;
+      S.bunkersDone++;
+    } else {
+      bk.alive = true; bk.hp = bk.maxHp; bk.mesh.visible = true;
+    }
+  }
+  // Sync any already-loaded chunk targets
+  for (const t of targets){
+    const down = destroyedKeys.has(t.key);
+    t.alive = !down;
+    t.hp = down ? 0 : t.maxHp;
+    t.mesh.visible = !down;
+    t.shadow.visible = !down;
+    if (down && !t.rubble){
+      const rub = makeRubbleSlab(t.center.x, t.center.z, t.w, t.d);
+      scene.add(rub);
+      if (t.chunkRec) t.chunkRec.props.push(rub);
+      t.rubble = rub;
+    } else if (!down && t.rubble){
+      scene.remove(t.rubble);
+      t.rubble = null;
+    }
+  }
+  if (d.lastBase){
+    const found = AIRFIELDS.find(af => af.id === d.lastBase);
+    if (found) activeBase = found;
+  }
+}
+
+function checkTheaterComplete(){
+  if (S.townsDone >= TOWNS.length && S.bunkersDone >= BUNKERS.length){
+    const campBonus = awardPts(3500);
+    S.campaign = (S.campaign || 1) + 1;
+    S.msg = 'THEATER LIBERATED! +' + campBonus + ' PTS · CAMPAIGN #' + S.campaign + ' READY!';
+    S.msgT = 5.0;
+    comms.say('win', { force: true, prio: 3 });
+    resetTowns();
+    for (const bk of bunkers){ bk.alive = true; bk.hp = bk.maxHp; bk.mesh.visible = true; }
+    S.townsDone = 0; S.bunkersDone = 0;
+    emitProgress();
+  }
+}
+
 /* ---------------- settlements & theater progress ---------------- */
 function onTownCleared(i){
   const tw = TOWNS[i];
@@ -722,8 +1034,11 @@ function onTownCleared(i){
   const tag = tw.tier === 'city' ? 'CITY LIBERATED!' : 'SECTOR CLEARED!';
   S.msg = tw.name + ' ' + tag + '  +' + payout + ' PTS';
   S.msgT = 3.8;
+  if (S.waypoint && S.waypoint.townIdx === i) S.waypoint = null;
   comms.say('win');
   if (airforce) airforce.setBonus(S.bonus);
+  emitProgress();
+  checkTheaterComplete();
 }
 
 function resetTowns(){
@@ -742,13 +1057,8 @@ function resetTowns(){
 }
 
 function applyLandingRules(){
-  // Open-world campaign: landing at any friendly airfield preserves your cleared cities, bunkers, and points!
-  if (S.townsDone >= TOWNS.length){
-    S.townsDone = 0;
-    resetTowns();
-    S.msg = 'ALL 18 SECTORS REPOPULATED — NEW CAMPAIGN WAVE!';
-    S.msgT = 3.2;
-  }
+  // Open-world campaign: landing at any friendly airfield saves & preserves your conquered theater!
+  emitProgress();
   if (airforce) airforce.setBonus(S.bonus);
 }
 
@@ -758,6 +1068,7 @@ function killTarget(t){
   if (t.isAir){ killJet(t); return; }
   if (t.isFlak){ killFlak(t); return; }
   if (t.isBunker){ killBunker(t); return; }
+  if (t.isConvoy){ killConvoyVehicle(t); return; }
   destroyBuilding(t);
 }
 
@@ -774,6 +1085,7 @@ function killBunker(bk){
   const g = awardPts(bk.pts || 750, bk.x, 45, bk.z, '#FF9288');
   spawnPickup(bk.x + 30, bk.z, 'repair');
   spawnPickup(bk.x - 30, bk.z, 'fuel');
+  if (S.waypoint && S.waypoint.bunkerId === bk.id) S.waypoint = null;
   S.shake = 1;
   if (S.bunkersDone >= BUNKERS.length){
     const masterPts = awardPts(2000);
@@ -783,15 +1095,31 @@ function killBunker(bk){
   }
   S.msgT = 4.6;
   if (airforce) airforce.setBonus(S.bonus);
+  emitProgress();
+  checkTheaterComplete();
 }
 
 function killJet(j){
   if (!j.alive) return;
   airforce.killNow(j);
+  if (j.isBoss){
+    combat.blast(j.x, j.y, j.z, 240);
+    combat.blast(j.x + 30, j.y + 8, j.z - 24, 170);
+    spawnPickup(j.x, j.z, 'repair');
+    spawnPickup(j.x + 28, j.z + 18, 'missile');
+    S.airKills += 1;
+    S.bossKills += 1;
+    const g = awardPts(j.pts || 320, j.x, j.y + 18, j.z, '#FF9288');
+    S.msg = (j.label || 'HEAVY GUNSHIP') + ' DOWN!  +' + g + ' PTS';
+    S.msgT = 3.4;
+    S.shake = 0.9;
+    comms.say('kill');
+    return;
+  }
   combat.blast(j.x, j.y, j.z, 120);
   spawnPickup(j.x, j.z, 'missile');
   S.airKills += 1;
-  awardPts(j.kind === 'stealth' ? 85 : 55, j.x, j.y, j.z, '#63E0FF');
+  awardPts(j.pts || (j.kind === 'stealth' ? 85 : 55), j.x, j.y, j.z, '#63E0FF');
   S.shake = Math.max(S.shake, 0.35);
 }
 
@@ -865,6 +1193,14 @@ function onBlast(x, y, z, radius, dmg){
       if (fl.hp <= 0) killFlak(fl);
     }
   }
+  for (const v of convoyVehicles){
+    if (!v.alive) continue;
+    if (Math.hypot(v.x - x, v.z - z) < radius * 1.15){
+      v.hp -= dmg;
+      addDmg(v.x, 14, v.z, String(Math.round(dmg)), '#FFB347');
+      if (v.hp <= 0) killConvoyVehicle(v);
+    }
+  }
   for (const t of targets){
     if (!t.alive) continue;
     const d = Math.hypot(t.center.x - x, t.center.z - z);
@@ -902,6 +1238,7 @@ function getAllLiveTargets(){
   for (const t of targets) if (t.alive) out.push(t);
   for (const j of airforce.jets) if (j.alive) out.push(j);
   for (const f of flaks) if (f.alive && Math.hypot(f.x - S.x, f.z - S.z) < 2200) out.push(f);
+  for (const v of convoyVehicles) if (v.alive && Math.hypot(v.x - S.x, v.z - S.z) < 2400) out.push(v);
   for (const bk of bunkers) if (bk.alive) out.push(bk);
   return out;
 }
@@ -1063,6 +1400,26 @@ function dropBomb(){
   const p = new THREE.Vector3(S.x, S.y - 6, S.z);
   const v = new THREE.Vector3(fwd.x*S.speed, 0, fwd.z*S.speed);
   combat.bomb(p, v);
+}
+
+export function dropClusterBomb(){
+  if (loadout.noBombs || S.clusters <= 0 || S.clusterCd > 0) return false;
+  S.clusters--;
+  S.clusterCd = 1.4;
+  S.bombsDropped += 5;
+  fwdOf(S.heading);
+  const rx = Math.cos(S.heading), rz = -Math.sin(S.heading);
+  const spread = [
+    [0, 0], [-65, 35], [65, 35], [-110, -40], [110, -40]
+  ];
+  for (const [lat, lon] of spread){
+    const p = new THREE.Vector3(S.x + rx * (lat * 0.2), S.y - 6, S.z + rz * (lat * 0.2));
+    const v = new THREE.Vector3(fwd.x * (S.speed + lon * 1.4) + rx * lat * 1.3, -15, fwd.z * (S.speed + lon * 1.4) + rz * lat * 1.3);
+    combat.bomb(p, v);
+  }
+  S.msg = 'CLUSTER CARPET RELEASED! (' + S.clusters + ' LEFT)'; S.msgT = 1.8;
+  S.shake = Math.max(S.shake, 0.35);
+  return true;
 }
 
 function fireMissile(){
@@ -1251,7 +1608,7 @@ function stepFly(dt){
   if (S.z < M) S.z = M;
   if (S.z > WORLD-M) S.z = WORLD-M;
 
-  S.gunCd -= dt; S.bombCd -= dt; S.missileCd -= dt;
+  S.gunCd -= dt; S.bombCd -= dt; S.missileCd -= dt; S.clusterCd = Math.max(0, S.clusterCd - dt);
   const gunHeld = !!keys.Space || padState.gun || touchState.gun;
   if (gunHeld && S.gunCd <= 0){ fireGun(); S.gunCd = loadout.gunRate || 0.062; }
 
@@ -1358,14 +1715,15 @@ function stepTakeoff(dt){
 /* ---------------- rearm panel ---------------- */
 let rearmTick = 0;
 function placeAtBase(){
-  activeBase = AIRFIELDS[0];
+  activeBase = (savedDesertState && savedDesertState.lastBase && AIRFIELDS.find(af => af.id === savedDesertState.lastBase)) || AIRFIELDS[0];
   const rw = runwayOf(activeBase);
   S.x = activeBase.x; S.z = rw.z2 - 300; S.y = 0;
   S.heading = Math.PI; S.speed = 0; S.band = 0; S.seq = null;
   S.mode = 'landed';
   S.tookOff = false;
   S.lock = null; S.burn = 1;
-  resetTowns();
+  if (savedDesertState) applySavedProgress(savedDesertState);
+  else resetTowns();
   if (airforce) airforce.setBonus(S.bonus);
   camPos.set(S.x, 240, S.z - 240); camLook.set(S.x, 0, S.z + 200);
   camPosCur.copy(camPos); camLookCur.copy(camLook);
@@ -1376,7 +1734,11 @@ function showRearm(){
   const el = document.getElementById('rearm');
   if (el){
     const tag = el.querySelector('.re-tag');
-    if (tag) tag.textContent = (activeBase ? activeBase.name : 'HOME BASE') + ' · GROUND CREW · ' + S.pts + ' PTS READY';
+    if (tag) tag.textContent = (activeBase ? activeBase.name : 'HOME BASE') + ' · CAMPAIGN #' + (S.campaign || 1) + ' · ' + S.pts + ' PTS READY';
+    const sn = document.getElementById('reSpecName');
+    const sv = document.getElementById('reSpecVal');
+    if (sn) sn.textContent = loadout.noBombs ? 'STEALTH CLOAK [R]' : 'CLUSTER BOMB [X]';
+    if (sv) sv.textContent = loadout.noBombs ? '8S' : String(S.clusters);
     el.classList.add('is-on');
   }
   S.refuel = 0;
@@ -1407,11 +1769,13 @@ function stepLanded(dt){
     if (finEl) finEl.disabled = !S.tookOff;
     if (pct >= 99 && !S.rearmed){
       S.rearmed = true;
-      S.bombs = loadout.maxBombs; S.missiles = loadout.maxMissiles;
+      S.bombs = loadout.maxBombs; S.missiles = loadout.maxMissiles; S.clusters = loadout.maxClusters;
       const bc = document.getElementById('reBomb');
       const mc = document.getElementById('reMsl');
+      const sv = document.getElementById('reSpecVal');
       if (bc) bc.textContent = S.bombs;
       if (mc) mc.textContent = S.missiles;
+      if (sv) sv.textContent = loadout.noBombs ? '8S' : String(S.clusters);
     }
   }
 }
@@ -1812,7 +2176,36 @@ function update(dt){
 
   const liveTargets = getAllLiveTargets();
   updateFlaks(dt);
+  updateConvoys(dt);
   combat.update(dt, { targets: liveTargets, onBlast });
+
+  // Dynamic per-biome atmosphere fog tint (smoothly transitions as you cross desert regions)
+  const targetFog = BIOME_HAZE[biomeAt(S.x, S.z)] || BIOME_HAZE['GOLDEN DUNES'];
+  curFogColor.lerp(targetFog, Math.min(1, dt * 1.4));
+  scene.background.copy(curFogColor);
+  scene.fog.color.copy(curFogColor);
+  if (skirtMesh && skirtMesh.material) skirtMesh.material.color.copy(curFogColor);
+
+  // Subtle smoldering dark smoke plumes rising from bombed-out city rubble nearby
+  rubbleSmokeT -= dt;
+  if (rubbleSmokeT <= 0){
+    rubbleSmokeT = 0.28;
+    const deadNear = [];
+    for (const t of targets){
+      if (!t.alive && t.rubble && Math.hypot(t.center.x - S.x, t.center.z - S.z) < 1600) deadNear.push(t);
+    }
+    if (deadNear.length){
+      const pick = deadNear[Math.floor(Math.random() * deadNear.length)];
+      combat.puff(pick.center.x + (Math.random()-0.5)*14, 10, pick.center.z + (Math.random()-0.5)*14, 24 + Math.random()*14, 2.2);
+    }
+  }
+
+  // Waypoint arrival check
+  if (S.waypoint && Math.hypot(S.waypoint.x - S.x, S.waypoint.z - S.z) < 700){
+    S.msg = 'ARRIVED: ' + S.waypoint.name; S.msgT = 2.0;
+    sfx.lock();
+    S.waypoint = null;
+  }
 
   airforce.update(dt, {
     player: { x: S.x, y: S.y, z: S.z },
@@ -2005,16 +2398,43 @@ function drawTheaterMapOverlay(g, SH){
     drawMapTag(BK_TAG[bk.name] || bk.name, px, py - 12, bk.alive ? '#FF8078' : '#7FD08B');
   }
 
-  // Live enemy jets
+  // Live highway convoys (amber moving diamonds)
+  for (const conv of convoys){
+    const lead = conv.vehicles.find(v => v.alive);
+    if (!lead) continue;
+    const cx = mx + (lead.x / WORLD) * ms, cy = my + (lead.z / WORLD) * ms;
+    g.fillStyle = '#FF9C38';
+    g.fillRect(cx - 2, cy - 2, 4, 4);
+  }
+
+  // Live enemy jets & Heavy Gunship bosses
   for (const j of airforce.jets){
     if (!j.alive) continue;
     const jx = mx + (j.x / WORLD) * ms, jy = my + (j.z / WORLD) * ms;
-    g.fillStyle = j.kind === 'stealth' ? '#E090FF' : '#FF483E';
-    g.fillRect(jx - 1.5, jy - 1.5, 3, 3);
+    if (j.isBoss){
+      g.fillStyle = '#FF3850';
+      g.fillRect(jx - 3, jy - 3, 6, 6);
+      g.strokeStyle = '#FFD666'; g.lineWidth = 1; g.strokeRect(jx - 3.5, jy - 3.5, 7, 7);
+    } else {
+      g.fillStyle = j.kind === 'stealth' ? '#E090FF' : '#FF483E';
+      g.fillRect(jx - 1.5, jy - 1.5, 3, 3);
+    }
+  }
+
+  // Active GPS Waypoint pulsing cyan diamond + dashed vector line from player
+  const pxm = mx + (S.x / WORLD) * ms, pym = my + (S.z / WORLD) * ms;
+  if (S.waypoint){
+    const wxm = mx + (S.waypoint.x / WORLD) * ms, wym = my + (S.waypoint.z / WORLD) * ms;
+    g.strokeStyle = 'rgba(99,224,255,0.65)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(pxm, pym); g.lineTo(wxm, wym); g.stroke();
+    const pr = 5 + Math.sin(S.t * 6) * 1.5;
+    g.strokeStyle = '#63E0FF'; g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(wxm, wym - pr); g.lineTo(wxm + pr, wym); g.lineTo(wxm, wym + pr); g.lineTo(wxm - pr, wym);
+    g.closePath(); g.stroke();
   }
 
   // Player chevron + heading line
-  const pxm = mx + (S.x / WORLD) * ms, pym = my + (S.z / WORLD) * ms;
   g.strokeStyle = 'rgba(142,240,255,0.55)'; g.lineWidth = 1;
   g.beginPath(); g.moveTo(pxm, pym); g.lineTo(pxm + Math.sin(S.heading)*18, pym + Math.cos(S.heading)*18); g.stroke();
   g.save();
@@ -2027,7 +2447,7 @@ function drawTheaterMapOverlay(g, SH){
   // Right Intel Sidebar
   const sx = mx + ms + 12, sy = my;
   const sw = pw - ms - 32;
-  drawPixelText(g, 'REGION', sx, sy + 2, 1, '#7A8C9E', SH);
+  drawPixelText(g, 'CAMPAIGN #' + (S.campaign || 1) + ' // REGION', sx, sy + 2, 1, '#7A8C9E', SH);
   drawPixelText(g, biomeAt(S.x, S.z), sx, sy + 12, 1, '#FFB347', SH);
 
   g.fillStyle = '#243444'; g.fillRect(sx, sy + 24, sw, 1);
@@ -2037,18 +2457,25 @@ function drawTheaterMapOverlay(g, SH){
   drawPixelText(g, 'ZONES CLEARED   ' + S.townsDone + '/' + TOWNS.length, sx, sy + 42, 1, '#CFE0F0', SH);
   drawPixelText(g, 'CMD BUNKERS     ' + S.bunkersDone + '/' + BUNKERS.length, sx, sy + 54, 1, S.bunkersDone ? '#7FD08B' : '#FF7870', SH);
   drawPixelText(g, 'STRUCTURES      ' + S.destroyed + '/' + totalWorldBuildings(), sx, sy + 66, 1, '#7FD08B', SH);
-  drawPixelText(g, 'AIR KILLS       ' + S.airKills, sx, sy + 78, 1, '#63E0FF', SH);
+  drawPixelText(g, 'AIR / BOSSES    ' + S.airKills + ' (' + S.bossKills + ')', sx, sy + 78, 1, '#63E0FF', SH);
   drawPixelText(g, 'STREAK BONUS    +' + S.bonus + '%', sx, sy + 90, 1, '#FFB347', SH);
   drawPixelText(g, 'EARNED POINTS   +' + S.pts, sx, sy + 104, 1, '#FFE08A', SH);
 
   g.fillStyle = '#243444'; g.fillRect(sx, sy + 118, sw, 1);
-  const nextObj = nearestObjective();
-  if (nextObj){
-    const km = (nextObj.d / 1000).toFixed(1);
-    const dir = compassDir(nextObj.x - S.x, nextObj.z - S.z);
-    drawPixelText(g, 'NEAREST TARGET', sx, sy + 124, 1, '#7A8C9E', SH);
-    drawPixelText(g, nextObj.name, sx, sy + 135, 1, '#FFB347', SH);
-    drawPixelText(g, km + ' KM ' + dir, sx, sy + 146, 1, '#E8F1F8', SH);
+  if (S.waypoint){
+    const dWp = Math.hypot(S.waypoint.x - S.x, S.waypoint.z - S.z);
+    drawPixelText(g, 'WAYPOINT [CLICK CLR]', sx, sy + 124, 1, '#63E0FF', SH);
+    drawPixelText(g, S.waypoint.name.slice(0, 18), sx, sy + 135, 1, '#FFFFFF', SH);
+    drawPixelText(g, (dWp / 1000).toFixed(1) + ' KM ' + compassDir(S.waypoint.x - S.x, S.waypoint.z - S.z), sx, sy + 146, 1, '#63E0FF', SH);
+  } else {
+    const nextObj = nearestObjective();
+    if (nextObj){
+      const km = (nextObj.d / 1000).toFixed(1);
+      const dir = compassDir(nextObj.x - S.x, nextObj.z - S.z);
+      drawPixelText(g, 'CLICK MAP TO SET WP', sx, sy + 124, 1, '#63E0FF', SH);
+      drawPixelText(g, nextObj.name, sx, sy + 135, 1, '#FFB347', SH);
+      drawPixelText(g, km + ' KM ' + dir, sx, sy + 146, 1, '#E8F1F8', SH);
+    }
   }
   const nearAf = nearestAirfield(S.x, S.z);
   drawPixelText(g, 'NEAREST AIRFIELD', sx, sy + 164, 1, '#7A8C9E', SH);
@@ -2056,12 +2483,12 @@ function drawTheaterMapOverlay(g, SH){
 
   g.fillStyle = '#243444'; g.fillRect(sx, sy + 190, sw, 1);
   drawPixelText(g, 'LEGEND', sx, sy + 196, 1, '#7A8C9E', SH);
-  g.fillStyle = '#FFD666'; g.fillRect(sx, sy + 208, 6, 6); drawPixelText(g, 'MAJOR CITY (+900-1200)', sx + 10, sy + 208, 1, '#FFD666', SH);
-  g.fillStyle = '#FFB347'; g.fillRect(sx, sy + 219, 6, 6); drawPixelText(g, 'DESERT TOWN (+300-350)', sx + 10, sy + 219, 1, '#FFB347', SH);
-  g.fillStyle = '#63E0FF'; g.fillRect(sx, sy + 230, 6, 6); drawPixelText(g, 'REFINERY / BASE (+450)', sx + 10, sy + 230, 1, '#63E0FF', SH);
-  g.fillStyle = '#FF483E'; g.fillRect(sx, sy + 241, 6, 6); drawPixelText(g, 'CMD BUNKER (+750-1000)', sx + 10, sy + 241, 1, '#FF8078', SH);
-  g.fillStyle = '#6CE08A'; g.fillRect(sx, sy + 252, 6, 6); drawPixelText(g, 'FRIENDLY AIRFIELD [Z]', sx + 10, sy + 252, 1, '#6CE08A', SH);
-  drawPixelText(g, 'LAND ANYWHERE TO BANK PTS', sx, sy + 266, 1, '#9FB3C8', SH);
+  g.fillStyle = '#FFD666'; g.fillRect(sx, sy + 207, 6, 6); drawPixelText(g, 'MAJOR CITY (+900-1200)', sx + 10, sy + 207, 1, '#FFD666', SH);
+  g.fillStyle = '#FFB347'; g.fillRect(sx, sy + 217, 6, 6); drawPixelText(g, 'TOWN / CONVOY (+200+)', sx + 10, sy + 217, 1, '#FFB347', SH);
+  g.fillStyle = '#63E0FF'; g.fillRect(sx, sy + 227, 6, 6); drawPixelText(g, 'REFINERY / WAYPOINT', sx + 10, sy + 227, 1, '#63E0FF', SH);
+  g.fillStyle = '#FF483E'; g.fillRect(sx, sy + 237, 6, 6); drawPixelText(g, 'BUNKER / AIR BOSS', sx + 10, sy + 237, 1, '#FF8078', SH);
+  g.fillStyle = '#6CE08A'; g.fillRect(sx, sy + 247, 6, 6); drawPixelText(g, 'FRIENDLY AIRFIELD [Z]', sx + 10, sy + 247, 1, '#6CE08A', SH);
+  drawPixelText(g, 'PROGRESS SAVES ON LANDING', sx, sy + 263, 1, '#9FB3C8', SH);
 }
 
 function drawHUD(){
@@ -2094,7 +2521,11 @@ function drawHUD(){
     drawPixelText(g, 'STREAK +' + S.bonus + '%   [M] MAP', 12, 77, 1, S.bonus > 0 ? '#FFB347' : '#8FA3B8', SH);
     drawPixelText(g, S.bunkersDone > 0 ? 'EDGE EXTRACT READY' : 'LAND AT ANY FOB [Z]', 12, 88, 1, S.bunkersDone > 0 ? '#6CE08A' : '#7A8C9E', SH);
   } else {
-    if (nextObj){
+    if (S.waypoint){
+      const km = (Math.hypot(S.waypoint.x - S.x, S.waypoint.z - S.z) / 1000).toFixed(1);
+      const dir = compassDir(S.waypoint.x - S.x, S.waypoint.z - S.z);
+      drawPixelText(g, 'WP ' + S.waypoint.name.slice(0, 11) + ' ' + km + 'K ' + dir, 12, 24, 1, '#63E0FF', SH);
+    } else if (nextObj){
       const km = (nextObj.d / 1000).toFixed(1);
       const dir = compassDir(nextObj.x - S.x, nextObj.z - S.z);
       drawPixelText(g, 'TGT ' + nextObj.name.slice(0, 11) + ' ' + km + 'K ' + dir, 12, 24, 1, nextObj.kind === 'city' ? '#FFD666' : '#CFE0F0', SH);
@@ -2170,30 +2601,31 @@ function drawHUD(){
 
   // Bottom-left instruments panel
   const bxL = 12, byL = VH - 56;
-  hudPanel(g, 6, VH - 62, 194, 56, '#243444', '#FFB347');
+  hudPanel(g, 6, VH - 62, 232, 56, '#243444', '#FFB347');
   drawPixelText(g, 'ARMOUR', bxL, byL, 1, '#9FB3C8', SH);
-  bar(g, bxL+44, byL, 102, 7, S.armour/loadout.maxArmour, S.armour > 55 ? '#6CE08A' : (S.armour > 25 ? '#FFB347' : '#FF483E'));
-  drawPixelText(g, String(Math.max(0, Math.round(S.armour))).padStart(3,' '), bxL+152, byL, 1, '#CFE0F0', SH);
+  bar(g, bxL+44, byL, 136, 7, S.armour/loadout.maxArmour, S.armour > 55 ? '#6CE08A' : (S.armour > 25 ? '#FFB347' : '#FF483E'));
+  drawPixelText(g, String(Math.max(0, Math.round(S.armour))).padStart(3,' '), bxL+186, byL, 1, '#CFE0F0', SH);
 
   drawPixelText(g, 'FUEL', bxL, byL+12, 1, '#9FB3C8', SH);
-  bar(g, bxL+44, byL+12, 102, 7, S.fuel/100, S.fuel > 25 ? '#FFB347' : '#FF483E');
-  drawPixelText(g, String(Math.max(0, Math.round(S.fuel))).padStart(3,' '), bxL+152, byL+12, 1, '#FFE08A', SH);
+  bar(g, bxL+44, byL+12, 136, 7, S.fuel/100, S.fuel > 25 ? '#FFB347' : '#FF483E');
+  drawPixelText(g, String(Math.max(0, Math.round(S.fuel))).padStart(3,' '), bxL+186, byL+12, 1, '#FFE08A', SH);
 
   drawPixelText(g, 'BURN', bxL, byL+24, 1, '#9FB3C8', SH);
-  bar(g, bxL+44, byL+24, 102, 6, S.burn, S.burn > 0.25 ? '#63E0FF' : '#FF483E');
+  bar(g, bxL+44, byL+24, 136, 6, S.burn, S.burn > 0.25 ? '#63E0FF' : '#FF483E');
 
-  g.fillStyle = '#243444'; g.fillRect(bxL, byL+34, 180, 1);
+  g.fillStyle = '#243444'; g.fillRect(bxL, byL+34, 218, 1);
   const gunTag = loadout.isChopper
     ? ('GAT L' + (loadout.gunLv || 0))
     : ((loadout.gunLv >= 2 || loadout.builtInSpread) ? ('GUN L' + Math.max(2, loadout.gunLv)) : (loadout.gunLv ? 'GUN L1' : 'GUN INF'));
   drawPixelText(g, gunTag, bxL, byL+39, 1, (loadout.gunLv >= 2 || loadout.builtInSpread) ? '#FFD666' : '#CFE0F0', SH);
   if (loadout.noBombs){
     const rdy = S.rollCd <= 0;
-    drawPixelText(g, rdy ? 'ROLL [Q]' : ('ROLL ' + Math.ceil(S.rollCd) + 'S'), bxL+52, byL+39, 1, rdy ? '#63E0FF' : '#8FA3B8', SH);
+    drawPixelText(g, rdy ? 'ROLL [Q]' : ('ROLL ' + Math.ceil(S.rollCd) + 'S'), bxL+66, byL+39, 1, rdy ? '#63E0FF' : '#8FA3B8', SH);
   } else {
-    drawPixelText(g, 'BMB ' + S.bombs + ' [Q]', bxL+54, byL+39, 1, S.bombs ? '#FFB347' : '#FF5244', SH);
+    drawPixelText(g, 'BMB ' + S.bombs + '[Q]', bxL+48, byL+39, 1, S.bombs ? '#FFB347' : '#FF5244', SH);
+    drawPixelText(g, 'CLU ' + S.clusters + '[X]', bxL+108, byL+39, 1, S.clusters ? '#FFD666' : '#6A7B8C', SH);
   }
-  drawPixelText(g, 'MSL ' + S.missiles + ' [E]', bxL+120, byL+39, 1, S.missiles ? '#63E0FF' : '#FF5244', SH);
+  drawPixelText(g, 'MSL ' + S.missiles + '[E]', bxL + (loadout.noBombs ? 148 : 164), byL+39, 1, S.missiles ? '#63E0FF' : '#FF5244', SH);
 
   if (loadout.isChopper){
     const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
@@ -2202,7 +2634,7 @@ function drawHUD(){
       : (stRdy ? 'STEALTH READY [R]  (8S)' : ('STEALTH RECHARGE ' + Math.ceil(S.stealthCd) + 'S'));
     const stCol = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#8FA3B8');
     const stBorder = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#243444');
-    hudPanel(g, 6, VH - 80, 194, 15, stBorder, stCol);
+    hudPanel(g, 6, VH - 80, 232, 15, stBorder, stCol);
     drawPixelText(g, stTxt, 12, VH - 76, 1, stCol, SH);
   }
 
@@ -2319,9 +2751,14 @@ function drawHUD(){
       if (bk.alive) plotContact(bk.x, bk.z, 'bunker', '#FF483E', bk === nearBk);
     }
     for (const fl of flaks){ if (fl.alive) plotContact(fl.x, fl.z, 'flak', '#FFB347', false); }
-    for (const j of airforce.jets){
-      if (j.alive) plotContact(j.x, j.z, 'air', j.kind === 'stealth' ? '#E090FF' : '#FF483E', false);
+    for (const conv of convoys){
+      const lead = conv.vehicles.find(v => v.alive);
+      if (lead) plotContact(lead.x, lead.z, 'flak', '#FF9C38', false);
     }
+    for (const j of airforce.jets){
+      if (j.alive) plotContact(j.x, j.z, j.isBoss ? 'bunker' : 'air', j.isBoss ? '#FF3850' : (j.kind === 'stealth' ? '#E090FF' : '#FF483E'), !!j.isBoss);
+    }
+    if (S.waypoint) plotContact(S.waypoint.x, S.waypoint.z, 'town', '#63E0FF', true);
 
     g.fillStyle = loadout.isChopper ? '#E4B8FF' : '#8EF0FF';
     g.beginPath();
@@ -2367,8 +2804,14 @@ function drawHUD(){
     }
     for (const j of airforce.jets){
       if (!j.alive) continue;
-      g.fillStyle = j.kind === 'stealth' ? '#E0A0FF' : '#FF483E';
-      g.fillRect(mx + (j.x/WORLD)*ms - 1, my + (j.z/WORLD)*ms - 1, 2, 2);
+      g.fillStyle = j.isBoss ? '#FFD666' : (j.kind === 'stealth' ? '#E0A0FF' : '#FF483E');
+      const sz = j.isBoss ? 3 : 2;
+      g.fillRect(mx + (j.x/WORLD)*ms - sz/2, my + (j.z/WORLD)*ms - sz/2, sz, sz);
+    }
+    if (S.waypoint){
+      const wxm = mx + (S.waypoint.x/WORLD)*ms, wym = my + (S.waypoint.z/WORLD)*ms;
+      g.strokeStyle = '#63E0FF'; g.lineWidth = 1.2;
+      g.strokeRect(wxm - 3, wym - 3, 6, 6);
     }
     const pxm = mx + (S.x/WORLD)*ms, pym = my + (S.z/WORLD)*ms;
     g.fillStyle = '#8EF0FF';
@@ -2377,6 +2820,46 @@ function drawHUD(){
     g.rotate(Math.atan2(Math.sin(S.heading), -Math.cos(S.heading)));
     g.beginPath(); g.moveTo(0,-4.5); g.lineTo(3.2,4); g.lineTo(0,2); g.lineTo(-3.2,4); g.closePath(); g.fill();
     g.restore();
+  }
+
+  // Active GPS Waypoint on-screen bearing chevron (edges of HUD when off-screen!)
+  if (S.waypoint && S.mode === 'fly' && !S.theaterMap){
+    const dWp = Math.hypot(S.waypoint.x - S.x, S.waypoint.z - S.z);
+    const dx = S.waypoint.x - S.x, dz = S.waypoint.z - S.z;
+    const sh = Math.sin(S.heading), ch = Math.cos(S.heading);
+    const fwdD = dx * sh + dz * ch;
+    const rightD = -dx * ch + dz * sh;
+    const ang = Math.atan2(rightD, fwdD); // 0 = straight ahead (top of screen)
+    const cx = VW / 2 + Math.sin(ang) * 145;
+    const cy = VH / 2 - Math.cos(ang) * 105;
+    const ex = Math.max(22, Math.min(VW - 22, cx));
+    const ey = Math.max(54, Math.min(VH - 74, cy));
+    g.save();
+    g.translate(ex, ey);
+    g.rotate(ang);
+    g.fillStyle = '#63E0FF';
+    g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 4); g.lineTo(0, 1.5); g.lineTo(-5, 4); g.closePath(); g.fill();
+    g.restore();
+    const wpTxt = S.waypoint.name.slice(0, 10) + ' ' + (dWp / 1000).toFixed(1) + 'K';
+    const wpw = textWidth(wpTxt, 1);
+    const lx = Math.max(8, Math.min(VW - wpw - 8, Math.round(ex - wpw / 2)));
+    drawPixelText(g, wpTxt, lx, Math.round(ey + 9), 1, '#63E0FF', SH);
+  }
+
+  // Regional Heavy Gunship / Citadel Overlord Boss HP Bar
+  let nearBoss = null, nearBossD = 2400;
+  for (const j of airforce.jets){
+    if (!j.alive || !j.isBoss) continue;
+    const d = Math.hypot(j.x - S.x, j.z - S.z);
+    if (d < nearBossD){ nearBossD = d; nearBoss = j; }
+  }
+  const bossShown = !!(nearBoss && S.mode === 'fly' && !S.theaterMap);
+  if (bossShown){
+    const bw = 200, bx = Math.round((VW - bw) / 2), by = comms.active() ? 48 : 10;
+    hudPanel(g, bx - 6, by, bw + 12, 22, '#FF483E', '#FFD666');
+    const bLbl = (nearBoss.label || 'HEAVY GUNSHIP') + '  ' + Math.max(0, Math.round(nearBoss.hp)) + '/' + nearBoss.maxHp;
+    drawPixelText(g, bLbl, bx, by + 3, 1, '#FFD666', SH);
+    bar(g, bx, by + 13, bw, 6, nearBoss.hp / nearBoss.maxHp, '#FF483E');
   }
 
   // bandit warning
@@ -2398,11 +2881,11 @@ function drawHUD(){
       g.closePath(); g.fill();
     }
   }
-  if (nearest < 1100 && S.mode === 'fly'){
+  if (nearest < 1100 && S.mode === 'fly' && !S.theaterMap){
     comms.say(stealthNear ? 'heavy' : 'incoming');
     const label = stealthNear ? '! STEALTH BANDIT !' : '! BANDIT NEAR !';
     const lw = textWidth(label, 1);
-    const by = comms.active() ? 46 : 10;
+    const by = (comms.active() ? 48 : 10) + (bossShown ? 25 : 0);
     hudPanel(g, Math.round(VW/2 - lw/2 - 8), by, lw + 16, 15, '#FF483E', '#FFB347');
     drawPixelText(g, label, Math.round(VW/2 - lw/2), by + 4, 1, '#FF6254', SH);
   }
@@ -2451,6 +2934,7 @@ export function startFlight(){
   S.armour = loadout.maxArmour;
   S.bombs = loadout.maxBombs;
   S.missiles = loadout.maxMissiles;
+  S.clusters = loadout.maxClusters;
   document.getElementById('flight').classList.add('is-on');
   document.getElementById('loading').style.display = 'none';
   running = true; paused = false;
@@ -2465,6 +2949,7 @@ export function startFlight(){
 
 export function stopFlight(){
   running = false;
+  if (hud) hud.style.pointerEvents = 'none';
   sfx.engineStop();
   comms.clear();
   cancelAnimationFrame(raf);
@@ -2478,18 +2963,22 @@ export function stopFlight(){
   jMissiles = [];
   for (const p of pickups){ scene.remove(p.sprite); p.sprite.material.dispose(); }
   pickups = [];
-  activeBase = AIRFIELDS[0];
+  activeBase = (savedDesertState && savedDesertState.lastBase && AIRFIELDS.find(af => af.id === savedDesertState.lastBase)) || AIRFIELDS[0];
   S.x = START.x; S.z = START.z; S.y = ALT[1];
   S.heading = Math.PI + 0.35; S.bank = 0; S.pitch = 0;
   S.band = 1; S.speed = BANDS[1].speed; S.altBand = 1;
   S.fuel = 100; S.armour = loadout.maxArmour; S.t = 0; S.dist = 0; S.deaths = 0;
-  S.bombs = loadout.maxBombs; S.missiles = loadout.maxMissiles; S.destroyed = 0; S.airKills = 0;
-  S.pts = 0; S.bunkersDone = 0; S.theaterMap = false;
+  S.bombs = loadout.maxBombs; S.missiles = loadout.maxMissiles; S.clusters = loadout.maxClusters;
+  S.destroyed = 0; S.airKills = 0; S.convoysKilled = 0; S.bossKills = 0;
+  S.pts = 0; S.theaterMap = false; S.waypoint = null;
   S.missionComplete = false; extracted = false; S.failed = false;
-  for (const bk of bunkers){ bk.alive = true; bk.hp = bk.maxHp; bk.mesh.visible = true; }
-  S.bonus = 0; S.townsDone = 0; destroyedKeys.clear();
-  townCleared = TOWNS.map(() => false);
-  townDestroyed = TOWNS.map(() => 0);
+  S.bonus = 0;
+  if (!savedDesertState){
+    for (const bk of bunkers){ bk.alive = true; bk.hp = bk.maxHp; bk.mesh.visible = true; }
+    S.bunkersDone = 0; S.townsDone = 0; destroyedKeys.clear();
+    townCleared = TOWNS.map(() => false);
+    townDestroyed = TOWNS.map(() => 0);
+  }
   S.lock = null; S.shake = 0; S.burn = 1;
   S.stealthT = 0; S.stealthCd = 0; S.rollT = 0; S.rollCd = 0; S.spin = 0; S.gunYaw = 0; S.gunVisT = 0;
   if (jet) setStealthVisual(jet.group, false, 0);
@@ -2504,7 +2993,11 @@ export function flightState(){
            world: WORLD, biome: biomeAt(S.x, S.z),
            planeId: loadout.planeId, plane: loadout.plane ? loadout.plane.name : 'KESTREL PX-01',
            isChopper: !!loadout.isChopper, noBombs: !!loadout.noBombs,
-           scopeMode: S.scopeMode, theaterMap: !!S.theaterMap,
+           scopeMode: S.scopeMode, theaterMap: !!S.theaterMap, waypoint: S.waypoint,
+           campaign: S.campaign || 1, clusters: S.clusters,
+           convoysAlive: convoyVehicles.filter(v => v.alive).length,
+           bossesAlive: airforce ? airforce.jets.filter(j => j.alive && j.isBoss).length : 0,
+           bossKills: S.bossKills, convoysKilled: S.convoysKilled,
            stealthT: +S.stealthT.toFixed(2), stealthCd: +S.stealthCd.toFixed(1),
            rollT: +S.rollT.toFixed(2), rollCd: +S.rollCd.toFixed(1),
            maxArmour: loadout.maxArmour, gunLv: loadout.gunLv, missileLv: loadout.missileLv,
@@ -2568,10 +3061,27 @@ export function airState(){
 }
 
 export function setRunEndHandler(fn){ onRunEnd = fn; }
+export function setProgressHandler(fn){ onProgressSave = fn; }
+export function resetCampaignState(){
+  savedDesertState = { campaign: 1, clearedTowns: [], clearedBunkers: [], destroyedKeys: [], lastBase: 'home' };
+  if (inited) applySavedProgress(savedDesertState);
+}
+export function listConvoys(){
+  return convoyVehicles.filter(v => v.alive).map(v => ({
+    kind: v.kind, x: Math.round(v.x), z: Math.round(v.z), hp: Math.round(v.hp), volatile: v.volatile
+  }));
+}
+export function listBosses(){
+  if (!airforce) return [];
+  return airforce.jets.filter(j => j.alive && j.isBoss).map(j => ({
+    kind: j.kind, label: j.label, x: Math.round(j.x), z: Math.round(j.z), hp: Math.round(j.hp), maxHp: j.maxHp
+  }));
+}
 
 export function setLoadout(store){
   const up = (store && store.upgrades) || {};
   const spec = getPlane(store && store.selectedPlane);
+  if (store && store.desert) savedDesertState = store.desert;
   loadout.planeId = spec.id;
   loadout.plane = spec;
   loadout.isChopper = !!spec.isChopper;
@@ -2583,6 +3093,7 @@ export function setLoadout(store){
   loadout.missileLv = Math.min(3, up.missiles || 0);
   loadout.maxArmour = spec.maxHp + 15 * (up.armour || 0);
   loadout.maxBombs = spec.noBombs ? 0 : (10 + (spec.id === 'warthog' ? 4 : (spec.id === 'valkyrie' ? 2 : 0)) + 2 * (up.bombs || 0));
+  loadout.maxClusters = spec.noBombs ? 0 : (2 + ((up.bombs || 0) >= 2 ? 1 : 0));
   loadout.maxMissiles = spec.isChopper
     ? (24 + 2 * loadout.missileLv + 2 * (up.bombs || 0))
     : (6 + Math.max(0, spec.startMissiles - 3) * 2 + 2 * loadout.missileLv);
@@ -2615,9 +3126,11 @@ export function finishRun(completed, failed){
     kills, structs, deaths, time, points: pts, earned: rawEarned, level: loadout.level,
     townsDone: townsClearedCount, townsTotal: TOWNS.length,
     bunkersDone: bunkersClearedCount, bunkersTotal: BUNKERS.length,
+    bossKills: S.bossKills, convoysKilled: S.convoysKilled, campaign: S.campaign || 1,
     plane: loadout.plane ? loadout.plane.name : 'KESTREL PX-01',
     completed: !!completed, failed: !!failed, bonusPts: extractBonus
   };
+  emitProgress();
   hideRearm();
   stopFlight();
   if (onRunEnd) onRunEnd(summary);
@@ -2652,6 +3165,7 @@ export function triggerTouch(act){
     if (loadout.noBombs) triggerFlightRoll();
     else if (S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
   }
+  else if (act === 'cluster'){ dropClusterBomb(); }
   else if (act === 'missile' && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){ fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6; }
   else if (act === 'stealth') triggerFlightStealth();
   else if (act === 'lock') cycleLock();
