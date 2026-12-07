@@ -6,7 +6,7 @@
    - 4-tile combat stats grid, airframe nameplate & signature [R] Special badge
    - Native image Web Share, Copy-Image-to-Clipboard (Discord/X/FB paste), and PNG Download. */
 
-import { getPlane, renderPlaneSnapshot } from './planes.js?v=20261207i';
+import { getPlane, renderPlaneSnapshot } from './planes.js?v=20261207j';
 
 function hexToRgba(hex, a){
   const s = String(hex || '#FFB347').replace('#', '');
@@ -257,9 +257,15 @@ export async function shareTrophyCard(card, opts){
   const blob = await card.toBlob();
   const url = (opts && opts.url) || 'https://excavationpro.ca/games/glitchwing/';
   const text = (opts && opts.text) || card.shareText;
+  const isMobile = typeof window !== 'undefined' && (
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  );
 
-  // 1. Preferred: Native OS Share Sheet WITH the actual PNG trophy image file!
-  if (blob && typeof navigator.share === 'function' && typeof File === 'function'){
+  // 1. On Mobile (iOS/Android), Native OS Share Sheet attaches the PNG straight to X/Bluesky/IG/WhatsApp!
+  //    On Windows/macOS Desktop, skip the limited OS share sheet (Paint/Outlook) and copy the PNG cleanly
+  //    so players can click X, Bluesky, Facebook, Pinterest, or Reddit right below and hit Ctrl+V!
+  if (isMobile && blob && typeof navigator.share === 'function' && typeof File === 'function'){
     try {
       const file = new File([blob], card.filename, { type: 'image/png' });
       if (!navigator.canShare || navigator.canShare({ files: [file] })){
@@ -271,7 +277,7 @@ export async function shareTrophyCard(card, opts){
     }
   }
 
-  // 2. Desktop best UX: Copy crisp PNG directly to clipboard for 1-click paste into Discord/X/FB!
+  // 2. Desktop best UX: Copy crisp PNG directly to clipboard for 1-click Ctrl+V into X/Bluesky/FB/Discord!
   if (blob && navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem === 'function'){
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);

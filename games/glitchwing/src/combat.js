@@ -3,7 +3,7 @@
    ground shockwave rings, flying flaming debris chunks and rising smoke columns. */
 
 import * as THREE from '../vendor/three.module.js';
-import { sfx } from './sfx.js?v=20261207i';
+import { sfx } from './sfx.js?v=20261207j';
 
 function canvasTex(w, h, draw){
   const c = document.createElement('canvas');

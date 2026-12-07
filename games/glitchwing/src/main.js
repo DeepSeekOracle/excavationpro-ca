@@ -1,26 +1,26 @@
-import { createBackdrop } from './backdrop.js?v=20261207i';
-import { createMenuScene } from './menuscene.js?v=20261207i';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207i';
-import * as save from './save.js?v=20261207i';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207i';
-import { getPlane } from './planes.js?v=20261207i';
-import { sfx } from './sfx.js?v=20261207i';
-import { createArcade } from './arcade.js?v=20261207i';
-import * as audio from './audio.js?v=20261207i';
-import { music } from './music.js?v=20261207i';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207i';
-import { initOptions, applySettings } from './options.js?v=20261207i';
+import { createBackdrop } from './backdrop.js?v=20261207j';
+import { createMenuScene } from './menuscene.js?v=20261207j';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207j';
+import * as save from './save.js?v=20261207j';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207j';
+import { getPlane } from './planes.js?v=20261207j';
+import { sfx } from './sfx.js?v=20261207j';
+import { createArcade } from './arcade.js?v=20261207j';
+import * as audio from './audio.js?v=20261207j';
+import { music } from './music.js?v=20261207j';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207j';
+import { initOptions, applySettings } from './options.js?v=20261207j';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207i';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207i';
-import { createPvpArena } from './pvp.js?v=20261207i';
-import { getPvpMap } from './pvp_maps.js?v=20261207i';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207i';
+} from './flight.js?v=20261207j';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207j';
+import { createPvpArena } from './pvp.js?v=20261207j';
+import { getPvpMap } from './pvp_maps.js?v=20261207j';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207j';
 
 const $ = (id) => document.getElementById(id);
 
@@ -884,7 +884,7 @@ function bindPvpLobby(){
   renderPvpUI();
 }
 
-function launchPvpMatch(cfg){
+function launchPvpMatch(cfg, camOverride){
   if (menu3d) menu3d.stop();
   hideLoadout();
   $('menu').classList.remove('is-on');
@@ -896,6 +896,7 @@ function launchPvpMatch(cfg){
   music.setScene('flight');
   pvpArena.start({
     settings: cfg,
+    camMode: camOverride,
     callsign: store.callsign || 'PILOT',
     plane: store.selectedPlane || 'kestrel',
     audio: store.settings
@@ -907,6 +908,10 @@ function bindMenu(){
   const b = function(id, fn){ const n = $(id); if (n) n.addEventListener('click', fn); };
 
   b('btnStart', toLoadout);
+  b('btnStormDogfight', function(){
+    audio.click();
+    launchPvpMatch({ mode: 'tdm', map: 'archipelago', bots: 15, killLimit: 25, timeLimit: 300 }, 1);
+  });
   b('btnMenuPvp', function(){ toLoadout(); setLoadoutTab('pvp'); });
   b('btnOptions', function(){ openModal('options'); });
   b('btnHow', function(){ openModal('howto'); });
@@ -1066,16 +1071,20 @@ function updateShareRow(rowId, opts){
   const row = $(rowId);
   if (!row) return;
   const url = (opts && opts.url) || canonicalGameUrl();
-  const text = (opts && opts.text) || 'Play GLITCHWING Jet Fighter — 3D retro jet combat, 64x64 KM Desert Sortie & serverless 2–6P PVP Dogfights in your browser!';
+  const text = (opts && opts.text) || 'Play GLITCHWING Jet Fighter — 10 unique jets & rotorcraft, 8v8 Storm Archipelago 3rd/1st-person dogfights & 10 boss battles free in your browser!';
+  const mediaUrl = 'https://excavationpro.ca/games/glitchwing/og.jpg';
   const enc = encodeURIComponent;
   row.dataset.shareUrl = url;
   row.dataset.shareText = text;
   const setHref = (k, href) => { const a = row.querySelector('[data-share="' + k + '"]'); if (a) a.href = href; };
-  setHref('x',  'https://x.com/intent/post?text=' + enc(text) + '&url=' + enc(url) + '&hashtags=Glitchwing,ExcavationPro,BrowserGames');
-  setHref('fb', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(url));
-  setHref('rd', 'https://www.reddit.com/submit?url=' + enc(url) + '&title=' + enc(text));
-  setHref('wa', 'https://api.whatsapp.com/send?text=' + enc(text + ' ' + url));
-  setHref('tg', 'https://t.me/share/url?url=' + enc(url) + '&text=' + enc(text));
+  setHref('x',    'https://x.com/intent/post?text=' + enc(text) + '&url=' + enc(url) + '&hashtags=Glitchwing,ExcavationPro,BrowserGames');
+  setHref('bsky', 'https://bsky.app/intent/compose?text=' + enc(text + ' ' + url + ' #Glitchwing #IndieGames'));
+  setHref('fb',   'https://www.facebook.com/sharer/sharer.php?u=' + enc(url) + '&quote=' + enc(text));
+  setHref('pin',  'https://pinterest.com/pin/create/button/?url=' + enc(url) + '&media=' + enc(mediaUrl) + '&description=' + enc(text));
+  setHref('rd',   'https://www.reddit.com/submit?url=' + enc(url) + '&title=' + enc(text));
+  setHref('th',   'https://www.threads.net/intent/post?text=' + enc(text + ' ' + url));
+  setHref('wa',   'https://api.whatsapp.com/send?text=' + enc(text + ' ' + url));
+  setHref('tg',   'https://t.me/share/url?url=' + enc(url) + '&text=' + enc(text));
 }
 
 function bindShareBars(){
@@ -1109,6 +1118,23 @@ function bindShareBars(){
         }).catch(() => {});
       });
     }
+    // Inside the Trophy Card share row, clicking ANY social platform also auto-copies the PNG to clipboard
+    // so the player can hit Ctrl+V straight into X, Bluesky, Facebook, Reddit, or Threads!
+    if (id === 'sumShare'){
+      row.querySelectorAll('a[data-share]').forEach(a => {
+        a.addEventListener('click', () => {
+          audio.click();
+          if (lastTrophyCard){
+            copyTrophyImage(lastTrophyCard).then(ok => {
+              const m = $('sumCardMsg');
+              if (m) m.textContent = ok
+                ? ('★ TROPHY PNG COPIED — PRESS CTRL+V IN ' + a.textContent.trim() + ' TO ATTACH YOUR CARD!')
+                : ('★ OPENING ' + a.textContent.trim() + ' — CLICK SAVE PNG TO ATTACH YOUR CARD!');
+            });
+          }
+        });
+      });
+    }
   }
 
   const bShare = $('btnShareCard');
@@ -1123,8 +1149,8 @@ function bindShareBars(){
     const m = $('sumCardMsg');
     if (m){
       if (res.method === 'native') m.textContent = '★ TROPHY CARD SHARED!';
-      else if (res.method === 'clipboard') m.textContent = '★ TROPHY IMAGE COPIED — CTRL+V INTO DISCORD, X, OR FACEBOOK!';
-      else if (res.method === 'download') m.textContent = '★ TROPHY PNG SAVED (' + lastTrophyCard.filename + ') — POST IT ANYWHERE!';
+      else if (res.method === 'clipboard') m.textContent = '★ TROPHY PNG COPIED! PICK X, BLUESKY, FB, PINTEREST OR REDDIT BELOW & CTRL+V!';
+      else if (res.method === 'download') m.textContent = '★ TROPHY PNG SAVED (' + lastTrophyCard.filename + ') — PICK A PLATFORM BELOW!';
     }
   });
   const bCopyImg = $('btnCopyCard');

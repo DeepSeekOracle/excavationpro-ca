@@ -10,19 +10,20 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207i';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207i';
-import { createCombat } from './combat.js?v=20261207i';
-import { createHomeBase } from './homebase.js?v=20261207i';
-import { createAirForce } from './enemies.js?v=20261207i';
+} from './worldgen.js?v=20261207j';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207j';
+import { createCombat } from './combat.js?v=20261207j';
+import { createHomeBase } from './homebase.js?v=20261207j';
+import { createAirForce } from './enemies.js?v=20261207j';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207i';
-import { sfx } from './sfx.js?v=20261207i';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207i';
-import { comms, drawCommsHUD } from './comms.js?v=20261207i';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207i';
+} from './structures.js?v=20261207j';
+import { sfx } from './sfx.js?v=20261207j';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207j';
+import { comms, drawCommsHUD } from './comms.js?v=20261207j';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207j';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207j';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -111,6 +112,7 @@ const S = {
 };
 
 let renderer, scene, camera, jet, hud, hctx, minimap, shadow, combat, airforce, skirtMesh;
+let skyDome = null, cloudDeck = null;
 let camFovCur = 42;
 let baseRigs = [];
 let convoys = [];
@@ -256,6 +258,12 @@ function init(){
   skirtMesh.rotation.x = -Math.PI/2;
   skirtMesh.position.set(WORLD / 2, -6, WORLD / 2);
   scene.add(skirtMesh);
+
+  // Retro Pixel-Art Desert Sky Dome + Drifting High-Altitude Cumulus Cloud Deck!
+  skyDome = createSkyDome('desert', 6600);
+  scene.add(skyDome.mesh);
+  cloudDeck = createCloudDeck(3600, 340, 520, 24, 7742);
+  scene.add(cloudDeck.group);
 
   mountPlane(loadout.planeId);
 
@@ -2660,6 +2668,8 @@ function update(dt){
     }
   }
   camera.lookAt(camLookCur);
+  if (skyDome) skyDome.update(dt, S.x, S.z);
+  if (cloudDeck) cloudDeck.update(dt, S.x, S.z);
 
   if (S.pickupFlash > 0) S.pickupFlash = Math.max(0, S.pickupFlash - dt*2);
   if (S.hitFlash > 0) S.hitFlash = Math.max(0, S.hitFlash - dt*1.6);
@@ -3024,31 +3034,8 @@ function drawHUD(){
   g.imageSmoothingEnabled = false;
   g.clearRect(0,0,VW,VH);
   const SH = '#05080E';
-
-  // 1ST-PERSON GLASS COCKPIT CANOPY STRUTS + ARTIFICIAL HORIZON (drawn beneath HUD panels!)
-  if (S.camMode === 2 && S.mode === 'fly' && !S.theaterMap){
-    g.save();
-    g.fillStyle = 'rgba(8,14,20,0.68)';
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(78, 0); g.lineTo(14, 108); g.lineTo(0, 108); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(VW, 0); g.lineTo(VW - 78, 0); g.lineTo(VW - 14, 108); g.lineTo(VW, 108); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(99,224,255,0.28)'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(78, 0); g.lineTo(14, 108); g.moveTo(VW - 78, 0); g.lineTo(VW - 14, 108); g.stroke();
-    g.translate(VW / 2, VH / 2);
-    g.rotate(-S.bank * 0.36);
-    g.strokeStyle = 'rgba(92,255,156,0.62)'; g.lineWidth = 1.5;
-    g.beginPath();
-    g.moveTo(-74, 0); g.lineTo(-22, 0); g.moveTo(-22, 0); g.lineTo(-22, 5);
-    g.moveTo(22, 0); g.lineTo(74, 0); g.moveTo(22, 0); g.lineTo(22, 5);
-    g.stroke();
-    g.strokeStyle = 'rgba(92,255,156,0.34)'; g.lineWidth = 1;
-    for (const py of [-26, 26]){
-      g.beginPath(); g.moveTo(-36, py); g.lineTo(-16, py); g.moveTo(16, py); g.lineTo(36, py); g.stroke();
-    }
-    g.restore();
-    g.strokeStyle = 'rgba(92,255,156,0.92)'; g.lineWidth = 1.5;
-    g.beginPath(); g.arc(VW / 2, VH / 2, 11, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#5CFF9C'; g.fillRect(VW / 2 - 1, VH / 2 - 1, 2, 2);
-  }
+  const inCockpit = (S.camMode === 2 && S.mode === 'fly' && !S.theaterMap);
+  if (inCockpit) drawPixelCockpitArch(g, VW);
 
   const curZone = activeZoneHere();
   const nextObj = nearestObjective();
@@ -3158,6 +3145,32 @@ function drawHUD(){
     }
   }
 
+  // Bottom instruments + Radar (replaced by full Pixel-Art 1st-Person Cockpit Dashboard when in 1ST PERSON!)
+  if (inCockpit){
+    const sh = Math.sin(S.heading), ch = Math.cos(S.heading);
+    const blips = [];
+    for (const af of AIRFIELDS){
+      const dx = af.x - S.x, dz = af.z - S.z;
+      if (Math.hypot(dx, dz) < 10000) blips.push({ nx: (-dx * ch + dz * sh) / 10000, ny: -(dx * sh + dz * ch) / 10000, col: '#6CE08A' });
+    }
+    for (const bk of bunkers){
+      if (!bk.alive) continue;
+      const dx = bk.x - S.x, dz = bk.z - S.z;
+      if (Math.hypot(dx, dz) < 10000) blips.push({ nx: (-dx * ch + dz * sh) / 10000, ny: -(dx * sh + dz * ch) / 10000, col: '#FF483E' });
+    }
+    for (const j of airforce.jets){
+      if (!j.alive) continue;
+      const dx = j.x - S.x, dz = j.z - S.z;
+      if (Math.hypot(dx, dz) < 10000) blips.push({ nx: (-dx * ch + dz * sh) / 10000, ny: -(dx * sh + dz * ch) / 10000, col: j.isBoss ? '#FFD666' : '#FF5244' });
+    }
+    drawPixelCockpitHUD(g, VW, VH, {
+      bank: S.bank, pitch: S.pitch || 0, spd: S.speed, alt: S.y, heading: S.heading,
+      hpFrac: S.armour / Math.max(1, loadout.maxArmour), burn: S.burn, fuel: S.fuel / 100,
+      missiles: S.missiles, flares: S.flares,
+      specT: S.stealthT, specCd: S.stealthCd, specReady: S.stealthCd <= 0,
+      t: S.t, blips
+    });
+  } else {
   // Bottom-left instruments panel
   const bxL = 12, byL = VH - 56;
   hudPanel(g, 6, VH - 62, 232, 56, '#243444', '#FFB347');
@@ -3383,6 +3396,7 @@ function drawHUD(){
     g.beginPath(); g.moveTo(0,-4.5); g.lineTo(3.2,4); g.lineTo(0,2); g.lineTo(-3.2,4); g.closePath(); g.fill();
     g.restore();
   }
+  } // end non-cockpit bottom instruments
 
   // Active GPS Waypoint on-screen bearing chevron (edges of HUD when off-screen!)
   if (S.waypoint && S.mode === 'fly' && !S.theaterMap){

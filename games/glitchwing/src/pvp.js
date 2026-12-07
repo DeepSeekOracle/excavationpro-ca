@@ -6,14 +6,15 @@
    velocity dead-reckoning P2P smoothing, shared pickup/gate sync, mobile touch HUD & Ring Announcer. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207i';
-import { createCombat } from './combat.js?v=20261207i';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207i';
-import { sfx } from './sfx.js?v=20261207i';
-import { announcer } from './announcer.js?v=20261207i';
-import { getPvpMap } from './pvp_maps.js?v=20261207i';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207i';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207i';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207j';
+import { createCombat } from './combat.js?v=20261207j';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207j';
+import { sfx } from './sfx.js?v=20261207j';
+import { announcer } from './announcer.js?v=20261207j';
+import { getPvpMap } from './pvp_maps.js?v=20261207j';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207j';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207j';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207j';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -26,8 +27,12 @@ const BANDS = [
   { speed: 380, turn: 76,  zoom: 1.00 },
   { speed: 565, turn: 46,  zoom: 0.93 },
 ];
-const BOT_CALLSIGNS = ['BOT-APEX', 'BOT-VIPER', 'BOT-GHOST', 'BOT-HAWK'];
-const BOT_PLANES = ['falcon', 'spectre', 'viper', 'valkyrie'];
+const BOT_CALLSIGNS = [
+  'BOT-APEX', 'BOT-VIPER', 'BOT-GHOST', 'BOT-HAWK', 'BOT-STRIKER',
+  'BOT-COBRA', 'BOT-REAPER', 'BOT-PHOENIX', 'BOT-WRAITH', 'BOT-TALON',
+  'BOT-FALCON', 'BOT-STORM', 'BOT-JAVELIN', 'BOT-RAZOR', 'BOT-NOVA'
+];
+const BOT_PLANES = ['kestrel', 'falcon', 'spectre', 'viper', 'valkyrie', 'warthog', 'predator', 'harpy', 'nightstar', 'wasp'];
 
 let curMap = getPvpMap('canyon');
 let ARENA_R = curMap.arenaR;
@@ -238,6 +243,7 @@ export function createPvpArena(p2p, opts){
   const onMatchEnd = opts && opts.onMatchEnd;
 
   let renderer, scene, camera, hud, hctx, combat, beaconRing, mapGroup = null, builtMapId = '';
+  let skyDome = null, oceanWater = null, cloudDeck = null;
   let inited = false, running = false, paused = false, raf = 0, last = 0;
   let keys = Object.create(null);
   let unsubs = [];
@@ -548,25 +554,53 @@ export function createPvpArena(p2p, opts){
         }
       });
     }
+    if (skyDome){ scene.remove(skyDome.mesh); skyDome.dispose(); skyDome = null; }
+    if (oceanWater){ oceanWater.dispose(); oceanWater = null; }
+    cloudDeck = null;
+
     mapGroup = new THREE.Group();
     const hasGlb = loadedModelCount() > 0;
     mapGroup.userData.hasRealModels = hasGlb;
     builtMapId = curMap.id;
     beaconRing = null;
 
-    // High-res themed esports arena floor
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(ARENA_R * 2.3, ARENA_R * 2.3),
-      new THREE.MeshBasicMaterial({ map: makeArenaFloorTex(curMap), fog: true })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    mapGroup.add(floor);
+    // Vibrant Retro Pixel-Art Sky Dome with Layered Cumulus Horizon Clouds!
+    skyDome = createSkyDome(curMap.skyTheme || 'canyon', 7600);
+    scene.add(skyDome.mesh);
 
-    // Solid 3D Centerpiece Citadel Towers, High-Rise Skyscrapers & Craggy Mountain Massifs!
+    // Sparkling Cobalt Ocean (Storm Archipelago) OR High-Res Themed Esports Arena Floor
+    if (curMap.isOcean){
+      oceanWater = createSparklingOcean(ARENA_R * 4.4);
+      mapGroup.add(oceanWater.mesh);
+    } else {
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(ARENA_R * 2.3, ARENA_R * 2.3),
+        new THREE.MeshBasicMaterial({ map: makeArenaFloorTex(curMap), fog: true })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      mapGroup.add(floor);
+    }
+
+    // Solid 3D Tropical Cliff Islands, Centerpiece Citadel Towers, Skyscrapers & Mountain Massifs!
     const kR = curMap.kotcR || 760;
     for (let i = 0; i < MESAS.length; i++){
       const [mx, mz, mw, mh, kind, modelKey] = MESAS[i];
-      if (hasGlb && kind === 'citadel'){
+      if (kind === 'island'){
+        const isl = buildTropicalIsland(mw * 0.54, mh, 200 + i * 53);
+        isl.position.set(mx, 0, mz);
+        mapGroup.add(isl);
+      } else if (kind === 'island_citadel'){
+        const baseH = Math.round(mh * 0.56);
+        const isl = buildTropicalIsland(mw * 0.62, baseH, 999);
+        isl.position.set(mx, 0, mz);
+        mapGroup.add(isl);
+        if (hasGlb){
+          const cit = buildCenterCitadel('saltflat', mw * 0.48, mh, kR);
+          cit.group.position.set(mx, baseH * 0.55, mz);
+          mapGroup.add(cit.group);
+          beaconRing = cit.capRing;
+        }
+      } else if (hasGlb && kind === 'citadel'){
         const cit = buildCenterCitadel(curMap.theme, mw, mh, kR);
         cit.group.position.set(mx, 0, mz);
         mapGroup.add(cit.group);
@@ -585,6 +619,10 @@ export function createPvpArena(p2p, opts){
         mapGroup.add(m);
       }
     }
+
+    // 3D Volumetric Pixel Cumulus Cloud Deck overhead (incredible depth in 3rd & 1st person!)
+    cloudDeck = createCloudDeck(ARENA_R * 1.15, 315, 490, curMap.isOcean ? 34 : 24, 5512 + curMap.id.length * 91);
+    mapGroup.add(cloudDeck.group);
 
     // Airbase Hangars, Control Domes & Industrial Refinery Landmarks (real CC0 GLBs!)
     for (const lm of (curMap.landmarks || [])){
@@ -1608,7 +1646,25 @@ export function createPvpArena(p2p, opts){
       const turnRate = (bnd.turn * Math.PI / 180) * Math.min(1.16, Math.max(0.90, turnMult)) * specTurnMult;
       me.h -= turn * turnRate * dt;
       me.bank = THREE.MathUtils.lerp(me.bank, turn * 0.72, dt * 6);
-      me.y = THREE.MathUtils.lerp(me.y, ALT[me.altBand], dt * 4);
+      // Smooth 3D Climb / Dive Pitch in 3rd & 1st Person (ArrowUp/Down or Stick Y), plus 1/2/3 bands!
+      let climbIn = 0;
+      if (keys.ArrowUp) climbIn += 1;
+      if (keys.ArrowDown) climbIn -= 1;
+      if (camMode > 0 && pad && Math.abs(pad.climb || 0) > 0.18) climbIn -= pad.climb;
+      const prevY = me.y;
+      if (Math.abs(climbIn) > 0.05){
+        me.freeAlt = true;
+        me.targetAltY = Math.max(38, Math.min(310, (me.targetAltY != null ? me.targetAltY : me.y) + climbIn * 145 * dt));
+        me.y = THREE.MathUtils.lerp(me.y, me.targetAltY, dt * 6);
+        me.altBand = me.y < 92 ? 0 : (me.y < 160 ? 1 : 2);
+      } else if (!me.freeAlt){
+        me.y = THREE.MathUtils.lerp(me.y, ALT[me.altBand], dt * 4);
+        me.targetAltY = me.y;
+      } else {
+        me.y = THREE.MathUtils.lerp(me.y, me.targetAltY, dt * 5);
+      }
+      const vyNorm = Math.max(-0.45, Math.min(0.45, (me.y - prevY) / Math.max(0.01, dt) * 0.0028));
+      me.pitch = THREE.MathUtils.lerp(me.pitch || 0, vyNorm, dt * 8);
 
       const fx = Math.sin(me.h), fz = Math.cos(me.h);
       me.x += fx * me.spd * dt;
@@ -1689,6 +1745,7 @@ export function createPvpArena(p2p, opts){
         me.rig.group.position.set(me.x, me.y, me.z);
         me.rig.group.rotation.y = me.h;
         me.rig.bank.rotation.z = me.bank + (me.rollT > 0 ? (me.rollT / 0.55) * Math.PI * 2 * me.rollDir : 0);
+        me.rig.bank.rotation.x = -(me.pitch || 0) * 0.65;
         if (me.spec && me.spec.isChopper){
           animateRotorcraft(me.rig.group, dt, { rpm: wantBurn ? 1.45 : 1.05, firing: !!(keys.Space || touch.gun || (pad && pad.gun)) });
           setStealthVisual(me.rig.group, me.stealthT > 0, performance.now() * 0.001);
@@ -1857,6 +1914,9 @@ export function createPvpArena(p2p, opts){
       if (cl.mesh.position.x > cloudLim) cl.mesh.position.x = -cloudLim;
       if (cl.mesh.position.z > cloudLim) cl.mesh.position.z = -cloudLim;
     }
+    if (skyDome) skyDome.update(dt, me.x, me.z);
+    if (oceanWater) oceanWater.update(dt);
+    if (cloudDeck) cloudDeck.update(dt, me.x, me.z);
 
     updateProjectiles(dt);
     updateLock();
@@ -1871,17 +1931,17 @@ export function createPvpArena(p2p, opts){
     let targetFov = 40, rollAmt = 0;
 
     if (cm === 2){
-      // 1ST PERSON COCKPIT: forward of canopy looking downrange with dynamic bank
+      // 1ST PERSON COCKPIT: forward of canopy looking downrange with dynamic bank + 3D climb/dive pitch!
       camPos.set(me.x + fx * 16, me.y + 9, me.z + fz * 16);
-      camLook.set(me.x + fx * 900, me.y + 4, me.z + fz * 900);
+      camLook.set(me.x + fx * 900, me.y + 4 + (me.pitch || 0) * 280, me.z + fz * 900);
       camPosCur.copy(camPos);
       camLookCur.lerp(camLook, 1 - Math.exp(-18 * dt));
       targetFov = me.slipstreamT > 0 ? 78 : (me.spd > 520 ? 74 : 68);
       rollAmt = me.bank * 0.36;
     } else if (cm === 1){
-      // 3RD PERSON CHASE: low behind tail & afterburners looking downrange
-      camPos.set(me.x - fx * 136 * zm, me.y + 38 * zm, me.z - fz * 136 * zm);
-      camLook.set(me.x + fx * 640, me.y + 8, me.z + fz * 640);
+      // 3RD PERSON CHASE: low behind tail & afterburners looking downrange with pitch follow
+      camPos.set(me.x - fx * 136 * zm, me.y + 38 * zm - (me.pitch || 0) * 30, me.z - fz * 136 * zm);
+      camLook.set(me.x + fx * 640, me.y + 8 + (me.pitch || 0) * 220, me.z + fz * 640);
       camPosCur.lerp(camPos, 1 - Math.exp(-10 * dt));
       camLookCur.lerp(camLook, 1 - Math.exp(-12 * dt));
       targetFov = me.slipstreamT > 0 ? 70 : (me.spd > 520 ? 66 : 60);
@@ -1992,30 +2052,9 @@ export function createPvpArena(p2p, opts){
     g.clearRect(0, 0, VW, VH);
     const SH = '#05080E';
 
-    // 1ST-PERSON GLASS COCKPIT CANOPY STRUTS + ARTIFICIAL HORIZON (drawn beneath HUD panels!)
-    if (camMode === 2 && me.alive && !showTacMap){
-      g.save();
-      g.fillStyle = 'rgba(8,14,20,0.68)';
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(74, 0); g.lineTo(14, 104); g.lineTo(0, 104); g.closePath(); g.fill();
-      g.beginPath(); g.moveTo(VW, 0); g.lineTo(VW - 74, 0); g.lineTo(VW - 14, 104); g.lineTo(VW, 104); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(99,224,255,0.28)'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(74, 0); g.lineTo(14, 104); g.moveTo(VW - 74, 0); g.lineTo(VW - 14, 104); g.stroke();
-      g.translate(VW / 2, VH / 2);
-      g.rotate(-me.bank * 0.36);
-      g.strokeStyle = 'rgba(92,255,156,0.62)'; g.lineWidth = 1.5;
-      g.beginPath();
-      g.moveTo(-72, 0); g.lineTo(-22, 0); g.moveTo(-22, 0); g.lineTo(-22, 5);
-      g.moveTo(22, 0); g.lineTo(72, 0); g.moveTo(22, 0); g.lineTo(22, 5);
-      g.stroke();
-      g.strokeStyle = 'rgba(92,255,156,0.34)'; g.lineWidth = 1;
-      for (const py of [-26, 26]){
-        g.beginPath(); g.moveTo(-34, py); g.lineTo(-16, py); g.moveTo(16, py); g.lineTo(34, py); g.stroke();
-      }
-      g.restore();
-      g.strokeStyle = 'rgba(92,255,156,0.92)'; g.lineWidth = 1.5;
-      g.beginPath(); g.arc(VW / 2, VH / 2, 11, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = '#5CFF9C'; g.fillRect(VW / 2 - 1, VH / 2 - 1, 2, 2);
-    }
+    // 1ST-PERSON RETRO PIXEL COCKPIT DASHBOARD (canopy arch drawn beneath top corner HUD panels!)
+    const inCockpit = (camMode === 2 && me.alive && !showTacMap);
+    if (inCockpit) drawPixelCockpitArch(g, VW);
 
     // Nearby Pickup & Escape Gate 3D callout labels
     for (const pk of pickups){
@@ -2056,14 +2095,25 @@ export function createPvpArena(p2p, opts){
           const lt = '* LEADER *';
           drawPixelText(g, lt, Math.round(pr[0] - textWidth(lt, 1) / 2), Math.round(pr[1] - 28), 1, '#FFD666', SH);
         }
-        const tag = p.callsign;
-        const tw = textWidth(tag, 1);
-        drawPixelText(g, tag, Math.round(pr[0] - tw / 2), Math.round(pr[1] - 18), 1, col, SH);
-        bar(g, Math.round(pr[0] - 18), Math.round(pr[1] - 9), 36, 4, p.hp / (p.maxHp || 220), col);
+        const distM = Math.round(Math.hypot(p.x - me.x, p.z - me.z));
+        const showFullTag = distM < 2450 || me.lockId === p.id || isNem || isLead;
+        if (showFullTag){
+          const tag = camMode > 0 ? (p.callsign + ' ' + distM + 'M') : p.callsign;
+          const tw = textWidth(tag, 1);
+          drawPixelText(g, tag, Math.round(pr[0] - tw / 2), Math.round(pr[1] - 18), 1, col, SH);
+          bar(g, Math.round(pr[0] - 18), Math.round(pr[1] - 9), 36, 4, p.hp / (p.maxHp || 220), col);
+        } else {
+          // Sleek minimal contact diamond for distant 8v8 bogeys so the horizon never clutters!
+          g.strokeStyle = col; g.lineWidth = 1.2;
+          g.beginPath();
+          g.moveTo(pr[0], pr[1] - 4); g.lineTo(pr[0] + 4, pr[1]);
+          g.lineTo(pr[0], pr[1] + 4); g.lineTo(pr[0] - 4, pr[1]);
+          g.closePath(); g.stroke();
+        }
         if (me.lockId === p.id){
-          g.strokeStyle = '#FFD666'; g.lineWidth = 1.5;
+          g.strokeStyle = '#5CFF9C'; g.lineWidth = 1.5;
           g.strokeRect(pr[0] - 15, pr[1] - 4, 30, 30);
-          drawPixelText(g, 'LOCK [E]', Math.round(pr[0] - 22), Math.round(pr[1] + 29), 1, '#FFD666', SH);
+          drawPixelText(g, 'LOCK ' + distM + 'M [E]', Math.round(pr[0] - 32), Math.round(pr[1] + 29), 1, '#5CFF9C', SH);
           // Predictive Vulcan Gun Lead-Pip Reticle!
           const distP = Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z);
           if (distP < 1450 && (Math.abs(p.vx || 0) > 15 || Math.abs(p.vz || 0) > 15)){
@@ -2195,7 +2245,30 @@ export function createPvpArena(p2p, opts){
       if (me.medal.sub) drawPixelText(g, me.medal.sub, Math.round(VW / 2 - tw2 / 2), my0 + 23, 1, '#FFFFFF', SH);
     }
 
-    // Bottom-left Cockpit Panel (Hull + Shield + Burn + Weapons + Signature [R] Special for ALL 7 Vehicles!)
+    // Bottom-left Cockpit Panel + Bottom-right Radar (replaced by sculpted Pixel Cockpit Dashboard in 1st Person!)
+    if (inCockpit){
+      const sh = Math.sin(me.h), ch = Math.cos(me.h);
+      const rRange = Math.max(2200, ARENA_R * 0.94);
+      const blips = [];
+      for (const m of MESAS){
+        const dx = m[0] - me.x, dz = m[1] - me.z;
+        const fwdD = dx * sh + dz * ch, rightD = -dx * ch + dz * sh;
+        blips.push({ nx: rightD / rRange, ny: -fwdD / rRange, col: m[4] === 'island' ? '#2FA848' : '#63E0FF' });
+      }
+      for (const p of peers.values()){
+        if (!p.alive || p.stealth) continue;
+        const dx = p.x - me.x, dz = p.z - me.z;
+        const fwdD = dx * sh + dz * ch, rightD = -dx * ch + dz * sh;
+        blips.push({ nx: rightD / rRange, ny: -fwdD / rRange, col: isFriendly(p) ? '#63E0FF' : '#FF483E' });
+      }
+      drawPixelCockpitHUD(g, VW, VH, {
+        bank: me.bank, pitch: me.pitch || 0, spd: me.spd, alt: me.y, heading: me.h,
+        hpFrac: me.hp / Math.max(1, me.maxHp), burn: me.burn, fuel: Math.min(1, (me.shield / Math.max(1, me.maxShield)) || me.burn),
+        missiles: me.missiles, flares: me.flares,
+        specT: me.specT, specCd: me.specCd, specReady: me.specCd <= 0,
+        t: performance.now() * 0.001, blips
+      });
+    } else {
     let badgeY = VH - 74;
     const spDef = me.spec && me.spec.special;
     if (spDef){
@@ -2288,6 +2361,7 @@ export function createPvpArena(p2p, opts){
     g.fillStyle = '#FFFFFF';
     g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx + 3, cy + 3); g.lineTo(cx - 3, cy + 3); g.closePath(); g.fill();
     g.restore();
+    } // end non-cockpit bottom HUD panels
 
     // Transient banner
     if (me.msgT > 0){
@@ -2336,6 +2410,9 @@ export function createPvpArena(p2p, opts){
         if (m[4] === 'skyscraper' || m[4] === 'citadel'){
           g.fillStyle = m[4] === 'citadel' ? '#63E0FF' : (me.y < m[3] ? 'rgba(162,216,248,0.85)' : 'rgba(96,136,162,0.45)');
           g.fillRect(mx - mr, mz - mr, mr * 2, mr * 2);
+        } else if (m[4] === 'island' || m[4] === 'island_citadel'){
+          g.fillStyle = m[4] === 'island_citadel' ? '#63E0FF' : (me.y < m[3] ? 'rgba(66,192,84,0.86)' : 'rgba(42,126,64,0.52)');
+          g.beginPath(); g.arc(mx, mz, mr, 0, Math.PI * 2); g.fill();
         } else {
           g.fillStyle = me.y < m[3] ? 'rgba(218,126,76,0.78)' : 'rgba(120,96,78,0.38)';
           g.beginPath(); g.arc(mx, mz, mr, 0, Math.PI * 2); g.fill();
@@ -2430,7 +2507,8 @@ export function createPvpArena(p2p, opts){
       else { if (isHost) p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
     }
     if (edge('roll', b(1)) && me.alive && me.rollCd <= 0){ me.rollDir = ax >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = 6.0; sfx.roll(); }
-    return { turn: ax, burn: b(0), gun: b(2) };
+    const ay = Math.abs(p.axes[1] || 0) > 0.18 ? p.axes[1] : 0;
+    return { turn: ax, climb: ay, burn: b(0), gun: b(2) };
   }
 
   function onBlur(){ keys = Object.create(null); }
@@ -2442,9 +2520,9 @@ export function createPvpArena(p2p, opts){
     if (e.repeat) return;
     if (e.code === 'KeyW' && me.band < 2) me.band++;
     if (e.code === 'KeyS' && me.band > 0) me.band--;
-    if (e.code === 'Digit1') me.altBand = 0;
-    if (e.code === 'Digit2') me.altBand = 1;
-    if (e.code === 'Digit3') me.altBand = 2;
+    if (e.code === 'Digit1'){ me.altBand = 0; me.freeAlt = false; }
+    if (e.code === 'Digit2'){ me.altBand = 1; me.freeAlt = false; }
+    if (e.code === 'Digit3'){ me.altBand = 2; me.freeAlt = false; }
     if (e.code === 'KeyF') cycleLock();
     if (e.code === 'KeyE') fireMyMissile();
     if (e.code === 'KeyG') popMyFlares();
@@ -2594,8 +2672,13 @@ export function createPvpArena(p2p, opts){
     me.multiCount = 0; me.multiTimer = 0; me.lastKillerId = ''; me.medal = null;
     me.specT = 0; me.specCd = 0; me.phaseT = 0; me.specialUses = 0;
     me.msg = ''; me.msgT = 0; me.terrainWarn = false; me.hitFlash = 0; me.hitMarkT = 0; me.shake = 0;
+    me.pitch = 0; me.freeAlt = false; me.targetAltY = ALT[1];
     showTacMap = false;
-    camFovCur = 38; camera.fov = 38; camera.updateProjectionMatrix();
+    if (cfg && typeof cfg.camMode === 'number'){
+      camMode = Math.max(0, Math.min(CAM_MODES.length - 1, cfg.camMode | 0));
+    }
+    camFovCur = camMode === 2 ? 68 : (camMode === 1 ? 60 : 40);
+    camera.fov = camFovCur; camera.updateProjectionMatrix();
     touch.turn = 0; touch.gun = false; touch.burn = false;
     for (const k in killedByCount) delete killedByCount[k];
     for (const k in victimCounts) delete victimCounts[k];
@@ -2620,7 +2703,7 @@ export function createPvpArena(p2p, opts){
       if (r.id !== myId) ensurePeer(r);
     }
     if (isHost && (settings.bots || 0) > 0){
-      const nBots = Math.min(4, Math.max(0, settings.bots | 0));
+      const nBots = Math.min(15, Math.max(0, settings.bots | 0));
       for (let i = 0; i < nBots; i++){
         const team = (i % 2 === 0) ? 'red' : 'blue';
         const sp = SPAWNS[(i + 1) % SPAWNS.length];

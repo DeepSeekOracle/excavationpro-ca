@@ -7,7 +7,7 @@
      2. REDLINE CANYON — LARGE  (7.2x7.2 KM)  · 2v2 / 3v3 Canyon Mountains & Skyline Command Core
      3. SALTFLAT TITAN — VERY LARGE (10.8x10.8 KM) · 3v3 / 6P Grand Metropolis & Alkali Peak Theater */
 
-export const PVP_MAP_ORDER = ['anvil', 'canyon', 'titan'];
+export const PVP_MAP_ORDER = ['archipelago', 'anvil', 'canyon', 'titan'];
 
 export const PVP_MAPS = {
   anvil: {
@@ -22,6 +22,7 @@ export const PVP_MAPS = {
     fogFar: 3200,
     biomeNum: 1,
     theme: 'basalt',
+    skyTheme: 'desert',
     kotcR: 580,
     pickupRespawn: 16,
     spawns: [
@@ -98,6 +99,7 @@ export const PVP_MAPS = {
     fogFar: 4100,
     biomeNum: 3,
     theme: 'canyon',
+    skyTheme: 'canyon',
     kotcR: 760,
     pickupRespawn: 20,
     spawns: [
@@ -189,6 +191,7 @@ export const PVP_MAPS = {
     fogFar: 4900,
     biomeNum: 3,
     theme: 'saltflat',
+    skyTheme: 'saltflat',
     kotcR: 920,
     pickupRespawn: 22,
     spawns: [
@@ -281,6 +284,76 @@ export const PVP_MAPS = {
       if (x > 0 && z < 0) return 'NE ALKALI CORRIDOR';
       if (x < 0 && z > 0) return 'SW ALKALI CORRIDOR';
       return 'SE ALKALI CORRIDOR';
+    }
+  },
+
+  archipelago: {
+    id: 'archipelago',
+    name: 'STORM ARCHIPELAGO',
+    sizeLabel: '8v8 · 9.2 KM',
+    shortLabel: 'STORM ARCHIPELAGO (8v8)',
+    desc: '8v8 tropical island dogfight · sparkling cobalt ocean · 14 sheer cliff jungle islands · 3rd & 1st person air war',
+    arenaR: 4600,
+    fogColor: 0x9AD2F8,
+    fogNear: 2050,
+    fogFar: 5900,
+    biomeNum: 2,
+    theme: 'tropical',
+    skyTheme: 'tropical',
+    isOcean: true,
+    kotcR: 880,
+    pickupRespawn: 18,
+    // 16 balanced 8v8 carrier-fleet launch slots (Blue North vs Red South)
+    spawns: [
+      { x:  -900, z: -3400, h:  0.14 }, { x:   900, z:  3400, h: Math.PI + 0.14 },
+      { x:   900, z: -3400, h: -0.14 }, { x:  -900, z:  3400, h: Math.PI - 0.14 },
+      { x: -1850, z: -2950, h:  0.34 }, { x:  1850, z:  2950, h: Math.PI + 0.34 },
+      { x:  1850, z: -2950, h: -0.34 }, { x: -1850, z:  2950, h: Math.PI - 0.34 },
+      { x:  -320, z: -3550, h:  0.04 }, { x:   320, z:  3550, h: Math.PI + 0.04 },
+      { x:   320, z: -3550, h: -0.04 }, { x:  -320, z:  3550, h: Math.PI - 0.04 },
+      { x: -2750, z: -2100, h:  0.52 }, { x:  2750, z:  2100, h: Math.PI + 0.52 },
+      { x:  2750, z: -2100, h: -0.52 }, { x: -2750, z:  2100, h: Math.PI - 0.52 },
+    ],
+    // Central Citadel Atoll + 13 lush terraced tropical cliff islands with sheer rock walls & jungle canopies!
+    mesas: [
+      [0, 0, 340, 175, 'island_citadel', 'sky_c'],
+      [-1180, -1080, 440, 148, 'island'], [ 1180, -1080, 420, 136, 'island'],
+      [-1180,  1080, 420, 136, 'island'], [ 1180,  1080, 440, 148, 'island'],
+      [-2350,     0, 510, 162, 'island'], [ 2350,     0, 510, 162, 'island'],
+      [    0, -2250, 460, 140, 'island'], [    0,  2250, 460, 140, 'island'],
+      [-2850, -1650, 480, 152, 'island'], [ 2850, -1650, 480, 152, 'island'],
+      [-2850,  1650, 480, 152, 'island'], [ 2850,  1650, 480, 152, 'island'],
+      [-1450, -2900, 390, 122, 'island'], [ 1450,  2900, 390, 122, 'island'],
+    ],
+    boostGates: [
+      { id: 'nw_strait', name: 'NW CORAL STRAIT',  x: -1750, z: -1750, ang:  Math.PI * 0.25 },
+      { id: 'ne_strait', name: 'NE CORAL STRAIT',  x:  1750, z: -1750, ang: -Math.PI * 0.25 },
+      { id: 'sw_strait', name: 'SW CORAL STRAIT',  x: -1750, z:  1750, ang: -Math.PI * 0.25 },
+      { id: 'se_strait', name: 'SE CORAL STRAIT',  x:  1750, z:  1750, ang:  Math.PI * 0.25 },
+    ],
+    pickups: [
+      { x: -1650, z:  -520, kind: 'repair',     label: '+80 REPAIR',  col: 0x6CE08A, hex: '#6CE08A' },
+      { x:  1650, z:   520, kind: 'repair',     label: '+80 REPAIR',  col: 0x6CE08A, hex: '#6CE08A' },
+      { x:  1650, z:  -520, kind: 'shield',     label: '+55 SHIELD',  col: 0x63E0FF, hex: '#63E0FF' },
+      { x: -1650, z:   520, kind: 'shield',     label: '+55 SHIELD',  col: 0x63E0FF, hex: '#63E0FF' },
+      { x:     0, z: -1250, kind: 'missile',    label: '+3 MISSILES', col: 0xFFB347, hex: '#FFB347' },
+      { x:     0, z:  1250, kind: 'missile',    label: '+3 MISSILES', col: 0xFFB347, hex: '#FFB347' },
+      { x: -1020, z:     0, kind: 'flare',      label: '+3 FLARES',   col: 0xFFD666, hex: '#FFD666' },
+      { x:  1020, z:     0, kind: 'flare',      label: '+3 FLARES',   col: 0xFFD666, hex: '#FFD666' },
+      { x:  -520, z:  -520, kind: 'overcharge', label: 'OVERCHARGE',  col: 0xE070FF, hex: '#E070FF' },
+      { x:   520, z:   520, kind: 'overcharge', label: 'OVERCHARGE',  col: 0xE070FF, hex: '#E070FF' },
+    ],
+    airbases: [],
+    outposts: [],
+    landmarks: [],
+    sectorAt(x, z){
+      const r = Math.hypot(x, z);
+      if (r < 920) return 'STORM ATOLL CORE';
+      if (z < -2600) return 'NORTH CARRIER FLEET';
+      if (z >  2600) return 'SOUTH CARRIER FLEET';
+      if (x < -1900) return 'WEST EMERALD CLIFFS';
+      if (x >  1900) return 'EAST EMERALD CLIFFS';
+      return 'CORAL STRAITS';
     }
   }
 };

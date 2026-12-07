@@ -81,11 +81,12 @@ const DIRT_BY_BIOME = [
 const WALL_RGB      = [168, 152, 128];
 const PARK_GRASS    = [76, 126, 62];
 const PARK_DARK     = [54, 96, 46];
-const OASIS_DEEP    = [28, 114, 142];
-const OASIS_SHAL    = [60, 168, 186];
-const OASIS_SHORE   = [150, 124, 80];
-const OASIS_GRASS   = [72, 120, 58];
-const OASIS_DARK    = [50, 90, 44];
+const OASIS_DEEP    = [28, 108, 198];
+const OASIS_SHAL    = [56, 194, 218];
+const OASIS_FOAM    = [224, 248, 255];
+const OASIS_SHORE   = [222, 198, 134];
+const OASIS_GRASS   = [66, 168, 62];
+const OASIS_DARK    = [40, 122, 46];
 const OIL_STAIN     = [42, 36, 34];
 
 const ROOF = ['#8A4A38','#786A58','#56504A','#9E6846','#5B6E4A','#965A3E','#4E6274','#6C584A'];
@@ -735,7 +736,8 @@ export function sampleTerrain(wx, wz, bx, bz, ctx){
     const wob = 1 + 0.18 * Math.sin(ang * 3 + o.seed) + 0.10 * Math.cos(ang * 5 - o.seed);
     const rn = Math.hypot(wx - o.x, wz - o.z) / (o.r * wob);
     if (rn < 0.42) return (rn > 0.34 && bayer > 0.5) ? OASIS_SHAL : OASIS_DEEP;
-    if (rn < 0.62) return (rn > 0.55 && bayer > 0.5) ? OASIS_SHORE : OASIS_SHAL;
+    if (rn < 0.56) return (rn > 0.50 && bayer > 0.45) ? OASIS_FOAM : OASIS_SHAL;
+    if (rn < 0.62) return (bayer > 0.35) ? OASIS_FOAM : OASIS_SHORE;
     if (rn < 0.74) return OASIS_SHORE;
     if (rn < 1.08){
       const lush = vnoise(wx * 0.04, wz * 0.04, o.seed);

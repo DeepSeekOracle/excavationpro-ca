@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>GLITCHWING JET FIGHTER — Excavationpro</title>
-<meta name="description" content="Retro 3D pixel jet combat with 6 fine-voxel fighter jets, 10 enemy classes, 10 towering flagship bosses, 45° split-fire Vulcan upgrades, cockpit pilot radio comms, and two full modes: Sea Assault & Desert Sortie." />
+<meta name="description" content="Retro 3D jet fighter with 10 unique jets &amp; rotorcraft, 8v8 Storm Archipelago 3rd/1st-person dogfights, 10 unique boss attacks, 2P Co-Op Sea Assault &amp; 64x64 KM Desert Sortie." />
 <meta name="author" content="Justin Helmer / Excavationpro" />
 <meta name="theme-color" content="#0A0D11" />
 <meta name="robots" content="index, follow" />
@@ -15,13 +15,13 @@
 <meta property="og:site_name" content="excavationpro.ca" />
 <meta property="og:url" content="https://excavationpro.ca/games/glitchwing/" />
 <meta property="og:title" content="GLITCHWING JET FIGHTER" />
-<meta property="og:description" content="6 fine-voxel fighter jets, 10 boss stages, 45° split-fire weapons, cockpit radio banter & Desert Sortie. Free retro arcade jet fighter from Excavationpro." />
+<meta property="og:description" content="10 unique jets &amp; rotorcraft, 8v8 Storm Archipelago 3rd/1st-person dogfights, 10 unique boss battles, 2P Co-Op &amp; 64x64 KM Desert Sortie. Free retro 3D jet fighter from Excavationpro." />
 <meta property="og:image" content="https://excavationpro.ca/games/glitchwing/og.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="GLITCHWING JET FIGHTER" />
-<meta name="twitter:description" content="6 fine-voxel fighter jets, 10 boss stages, 45° split-fire weapons & cockpit radio banter. Free retro arcade jet fighter from Excavationpro." />
+<meta name="twitter:description" content="10 unique jets &amp; rotorcraft, 8v8 Storm Archipelago 3rd/1st-person dogfights, 10 unique boss battles &amp; 2P Co-Op. Play free in your browser." />
 <meta name="twitter:image" content="https://excavationpro.ca/games/glitchwing/og.jpg" />
 
 <style>
@@ -467,6 +467,11 @@ button{font:inherit;color:inherit}
   font:800 8px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
 .trophy-sub:hover{background:rgba(99,224,255,.15);color:#EDF4FB}
 .trophy-msg{width:100%;margin-top:4px;font:700 8px/1.3 var(--ui);letter-spacing:.12em;color:var(--green);min-height:11px}
+.sh-btn.bsky{border-color:rgba(17,133,254,.55);color:#7BC0FF}
+.sh-btn.pin{border-color:rgba(230,0,35,.55);color:#FF7A8A}
+.sh-btn.fb{border-color:rgba(24,119,242,.55);color:#7FB4FF}
+.sh-btn.th{border-color:rgba(220,232,244,.45);color:#E8F1F8}
+#sumShare.share-row{margin:8px 0 2px;padding-top:8px;border-top:1px solid rgba(47,66,84,.65)}
 #summary .sheet{width:min(540px,94vw);max-height:92vh;overflow-y:auto}
 .pvp-roster{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;max-height:140px;overflow-y:auto}
 .pvp-prow{display:grid;grid-template-columns:1fr 84px 54px 48px;align-items:center;gap:6px;padding:6px 8px;
@@ -638,7 +643,8 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 
     <nav class="actions">
       <button id="btnStart" class="btn primary"><span>START MISSION</span><span class="k">DEPLOY ▸</span></button>
-      <button id="btnMenuPvp" class="btn pvp-nav"><span>PVP MULTIPLAYER</span><span class="k">2–6P LOBBY ▸</span></button>
+      <button id="btnStormDogfight" class="btn pvp-nav" style="border-color:rgba(99,224,255,.65)"><span>STORM DOGFIGHT</span><span class="k">8v8 · 3RD/1ST ▸</span></button>
+      <button id="btnMenuPvp" class="btn pvp-nav"><span>PVP MULTIPLAYER</span><span class="k">4 ARENAS · P2P ▸</span></button>
       <button id="btnOptions" class="btn"><span>OPTIONS</span><span class="k">SETTINGS</span></button>
       <button id="btnRadio" class="btn"><span>MUSIC PLAYER</span><span class="k" id="radioState">RADIO</span></button>
       <button id="btnHow" class="btn"><span>HOW TO PLAY</span><span class="k">CONTROLS</span></button>
@@ -653,19 +659,21 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     <div id="menuShare" class="share-row" aria-label="Share Glitchwing">
       <span class="sh-lbl">SHARE</span>
       <a class="sh-btn x" data-share="x" target="_blank" rel="noopener noreferrer">X</a>
-      <a class="sh-btn" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
+      <a class="sh-btn bsky" data-share="bsky" target="_blank" rel="noopener noreferrer">BLUESKY</a>
+      <a class="sh-btn fb" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
+      <a class="sh-btn pin" data-share="pin" target="_blank" rel="noopener noreferrer">PINTEREST</a>
       <a class="sh-btn rd" data-share="rd" target="_blank" rel="noopener noreferrer">REDDIT</a>
+      <a class="sh-btn th" data-share="th" target="_blank" rel="noopener noreferrer">THREADS</a>
       <a class="sh-btn wa" data-share="wa" target="_blank" rel="noopener noreferrer">WHATSAPP</a>
       <a class="sh-btn" data-share="tg" target="_blank" rel="noopener noreferrer">TELEGRAM</a>
       <button type="button" class="sh-btn" data-share="copy">COPY LINK</button>
-      <button type="button" class="sh-btn" data-share="native" hidden>SHARE…</button>
     </div>
 
     <div class="profile">
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.3.0</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.4.0</b></span>
     </div>
   </section>
 </main>
@@ -781,7 +789,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     </div>
 
     <div class="lo-pane" data-pane="pvp">
-      <div class="op">SERVERLESS WEBRTC P2P · 2–6 PILOTS · 3 ESPORTS ARENAS</div>
+      <div class="op">SERVERLESS WEBRTC P2P · UP TO 8v8 · 4 ESPORTS ARENAS</div>
       <h3>Direct Browser Dogfight Lobby</h3>
       <div id="pvpStatus" class="pvp-status">
         <span id="pvpStatusTxt">OFFLINE · HOST, JOIN CODE, OR QUICK PUBLIC ARENA</span>
@@ -804,9 +812,11 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
         <button type="button" class="pvp-pill" data-pvp-bots="0">0</button>
         <button type="button" class="pvp-pill on" data-pvp-bots="2">2</button>
         <button type="button" class="pvp-pill" data-pvp-bots="4">4</button>
+        <button type="button" class="pvp-pill" data-pvp-bots="15">8v8</button>
       </div>
       <div class="pvp-cfg">
         <span class="pvp-lbl">ARENA</span>
+        <button type="button" class="pvp-pill" data-pvp-map="archipelago">STORM ARCHIPELAGO (8v8)</button>
         <button type="button" class="pvp-pill" data-pvp-map="anvil">IRON ANVIL (MED)</button>
         <button type="button" class="pvp-pill on" data-pvp-map="canyon">REDLINE CANYON (LRG)</button>
         <button type="button" class="pvp-pill" data-pvp-map="titan">SALTFLAT TITAN (XL)</button>
@@ -818,12 +828,13 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <div id="pvpShare" class="share-row" aria-label="Share PVP room invite">
         <span class="sh-lbl" id="pvpShareLbl">INVITE</span>
         <a class="sh-btn x" data-share="x" target="_blank" rel="noopener noreferrer">X</a>
-        <a class="sh-btn" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
+        <a class="sh-btn bsky" data-share="bsky" target="_blank" rel="noopener noreferrer">BLUESKY</a>
+        <a class="sh-btn fb" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
+        <a class="sh-btn pin" data-share="pin" target="_blank" rel="noopener noreferrer">PINTEREST</a>
         <a class="sh-btn rd" data-share="rd" target="_blank" rel="noopener noreferrer">REDDIT</a>
         <a class="sh-btn wa" data-share="wa" target="_blank" rel="noopener noreferrer">WHATSAPP</a>
         <a class="sh-btn" data-share="tg" target="_blank" rel="noopener noreferrer">TELEGRAM</a>
         <button type="button" class="sh-btn" data-share="copy">COPY INVITE</button>
-        <button type="button" class="sh-btn" data-share="native" hidden>SHARE…</button>
       </div>
       <div class="pvp-launch-row">
         <button type="button" id="btnPvpLaunch" class="pvp-btn amber" style="flex:1;padding:10px" disabled>LAUNCH PVP ARENA ▸</button>
@@ -1112,25 +1123,27 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     <div id="sumTrophy" class="trophy-box">
       <img id="sumCardImg" alt="Glitchwing Combat Trophy Card" />
       <div class="trophy-acts">
-        <button type="button" id="btnShareCard" class="trophy-cta">★ SHARE TROPHY CARD</button>
+        <button type="button" id="btnShareCard" class="trophy-cta">★ COPY &amp; SHARE CARD</button>
         <button type="button" id="btnCopyCard" class="trophy-sub">COPY IMAGE</button>
         <button type="button" id="btnSaveCard" class="trophy-sub">SAVE PNG</button>
       </div>
       <div id="sumCardMsg" class="trophy-msg"></div>
+      <div id="sumShare" class="share-row" aria-label="Post trophy card to socials">
+        <span class="sh-lbl">POST TO</span>
+        <a class="sh-btn x" data-share="x" target="_blank" rel="noopener noreferrer">X</a>
+        <a class="sh-btn bsky" data-share="bsky" target="_blank" rel="noopener noreferrer">BLUESKY</a>
+        <a class="sh-btn fb" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
+        <a class="sh-btn pin" data-share="pin" target="_blank" rel="noopener noreferrer">PINTEREST</a>
+        <a class="sh-btn rd" data-share="rd" target="_blank" rel="noopener noreferrer">REDDIT</a>
+        <a class="sh-btn th" data-share="th" target="_blank" rel="noopener noreferrer">THREADS</a>
+        <a class="sh-btn wa" data-share="wa" target="_blank" rel="noopener noreferrer">WHATSAPP</a>
+        <a class="sh-btn" data-share="tg" target="_blank" rel="noopener noreferrer">TELEGRAM</a>
+        <button type="button" class="sh-btn" data-share="copy">COPY LINK</button>
+      </div>
     </div>
     <div id="sumRows" class="sumrows"></div>
     <div class="sumpoints"><span>POINTS EARNED</span><b id="sumPts">0</b></div>
     <p id="sumNote" style="margin:6px 0 10px;font-size:11px;color:var(--mute)">Fewer deaths, more points. Spend them on upgrades in the loadout.</p>
-    <div id="sumShare" class="share-row" aria-label="Share run result">
-      <span class="sh-lbl">SHARE RUN</span>
-      <a class="sh-btn x" data-share="x" target="_blank" rel="noopener noreferrer">X</a>
-      <a class="sh-btn" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
-      <a class="sh-btn rd" data-share="rd" target="_blank" rel="noopener noreferrer">REDDIT</a>
-      <a class="sh-btn wa" data-share="wa" target="_blank" rel="noopener noreferrer">WHATSAPP</a>
-      <a class="sh-btn" data-share="tg" target="_blank" rel="noopener noreferrer">TELEGRAM</a>
-      <button type="button" class="sh-btn" data-share="copy">COPY LINK</button>
-      <button type="button" class="sh-btn" data-share="native" hidden>SHARE…</button>
-    </div>
     <button class="close" id="btnSummOk">BACK TO HUB</button>
   </div>
 </div>
@@ -1174,8 +1187,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./vendor/peerjs.min.js?v=20261207i"></script>
-<script src="./assets/radio.js?v=20261207i"></script>
-<script type="module" src="./src/main.js?v=20261207i"></script>
+<script src="./vendor/peerjs.min.js?v=20261207j"></script>
+<script src="./assets/radio.js?v=20261207j"></script>
+<script type="module" src="./src/main.js?v=20261207j"></script>
 </body>
 </html>
