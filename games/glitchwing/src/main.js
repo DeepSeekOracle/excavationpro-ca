@@ -1,24 +1,24 @@
-import { createBackdrop } from './backdrop.js?v=20261207c';
-import { createMenuScene } from './menuscene.js?v=20261207c';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207c';
-import * as save from './save.js?v=20261207c';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207c';
-import { getPlane } from './planes.js?v=20261207c';
-import { sfx } from './sfx.js?v=20261207c';
-import { createArcade } from './arcade.js?v=20261207c';
-import * as audio from './audio.js?v=20261207c';
-import { music } from './music.js?v=20261207c';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207c';
-import { initOptions, applySettings } from './options.js?v=20261207c';
+import { createBackdrop } from './backdrop.js?v=20261207d';
+import { createMenuScene } from './menuscene.js?v=20261207d';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207d';
+import * as save from './save.js?v=20261207d';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207d';
+import { getPlane } from './planes.js?v=20261207d';
+import { sfx } from './sfx.js?v=20261207d';
+import { createArcade } from './arcade.js?v=20261207d';
+import * as audio from './audio.js?v=20261207d';
+import { music } from './music.js?v=20261207d';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207d';
+import { initOptions, applySettings } from './options.js?v=20261207d';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207c';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207c';
-import { createPvpArena } from './pvp.js?v=20261207c';
+} from './flight.js?v=20261207d';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207d';
+import { createPvpArena } from './pvp.js?v=20261207d';
 
 const $ = (id) => document.getElementById(id);
 
@@ -96,6 +96,10 @@ function showArcadeResult(res, pts, won, tierUnlockedNow){
     : (won
       ? 'All ten flagships destroyed! Record logged to the Hall of Fame.'
       : 'Score logged to the Hall of Fame & points banked — upgrade weapons or unlock jets in the hangar.');
+  updateShareRow('sumShare', {
+    url: canonicalGameUrl(),
+    text: 'Just scored ' + score + ' in GLITCHWING Sea Assault (LVL ' + tier + ' · Stage ' + (res.level || 1) + '/10 · ' + ((res && res.plane) || 'KESTREL PX-01') + ')! Play free in browser:'
+  });
   openModal('summary');
 }
 
@@ -257,6 +261,7 @@ function boot(){
     });
   });
   bindPvpLobby();
+  bindShareBars();
   bindModals();
   bindTouchControls();
   bindRadio();
@@ -390,6 +395,10 @@ function showSummary(s){
         ? 'Command bunker neutralized and extracted (+400 bonus). Spend points in the Hangar!'
         : 'All open-world destruction points banked safely at the airfield. Upgrade weapons or unlock new jets!');
   }
+  updateShareRow('sumShare', {
+    url: canonicalGameUrl(),
+    text: 'Just banked +' + s.points + ' PTS in GLITCHWING Jet Fighter (' + (s.plane || 'KESTREL PX-01') + ' · ' + (s.townsDone || 0) + '/18 zones cleared)! Play free in browser:'
+  });
   openModal('summary');
   music.setScene('menu');
   setLoadout(store);
@@ -566,6 +575,10 @@ function bindPvpLobby(){
       $('sumPts').textContent = '+' + (res.pointsEarned || 0);
       const note = $('sumNote');
       if (note) note.textContent = 'PVP kills and match bonuses bank straight into your Hangar unlock points.';
+      updateShareRow('sumShare', {
+        url: canonicalGameUrl(),
+        text: (res.won ? 'Just won a ' : 'Just flew a ') + 'GLITCHWING PVP Canyon Dogfight (' + res.kills + ' kills · ' + (res.plane || 'KESTREL PX-01') + ')! Challenge me in free browser P2P multiplayer:'
+      });
       openModal('summary');
     }
   });
@@ -604,6 +617,13 @@ function bindPvpLobby(){
       b.disabled = st.role === 'client';
     });
     const rBox = $('pvpRoster');
+    const roomUrl = st.roomCode ? (canonicalGameUrl() + '?pvp=' + st.roomCode) : canonicalGameUrl();
+    const pvpShareTxt = st.roomCode
+      ? ('Join my live GLITCHWING Jet Fighter PVP dogfight! Room ' + st.roomCode + ' — free browser P2P multiplayer, no download:')
+      : 'Play GLITCHWING Jet Fighter — free 3D retro jet combat & serverless 2–6P PVP dogfights in your browser:';
+    const pvpLbl = $('pvpShareLbl');
+    if (pvpLbl) pvpLbl.textContent = st.roomCode ? ('INVITE ' + st.roomCode) : 'SHARE PVP';
+    updateShareRow('pvpShare', { url: roomUrl, text: pvpShareTxt });
     if (rBox){
       if (!st.roster.length){
         rBox.innerHTML = '<div class="hof-empty">Host a private room to get a 4-letter invite code, or click QUICK PUBLIC ARENA to auto-match online pilots!</div>';
@@ -694,7 +714,8 @@ function launchPvpMatch(cfg){
   pvpArena.start({
     settings: cfg,
     callsign: store.callsign || 'PILOT',
-    plane: store.selectedPlane || 'kestrel'
+    plane: store.selectedPlane || 'kestrel',
+    audio: store.settings
   });
 }
 
@@ -837,6 +858,63 @@ function tickRadio(){
     if (src && dst) dst.textContent = src.textContent.replace(/^[▶❚]+\s*/, '');
     syncRadioLabel();
   }, 700);
+}
+
+function canonicalGameUrl(){
+  if (location.hostname === 'excavationpro.ca' || location.hostname === 'www.excavationpro.ca'){
+    return 'https://excavationpro.ca/games/glitchwing/';
+  }
+  return location.origin + location.pathname;
+}
+
+function updateShareRow(rowId, opts){
+  const row = $(rowId);
+  if (!row) return;
+  const url = (opts && opts.url) || canonicalGameUrl();
+  const text = (opts && opts.text) || 'Play GLITCHWING Jet Fighter — 3D retro jet combat, 64x64 KM Desert Sortie & serverless 2–6P PVP Dogfights in your browser!';
+  const enc = encodeURIComponent;
+  row.dataset.shareUrl = url;
+  row.dataset.shareText = text;
+  const setHref = (k, href) => { const a = row.querySelector('[data-share="' + k + '"]'); if (a) a.href = href; };
+  setHref('x',  'https://x.com/intent/post?text=' + enc(text) + '&url=' + enc(url) + '&hashtags=Glitchwing,ExcavationPro,BrowserGames');
+  setHref('fb', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(url));
+  setHref('rd', 'https://www.reddit.com/submit?url=' + enc(url) + '&title=' + enc(text));
+  setHref('wa', 'https://api.whatsapp.com/send?text=' + enc(text + ' ' + url));
+  setHref('tg', 'https://t.me/share/url?url=' + enc(url) + '&text=' + enc(text));
+}
+
+function bindShareBars(){
+  const defaultOpts = {
+    url: canonicalGameUrl(),
+    text: 'Play GLITCHWING Jet Fighter — free 3D retro jet combat, 64x64 KM Desert Sortie & serverless 2–6P PVP Dogfights in your browser!'
+  };
+  for (const id of ['menuShare', 'pvpShare', 'sumShare']){
+    const row = $(id);
+    if (!row) continue;
+    updateShareRow(id, defaultOpts);
+    const copyBtn = row.querySelector('[data-share="copy"]');
+    if (copyBtn){
+      const origTxt = copyBtn.textContent;
+      copyBtn.addEventListener('click', () => {
+        const u = row.dataset.shareUrl || canonicalGameUrl();
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).catch(() => {});
+        copyBtn.textContent = 'COPIED!';
+        setTimeout(() => { copyBtn.textContent = origTxt; }, 1600);
+        audio.click();
+      });
+    }
+    const natBtn = row.querySelector('[data-share="native"]');
+    if (natBtn && typeof navigator.share === 'function'){
+      natBtn.hidden = false;
+      natBtn.addEventListener('click', () => {
+        navigator.share({
+          title: 'GLITCHWING Jet Fighter',
+          text: row.dataset.shareText || defaultOpts.text,
+          url: row.dataset.shareUrl || defaultOpts.url
+        }).catch(() => {});
+      });
+    }
+  }
 }
 
 boot();

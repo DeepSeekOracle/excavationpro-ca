@@ -455,6 +455,18 @@ button{font:inherit;color:inherit}
 .pvp-prow .pr-tm.red{color:#FF7870}
 .pvp-prow .pr-ping{color:var(--green);text-align:right}
 .pvp-launch-row{display:flex;gap:8px;align-items:center;margin-top:auto}
+.share-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:8px}
+.share-row .sh-lbl{font:700 7.5px/1 var(--ui);letter-spacing:.18em;color:var(--mute);margin-right:2px}
+.sh-btn{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;
+  background:rgba(12,19,28,.92);border:1px solid var(--line2);color:var(--dim);text-decoration:none;
+  font:700 7.5px/1 var(--ui);letter-spacing:.13em;text-transform:uppercase;cursor:pointer;
+  transition:border-color .12s,color .12s,background .12s}
+.sh-btn:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(99,224,255,.1)}
+.sh-btn.x:hover{border-color:#EDF4FB;color:#EDF4FB}
+.sh-btn.wa:hover{border-color:#6CE08A;color:#6CE08A}
+.sh-btn.rd:hover{border-color:#FFB347;color:#FFB347}
+#pvpShare{margin:0 0 8px}
+#sumShare{margin:0 0 14px;padding-top:10px;border-top:1px solid rgba(30,42,53,.65)}
 #pvp{position:fixed;inset:0;z-index:42;background:#04070d;display:none}
 #pvp.is-on{display:grid;place-items:center}
 #pvpStage{position:relative;width:min(100vw,calc((100vh - 44px) * 16 / 9));aspect-ratio:16/9;background:#000;
@@ -615,11 +627,22 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <button id="btnGames">ALL GAMES</button>
     </div>
 
+    <div id="menuShare" class="share-row" aria-label="Share Glitchwing">
+      <span class="sh-lbl">SHARE</span>
+      <a class="sh-btn x" data-share="x" target="_blank" rel="noopener noreferrer">X</a>
+      <a class="sh-btn" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
+      <a class="sh-btn rd" data-share="rd" target="_blank" rel="noopener noreferrer">REDDIT</a>
+      <a class="sh-btn wa" data-share="wa" target="_blank" rel="noopener noreferrer">WHATSAPP</a>
+      <a class="sh-btn" data-share="tg" target="_blank" rel="noopener noreferrer">TELEGRAM</a>
+      <button type="button" class="sh-btn" data-share="copy">COPY LINK</button>
+      <button type="button" class="sh-btn" data-share="native" hidden>SHARE…</button>
+    </div>
+
     <div class="profile">
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v1.7.2</b></span>
+      <span>BUILD <b style="color:var(--green)">v1.8.0</b></span>
     </div>
   </section>
 </main>
@@ -749,6 +772,16 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       </div>
       <div id="pvpRoster" class="pvp-roster">
         <div class="hof-empty">Host a private room to get a 4-letter invite code, or click QUICK PUBLIC ARENA to auto-match online pilots!</div>
+      </div>
+      <div id="pvpShare" class="share-row" aria-label="Share PVP room invite">
+        <span class="sh-lbl" id="pvpShareLbl">INVITE</span>
+        <a class="sh-btn x" data-share="x" target="_blank" rel="noopener noreferrer">X</a>
+        <a class="sh-btn" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
+        <a class="sh-btn rd" data-share="rd" target="_blank" rel="noopener noreferrer">REDDIT</a>
+        <a class="sh-btn wa" data-share="wa" target="_blank" rel="noopener noreferrer">WHATSAPP</a>
+        <a class="sh-btn" data-share="tg" target="_blank" rel="noopener noreferrer">TELEGRAM</a>
+        <button type="button" class="sh-btn" data-share="copy">COPY INVITE</button>
+        <button type="button" class="sh-btn" data-share="native" hidden>SHARE…</button>
       </div>
       <div class="pvp-launch-row">
         <button type="button" id="btnPvpLaunch" class="pvp-btn amber" style="flex:1;padding:10px" disabled>LAUNCH PVP ARENA ▸</button>
@@ -1014,7 +1047,17 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     <h3>RUN COMPLETE</h3>
     <div id="sumRows" class="sumrows"></div>
     <div class="sumpoints"><span>POINTS EARNED</span><b id="sumPts">0</b></div>
-    <p id="sumNote" style="margin:6px 0 16px;font-size:11px;color:var(--mute)">Fewer deaths, more points. Spend them on upgrades in the loadout.</p>
+    <p id="sumNote" style="margin:6px 0 10px;font-size:11px;color:var(--mute)">Fewer deaths, more points. Spend them on upgrades in the loadout.</p>
+    <div id="sumShare" class="share-row" aria-label="Share run result">
+      <span class="sh-lbl">SHARE RUN</span>
+      <a class="sh-btn x" data-share="x" target="_blank" rel="noopener noreferrer">X</a>
+      <a class="sh-btn" data-share="fb" target="_blank" rel="noopener noreferrer">FACEBOOK</a>
+      <a class="sh-btn rd" data-share="rd" target="_blank" rel="noopener noreferrer">REDDIT</a>
+      <a class="sh-btn wa" data-share="wa" target="_blank" rel="noopener noreferrer">WHATSAPP</a>
+      <a class="sh-btn" data-share="tg" target="_blank" rel="noopener noreferrer">TELEGRAM</a>
+      <button type="button" class="sh-btn" data-share="copy">COPY LINK</button>
+      <button type="button" class="sh-btn" data-share="native" hidden>SHARE…</button>
+    </div>
     <button class="close" id="btnSummOk">BACK TO HUB</button>
   </div>
 </div>
@@ -1058,8 +1101,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./vendor/peerjs.min.js?v=20261207c"></script>
-<script src="./assets/radio.js?v=20261207c"></script>
-<script type="module" src="./src/main.js?v=20261207c"></script>
+<script src="./vendor/peerjs.min.js?v=20261207d"></script>
+<script src="./assets/radio.js?v=20261207d"></script>
+<script type="module" src="./src/main.js?v=20261207d"></script>
 </body>
 </html>
