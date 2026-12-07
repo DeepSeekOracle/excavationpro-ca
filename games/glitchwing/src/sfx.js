@@ -212,6 +212,23 @@ export const sfx = {
     tone(840, 0.13, 0.075, 'square', 1120, 0.27);
   },
 
+  /* Boss signature special attack klaxon + turbine charge */
+  bossSpecial(){
+    duckGun(0.35, 0.65);
+    tone(420, 0.18, 0.13, 'sawtooth', 880);
+    tone(620, 0.22, 0.12, 'square', 1240, 0.18);
+    noise(0.32, 0.16, 'bandpass', 950, 1.4, 2100, 0.05);
+  },
+
+  /* Heavy plasma beam / railgun / shockwave discharge */
+  beam(){
+    duckGun(0.24, 0.80);
+    noise(0.14, 0.42, 'bandpass', 2400, 0.7, 420);
+    tone(140, 0.75, 0.34, 'sawtooth', 46);
+    tone(520, 0.42, 0.16, 'square', 110, 0.02);
+    noise(0.70, 0.30, 'lowpass', 1100, 0.9, 180, 0.04);
+  },
+
   /* Boss arrival klaxon */
   bossWarn(){
     duckGun(0.28, 0.85);

@@ -665,7 +665,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.2.0</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.3.0</b></span>
     </div>
   </section>
 </main>
@@ -975,11 +975,13 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <b>E</b><span>Missile (fires at the lock)</span>
       <b>F</b><span>Next lock target</span>
       <b>C / M</b><span>Toggle 10KM Radar / 64KM Map · [M] Clickable Waypoint Map</span>
+      <b>V</b><span>Cycle Camera View: Forward-Tilted Tactical · 3rd-Person Chase · 1st-Person Cockpit</span>
+      <b>R</b><span>Vehicle Signature Special (all 10 jets &amp; rotorcraft!)</span>
       <b>Z</b><span>Land at nearest friendly Airfield (refuel, rearm &amp; bank points)</span>
       <b>ESC</b><span>Pause / close map</span>
     </div>
-    <p style="margin-top:14px;color:var(--dim)"><b style="color:var(--amber)">GAMEPAD</b> — left stick turns ·
-      RT / LT throttle · A afterburn · X gun · B bomb · Y missile · LB next lock · RB land · D-pad altitude · BACK theater map · D-Right radar/map · START pause.</p>
+    <p style="margin-top:14px;color:var(--dim)"><b style="color:var(--amber)">GAMEPAD (ALL 10 VEHICLES)</b> — Left Stick turns ·
+      RT / LT throttle · A afterburn · X gun · B bomb (or roll) · Y missile · LB target lock · <b>RB</b> Signature Special [R] (or Land at base) · <b>L3</b> Cluster / Barrel Roll · <b>R3</b> Camera View [V] · D-Up/Down altitude · <b>D-Left</b> Flares [G] · D-Right Radar/Map · BACK Map [M] · START Pause.</p>
     <p style="margin-top:12px">Roam the 64×64 KM open-world desert across 5 biomes: destroy 5 sprawling cities,
       13 towns/refineries/bases, and 3 Command Bunkers to bank massive unlock points. Volatile fuel depots chain-explode! Land at Home Base, Oasis FOB, or Northridge FOB anytime to rearm and bank points, or down a Command Bunker and fly to the map edge to extract.</p>
     <h3 style="margin-top:16px;color:var(--cyan)">ARCADE STRIKE (SEA ASSAULT · 10 BOSSES)</h3>
@@ -991,9 +993,9 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <b>SHIFT</b><span>Barrel roll (evasive i-frames; 2× charges on agile jets)</span>
       <b>ESC</b><span>Pause · Music Player · Options · Restart stage</span>
     </div>
-    <p style="margin-top:10px;color:var(--dim)"><b style="color:var(--cyan)">GAMEPAD &amp; SPECIALS</b> — Arcade: Left Stick / D-Pad move ·
-      A / RT auto-fire · B / RB barrel roll · X / Y missile · LB lock · <b>LT / R3</b> Predator stealth · START pause.
-      Desert: <b>C</b> toggle ATC Radar / Tactical Map (Gamepad <b>BACK / D-Right</b>) · <b>X</b> Cluster (Gamepad <b>L3</b>) · <b>G / R</b> Flares / Predator Cloak (Gamepad <b>R3 / D-Left</b>).</p>
+    <p style="margin-top:10px;color:var(--dim)"><b style="color:var(--cyan)">GAMEPAD &amp; SPECIALS (ARCADE / PVP)</b> — Arcade: Left Stick / D-Pad move ·
+      A / RT auto-fire · B / RB barrel roll · X / Y missile · LB lock · <b>LT / L3 / R3</b> Vehicle Special [R] · START pause.
+      PVP Arena: Left Stick turn · RT / LT throttle · A burn · X gun · B roll · Y missile · LB lock · <b>RB / L3</b> Signature Special [R] · <b>D-Left</b> Flares [G] · <b>R3 / D-Right</b> Camera [V] (Tactical / 3rd / 1st) · <b>BACK</b> Arena Map [M] · START exit.</p>
     <p style="margin-top:8px;color:var(--dim)"><b style="color:var(--green)">COMBAT TIPS</b> — Glowing emerald <b>ELITE</b> jets drop <b>+35 HULL</b> repair kits. On Stages 4–10, shoot off Left &amp; Right <b>Boss Wing Turrets</b> for bonus points and lighter bullet patterns.</p>
     <button class="close" data-close="howto">GOT IT</button>
   </div>
@@ -1021,7 +1023,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
             <output id="fltMusicVolV">55%</output>
           </div>
         </div>
-        <div class="phint">A / D turn · W / S throttle · SHIFT boost · 1/2/3 alt · SPACE gun · Q bomb/roll · X cluster · G flares<br>E missile · F lock · C radar/map · M clickable waypoint map · R stealth · Z land</div>
+        <div class="phint">A / D turn · W / S throttle · SHIFT boost · 1/2/3 alt · SPACE gun · Q bomb/roll · X cluster · G flares<br>E missile · F lock · V camera (Tac/3rd/1st) · C radar · M waypoint map · R special · Z land</div>
       </div>
     </div>
   </div>
@@ -1039,7 +1041,8 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <button type="button" class="t-btn amber" data-flt-act="cluster">CLU</button>
       <button type="button" class="t-btn" data-flt-act="flare">FLARE</button>
       <button type="button" class="t-btn cyan" data-flt-act="map">MAP</button>
-      <button type="button" class="t-btn" data-flt-act="stealth">CLOAK</button>
+      <button type="button" class="t-btn cyan" data-flt-act="cam">CAM</button>
+      <button type="button" class="t-btn amber" data-flt-act="stealth">SPEC</button>
       <button type="button" class="t-btn" data-flt-act="land">LAND</button>
     </div>
   </div>
@@ -1057,6 +1060,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <button type="button" class="t-btn cyan" id="pvpRight">RIGHT ▶</button>
       <button type="button" class="t-btn amber" id="pvpBurn">BURN</button>
       <button type="button" class="t-btn" data-pvp-act="alt">ALT ⇅</button>
+      <button type="button" class="t-btn cyan" data-pvp-act="cam">CAM</button>
       <button type="button" class="t-btn cyan" data-pvp-act="map">MAP</button>
       <button type="button" class="t-btn" data-pvp-act="exit">EXIT</button>
     </div>
@@ -1170,8 +1174,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./vendor/peerjs.min.js?v=20261207h"></script>
-<script src="./assets/radio.js?v=20261207h"></script>
-<script type="module" src="./src/main.js?v=20261207h"></script>
+<script src="./vendor/peerjs.min.js?v=20261207i"></script>
+<script src="./assets/radio.js?v=20261207i"></script>
+<script type="module" src="./src/main.js?v=20261207i"></script>
 </body>
 </html>

@@ -6,14 +6,14 @@
    velocity dead-reckoning P2P smoothing, shared pickup/gate sync, mobile touch HUD & Ring Announcer. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207h';
-import { createCombat } from './combat.js?v=20261207h';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207h';
-import { sfx } from './sfx.js?v=20261207h';
-import { announcer } from './announcer.js?v=20261207h';
-import { getPvpMap } from './pvp_maps.js?v=20261207h';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207h';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207h';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207i';
+import { createCombat } from './combat.js?v=20261207i';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207i';
+import { sfx } from './sfx.js?v=20261207i';
+import { announcer } from './announcer.js?v=20261207i';
+import { getPvpMap } from './pvp_maps.js?v=20261207i';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207i';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207i';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -273,8 +273,21 @@ export function createPvpArena(p2p, opts){
     lw: null, rw: null, smokeAcc: 0
   };
   let showTacMap = false;
-  let camFovCur = 38;
+  const CAM_MODES = ['TACTICAL', '3RD PERSON', '1ST PERSON'];
+  let camMode = (() => { try { const v = parseInt(localStorage.getItem('gw_cam_mode') || '0', 10); return (v >= 0 && v < 3) ? v : 0; } catch(e){ return 0; } })();
+  let camHudT = 0;
+  let camFovCur = 40;
   const touch = { turn: 0, gun: false, burn: false };
+
+  function cycleCamMode(){
+    camMode = (camMode + 1) % CAM_MODES.length;
+    try { localStorage.setItem('gw_cam_mode', String(camMode)); } catch(e){}
+    camHudT = 2.0;
+    me.msg = 'CAMERA: ' + CAM_MODES[camMode] + ' [V]';
+    me.msgT = 1.5;
+    sfx.lock();
+    return camMode;
+  }
 
   // Nemesis & Bragging-Rights combat log trackers (power Shareable Trophy Cards!)
   const killedByCount = Object.create(null);
@@ -1849,31 +1862,71 @@ export function createPvpArena(p2p, opts){
     updateLock();
     combat.update(dt, { targets: [], onBlast: () => {} });
 
-    // Dynamic cinematic camera follow (FOV boost kick + turn/target look-ahead!)
+    // Dynamic 3-Mode Camera System (0=Forward-Tilted Tactical, 1=3rd Person Chase, 2=1st Person Cockpit!)
     const fx = Math.sin(me.h), fz = Math.cos(me.h);
-    const rx = Math.cos(me.h), rz = -Math.sin(me.h);
+    const rx = -Math.cos(me.h), rz = Math.sin(me.h); // right vector when looking along +fwd
     const zm = BANDS[me.band].zoom * (me.slipstreamT > 0 ? 0.90 : 1.0);
-    const targetFov = me.slipstreamT > 0 ? 47 : (me.spd > 520 ? 43 : 38);
+    if (camHudT > 0) camHudT = Math.max(0, camHudT - dt);
+    const cm = me.alive ? (camMode | 0) : 0;
+    let targetFov = 40, rollAmt = 0;
+
+    if (cm === 2){
+      // 1ST PERSON COCKPIT: forward of canopy looking downrange with dynamic bank
+      camPos.set(me.x + fx * 16, me.y + 9, me.z + fz * 16);
+      camLook.set(me.x + fx * 900, me.y + 4, me.z + fz * 900);
+      camPosCur.copy(camPos);
+      camLookCur.lerp(camLook, 1 - Math.exp(-18 * dt));
+      targetFov = me.slipstreamT > 0 ? 78 : (me.spd > 520 ? 74 : 68);
+      rollAmt = me.bank * 0.36;
+    } else if (cm === 1){
+      // 3RD PERSON CHASE: low behind tail & afterburners looking downrange
+      camPos.set(me.x - fx * 136 * zm, me.y + 38 * zm, me.z - fz * 136 * zm);
+      camLook.set(me.x + fx * 640, me.y + 8, me.z + fz * 640);
+      camPosCur.lerp(camPos, 1 - Math.exp(-10 * dt));
+      camLookCur.lerp(camLook, 1 - Math.exp(-12 * dt));
+      targetFov = me.slipstreamT > 0 ? 70 : (me.spd > 520 ? 66 : 60);
+      rollAmt = me.bank * 0.16;
+    } else {
+      // 0: TACTICAL (Forward-tilted! Lower than before + angled forward to see much farther ahead!)
+      let lookBiasX = rx * me.bank * 55, lookBiasZ = rz * me.bank * 55;
+      const lkP = me.lockId ? peers.get(me.lockId) : null;
+      if (lkP && lkP.alive){
+        const ldx = lkP.x - me.x, ldz = lkP.z - me.z;
+        if (Math.hypot(ldx, ldz) < 950){ lookBiasX += ldx * 0.09; lookBiasZ += ldz * 0.09; }
+      }
+      camPos.set(me.x - fx * 520 * zm, me.y + 410 * zm, me.z - fz * 520 * zm);
+      camLook.set(me.x + fx * 590 + lookBiasX, me.y * 0.45, me.z + fz * 590 + lookBiasZ);
+      camPosCur.lerp(camPos, 1 - Math.exp(-5.5 * dt));
+      camLookCur.lerp(camLook, 1 - Math.exp(-8 * dt));
+      targetFov = me.slipstreamT > 0 ? 48 : (me.spd > 520 ? 44 : 40);
+      rollAmt = 0;
+    }
+
+    if (me.rig) me.rig.group.visible = me.alive && cm !== 2;
     if (Math.abs(camFovCur - targetFov) > 0.04){
-      camFovCur = THREE.MathUtils.lerp(camFovCur, targetFov, 1 - Math.exp(-5 * dt));
+      camFovCur = THREE.MathUtils.lerp(camFovCur, targetFov, 1 - Math.exp(-7 * dt));
       camera.fov = camFovCur;
       camera.updateProjectionMatrix();
     }
-    let lookBiasX = -rx * me.bank * 55, lookBiasZ = -rz * me.bank * 55;
-    const lkP = me.lockId ? peers.get(me.lockId) : null;
-    if (lkP && lkP.alive){
-      const ldx = lkP.x - me.x, ldz = lkP.z - me.z;
-      if (Math.hypot(ldx, ldz) < 950){ lookBiasX += ldx * 0.09; lookBiasZ += ldz * 0.09; }
+    if (scene.fog){
+      const fMul = cm === 0 ? 1.18 : 1.55;
+      const wantNear = curMap.fogNear * fMul;
+      const wantFar  = curMap.fogFar  * fMul;
+      scene.fog.near += (wantNear - scene.fog.near) * Math.min(1, dt * 5);
+      scene.fog.far  += (wantFar  - scene.fog.far)  * Math.min(1, dt * 5);
     }
-    camPos.set(me.x - fx * 395 * zm, me.y + 625 * zm, me.z - fz * 395 * zm);
-    camLook.set(me.x + fx * 335 + lookBiasX, 0, me.z + fz * 335 + lookBiasZ);
-    camPosCur.lerp(camPos, 1 - Math.exp(-5.5 * dt));
-    camLookCur.lerp(camLook, 1 - Math.exp(-8 * dt));
+    if (Math.abs(rollAmt) > 0.001){
+      const sr = Math.sin(rollAmt), cr = Math.cos(rollAmt);
+      camera.up.set(rx * sr, cr, rz * sr);
+    } else {
+      camera.up.set(0, 1, 0);
+    }
     camera.position.copy(camPosCur);
     if (me.shake > 0){
       me.shake = Math.max(0, me.shake - dt * 2.5);
-      camera.position.x += (Math.random() - 0.5) * me.shake * 5;
-      camera.position.z += (Math.random() - 0.5) * me.shake * 5;
+      const sk = cm === 2 ? 2.2 : 5;
+      camera.position.x += (Math.random() - 0.5) * me.shake * sk;
+      camera.position.z += (Math.random() - 0.5) * me.shake * sk;
     }
     camera.lookAt(camLookCur);
 
@@ -1938,6 +1991,31 @@ export function createPvpArena(p2p, opts){
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, VW, VH);
     const SH = '#05080E';
+
+    // 1ST-PERSON GLASS COCKPIT CANOPY STRUTS + ARTIFICIAL HORIZON (drawn beneath HUD panels!)
+    if (camMode === 2 && me.alive && !showTacMap){
+      g.save();
+      g.fillStyle = 'rgba(8,14,20,0.68)';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(74, 0); g.lineTo(14, 104); g.lineTo(0, 104); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(VW, 0); g.lineTo(VW - 74, 0); g.lineTo(VW - 14, 104); g.lineTo(VW, 104); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(99,224,255,0.28)'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(74, 0); g.lineTo(14, 104); g.moveTo(VW - 74, 0); g.lineTo(VW - 14, 104); g.stroke();
+      g.translate(VW / 2, VH / 2);
+      g.rotate(-me.bank * 0.36);
+      g.strokeStyle = 'rgba(92,255,156,0.62)'; g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(-72, 0); g.lineTo(-22, 0); g.moveTo(-22, 0); g.lineTo(-22, 5);
+      g.moveTo(22, 0); g.lineTo(72, 0); g.moveTo(22, 0); g.lineTo(22, 5);
+      g.stroke();
+      g.strokeStyle = 'rgba(92,255,156,0.34)'; g.lineWidth = 1;
+      for (const py of [-26, 26]){
+        g.beginPath(); g.moveTo(-34, py); g.lineTo(-16, py); g.moveTo(16, py); g.lineTo(34, py); g.stroke();
+      }
+      g.restore();
+      g.strokeStyle = 'rgba(92,255,156,0.92)'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(VW / 2, VH / 2, 11, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#5CFF9C'; g.fillRect(VW / 2 - 1, VH / 2 - 1, 2, 2);
+    }
 
     // Nearby Pickup & Escape Gate 3D callout labels
     for (const pk of pickups){
@@ -2078,17 +2156,19 @@ export function createPvpArena(p2p, opts){
     drawPixelText(g, 'K ' + me.kills + '  D ' + me.deaths + '  STK ' + me.streak + '  ' + (st.roomCode || 'SOLO'), 12, 57, 1, '#CFE0F0', SH);
     drawPixelText(g, '[TAB] SCORES [M] MAP [ESC]', 12, 68, 1, '#7A8C9E', SH);
 
-    // Top-right Pilot telemetry + Kill Feed
-    panel(g, VW - 114, 6, 108, 50, '#243444', '#FFB347');
+    // Top-right Pilot telemetry + Camera Mode pill + Kill Feed
+    panel(g, VW - 114, 6, 108, 60, '#243444', '#FFB347');
     drawPixelText(g, myCallsign.slice(0, 12), VW - 108, 11, 1, myTeam === 'red' ? '#FF7870' : '#63E0FF', SH);
     drawPixelText(g, 'SPD ' + Math.round(me.spd) + '  ' + ALT_NAMES[me.altBand], VW - 108, 24, 1, me.slipstreamT > 0 ? '#63E0FF' : '#CFE0F0', SH);
-    drawPixelText(g, 'PILOTS ' + (peers.size + 1) + ' LIVE', VW - 108, 38, 1, '#7FD08B', SH);
+    drawPixelText(g, 'PILOTS ' + (peers.size + 1) + ' LIVE', VW - 108, 37, 1, '#7FD08B', SH);
+    const camLbl = 'CAM ' + (camMode === 2 ? '1ST' : (camMode === 1 ? '3RD' : 'TAC')) + ' [V]';
+    drawPixelText(g, camLbl, VW - 108, 50, 1, camMode > 0 ? '#63E0FF' : '#9FB3C8', SH);
 
     for (let i = 0; i < killFeed.length; i++){
       const kf = killFeed[i];
       const tw = textWidth(kf.text, 1);
-      panel(g, VW - tw - 16, 62 + i * 16, tw + 10, 14, '#243444', kf.col);
-      drawPixelText(g, kf.text, VW - tw - 11, 66 + i * 16, 1, kf.col, SH);
+      panel(g, VW - tw - 16, 72 + i * 16, tw + 10, 14, '#243444', kf.col);
+      drawPixelText(g, kf.text, VW - tw - 11, 76 + i * 16, 1, kf.col, SH);
     }
 
     // Top-center Arcade Medal / Streak Flash
@@ -2341,8 +2421,14 @@ export function createPvpArena(p2p, opts){
     if (edge('aDn', b(13)) && me.altBand > 0) me.altBand--;
     if (edge('msl', b(3))) fireMyMissile();
     if (edge('lock', b(4))) cycleLock();
-    if (edge('flr', b(11) || b(14))) popMyFlares();
+    if (edge('flr', b(14))) popMyFlares();
     if (edge('spec', b(5) || b(10))) activateMySpecial();
+    if (edge('cam', b(11) || b(15))) cycleCamMode();
+    if (edge('map', b(8))){ showTacMap = !showTacMap; sfx.lock(); }
+    if (edge('pause', b(9))){
+      if (showTacMap){ showTacMap = false; }
+      else { if (isHost) p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
+    }
     if (edge('roll', b(1)) && me.alive && me.rollCd <= 0){ me.rollDir = ax >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = 6.0; sfx.roll(); }
     return { turn: ax, burn: b(0), gun: b(2) };
   }
@@ -2363,6 +2449,7 @@ export function createPvpArena(p2p, opts){
     if (e.code === 'KeyE') fireMyMissile();
     if (e.code === 'KeyG') popMyFlares();
     if (e.code === 'KeyM'){ showTacMap = !showTacMap; sfx.lock(); }
+    if (e.code === 'KeyV') cycleCamMode();
     if (e.code === 'KeyQ' && me.alive && me.rollCd <= 0){
       me.rollDir = (keys.KeyD || keys.ArrowRight) ? 1 : -1;
       me.rollT = 0.55; me.rollCd = 6.0;
@@ -2589,6 +2676,7 @@ export function createPvpArena(p2p, opts){
       else if (act === 'special') activateMySpecial();
       else if (act === 'lock') cycleLock();
       else if (act === 'map'){ showTacMap = !showTacMap; sfx.lock(); }
+      else if (act === 'cam'){ cycleCamMode(); }
       else if (act === 'alt'){ me.altBand = (me.altBand + 1) % 3; sfx.lock(); }
       else if (act === 'roll' && me.alive && me.rollCd <= 0){ me.rollDir = touch.turn >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = 6.0; sfx.roll(); }
       else if (act === 'exit'){ if (isHost) p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
@@ -2596,7 +2684,8 @@ export function createPvpArena(p2p, opts){
     getState: () => ({
       running, mode: settings.mode, map: curMap.id, mapName: curMap.name, arenaR: ARENA_R,
       mesaCount: MESAS.length, gateCount: BOOST_GATES.length, pickupCount: PICKUP_SPOTS.length,
-      showTacMap, activeBullets: bullets.length, activeTrails: trails.length,
+      showTacMap, camMode, camModeName: CAM_MODES[camMode] || 'TACTICAL',
+      activeBullets: bullets.length, activeTrails: trails.length,
       hasShadows: !!me.shadow && [...peers.values()].every(p => !!p.shadow),
       hasAllFlames: me.flames.length > 0 && [...peers.values()].every(p => p.flames && p.flames.length > 0),
       pickupsAlive: pickups.map(pk => pk.alive),
@@ -2620,6 +2709,11 @@ export function createPvpArena(p2p, opts){
     },
     debugToggleTacMap(on){
       showTacMap = (on != null) ? !!on : !showTacMap;
+    },
+    debugSetCamMode(m){
+      camMode = Math.max(0, Math.min(CAM_MODES.length - 1, m | 0));
+      try { localStorage.setItem('gw_cam_mode', String(camMode)); } catch(e){}
+      return CAM_MODES[camMode];
     },
     debugTriggerBoost(){
       me.slipstreamT = 2.8; me.spd = 680;

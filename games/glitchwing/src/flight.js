@@ -10,19 +10,19 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207h';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207h';
-import { createCombat } from './combat.js?v=20261207h';
-import { createHomeBase } from './homebase.js?v=20261207h';
-import { createAirForce } from './enemies.js?v=20261207h';
+} from './worldgen.js?v=20261207i';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207i';
+import { createCombat } from './combat.js?v=20261207i';
+import { createHomeBase } from './homebase.js?v=20261207i';
+import { createAirForce } from './enemies.js?v=20261207i';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207h';
-import { sfx } from './sfx.js?v=20261207h';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207h';
-import { comms, drawCommsHUD } from './comms.js?v=20261207h';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207h';
+} from './structures.js?v=20261207i';
+import { sfx } from './sfx.js?v=20261207i';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207i';
+import { comms, drawCommsHUD } from './comms.js?v=20261207i';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207i';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -43,6 +43,13 @@ const BANDS = [
 const ALT = [60, 118, 185];
 const LAND_HEADING = 0; // land running south (+z)
 const ALT_NAMES = ['LOW','MID','HIGH'];
+const CAM_MODES = ['TACTICAL', '3RD PERSON', '1ST PERSON'];
+function loadSavedCamMode(){
+  try { const v = parseInt(localStorage.getItem('gw_cam_mode') || '0', 10); return (v >= 0 && v < 3) ? v : 0; } catch(e){ return 0; }
+}
+function saveCamMode(m){
+  try { localStorage.setItem('gw_cam_mode', String(m)); } catch(e){}
+}
 
 // Shared lightweight geometries & materials for shadows and crisp pixel scorched rubble (zero GPU leak)
 const SHARED_SHADOW_GEO = new THREE.PlaneGeometry(1, 1);
@@ -97,12 +104,14 @@ const S = {
   gunCd: 0, bombCd: 0, missileCd: 0, clusterCd: 0, flareCd: 0,
   lock: null, shake: 0, destroyed: 0, airKills: 0, frozen: false, shots: 0, bombsDropped: 0,
   burn: 1, hitFlash: 0, zoom: 1, zoomTarget: 1, zoomHud: 0,
+  camMode: loadSavedCamMode(), camHud: 0,
   stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
   scopeMode: 'radar', theaterMap: false, waypoint: null,
   mode: 'fly', seq: null, nearBase: false, nearBaseName: 'HOME BASE', refuel: 0,
 };
 
 let renderer, scene, camera, jet, hud, hctx, minimap, shadow, combat, airforce, skirtMesh;
+let camFovCur = 42;
 let baseRigs = [];
 let convoys = [];
 let convoyVehicles = [];
@@ -427,14 +436,59 @@ function onHudClick(e){
 }
 
 function triggerFlightStealth(){
-  if (!loadout.isChopper || S.mode !== 'fly' || S.stealthT > 0 || S.stealthCd > 0) return false;
-  const dur = ((loadout.plane && loadout.plane.stealthDur) || 8.0)
-    + (loadout.clusterLv >= 2 ? 2.0 : 0) + (loadout.clusterLv >= 3 ? 2.0 : 0);
+  if (S.mode !== 'fly' || S.stealthT > 0 || S.stealthCd > 0) return false;
+  const sp = (loadout.plane && loadout.plane.special) || { id: 'overdrive', name: 'OVERDRIVE CORE', dur: 5.5, cd: 16 };
+  const dur = (loadout.isChopper
+    ? (((loadout.plane && loadout.plane.stealthDur) || sp.dur || 8.0) + (loadout.clusterLv >= 2 ? 2.0 : 0) + (loadout.clusterLv >= 3 ? 2.0 : 0))
+    : (sp.dur || 5.5));
   S.stealthT = dur;
-  S.msg = 'STEALTH CLOAK ACTIVE // ' + Math.round(dur) + 'S (-50% DMG / +25% ATK)';
-  S.msgT = 2.4;
+  // Immediate vehicle-specific signature effects across all 10 vehicles!
+  if (sp.id === 'aegis'){
+    S.armour = Math.min(loadout.maxArmour, S.armour + 25);
+  } else if (sp.id === 'blink' || sp.id === 'surge'){
+    S.burn = 1.0;
+    if (S.band < 2) S.band = 2;
+  } else if (sp.id === 'flak' || sp.id === 'emp'){
+    // Vaporize nearby enemy missiles & shock nearby hostile aircraft
+    for (let i = jMissiles.length - 1; i >= 0; i--){
+      const m = jMissiles[i];
+      if (Math.hypot(m.pos.x - S.x, m.pos.z - S.z) < 750){
+        combat.boom(m.pos.x, m.pos.y, m.pos.z, 45);
+        scene.remove(m.sprite); m.sprite.material.dispose(); jMissiles.splice(i, 1);
+      }
+    }
+    if (airforce && airforce.jets){
+      for (const j of airforce.jets){
+        if (j.alive && Math.hypot(j.x - S.x, j.z - S.z) < 680) airforce.damageJet(j, 48);
+      }
+    }
+    combat.boom(S.x, S.y, S.z, 120);
+    sfx.flak();
+  } else if (sp.id === 'swarm' || sp.id === 'salvo'){
+    fireMissile();
+    fireMissile();
+  }
+  S.msg = sp.name + ' ACTIVE // ' + Math.round(dur) + 'S';
+  S.msgT = 2.2;
   sfx.lock();
   return true;
+}
+
+export function cycleCamMode(){
+  S.camMode = (S.camMode + 1) % CAM_MODES.length;
+  saveCamMode(S.camMode);
+  S.camHud = 2.0;
+  S.msg = 'CAMERA: ' + CAM_MODES[S.camMode] + ' [V]';
+  S.msgT = 1.5;
+  sfx.lock();
+  return S.camMode;
+}
+
+export function setCamMode(idx){
+  S.camMode = Math.max(0, Math.min(CAM_MODES.length - 1, idx | 0));
+  saveCamMode(S.camMode);
+  S.camHud = 1.6;
+  return S.camMode;
 }
 
 let FLARE_TEX = null;
@@ -511,9 +565,9 @@ function updateFlares(dt){
   }
 }
 
-function triggerFlightRoll(){
-  if (!loadout.isChopper || S.mode !== 'fly' || S.rollT > 0 || S.rollCd > 0) return false;
-  S.rollDir = (keys.KeyD || keys.ArrowRight) ? 1 : ((keys.KeyA || keys.ArrowLeft) ? -1 : 1);
+function triggerFlightRoll(dirOverride){
+  if (S.mode !== 'fly' || S.rollT > 0 || S.rollCd > 0) return false;
+  S.rollDir = dirOverride || ((keys.KeyD || keys.ArrowRight) ? 1 : ((keys.KeyA || keys.ArrowLeft) ? -1 : 1));
   S.rollT = (loadout.plane && loadout.plane.rollDur) || 0.60;
   S.rollCd = loadout.rollCdMax || 6.0;
   sfx.roll();
@@ -532,6 +586,7 @@ function onKey(e){
   if (e.code === 'KeyF') cycleLock();
   if (e.code === 'KeyC') toggleScopeMode();
   if (e.code === 'KeyM') toggleTheaterMap();
+  if (e.code === 'KeyV') cycleCamMode();
   if (e.code === 'KeyR') triggerFlightStealth();
   if (e.code === 'KeyG') triggerFlares();
   if (e.code === 'KeyQ'){
@@ -541,6 +596,8 @@ function onKey(e){
   if (e.code === 'KeyX'){
     if (!loadout.noBombs && S.clusterCd <= 0 && S.clusters > 0 && S.mode === 'fly'){
       dropClusterBomb();
+    } else if (loadout.noBombs){
+      triggerFlightRoll();
     }
   }
   if (e.code === 'KeyE' && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){
@@ -594,10 +651,11 @@ function pollPad(){
     turn: ax,
     throttleUp: b(7), throttleDown: b(6),
     altUp: b(12), altDown: b(13),
-    lock: b(4), landB: b(5),
+    lock: b(4), rb: b(5),
     burn: b(0), gun: b(2), bomb: b(1), missile: b(3), pause: b(9),
-    cluster: b(10),
-    stealth: b(11) || b(14),
+    l3: b(10),
+    cam: b(11),
+    flares: b(14),
     scope: b(15),
     tmap: b(8),
   };
@@ -611,15 +669,23 @@ function padEdge(pad){
   if (e('altDn', pad.altDown) && S.altBand > 0) S.altBand--;
   if (e('pause', pad.pause)) togglePause();
   if (e('lock', pad.lock)) cycleLock();
-  if (e('land', pad.landB) && S.nearBase) startLanding();
-  if (e('cluster', pad.cluster)) dropClusterBomb();
-  if (e('stealth', pad.stealth)){
-    if (loadout.isChopper) triggerFlightStealth();
-    else triggerFlares();
+  // RB: Land when approaching a friendly airfield, otherwise activate [R] Signature Special on ALL 10 vehicles!
+  if (e('rb', pad.rb)){
+    if (S.nearBase) startLanding();
+    else triggerFlightStealth();
   }
+  // L3: Cluster Carpet Bomb (on bombers with cluster stock) or Barrel Roll [Q] (all 10 vehicles!)
+  if (e('l3', pad.l3)){
+    if (!loadout.noBombs && S.clusters > 0 && S.clusterCd <= 0) dropClusterBomb();
+    else triggerFlightRoll(pad.turn >= 0 ? 1 : -1);
+  }
+  // D-Pad Left: Countermeasure Flares [G] (all 10 vehicles!)
+  if (e('flares', pad.flares)) triggerFlares();
+  // R3: Cycle Camera Mode [V] (Tactical / 3rd Person / 1st Person)
+  if (e('cam', pad.cam)) cycleCamMode();
   if (e('scope', pad.scope)) toggleScopeMode();
   if (e('tmap', pad.tmap)) toggleTheaterMap();
-  if (e('roll', pad.bomb) && loadout.noBombs) triggerFlightRoll();
+  if (e('roll', pad.bomb) && loadout.noBombs) triggerFlightRoll(pad.turn >= 0 ? 1 : -1);
 }
 
 /* ---------------- chunks ---------------- */
@@ -1861,9 +1927,10 @@ function stepFly(dt){
   if (S.stealthT > 0){
     S.stealthT -= dt;
     if (S.stealthT <= 0){
+      const sp = (loadout.plane && loadout.plane.special) || { name: 'SPECIAL', cd: 18 };
       S.stealthT = 0;
-      S.stealthCd = (loadout.plane && loadout.plane.stealthCd) || 60.0;
-      S.msg = 'STEALTH CLOAK OFFLINE · 60S RECHARGE'; S.msgT = 2.0;
+      S.stealthCd = loadout.isChopper ? ((loadout.plane && loadout.plane.stealthCd) || sp.cd || 45.0) : (sp.cd || 18.0);
+      S.msg = sp.name + ' OFFLINE · ' + Math.round(S.stealthCd) + 'S RECHARGE'; S.msgT = 2.0;
     }
   } else if (S.stealthCd > 0){
     S.stealthCd = Math.max(0, S.stealthCd - dt);
@@ -2346,8 +2413,13 @@ function missileTex(){
   return t;
 }
 
-function spawnEnemyMissile(j){
+function spawnEnemyMissile(j, yawOff){
   const dir = new THREE.Vector3(S.x - j.x, S.y - j.y, S.z - j.z).normalize();
+  if (yawOff){
+    const c = Math.cos(yawOff), s = Math.sin(yawOff);
+    const nx = dir.x * c - dir.z * s, nz = dir.x * s + dir.z * c;
+    dir.x = nx; dir.z = nz; dir.normalize();
+  }
   sfx.alarm();
   const pos = new THREE.Vector3(j.x + dir.x*24, j.y, j.z + dir.z*24);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: missileTex(), transparent: true, depthWrite: false, fog: true }));
@@ -2518,26 +2590,70 @@ function update(dt){
   shadow.scale.set(shk, shk, 1);
   shadow.material.opacity = Math.max(0.14, 0.6 - S.y/400);
 
-  // camera
+  // camera (3 modes: 0=Forward-Tilted Tactical, 1=3rd Person Chase, 2=1st Person Cockpit!)
   S.zoom += (S.zoomTarget - S.zoom) * Math.min(1, dt*7);
   if (S.zoomHud > 0) S.zoomHud = Math.max(0, S.zoomHud - dt);
+  if (S.camHud > 0) S.camHud = Math.max(0, S.camHud - dt);
   const grounds = (S.mode === 'land' || S.mode === 'landed' || S.mode === 'takeoff');
+  const cm = grounds ? 0 : (S.camMode | 0);
   const zoom = grounds ? 0.9 : BANDS[S.band].zoom;
   const z = S.zoom;
-  const back = (grounds ? 300 : 410)*zoom*z;
-  const up = (grounds ? 300 : 740)*zoom*z;
-  const ahead = (grounds ? 260 : 350)*z;
-  camPos.set(S.x - fwd.x*back, S.y + up, S.z - fwd.z*back);
-  camLook.set(S.x + fwd.x*ahead, 0, S.z + fwd.z*ahead);
-  const kp = 1 - Math.exp(-4.5*dt);
-  const kl = 1 - Math.exp(-7*dt);
-  camPosCur.lerp(camPos, kp);
-  camLookCur.lerp(camLook, kl);
+  const rx = -Math.cos(S.heading), rz = Math.sin(S.heading); // right vector when looking along +fwd
+  let targetFov = 42, rollAmt = 0;
+
+  if (cm === 2 && S.mode === 'fly'){
+    // 1ST PERSON COCKPIT: right in front of canopy looking far downrange
+    camPos.set(S.x + fwd.x * 16, S.y + 9, S.z + fwd.z * 16);
+    camLook.set(S.x + fwd.x * 920, S.y + 4, S.z + fwd.z * 920);
+    camPosCur.copy(camPos);
+    camLookCur.lerp(camLook, 1 - Math.exp(-18 * dt));
+    targetFov = S.band === 2 ? 75 : 68;
+    rollAmt = S.bank * 0.36;
+  } else if (cm === 1){
+    // 3RD PERSON CHASE: low behind tail & afterburners looking forward
+    const back = 136 * z;
+    const up = 38 * z;
+    camPos.set(S.x - fwd.x * back, S.y + up, S.z - fwd.z * back);
+    camLook.set(S.x + fwd.x * 660, S.y + 8, S.z + fwd.z * 660);
+    camPosCur.lerp(camPos, 1 - Math.exp(-9.5 * dt));
+    camLookCur.lerp(camLook, 1 - Math.exp(-11 * dt));
+    targetFov = S.band === 2 ? 68 : 60;
+    rollAmt = S.bank * 0.16;
+  } else {
+    // 0: TACTICAL (Forward-tilted! Lower than before + angled forward to see much farther ahead!)
+    const back = (grounds ? 310 : 530) * zoom * z;
+    const up = (grounds ? 240 : 455) * zoom * z;
+    const ahead = (grounds ? 320 : 620) * z;
+    camPos.set(S.x - fwd.x * back, S.y + up, S.z - fwd.z * back);
+    camLook.set(S.x + fwd.x * ahead, grounds ? 10 : S.y * 0.42, S.z + fwd.z * ahead);
+    camPosCur.lerp(camPos, 1 - Math.exp(-5.0 * dt));
+    camLookCur.lerp(camLook, 1 - Math.exp(-7.5 * dt));
+    targetFov = S.band === 2 ? 46 : 42;
+    rollAmt = 0;
+  }
+  if (jet && jet.group) jet.group.visible = !(cm === 2 && S.mode === 'fly');
+  if (Math.abs(camFovCur - targetFov) > 0.05){
+    camFovCur += (targetFov - camFovCur) * Math.min(1, dt * 8);
+    camera.fov = camFovCur;
+    camera.updateProjectionMatrix();
+  }
+  if (scene.fog){
+    const wantNear = cm === 0 ? 1150 : 1450;
+    const wantFar  = cm === 0 ? 3200 : 4500;
+    scene.fog.near += (wantNear - scene.fog.near) * Math.min(1, dt * 5);
+    scene.fog.far  += (wantFar  - scene.fog.far)  * Math.min(1, dt * 5);
+  }
+  if (Math.abs(rollAmt) > 0.001){
+    const sr = Math.sin(rollAmt), cr = Math.cos(rollAmt);
+    camera.up.set(rx * sr, cr, rz * sr);
+  } else {
+    camera.up.set(0, 1, 0);
+  }
   camera.position.copy(camPosCur);
   if (S.shake > 0){
     S.shake = Math.max(0, S.shake - dt*2.4);
     if (loadout.shakeEnabled !== false){
-      const a = S.shake * 5;
+      const a = S.shake * (cm === 2 ? 2.2 : 5);
       camera.position.x += (Math.random()-0.5)*a;
       camera.position.y += (Math.random()-0.5)*a;
       camera.position.z += (Math.random()-0.5)*a;
@@ -2591,6 +2707,27 @@ function update(dt){
     bases: AIRFIELDS.map(af => ({ x: af.x, z: af.z, r: 1900 })),
     onPlayerHit: playerHit,
     spawnMissile: spawnEnemyMissile,
+    onBossSpecialTele: () => { sfx.bossSpecial(); },
+    onBossSpecialFire: (j) => {
+      if (j.kind === 'overlord'){
+        spawnEnemyMissile(j, -0.34);
+        spawnEnemyMissile(j, 0);
+        spawnEnemyMissile(j, 0.34);
+        sfx.beam();
+      } else if (j.sigTarget){
+        const tg = j.sigTarget;
+        for (let k = 0; k < 8; k++){
+          const a = (k / 8) * Math.PI * 2;
+          const bx = tg.x + Math.cos(a) * tg.r * 0.72;
+          const bz = tg.z + Math.sin(a) * tg.r * 0.72;
+          combat.boom(bx, tg.y + (k % 2 ? 12 : -8), bz, 95);
+        }
+        sfx.flak();
+        if (Math.hypot(S.x - tg.x, S.z - tg.z) < tg.r && S.rollT <= 0){
+          playerHit(18, j);
+        }
+      }
+    },
     tracer: (j) => combat.tracer(j.x, j.y, j.z, S.x, S.y, S.z, 'red')
   });
   updateEnemyMissiles(dt);
@@ -2888,6 +3025,31 @@ function drawHUD(){
   g.clearRect(0,0,VW,VH);
   const SH = '#05080E';
 
+  // 1ST-PERSON GLASS COCKPIT CANOPY STRUTS + ARTIFICIAL HORIZON (drawn beneath HUD panels!)
+  if (S.camMode === 2 && S.mode === 'fly' && !S.theaterMap){
+    g.save();
+    g.fillStyle = 'rgba(8,14,20,0.68)';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(78, 0); g.lineTo(14, 108); g.lineTo(0, 108); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(VW, 0); g.lineTo(VW - 78, 0); g.lineTo(VW - 14, 108); g.lineTo(VW, 108); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(99,224,255,0.28)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(78, 0); g.lineTo(14, 108); g.moveTo(VW - 78, 0); g.lineTo(VW - 14, 108); g.stroke();
+    g.translate(VW / 2, VH / 2);
+    g.rotate(-S.bank * 0.36);
+    g.strokeStyle = 'rgba(92,255,156,0.62)'; g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(-74, 0); g.lineTo(-22, 0); g.moveTo(-22, 0); g.lineTo(-22, 5);
+    g.moveTo(22, 0); g.lineTo(74, 0); g.moveTo(22, 0); g.lineTo(22, 5);
+    g.stroke();
+    g.strokeStyle = 'rgba(92,255,156,0.34)'; g.lineWidth = 1;
+    for (const py of [-26, 26]){
+      g.beginPath(); g.moveTo(-36, py); g.lineTo(-16, py); g.moveTo(16, py); g.lineTo(36, py); g.stroke();
+    }
+    g.restore();
+    g.strokeStyle = 'rgba(92,255,156,0.92)'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(VW / 2, VH / 2, 11, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#5CFF9C'; g.fillRect(VW / 2 - 1, VH / 2 - 1, 2, 2);
+  }
+
   const curZone = activeZoneHere();
   const nextObj = nearestObjective();
   const regionName = biomeAt(S.x, S.z);
@@ -2950,16 +3112,22 @@ function drawHUD(){
     drawMiniJetHud(g, VW - 72 + i*14, 66, i < lives);
   }
   if (S.zoomHud > 0){
-    const txt = 'CAM ' + S.zoom.toFixed(2) + 'X';
-    drawPixelText(g, txt, VW - 12 - textWidth(txt,1), 94, 1, '#FFB347', SH);
+    const txt = 'ZOOM ' + S.zoom.toFixed(2) + 'X';
+    drawPixelText(g, txt, VW - 12 - textWidth(txt,1), 108, 1, '#FFB347', SH);
   }
+  // Camera Mode indicator badge directly beneath top-right flight telemetry
+  const camTag = 'CAM ' + (S.camMode === 2 ? '1ST' : (S.camMode === 1 ? '3RD' : 'TAC')) + ' [V]';
+  hudPanel(g, VW - 104, 93, 98, 13, S.camHud > 0 ? '#63E0FF' : '#243444', '#63E0FF');
+  drawPixelText(g, camTag, VW - 98, 96, 1, S.camMode > 0 ? '#63E0FF' : '#9FB3C8', SH);
 
-  // Center crosshair reticle
-  g.fillStyle = 'rgba(255,179,71,0.92)';
-  g.fillRect(VW/2-8, VH/2, 5, 1);
-  g.fillRect(VW/2+3, VH/2, 5, 1);
-  g.fillRect(VW/2, VH/2-8, 1, 5);
-  g.fillRect(VW/2, VH/2+3, 1, 5);
+  // Center crosshair reticle (1st-person uses boresight pipper drawn above)
+  if (!(S.camMode === 2 && S.mode === 'fly' && !S.theaterMap)){
+    g.fillStyle = 'rgba(255,179,71,0.92)';
+    g.fillRect(VW/2-8, VH/2, 5, 1);
+    g.fillRect(VW/2+3, VH/2, 5, 1);
+    g.fillRect(VW/2, VH/2-8, 1, 5);
+    g.fillRect(VW/2, VH/2+3, 1, 5);
+  }
 
   // bomb impact marker
   if (!loadout.noBombs){
@@ -3018,20 +3186,17 @@ function drawHUD(){
   }
   drawPixelText(g, 'MSL ' + S.missiles + '[E]', bxL + (loadout.noBombs ? 148 : 164), byL+39, 1, S.missiles ? '#63E0FF' : '#FF5244', SH);
 
-  if (loadout.isChopper){
-    const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
-    const stTxt = stAct
-      ? ('CLOAK ' + S.stealthT.toFixed(1) + 'S  FLR ' + S.flares + '[G]')
-      : (stRdy ? ('STEALTH [R]  FLR ' + S.flares + '[G]') : ('CLOAK ' + Math.ceil(S.stealthCd) + 'S  FLR ' + S.flares + '[G]'));
-    const stCol = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#8FA3B8');
-    const stBorder = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#243444');
-    hudPanel(g, 6, VH - 80, 232, 15, stBorder, stCol);
-    drawPixelText(g, stTxt, 12, VH - 76, 1, stCol, SH);
-  } else {
-    const flTxt = S.flares > 0 ? ('FLARES ' + S.flares + ' [G]  CAMP #' + (S.campaign || 1)) : ('NO FLARES · CAMP #' + (S.campaign || 1));
-    hudPanel(g, 6, VH - 78, 174, 14, '#243444', S.flares > 0 ? '#FFD666' : '#6A7B8C');
-    drawPixelText(g, flTxt, 12, VH - 74, 1, S.flares > 0 ? '#FFE08A' : '#7A8C9E', SH);
-  }
+  // Signature [R] Special + Flares bar for ALL 10 vehicles!
+  const spSpec = (loadout.plane && loadout.plane.special) || { name: 'OVERDRIVE', col: '#63E0FF' };
+  const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
+  const spShort = spSpec.name.split(' ')[0];
+  const stTxt = stAct
+    ? (spShort + ' ' + S.stealthT.toFixed(1) + 'S  FLR ' + S.flares + '[G]')
+    : (stRdy ? (spShort + ' [R]  FLR ' + S.flares + '[G]') : (spShort + ' ' + Math.ceil(S.stealthCd) + 'S  FLR ' + S.flares + '[G]'));
+  const stCol = stAct ? '#FFFFFF' : (stRdy ? (spSpec.col || '#63E0FF') : '#8FA3B8');
+  const stBorder = stAct ? (spSpec.col || '#FFD666') : (stRdy ? (spSpec.col || '#63E0FF') : '#243444');
+  hudPanel(g, 6, VH - 80, 232, 15, stBorder, stCol);
+  drawPixelText(g, stTxt, 12, VH - 76, 1, stCol, SH);
 
   // Bottom-right Cockpit ATC Spinning Sweep Radar (10KM) OR Full 64KM Tactical Map (toggle with [C]!)
   const ms = 98, mx = VW - ms - 8, my = VH - ms - 8;
@@ -3257,6 +3422,27 @@ function drawHUD(){
     const bLbl = (nearBoss.label || 'HEAVY GUNSHIP') + '  ' + Math.max(0, Math.round(nearBoss.hp)) + '/' + nearBoss.maxHp;
     drawPixelText(g, bLbl, bx, by + 3, 1, '#FFD666', SH);
     bar(g, bx, by + 13, bw, 6, nearBoss.hp / nearBoss.maxHp, '#FF483E');
+    if (nearBoss.sigState === 'tele' || nearBoss.sigState === 'fire'){
+      const isTele = nearBoss.sigState === 'tele';
+      const blink = Math.floor(S.t * 14) % 2 === 0;
+      const sCol = nearBoss.kind === 'overlord' ? '#C864FF' : '#FFD448';
+      const sTxt = isTele ? ('! ' + nearBoss.sigName + ' // ' + nearBoss.sigHint + ' !') : (nearBoss.sigName + ' ACTIVE');
+      const sw = textWidth(sTxt, 1) + 16, sx2 = Math.round((VW - sw) / 2), sy2 = by + 25;
+      hudPanel(g, sx2, sy2, sw, 14, (isTele && blink) ? '#FFFFFF' : sCol, sCol);
+      drawPixelText(g, sTxt, sx2 + 8, sy2 + 3, 1, (isTele && blink) ? '#FFFFFF' : sCol, SH);
+      if (isTele && nearBoss.kind === 'gunship' && nearBoss.sigTarget){
+        const pt = project(nearBoss.sigTarget.x, nearBoss.sigTarget.y, nearBoss.sigTarget.z);
+        if (pt[2] < 1){
+          g.save();
+          g.strokeStyle = blink ? '#FFFFFF' : '#FFD448';
+          g.lineWidth = 2; g.setLineDash([5, 4]);
+          g.beginPath(); g.arc(pt[0], pt[1], 36, 0, Math.PI * 2); g.stroke();
+          g.setLineDash([]);
+          drawPixelText(g, 'FLAK ZONE', Math.round(pt[0] - 24), Math.round(pt[1] - 46), 1, '#FFD448', SH);
+          g.restore();
+        }
+      }
+    }
   }
 
   // bandit warning
@@ -3422,12 +3608,13 @@ export function flightState(){
            maxArmour: loadout.maxArmour, gunLv: loadout.gunLv, missileLv: loadout.missileLv,
            bank: S.bank, fuel: S.fuel, armour: S.armour, t: S.t,
            band: S.band, altBand: S.altBand, paused, running, zoom: S.zoom,
+           camMode: S.camMode, camModeName: CAM_MODES[S.camMode] || 'TACTICAL',
            mode: S.mode, nearBase: S.nearBase, nearBaseName: S.nearBaseName,
            pickups: pickups.length, lockCount: S.lockList || 0,
            burn: S.burn, lockKind: S.lock ? (S.lock.isFlak ? 'flak' : (S.lock.isAir ? 'air' : (S.lock.isBunker ? 'bunker' : 'ground'))) : null,
            enemies: airforce ? airforce.jets.filter(j => j.alive).length : 0,
            stealth: airforce ? airforce.jets.filter(j => j.alive && j.kind === 'stealth').length : 0,
-           bombs: S.bombs, missiles: S.missiles, destroyed: S.destroyed, airKills: S.airKills, shots: S.shots,
+           bombs: S.bombs, missiles: S.missiles, flares: S.flares, destroyed: S.destroyed, airKills: S.airKills, shots: S.shots,
            pts: S.pts, bonus: S.bonus, townsDone: S.townsDone, townsTotal: TOWNS.length,
            bunkersDone: S.bunkersDone, bunkersTotal: BUNKERS.length,
            flaks: flaks.filter(f => f.alive).length,
@@ -3600,6 +3787,7 @@ export function triggerTouch(act){
   else if (act === 'flare'){ triggerFlares(); }
   else if (act === 'missile' && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){ fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6; }
   else if (act === 'stealth') triggerFlightStealth();
+  else if (act === 'cam') cycleCamMode();
   else if (act === 'lock') cycleLock();
   else if (act === 'land' && S.nearBase) startLanding();
   else if (act === 'thr') S.band = (S.band + 1) % 3;

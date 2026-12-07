@@ -180,6 +180,9 @@ export function createAirForce(scene, opts){
       y: cfg.isBoss ? 128 : 110, heading: ang + Math.PI/2, speed: cfg.speed*0.7,
       hp: cfg.hp, maxHp: cfg.hp, state: 'patrol',
       patrolAng: ang, fireCd: 0, missileCd: cfg.isBoss ? 8 : (12 + Math.random()*10),
+      sigCd: cfg.isBoss ? 7.5 : 0, sigState: 'idle', sigT: 0, sigTarget: null,
+      sigName: kind === 'overlord' ? 'TRIPLE SEEKER SALVO' : (kind === 'gunship' ? 'FLAK BARRAGE RING' : ''),
+      sigHint: kind === 'overlord' ? 'FLARE [G] / BREAK' : (kind === 'gunship' ? 'BOOST / ROLL [Q]' : ''),
       center: new THREE.Vector3(), box: { x0:0,x1:0,y0:0,y1:0,z0:0,z1:0 },
       deadAt: 0, alertT: 0
     };
@@ -388,6 +391,35 @@ export function createAirForce(scene, opts){
             j.missileCd = j.isBoss ? 18 : 30;
             ctx.spawnMissile(j);
           }
+        }
+
+        // Desert Sortie regional boss telegraphed signature specials
+        if (j.isBoss && j.state === 'pursue' && !inBase){
+          if (j.sigState === 'tele'){
+            j.sigT -= dt;
+            if (j.sigT <= 0){
+              j.sigState = 'fire';
+              j.sigT = 0.85;
+              if (ctx.onBossSpecialFire) ctx.onBossSpecialFire(j);
+            }
+          } else if (j.sigState === 'fire'){
+            j.sigT -= dt;
+            if (j.sigT <= 0){
+              j.sigState = 'idle';
+              j.sigTarget = null;
+              j.sigCd = j.kind === 'overlord' ? 12.5 : 11.0;
+            }
+          } else {
+            j.sigCd -= dt;
+            if (j.sigCd <= 0 && distP < (j.kind === 'overlord' ? 1900 : 1600)){
+              j.sigState = 'tele';
+              j.sigT = j.kind === 'overlord' ? 1.40 : 1.35;
+              j.sigTarget = { x: P.x, y: P.y, z: P.z, r: 195 };
+              if (ctx.onBossSpecialTele) ctx.onBossSpecialTele(j);
+            }
+          }
+        } else if (j.isBoss && j.sigState !== 'idle'){
+          j.sigState = 'idle'; j.sigTarget = null;
         }
       }
     },

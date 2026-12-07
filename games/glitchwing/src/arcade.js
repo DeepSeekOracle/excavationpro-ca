@@ -5,16 +5,16 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207h';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207h';
-import { sfx } from './sfx.js?v=20261207h';
-import { BOMBERS } from './bombers.js?v=20261207h';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207h';
-import { comms, drawCommsHUD } from './comms.js?v=20261207h';
-import { music } from './music.js?v=20261207h';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207i';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207i';
+import { sfx } from './sfx.js?v=20261207i';
+import { BOMBERS } from './bombers.js?v=20261207i';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207i';
+import { comms, drawCommsHUD } from './comms.js?v=20261207i';
+import { music } from './music.js?v=20261207i';
 
 const W = 640, H = 360;
-const VIEW_H = 300;
+const VIEW_H = 360;
 const VIEW_W = VIEW_H * (W / H);
 
 /* 10 escalating stages: distinct boss, ocean tint, tuned shot speed (142 -> 224 u/s),
@@ -31,6 +31,20 @@ const LEVELS = [
   { boss: 'leviathan', hp: 1640, count: 3, speed: 1.36, fire: 0.69, shotSpd: 215, code: 'TEMPEST CORE',     tint: 0xC8B4DC, bg: 0x160E28, swarm: { kind: 'scythe',  n: 3, every: 9.0 } },
   { boss: 'sovereign', hp: 1880, count: 4, speed: 1.40, fire: 0.66, shotSpd: 224, code: 'FINAL CITADEL',    tint: 0xA8B8C8, bg: 0x0A0E18, swarm: { kind: 'lance',   n: 4, every: 8.6 } }
 ];
+
+/* 10 unique telegraphed Boss Signature Attacks (1 per stage boss: distinct telegraph + dodge mechanic) */
+const BOSS_SPECIALS = {
+  b25:       { id: 'carpet',    name: 'CARPET BOMB RUN',     hint: 'DODGE BOMB LANES',  col: '#FF9638', hex: 0xFF9638, tele: 1.25, dur: 1.75, cd: 6.2 },
+  b17:       { id: 'flakwall',  name: 'FLAK BARRAGE WALL',   hint: 'FLY THRU SAFE GAP', col: '#FFD448', hex: 0xFFD448, tele: 1.25, dur: 1.45, cd: 6.4 },
+  b24:       { id: 'scissor',   name: 'TWIN SCISSOR SWEEP',  hint: 'WEAVE CROSSFIRE',   col: '#FF6A38', hex: 0xFF6A38, tele: 1.20, dur: 2.20, cd: 6.6 },
+  b29:       { id: 'shockring', name: 'THERMAL SHOCKWAVE',   hint: 'ENTER RING BREACH', col: '#FF4D6D', hex: 0xFF4D6D, tele: 1.30, dur: 1.90, cd: 6.8 },
+  valkyr:    { id: 'strafe',    name: 'SUPERSONIC STRAFE',   hint: 'CLEAR DIVE LANE',   col: '#FF3B30', hex: 0xFF3B30, tele: 1.25, dur: 1.65, cd: 7.0 },
+  hydra:     { id: 'seekers',   name: 'QUAD SEEKER SALVO',   hint: 'ROLL OR COUNTER',   col: '#C864FF', hex: 0xC864FF, tele: 1.15, dur: 1.35, cd: 6.6 },
+  aegis:     { id: 'lasergrid', name: 'ROTATING LASER GRID', hint: 'ORBIT BETWEEN BEAMS', col: '#38E8FF', hex: 0x38E8FF, tele: 1.30, dur: 2.45, cd: 7.2 },
+  obsidian:  { id: 'railgun',   name: 'ORBITAL RAILGUN',     hint: 'BREAK LOCK LANE',   col: '#FF2E54', hex: 0xFF2E54, tele: 1.35, dur: 1.35, cd: 7.0 },
+  leviathan: { id: 'mines',     name: 'MINEFIELD VORTEX',    hint: 'CLEAR BLAST RINGS', col: '#FF8C1A', hex: 0xFF8C1A, tele: 1.35, dur: 1.85, cd: 7.2 },
+  sovereign: { id: 'omega',     name: 'OMEGA CITADEL BEAM',  hint: 'THREAD TWIN BEAMS', col: '#FFD659', hex: 0xFFD659, tele: 1.35, dur: 2.55, cd: 7.4 }
+};
 
 /* Build a 20-wave + Boss (index 20 at t=96.0) campaign plan tailored to each stage.
    Waves 7, 13, 18 are designated ELITE waves that drop +35 HULL Health Repair Packs! */
@@ -645,6 +659,7 @@ export function createArcade(canvas, hud, opts){
   }
 
   const bosses = [];
+  const bossHazards = [];
   const enemies = [];
   const pshots = [];
   const eshots = [];
@@ -654,6 +669,20 @@ export function createArcade(canvas, hud, opts){
   const drops = [];
   const nums = [];
   let contrailT = 0;
+
+  function pointToSegDist(px, py, x1, y1, x2, y2){
+    const dx = x2 - x1, dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-4) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+  function angleDiff(a, b){
+    let d = (a - b) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return Math.abs(d);
+  }
 
   const halfW = () => (VIEW_W * 0.5) / Math.max(0.4, S.camZoom);
   const halfH = () => (VIEW_H * 0.5) / Math.max(0.4, S.camZoom);
@@ -860,6 +889,7 @@ export function createArcade(canvas, hud, opts){
       if (bo.shadow) scene.remove(bo.shadow);
     }
     bosses.length = 0;
+    bossHazards.length = 0;
     S.bossTotal = S.tier || 1;
     S.bossSpawned = 0;
     S.bossDefeated = 0;
@@ -1006,21 +1036,21 @@ export function createArcade(canvas, hud, opts){
     const n = live.length;
     if (n === 0) return;
     if (n === 1){
-      live[0].homeX = 0; live[0].homeY = 68;
+      live[0].homeX = 0; live[0].homeY = 92;
       return;
     }
     if (n === 2){
-      live[0].homeX = -96; live[0].homeY = 76;
-      live[1].homeX =  96; live[1].homeY = 76;
+      live[0].homeX = -112; live[0].homeY = 98;
+      live[1].homeX =  112; live[1].homeY = 98;
       return;
     }
     if (n === 3){
-      const xs = [-136, 0, 136], ys = [92, 58, 92];
+      const xs = [-156, 0, 156], ys = [114, 78, 114];
       for (let i = 0; i < 3; i++){ live[i].homeX = xs[i]; live[i].homeY = ys[i]; }
       return;
     }
     if (n === 4){
-      const xs = [-162, -54, 54, 162], ys = [98, 62, 62, 98];
+      const xs = [-184, -62, 62, 184], ys = [118, 82, 82, 118];
       for (let i = 0; i < 4; i++){ live[i].homeX = xs[i]; live[i].homeY = ys[i]; }
       return;
     }
@@ -1030,9 +1060,9 @@ export function createArcade(canvas, hud, opts){
       const r = Math.floor(i / cols);
       const c = i % cols;
       const inRow = Math.min(cols, n - r * cols);
-      const span = Math.min(490, (inRow - 1) * 124);
+      const span = Math.min(540, (inRow - 1) * 132);
       live[i].homeX = inRow > 1 ? (-span * 0.5 + (c / (inRow - 1)) * span) : 0;
-      live[i].homeY = 48 + r * 62 + ((c & 1) ? 10 : 0);
+      live[i].homeY = 64 + r * 66 + ((c & 1) ? 10 : 0);
     }
   }
 
@@ -1065,8 +1095,12 @@ export function createArcade(canvas, hud, opts){
       hp: tHp, maxHp: tHp, alive: true, hitT: 0
     }));
 
+    const sigSpec = BOSS_SPECIALS[lv.boss] || BOSS_SPECIALS.b25;
     const bo = {
       idx, mesh: b, shadow: bsh, name: spec.name,
+      bossKey: lv.boss, sigSpec,
+      sigState: 'idle', sigT: 0, sigMax: 1, sigAcc: 0, sigCount: 0,
+      sigCd: isFirst ? 3.6 : (4.8 + Math.random() * 1.4), sigData: null,
       hp: lv.hp, maxHp: lv.hp, phase: 0, t: 0,
       fireT: isFirst ? 1.5 : (2.1 + Math.random() * 0.7),
       windup: 0, hitT: 0, dying: 0,
@@ -1170,7 +1204,7 @@ export function createArcade(canvas, hud, opts){
     if (!target || target.dying > 0) return;
     // Ensure chained reinforcement spawns even if a huge burst skipped past 50% HP
     checkBossReinforce(target);
-    target.hp = 0; target.windup = 0; target.dying = 1.05;
+    target.hp = 0; target.windup = 0; target.sigState = 'idle'; target.sigData = null; target.dying = 1.05;
     S.bossesDown += 1;
     const isFinal = (S.bossDefeated + 1 >= S.bossTotal) && bosses.every(b => b === target || b.dying > 0);
     S.hitStop = isFinal ? 0.065 : 0.04;
@@ -1182,6 +1216,7 @@ export function createArcade(canvas, hud, opts){
     addShake(isFinal ? 1.3 : 0.85);
     boom(bx, by, 76);
     if (isFinal){
+      bossHazards.length = 0;
       for (let i = eshots.length - 1; i >= 0; i--) dropShot(eshots, i);
       for (let i = homers.length - 1; i >= 0; i--){
         if (homers[i].s){ scene.remove(homers[i].s); homers[i].s.material.dispose(); }
@@ -1204,6 +1239,677 @@ export function createArcade(canvas, hud, opts){
     S.paused = !!p;
     if (opts && opts.onPauseChange) opts.onPauseChange(S.paused);
     if (!S.paused) last = performance.now();
+  }
+
+  /* ---------------- 10 UNIQUE TELEGRAPHED BOSS SIGNATURE ATTACKS ---------------- */
+  function startBossSpecial(bo, hW, hH){
+    const spec = bo.sigSpec || BOSS_SPECIALS.b25;
+    const bx = bo.mesh.position.x, by = -bo.mesh.position.z;
+    bo.sigState = 'tele';
+    bo.sigT = spec.tele;
+    bo.sigMax = spec.tele;
+    bo.sigAcc = 0;
+    bo.sigCount = (bo.sigCount || 0) + 1;
+    bo.windup = 0;
+    if (bo.mesh.userData && bo.mesh.userData.turretFlashes){
+      for (const fl of bo.mesh.userData.turretFlashes) fl.visible = false;
+    }
+
+    const clampX = (x, pad) => Math.max(-hW + pad, Math.min(hW - pad, x));
+    const clampY = (y, lo, hi) => Math.max(lo, Math.min(hi, y));
+    let data = {};
+
+    switch (spec.id){
+      case 'carpet': {
+        const cx = clampX(S.px, 98);
+        data = { lanes: [cx - 88, cx, cx + 88], wave: 0 };
+        break;
+      }
+      case 'flakwall': {
+        const yLine = clampY(S.py + 22, -78, 16);
+        const shift = (S.px > 0 ? -1 : 1) * (76 + Math.random() * 28);
+        const gapX = clampX(S.px + shift, 56);
+        data = { yLine, gapX, gapHalf: 36, firedWaves: 0 };
+        break;
+      }
+      case 'scissor': {
+        data = { sweepDir: (bo.sigCount % 2 === 0) ? 1 : -1, angL: -Math.PI/2 - 0.88, angR: -Math.PI/2 + 0.88 };
+        break;
+      }
+      case 'shockring': {
+        const g1 = -Math.PI / 2 + (Math.random() - 0.5) * 0.7;
+        const g2 = g1 + (Math.random() < 0.5 ? 1 : -1) * (Math.PI * 0.68);
+        data = { gap1: g1, gap2: g2, gapHalf: 0.37, wave: 0 };
+        break;
+      }
+      case 'strafe': {
+        data = { laneX: clampX(S.px, 44), origY: bo.homeY, divePhase: 0, looped: false, wakeAcc: 0 };
+        break;
+      }
+      case 'seekers': {
+        const cx = clampX(S.px, 82);
+        data = { targets: [cx - 72, cx - 24, cx + 24, cx + 72], launched: 0 };
+        break;
+      }
+      case 'lasergrid': {
+        data = { dir: (bo.sigCount % 2 === 0) ? 1 : -1, baseAng: -Math.PI / 2 + 0.36, curAng: -Math.PI / 2 + 0.36, spokes: 3 };
+        break;
+      }
+      case 'railgun': {
+        data = { beamX: clampX(S.px, 28), locked: false, halfW: 21 };
+        break;
+      }
+      case 'mines': {
+        const cx = clampX(S.px, 95);
+        const cy = clampY(S.py + 12, -84, 22);
+        const pts = [];
+        for (let k = 0; k < 6; k++){
+          const a = (k / 6) * Math.PI * 2 + (bo.sigCount * 0.4);
+          pts.push({ x: clampX(cx + Math.cos(a) * 76, 26), y: clampY(cy + Math.sin(a) * 56, -hH + 26, by - 36) });
+        }
+        if (bo.phase >= 1) pts.push({ x: cx, y: cy });
+        data = { pts, deployed: false, vortexAng: 0 };
+        break;
+      }
+      case 'omega': {
+        const inward = (bo.sigCount % 2) === 1;
+        data = { inward, offL: inward ? -112 : -36, offR: inward ? 112 : 36, halfW: 13, spiralAng: 0 };
+        break;
+      }
+    }
+    bo.sigData = data;
+    sfx.bossSpecial();
+    addShake(0.28);
+  }
+
+  function updateBossSpecial(bo, dt, lv, hW, hH, liveCount){
+    const spec = bo.sigSpec || BOSS_SPECIALS.b25;
+    const b = bo.mesh;
+    const bx = b.position.x, by = -b.position.z;
+    const d = bo.sigData || {};
+    let overrideMove = false;
+
+    if (bo.sigState === 'tele'){
+      bo.sigT -= dt;
+      const p = Math.max(0, Math.min(1, 1 - bo.sigT / Math.max(0.01, bo.sigMax)));
+
+      // Attack-specific telegraph motion
+      if (spec.id === 'strafe'){
+        // Slide smoothly to align nose onto the locked dive runway
+        b.position.x += (d.laneX - b.position.x) * Math.min(1, dt * 5.5);
+        b.position.z += (-(bo.homeY + 12) - b.position.z) * Math.min(1, dt * 4.0);
+        if (bo.shadow) bo.shadow.position.set(b.position.x + 16, -15, b.position.z + 18);
+        overrideMove = true;
+      } else if (spec.id === 'railgun'){
+        if (p < 0.62){
+          d.beamX += (Math.max(-hW + 26, Math.min(hW - 26, S.px)) - d.beamX) * Math.min(1, dt * 4.8);
+          // Boss nudges gently toward beamX so nose aligns with railgun emitter
+          b.position.x += (d.beamX - b.position.x) * Math.min(1, dt * 2.2);
+          if (bo.shadow) bo.shadow.position.set(b.position.x + 16, -15, b.position.z + 18);
+          overrideMove = true;
+        } else if (!d.locked){
+          d.locked = true;
+          sfx.lock();
+        }
+      }
+
+      // Transition from telegraph -> active fire
+      if (bo.sigT <= 0){
+        bo.sigState = 'fire';
+        bo.sigT = spec.dur;
+        bo.sigMax = spec.dur;
+        bo.sigAcc = 0;
+        if (spec.id === 'railgun' || spec.id === 'lasergrid' || spec.id === 'omega' || spec.id === 'strafe' || spec.id === 'shockring'){
+          sfx.beam();
+          addShake(spec.id === 'railgun' || spec.id === 'omega' ? 0.85 : 0.55);
+        } else if (spec.id === 'seekers'){
+          sfx.alarm();
+        } else {
+          sfx.flak();
+          addShake(0.35);
+        }
+      }
+      return overrideMove;
+    }
+
+    if (bo.sigState === 'fire'){
+      bo.sigT -= dt;
+      bo.sigAcc += dt;
+      const p = Math.max(0, Math.min(1, 1 - bo.sigT / Math.max(0.01, bo.sigMax)));
+      const hitable = S.inv <= 0 && S.rollT <= 0 && S.phase === 'play';
+
+      switch (spec.id){
+        case 'carpet': {
+          // 4 staggered rows of bombs down the 3 telegraphed vertical corridors
+          const rowTarget = [28, -24, -74, -120];
+          while (d.wave < 4 && bo.sigAcc >= d.wave * 0.34){
+            const ty = rowTarget[d.wave];
+            for (const lx of d.lanes){
+              bossHazards.push({
+                kind: 'bomb', x: lx, y: by - 10, vy: -225,
+                targetY: Math.max(-hH + 22, ty), blastR: 25, col: spec.col, hex: spec.hex
+              });
+            }
+            sfx.bombDrop();
+            d.wave += 1;
+          }
+          break;
+        }
+        case 'flakwall': {
+          // 2 synchronized horizontal flak walls across the arena with a clean safe corridor gap
+          while (d.firedWaves < 2 && bo.sigAcc >= d.firedWaves * 0.68){
+            const yOff = d.firedWaves === 0 ? 0 : -14;
+            for (let fx = -hW + 22; fx <= hW - 22; fx += 34){
+              if (Math.abs(fx - d.gapX) < d.gapHalf - 2) continue;
+              bossHazards.push({
+                kind: 'bomb', x: fx, y: by - 8, vy: -240,
+                targetY: d.yLine + yOff, blastR: 21, col: spec.col, hex: spec.hex, shrapnel: true
+              });
+            }
+            sfx.flak(); addShake(0.32);
+            d.firedWaves += 1;
+          }
+          break;
+        }
+        case 'scissor': {
+          // Twin converging/diverging diagonal incendiary streams from left & right wing mounts
+          const tri = p < 0.5 ? (p * 2) : ((1 - p) * 2);
+          const sweep = -0.88 + tri * 1.18;
+          d.angL = -Math.PI / 2 + sweep * d.sweepDir;
+          d.angR = -Math.PI / 2 - sweep * d.sweepDir;
+          if (bo.sigAcc >= 0.115){
+            bo.sigAcc -= 0.115;
+            const spd = lv.shotSpd * 1.06;
+            const lx = bx - 48, rx = bx + 48, wy = by - 12;
+            eshots.push({ x: lx, y: wy, vx: Math.cos(d.angL) * spd, vy: Math.sin(d.angL) * spd, kind: 'flak' });
+            eshots.push({ x: rx, y: wy, vx: Math.cos(d.angR) * spd, vy: Math.sin(d.angR) * spd, kind: 'flak' });
+            if (Math.random() < 0.45) sfx.enemyGun();
+          }
+          break;
+        }
+        case 'shockring': {
+          // 2 expanding solid thermal shockwave rings with two navigable 42-deg breach wedges
+          while (d.wave < 2 && bo.sigAcc >= d.wave * 0.78){
+            const rot = d.wave * 0.55;
+            bossHazards.push({
+              kind: 'ring', x: bx, y: by - 6, r: 20, maxR: Math.hypot(hW, hH) * 1.55,
+              speed: 158, thick: 12, gap1: d.gap1 + rot, gap2: d.gap2 + rot, gapHalf: d.gapHalf,
+              col: spec.col, hex: spec.hex
+            });
+            addRing(bx, by - 6, 48, spec.hex);
+            addShake(0.45);
+            if (d.wave > 0) sfx.beam();
+            d.wave += 1;
+          }
+          break;
+        }
+        case 'strafe': {
+          // Physical supersonic dive straight down the red runway corridor + twin wake blasts!
+          overrideMove = true;
+          let curY = -b.position.z;
+          if (!d.looped){
+            curY -= 470 * dt;
+            b.position.x = d.laneX;
+            b.position.z = -curY;
+            b.rotation.z = 0;
+            d.wakeAcc += dt;
+            if (d.wakeAcc >= 0.11 && curY > -hH - 10 && curY < hH){
+              d.wakeAcc = 0;
+              addSmoke(d.laneX - 24, curY + 18, 16, 0.45, 30);
+              addSmoke(d.laneX + 24, curY + 18, 16, 0.45, 30);
+              eshots.push({ x: d.laneX - 26, y: curY, vx: -58, vy: -35, kind: 'flak' });
+              eshots.push({ x: d.laneX + 26, y: curY, vx:  58, vy: -35, kind: 'flak' });
+            }
+            if (hitable && Math.abs(S.px - d.laneX) < 30 && Math.abs(S.py - curY) < 24){
+              damagePlayer(28);
+            }
+            if (curY < -hH - 64){
+              d.looped = true;
+              b.position.z = -(hH + 62);
+            }
+          } else {
+            // Smoothly glide back down from top of screen into home formation
+            b.position.x += (bo.homeX - b.position.x) * Math.min(1, dt * 4.5);
+            b.position.z += (-bo.homeY - b.position.z) * Math.min(1, dt * 4.5);
+          }
+          if (bo.shadow) bo.shadow.position.set(b.position.x + 16, -15, b.position.z + 18);
+          break;
+        }
+        case 'seekers': {
+          // 4-missile staggered homing salvo from wing + hull bays
+          const offs = [-52, -20, 20, 52];
+          while (d.launched < 4 && bo.sigAcc >= d.launched * 0.24){
+            fireHomer({ x: bx, y: by - 8 }, offs[d.launched]);
+            d.launched += 1;
+          }
+          break;
+        }
+        case 'lasergrid': {
+          // 3 continuous rotating plasma beams anchored to Aegis carrier core
+          d.curAng = d.baseAng + p * 2.05 * d.dir;
+          const beamLen = 370;
+          if (Math.random() < 0.45) addSparks(bx, by - 4, 2, 110);
+          if (hitable){
+            for (let k = 0; k < d.spokes; k++){
+              const a = d.curAng + (k / d.spokes) * Math.PI * 2;
+              const x2 = bx + Math.cos(a) * beamLen;
+              const y2 = (by - 4) + Math.sin(a) * beamLen;
+              if (pointToSegDist(S.px, S.py, bx, by - 4, x2, y2) < 11){
+                damagePlayer(24);
+                break;
+              }
+            }
+          }
+          break;
+        }
+        case 'railgun': {
+          // Colossal full-screen crimson-white plasma railgun column locked on d.beamX!
+          overrideMove = true;
+          b.position.x += (d.beamX - b.position.x) * Math.min(1, dt * 6);
+          if (bo.shadow) bo.shadow.position.set(b.position.x + 16, -15, b.position.z + 18);
+          if (Math.random() < 0.65) addSparks(d.beamX + (Math.random() - 0.5) * 28, by - 22, 2, 135);
+          if (hitable && S.py < by - 8 && Math.abs(S.px - d.beamX) < (d.halfW - 2)){
+            damagePlayer(28);
+          }
+          break;
+        }
+        case 'mines': {
+          // Deploy hex ring of pulsing proximity air-mines + slow bow plasma vortex
+          if (!d.deployed){
+            d.deployed = true;
+            d.pts.forEach((pt, idx) => {
+              bossHazards.push({
+                kind: 'mine', x: pt.x, y: pt.y, t: 0, armT: 1.0 + idx * 0.14,
+                blastR: 29, col: spec.col, hex: spec.hex
+              });
+            });
+            sfx.bombDrop();
+          }
+          if (bo.sigAcc >= 0.22){
+            bo.sigAcc -= 0.22;
+            d.vortexAng += 0.48;
+            const spd = lv.shotSpd * 0.72;
+            for (let k = 0; k < 4; k++){
+              const a = d.vortexAng + (k / 4) * Math.PI * 2;
+              eshots.push({ x: bx, y: by - 10, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, kind: 'mine' });
+            }
+          }
+          break;
+        }
+        case 'omega': {
+          // Twin sweeping Sovereign Citadel plasma beams + royal-gold spiral bullet galaxy!
+          const tri = p < 0.5 ? (p * 2) : ((1 - p) * 2);
+          const span = d.inward ? (116 - tri * 80) : (34 + tri * 86);
+          d.offL = -span;
+          d.offR =  span;
+          const xL = bx + d.offL, xR = bx + d.offR;
+          if (bo.sigAcc >= 0.20){
+            bo.sigAcc -= 0.20;
+            d.spiralAng += 0.44;
+            const spd = lv.shotSpd * 0.66;
+            for (let k = 0; k < 4; k++){
+              const a = d.spiralAng + (k / 4) * Math.PI * 2;
+              eshots.push({ x: bx, y: by - 8, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, kind: 'flak' });
+            }
+          }
+          if (hitable && S.py < by - 8){
+            if (Math.abs(S.px - xL) < (d.halfW - 2) || Math.abs(S.px - xR) < (d.halfW - 2)){
+              damagePlayer(26);
+            }
+          }
+          break;
+        }
+      }
+
+      if (bo.sigT <= 0){
+        bo.sigState = 'idle';
+        bo.sigData = null;
+        const multiPace = 1 + (liveCount - 1) * 0.35;
+        bo.sigCd = spec.cd * (bo.phase >= 1 ? 0.78 : 1.0) * multiPace;
+        bo.fireT = Math.max(bo.fireT, 0.95);
+      }
+      return overrideMove;
+    }
+
+    return false;
+  }
+
+  function updateBossHazards(dt, lv){
+    const hitable = S.inv <= 0 && S.rollT <= 0 && S.phase === 'play';
+    for (let i = bossHazards.length - 1; i >= 0; i--){
+      const h = bossHazards[i];
+      if (h.kind === 'bomb'){
+        h.y += h.vy * dt;
+        if (Math.random() < 0.4) addSmoke(h.x, h.y + 6, 8, 0.25, 16);
+        if (h.y <= h.targetY){
+          const bx = h.x, by = h.y;
+          bossHazards.splice(i, 1);
+          bossHazards.push({ kind: 'blast', x: bx, y: by, r: 6, maxR: h.blastR, t: 0, dur: 0.42, col: h.col, hex: h.hex });
+          boom(bx, by, h.blastR * 1.35, true);
+          addRing(bx, by, h.blastR * 1.15, h.hex || 0xFF9638);
+          if (h.shrapnel){
+            const sp2 = lv.shotSpd * 0.68;
+            for (let k = 0; k < 4; k++){
+              const a = (k / 4) * Math.PI * 2 + 0.785;
+              eshots.push({ x: bx, y: by, vx: Math.cos(a) * sp2, vy: Math.sin(a) * sp2, kind: 'std' });
+            }
+          }
+          continue;
+        }
+      } else if (h.kind === 'mine'){
+        h.t += dt;
+        if (h.t >= h.armT){
+          const mx = h.x, my = h.y;
+          bossHazards.splice(i, 1);
+          bossHazards.push({ kind: 'blast', x: mx, y: my, r: 8, maxR: h.blastR, t: 0, dur: 0.45, col: h.col, hex: h.hex });
+          boom(mx, my, 36, false);
+          addRing(mx, my, h.blastR * 1.2, h.hex || 0xFF8C1A);
+          const sp2 = lv.shotSpd * 0.65;
+          for (let k = 0; k < 6; k++){
+            const a = (k / 6) * Math.PI * 2;
+            eshots.push({ x: mx, y: my, vx: Math.cos(a) * sp2, vy: Math.sin(a) * sp2, kind: 'std' });
+          }
+          continue;
+        }
+      } else if (h.kind === 'blast'){
+        h.t += dt;
+        const p = Math.min(1, h.t / h.dur);
+        h.r = h.maxR * (0.35 + 0.65 * Math.sin(p * Math.PI * 0.5));
+        if (hitable && p < 0.78 && Math.hypot(S.px - h.x, S.py - h.y) < h.r * 0.86){
+          damagePlayer(22);
+        }
+        if (h.t >= h.dur){ bossHazards.splice(i, 1); continue; }
+      } else if (h.kind === 'ring'){
+        h.r += h.speed * dt;
+        if (hitable){
+          const dist = Math.hypot(S.px - h.x, S.py - h.y);
+          if (Math.abs(dist - h.r) < h.thick * 0.65){
+            const ang = Math.atan2(S.py - h.y, S.px - h.x);
+            const inSafe = angleDiff(ang, h.gap1) < h.gapHalf || angleDiff(ang, h.gap2) < h.gapHalf;
+            if (!inSafe) damagePlayer(24);
+          }
+        }
+        if (h.r >= h.maxR){ bossHazards.splice(i, 1); continue; }
+      }
+    }
+  }
+
+  function drawBossSpecialsHUD(g){
+    const pxU = (H / VIEW_H) * S.camZoom;
+    const flash = Math.floor(S.t * 16) % 2 === 0;
+    const liveBosses = bosses.filter(bo => bo.dying <= 0);
+
+    // 1. Persistent world-space boss hazards (carpet bombs, blast rings, mines, shockwave rings)
+    for (const h of bossHazards){
+      const sp = worldToHud(h.x, h.y);
+      if (h.kind === 'bomb'){
+        const r = Math.max(3, Math.round(4.5 * pxU));
+        g.fillStyle = h.col || '#FF9638';
+        g.beginPath(); g.arc(sp.x, sp.y, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#FFFFFF';
+        g.fillRect(sp.x - 1, sp.y - 1, 2, 2);
+        // Target landing reticle
+        const tp = worldToHud(h.x, h.targetY);
+        g.strokeStyle = 'rgba(255,150,56,0.55)';
+        g.lineWidth = 1;
+        g.beginPath(); g.arc(tp.x, tp.y, Math.max(4, Math.round(h.blastR * 0.45 * pxU)), 0, Math.PI * 2); g.stroke();
+      } else if (h.kind === 'mine'){
+        const p = Math.max(0, Math.min(1, h.t / h.armT));
+        const radPx = Math.max(8, Math.round(h.blastR * pxU));
+        g.fillStyle = 'rgba(255,140,26,' + (0.08 + p * 0.16).toFixed(2) + ')';
+        g.beginPath(); g.arc(sp.x, sp.y, radPx, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = (p > 0.72 && flash) ? '#FFFFFF' : (h.col || '#FF8C1A');
+        g.lineWidth = 1.5;
+        g.beginPath(); g.arc(sp.x, sp.y, radPx, 0, Math.PI * 2); g.stroke();
+        // Countdown arming arc
+        g.strokeStyle = '#FFF3C4';
+        g.lineWidth = 2.5;
+        g.beginPath(); g.arc(sp.x, sp.y, radPx - 3, -Math.PI/2, -Math.PI/2 + p * Math.PI * 2); g.stroke();
+        // Core mine body
+        g.fillStyle = flash ? '#FFFFFF' : '#FF4838';
+        g.fillRect(sp.x - 3, sp.y - 3, 6, 6);
+      } else if (h.kind === 'blast'){
+        const p = Math.min(1, h.t / h.dur);
+        const radPx = Math.max(5, Math.round(h.r * pxU));
+        g.save();
+        g.globalAlpha = Math.max(0, 1 - p);
+        g.fillStyle = h.col || '#FF9638';
+        g.beginPath(); g.arc(sp.x, sp.y, radPx, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#FFF7D6';
+        g.lineWidth = 2.5;
+        g.beginPath(); g.arc(sp.x, sp.y, radPx, 0, Math.PI * 2); g.stroke();
+        g.restore();
+      } else if (h.kind === 'ring'){
+        const radPx = Math.max(8, Math.round(h.r * pxU));
+        // Convert world angles (y-up) to canvas angles (y-down -> negate angle!)
+        const g1 = -h.gap1, g2 = -h.gap2, gh = h.gapHalf;
+        const norm = a => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const gaps = [norm(g1), norm(g2)].sort((a, b) => a - b);
+        const segs = [
+          [gaps[0] + gh, gaps[1] - gh],
+          [gaps[1] + gh, gaps[0] + Math.PI * 2 - gh]
+        ];
+        g.save();
+        g.lineCap = 'butt';
+        for (const [a0, a1] of segs){
+          if (a1 <= a0) continue;
+          g.strokeStyle = 'rgba(255,77,109,0.45)';
+          g.lineWidth = Math.max(6, Math.round(h.thick * pxU));
+          g.beginPath(); g.arc(sp.x, sp.y, radPx, a0, a1); g.stroke();
+          g.strokeStyle = '#FFF2F5';
+          g.lineWidth = 3;
+          g.beginPath(); g.arc(sp.x, sp.y, radPx, a0, a1); g.stroke();
+        }
+        g.restore();
+      }
+    }
+
+    // 2. Per-boss telegraph danger overlays & continuous beam visuals
+    for (const bo of liveBosses){
+      if (bo.sigState === 'idle' || !bo.sigData) continue;
+      const spec = bo.sigSpec || BOSS_SPECIALS.b25;
+      const d = bo.sigData;
+      const bx = bo.mesh.position.x, by = -bo.mesh.position.z;
+      const bHud = worldToHud(bx, by);
+      const p = Math.max(0, Math.min(1, 1 - bo.sigT / Math.max(0.01, bo.sigMax)));
+
+      g.save();
+      if (spec.id === 'carpet' && bo.sigState === 'tele'){
+        const lw = Math.round(32 * pxU);
+        for (const lx of d.lanes){
+          const lp = worldToHud(lx, by - 14);
+          g.fillStyle = 'rgba(255,150,56,' + (0.12 + p * 0.16).toFixed(2) + ')';
+          g.fillRect(lp.x - Math.round(lw / 2), lp.y, lw, H - lp.y);
+          g.strokeStyle = flash ? '#FFE6A8' : spec.col;
+          g.lineWidth = 1.5;
+          g.strokeRect(lp.x - Math.round(lw / 2), lp.y, lw, H - lp.y);
+          // Scrolling bomb lane chevrons
+          const off = Math.round((S.t * 80) % 24);
+          g.strokeStyle = '#FFD28A';
+          for (let cy = lp.y + 12 + off; cy < H - 48; cy += 24){
+            g.beginPath();
+            g.moveTo(lp.x - 6, cy - 4); g.lineTo(lp.x, cy + 2); g.lineTo(lp.x + 6, cy - 4);
+            g.stroke();
+          }
+        }
+      } else if (spec.id === 'flakwall' && bo.sigState === 'tele'){
+        const yp = worldToHud(0, d.yLine).y;
+        const gL = worldToHud(d.gapX - d.gapHalf, d.yLine).x;
+        const gR = worldToHud(d.gapX + d.gapHalf, d.yLine).x;
+        const bandH = Math.max(14, Math.round(24 * pxU));
+        g.fillStyle = 'rgba(255,212,72,' + (0.16 + p * 0.18).toFixed(2) + ')';
+        if (gL > 0) g.fillRect(0, yp - Math.round(bandH/2), gL, bandH);
+        if (gR < W) g.fillRect(gR, yp - Math.round(bandH/2), W - gR, bandH);
+        g.strokeStyle = flash ? '#FFFFFF' : spec.col;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(0, yp); g.lineTo(gL, yp);
+        g.moveTo(gR, yp); g.lineTo(W, yp);
+        g.stroke();
+        // Green SAFE gap indicator
+        g.strokeStyle = '#6CE08A';
+        g.strokeRect(gL, yp - Math.round(bandH/2), gR - gL, bandH);
+        const st = 'SAFE';
+        drawPixelText(g, st, Math.round((gL + gR) / 2 - textWidth(st, 1) / 2), yp - 3, 1, '#6CE08A', '#05080E');
+      } else if (spec.id === 'scissor'){
+        const lHud = worldToHud(bx - 48, by - 12);
+        const rHud = worldToHud(bx + 48, by - 12);
+        const len = 360;
+        const aL = bo.sigState === 'tele' ? (-Math.PI/2 - 0.88 * d.sweepDir) : d.angL;
+        const aR = bo.sigState === 'tele' ? (-Math.PI/2 + 0.88 * d.sweepDir) : d.angR;
+        const drawRay = (ox, oy, ang) => {
+          const ex = ox + Math.cos(ang) * len;
+          const ey = oy - Math.sin(ang) * len;
+          g.strokeStyle = bo.sigState === 'tele' ? (flash ? '#FFF0C4' : spec.col) : 'rgba(255,106,56,0.55)';
+          g.lineWidth = bo.sigState === 'tele' ? 2 : 5;
+          if (bo.sigState === 'tele') g.setLineDash([6, 5]);
+          g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke();
+          g.setLineDash([]);
+        };
+        drawRay(lHud.x, lHud.y, aL);
+        drawRay(rHud.x, rHud.y, aR);
+      } else if (spec.id === 'shockring' && bo.sigState === 'tele'){
+        const r = Math.round((18 + (1 - p) * 46) * pxU);
+        g.strokeStyle = flash ? '#FFFFFF' : spec.col;
+        g.lineWidth = 2.5;
+        g.beginPath(); g.arc(bHud.x, bHud.y, r, 0, Math.PI * 2); g.stroke();
+        // Safe breach direction guides
+        g.strokeStyle = '#6CE08A'; g.lineWidth = 2; g.setLineDash([4, 4]);
+        for (const ga of [d.gap1, d.gap2]){
+          g.beginPath();
+          g.moveTo(bHud.x + Math.cos(ga) * 16, bHud.y - Math.sin(ga) * 16);
+          g.lineTo(bHud.x + Math.cos(ga) * 115, bHud.y - Math.sin(ga) * 115);
+          g.stroke();
+        }
+        g.setLineDash([]);
+      } else if (spec.id === 'strafe'){
+        const lp = worldToHud(d.laneX, 0);
+        const lw = Math.round(62 * pxU);
+        const alpha = bo.sigState === 'tele' ? (0.16 + p * 0.22) : 0.14;
+        g.fillStyle = 'rgba(255,59,48,' + alpha.toFixed(2) + ')';
+        g.fillRect(lp.x - Math.round(lw/2), 24, lw, H - 24);
+        g.strokeStyle = flash ? '#FFFFFF' : '#FF3B30';
+        g.lineWidth = 2;
+        g.strokeRect(lp.x - Math.round(lw/2), 24, lw, H - 24);
+        if (bo.sigState === 'tele'){
+          const off = Math.round((S.t * 140) % 28);
+          g.strokeStyle = '#FFE08A'; g.lineWidth = 2;
+          for (let cy = 48 + off; cy < H - 48; cy += 28){
+            g.beginPath();
+            g.moveTo(lp.x - 14, cy - 6); g.lineTo(lp.x, cy + 5); g.lineTo(lp.x + 14, cy - 6);
+            g.stroke();
+          }
+          const lbl = 'DIVE LANE';
+          drawPixelText(g, lbl, lp.x - Math.round(textWidth(lbl, 1)/2), Math.round(H * 0.56), 1, '#FFFFFF', '#05080E');
+        }
+      } else if (spec.id === 'seekers' && bo.sigState === 'tele'){
+        for (const tx of d.targets){
+          const tp = worldToHud(tx, S.py);
+          const r = 10 + Math.round((1 - p) * 12);
+          g.strokeStyle = flash ? '#FFFFFF' : spec.col;
+          g.lineWidth = 1.5;
+          g.beginPath(); g.arc(tp.x, tp.y, r, 0, Math.PI * 2); g.stroke();
+          g.beginPath();
+          g.moveTo(tp.x - r - 3, tp.y); g.lineTo(tp.x + r + 3, tp.y);
+          g.moveTo(tp.x, tp.y - r - 3); g.lineTo(tp.x, tp.y + r + 3);
+          g.stroke();
+          g.strokeStyle = 'rgba(200,100,255,0.35)';
+          g.setLineDash([4, 4]);
+          g.beginPath(); g.moveTo(bHud.x, bHud.y); g.lineTo(tp.x, tp.y); g.stroke();
+          g.setLineDash([]);
+        }
+      } else if (spec.id === 'lasergrid'){
+        const oHud = worldToHud(bx, by - 4);
+        const lenPx = Math.round(370 * pxU);
+        const angBase = bo.sigState === 'tele' ? d.baseAng : d.curAng;
+        for (let k = 0; k < d.spokes; k++){
+          const a = angBase + (k / d.spokes) * Math.PI * 2;
+          const ex = oHud.x + Math.cos(a) * lenPx;
+          const ey = oHud.y - Math.sin(a) * lenPx;
+          if (bo.sigState === 'tele'){
+            g.strokeStyle = flash ? '#FFFFFF' : spec.col;
+            g.lineWidth = 2;
+            g.setLineDash([7, 5]);
+            g.beginPath(); g.moveTo(oHud.x, oHud.y); g.lineTo(ex, ey); g.stroke();
+            g.setLineDash([]);
+          } else {
+            g.strokeStyle = 'rgba(56,232,255,0.42)';
+            g.lineWidth = Math.max(12, Math.round(18 * pxU));
+            g.beginPath(); g.moveTo(oHud.x, oHud.y); g.lineTo(ex, ey); g.stroke();
+            g.strokeStyle = '#38E8FF';
+            g.lineWidth = Math.max(6, Math.round(9 * pxU));
+            g.beginPath(); g.moveTo(oHud.x, oHud.y); g.lineTo(ex, ey); g.stroke();
+            g.strokeStyle = '#FFFFFF';
+            g.lineWidth = 3;
+            g.beginPath(); g.moveTo(oHud.x, oHud.y); g.lineTo(ex, ey); g.stroke();
+          }
+        }
+        g.fillStyle = '#FFFFFF';
+        g.beginPath(); g.arc(oHud.x, oHud.y, bo.sigState === 'fire' ? 9 : 5, 0, Math.PI * 2); g.fill();
+      } else if (spec.id === 'railgun'){
+        const rHud = worldToHud(d.beamX, by - 14);
+        const bwPx = Math.round(d.halfW * 2 * pxU);
+        if (bo.sigState === 'tele'){
+          // Danger band + razor tracking sightline
+          g.fillStyle = d.locked ? 'rgba(255,46,84,0.28)' : 'rgba(255,46,84,0.12)';
+          g.fillRect(rHud.x - Math.round(bwPx / 2), rHud.y, bwPx, H - rHud.y);
+          g.strokeStyle = d.locked ? (flash ? '#FFFFFF' : '#FF2E54') : '#FF8098';
+          g.lineWidth = d.locked ? 3 : 1.5;
+          g.beginPath(); g.moveTo(rHud.x, rHud.y); g.lineTo(rHud.x, H); g.stroke();
+          const tag = d.locked ? 'LOCKED!' : 'TRACKING';
+          drawPixelText(g, tag, rHud.x - Math.round(textWidth(tag, 1)/2), Math.round(H * 0.54), 1, d.locked ? '#FFFFFF' : '#FF8098', '#05080E');
+        } else {
+          // Full-screen plasma railgun column
+          const pulse = 0.85 + 0.15 * Math.sin(S.t * 48);
+          const outerW = Math.round(bwPx * 1.28 * pulse);
+          const coreW  = Math.max(8, Math.round(bwPx * 0.56));
+          g.fillStyle = 'rgba(255,46,84,0.42)';
+          g.fillRect(rHud.x - Math.round(outerW / 2), rHud.y, outerW, H - rHud.y);
+          g.fillStyle = '#FF2E54';
+          g.fillRect(rHud.x - Math.round(bwPx / 2), rHud.y, bwPx, H - rHud.y);
+          g.fillStyle = '#FFF5F7';
+          g.fillRect(rHud.x - Math.round(coreW / 2), rHud.y, coreW, H - rHud.y);
+          g.fillStyle = '#FFFFFF';
+          g.beginPath(); g.arc(rHud.x, rHud.y, Math.round(bwPx * 0.55), 0, Math.PI * 2); g.fill();
+        }
+      } else if (spec.id === 'mines' && bo.sigState === 'tele'){
+        for (const pt of d.pts){
+          const pp = worldToHud(pt.x, pt.y);
+          const r = Math.max(8, Math.round(29 * pxU));
+          g.strokeStyle = flash ? '#FFE8B0' : spec.col;
+          g.lineWidth = 1.5; g.setLineDash([4, 4]);
+          g.beginPath(); g.arc(pp.x, pp.y, r, 0, Math.PI * 2); g.stroke();
+          g.setLineDash([]);
+          g.fillStyle = spec.col;
+          g.fillRect(pp.x - 2, pp.y - 2, 4, 4);
+        }
+      } else if (spec.id === 'omega'){
+        const lHud = worldToHud(bx + d.offL, by - 14);
+        const rHud = worldToHud(bx + d.offR, by - 14);
+        const bwPx = Math.round(d.halfW * 2 * pxU);
+        for (const bh of [lHud, rHud]){
+          if (bo.sigState === 'tele'){
+            g.fillStyle = 'rgba(255,214,89,' + (0.14 + p * 0.18).toFixed(2) + ')';
+            g.fillRect(bh.x - Math.round(bwPx / 2), bh.y, bwPx, H - bh.y);
+            g.strokeStyle = flash ? '#FFFFFF' : '#FFD659';
+            g.lineWidth = 2;
+            g.strokeRect(bh.x - Math.round(bwPx / 2), bh.y, bwPx, H - bh.y);
+          } else {
+            const outerW = Math.round(bwPx * 1.35);
+            const coreW  = Math.max(6, Math.round(bwPx * 0.5));
+            g.fillStyle = 'rgba(255,214,89,0.40)';
+            g.fillRect(bh.x - Math.round(outerW / 2), bh.y, outerW, H - bh.y);
+            g.fillStyle = '#FFD659';
+            g.fillRect(bh.x - Math.round(bwPx / 2), bh.y, bwPx, H - bh.y);
+            g.fillStyle = '#FFFFFF';
+            g.fillRect(bh.x - Math.round(coreW / 2), bh.y, coreW, H - bh.y);
+            g.fillStyle = '#FFFFFF';
+            g.beginPath(); g.arc(bh.x, bh.y, Math.round(bwPx * 0.55), 0, Math.PI * 2); g.fill();
+          }
+        }
+      }
+      g.restore();
+    }
   }
 
   /* ---------------- input (controls & signs preserved 100%) ---------------- */
@@ -1267,7 +1973,7 @@ export function createArcade(canvas, hud, opts){
     if (edge('roll', b(1) || b(5))) barrelRoll();
     if (edge('msl',  b(2) || b(3))) fireMissile();
     if (edge('lock', b(4))) toggleLock();
-    if (edge('stealth', b(6) || b(11))) triggerStealth();
+    if (edge('stealth', b(6) || b(10) || b(11))) triggerStealth();
   }
 
   let raf = 0, last = 0;
@@ -1865,14 +2571,29 @@ export function createArcade(canvas, hud, opts){
         // Live boss update
         checkBossReinforce(bo);
         if (bo.hitT > 0){ bo.hitT -= rawDt; flashMesh(b, bo.hitT > 0); }
-        const swayAmp = liveCount === 1 ? 52 : (liveCount === 2 ? 26 : 18);
-        const targetX = bo.homeX + Math.sin(bo.t * (0.55 + S.level * 0.03) + bo.phaseOff) * swayAmp;
-        const targetZ = -bo.homeY + Math.sin(bo.t * 0.9 + bo.phaseOff) * 6.5;
-        const prevBx = b.position.x;
-        b.position.x += (targetX - b.position.x) * Math.min(1, dt * (liveCount === 1 && bo.t > 1.2 ? 6.0 : 2.6));
-        b.position.z += (targetZ - b.position.z) * Math.min(1, dt * 2.6);
-        b.rotation.z = Math.max(-0.14, Math.min(0.14, -(b.position.x - prevBx) / Math.max(0.01, dt) * 0.0022));
-        if (bo.shadow) bo.shadow.position.set(b.position.x + 16, -15, b.position.z + 18);
+
+        // Unique per-boss telegraphed signature attack state machine
+        let overrideMove = false;
+        if (bo.sigState !== 'idle'){
+          overrideMove = updateBossSpecial(bo, dt, lv, hW, hH, liveCount);
+        } else if (b.position.z > -(bo.homeY + 34)){
+          bo.sigCd -= dt;
+          const anyOtherSig = liveBosses.some(o => o !== bo && o.sigState !== 'idle');
+          if (bo.sigCd <= 0 && !anyOtherSig){
+            startBossSpecial(bo, hW, hH);
+          }
+        }
+
+        if (!overrideMove){
+          const swayAmp = liveCount === 1 ? 52 : (liveCount === 2 ? 26 : 18);
+          const targetX = bo.homeX + Math.sin(bo.t * (0.55 + S.level * 0.03) + bo.phaseOff) * swayAmp;
+          const targetZ = -bo.homeY + Math.sin(bo.t * 0.9 + bo.phaseOff) * 6.5;
+          const prevBx = b.position.x;
+          b.position.x += (targetX - b.position.x) * Math.min(1, dt * (liveCount === 1 && bo.t > 1.2 ? 6.0 : 2.6));
+          b.position.z += (targetZ - b.position.z) * Math.min(1, dt * 2.6);
+          b.rotation.z = Math.max(-0.14, Math.min(0.14, -(b.position.x - prevBx) / Math.max(0.01, dt) * 0.0022));
+          if (bo.shadow) bo.shadow.position.set(b.position.x + 16, -15, b.position.z + 18);
+        }
         if (b.position.z > -(bo.homeY + 34)) anyArrived = true;
         if (bo.phase >= 1) anyEnraged = true;
 
@@ -1899,10 +2620,12 @@ export function createArcade(canvas, hud, opts){
           }
         }
 
-        // Telegraphed boss volley (paced cleanly when multiple bosses stack!)
+        // Telegraphed boss volley (paused cleanly while executing signature special!)
         const multiPace = 1 + (liveCount - 1) * 0.34;
         const rate = Math.max(0.75, (bo.phase === 0 ? 1.40 : 0.92) - S.level * 0.03) * multiPace;
-        if (bo.windup > 0){
+        if (bo.sigState !== 'idle'){
+          bo.windup = 0;
+        } else if (bo.windup > 0){
           bo.windup -= dt;
           const pulse = 0.5 + 0.5 * Math.sin(bo.windup * 36);
           if (b.userData.turretFlashes){
@@ -1985,6 +2708,7 @@ export function createArcade(canvas, hud, opts){
       }
       syncBossState();
     }
+    if (bossHazards.length > 0) updateBossHazards(dt, lv);
 
     // Collisions: player shots vs enemies & multi-bosses
     for (let i = pshots.length - 1; i >= 0; i--){
@@ -2330,6 +3054,9 @@ export function createArcade(canvas, hud, opts){
     g.clearRect(0, 0, W, H);
     const SH = '#05080E';
 
+    // 0. World-synced boss signature attack danger lanes, beams, mines & shockwave rings
+    if (bosses.length > 0 || bossHazards.length > 0) drawBossSpecialsHUD(g);
+
     g.fillStyle = 'rgba(255,179,71,0.22)';
     g.fillRect(6, 29, 10, 1); g.fillRect(6, 29, 1, 10);
     g.fillRect(W - 16, 29, 10, 1); g.fillRect(W - 7, 29, 1, 10);
@@ -2457,13 +3184,30 @@ export function createArcade(canvas, hud, opts){
           g.lineWidth = 2; g.beginPath(); g.arc(bPos.x, bPos.y, Math.max(8, r), 0, Math.PI * 2); g.stroke();
         }
       }
+
+      // Active Boss Signature Attack Warning / Callout Bar directly below Boss HP Bar
+      const sigBoss = liveBosses.find(bo => bo.sigState !== 'idle');
+      if (sigBoss && sigBoss.sigSpec){
+        const spc = sigBoss.sigSpec;
+        const isTele = sigBoss.sigState === 'tele';
+        const blink = Math.floor(S.t * 14) % 2 === 0;
+        const sigTxt = isTele
+          ? ('! ' + spc.name + ' // ' + spc.hint + ' !')
+          : (spc.name + ' ACTIVE');
+        const sw = textWidth(sigTxt, 1) + 20;
+        const sx = Math.round(W / 2 - sw / 2), sy = 54;
+        drawPanel(g, sx, sy, sw, 15, isTele ? 'rgba(34,8,12,0.92)' : 'rgba(12,16,26,0.90)',
+          (isTele && blink) ? '#FFFFFF' : spc.col, spc.col);
+        drawPixelText(g, sigTxt, sx + 10, sy + 4, 1, (isTele && blink) ? '#FFFFFF' : spc.col, SH);
+      }
     }
 
     if (S.waveBannerT > 0){
       const a = Math.min(1, S.waveBannerT * 2, (2.8 - S.waveBannerT) * 4 + 0.2);
       g.globalAlpha = Math.max(0, Math.min(1, a));
       const tw = textWidth(S.waveBanner, 1), px = Math.round(W/2 - tw/2 - 10);
-      const wy = liveBosses.length > 0 ? 55 : 30;
+      const anySig = liveBosses.some(bo => bo.sigState !== 'idle');
+      const wy = anySig ? 72 : (liveBosses.length > 0 ? 55 : 30);
       const isReinf = S.waveBanner.indexOf('REINFORCEMENT') === 0;
       drawPanel(g, px, wy, tw + 20, 15, isReinf ? 'rgba(34,10,12,0.9)' : 'rgba(8,14,22,0.82)',
         isReinf ? '#FF5244' : '#2D4458', isReinf ? '#FFB347' : '#63E0FF');
@@ -2649,13 +3393,27 @@ export function createArcade(canvas, hud, opts){
   }
 
   window.__arcadeDebug = {
-    scene, camera, S, bosses, playerGroup: player.group, homers, drops,
+    scene, camera, S, bosses, bossHazards, BOSS_SPECIALS, playerGroup: player.group, homers, drops,
     spawnDrop: (x, y, kind) => spawnDrop(x, y, kind || 'missile'),
     spawnHealth: (x, y) => spawnDrop(x, y, 'health'),
     spawnStealth: (x, y) => spawnEnemy('stealth', x, y, { speed: 40 }),
     spawnGunship: (x, y) => spawnEnemy('gunship', x, y, { speed: 24 }),
     spawnEnemy: (kind, x, y) => spawnEnemy(kind, x, y, { speed: 40 }),
     spawnBoss: () => spawnBoss(),
+    startStage: (idx) => {
+      const i = Math.max(0, Math.min(LEVELS.length - 1, idx | 0));
+      startLevel(i);
+      S.waveIdx = PLAN.length;
+      const bo = spawnBoss();
+      if (bo && bo.mesh){ bo.mesh.position.set(bo.homeX, 4, -bo.homeY); if (bo.shadow) bo.shadow.position.set(bo.homeX + 16, -15, -bo.homeY + 18); }
+      return bo;
+    },
+    triggerBossSpecial: (idx) => {
+      const bo = bosses[idx || 0];
+      if (!bo || bo.dying > 0) return null;
+      startBossSpecial(bo, halfW(), halfH());
+      return { bossKey: bo.bossKey, name: bo.sigSpec.name, state: bo.sigState };
+    },
     damageBoss: (idx, dmg) => { const bo = bosses[idx || 0]; if (bo) damageBossHull(bo, dmg); },
     triggerStealth,
     damagePlayer,
@@ -2701,8 +3459,8 @@ export function createArcade(canvas, hud, opts){
       clearWingman();
       if (coop.enabled && rc.coop.wingman) mountWingman(rc.coop.wingman);
       bindCoopNet();
-      S.px = coop.enabled ? (coop.isHost ? -44 : 44) : 0;
-      S.py = -74; S.cool = 0; S.inv = 1.2; S.win = false; S.msgT = 0;
+      S.px = coop.enabled ? (coop.isHost ? -48 : 48) : 0;
+      S.py = -102; S.cool = 0; S.inv = 1.2; S.win = false; S.msgT = 0;
       if (coop.enabled && coop.p2p){
         coop.p2p.sendState({
           coop: 1, x: Math.round(S.px), y: Math.round(S.py), bank: 0,
@@ -2730,7 +3488,7 @@ export function createArcade(canvas, hud, opts){
     restartLevel(){
       if (!S.on) return;
       S.paused = false; S.hp = S.hpMax; S.inv = 1.2; S.combo = 0; S.comboT = 0;
-      S.px = 0; S.py = -74;
+      S.px = 0; S.py = -102;
       startLevel(S.level);
       if (opts && opts.onPauseChange) opts.onPauseChange(false);
       last = performance.now();

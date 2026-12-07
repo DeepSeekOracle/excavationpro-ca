@@ -1,26 +1,26 @@
-import { createBackdrop } from './backdrop.js?v=20261207h';
-import { createMenuScene } from './menuscene.js?v=20261207h';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207h';
-import * as save from './save.js?v=20261207h';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207h';
-import { getPlane } from './planes.js?v=20261207h';
-import { sfx } from './sfx.js?v=20261207h';
-import { createArcade } from './arcade.js?v=20261207h';
-import * as audio from './audio.js?v=20261207h';
-import { music } from './music.js?v=20261207h';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207h';
-import { initOptions, applySettings } from './options.js?v=20261207h';
+import { createBackdrop } from './backdrop.js?v=20261207i';
+import { createMenuScene } from './menuscene.js?v=20261207i';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207i';
+import * as save from './save.js?v=20261207i';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207i';
+import { getPlane } from './planes.js?v=20261207i';
+import { sfx } from './sfx.js?v=20261207i';
+import { createArcade } from './arcade.js?v=20261207i';
+import * as audio from './audio.js?v=20261207i';
+import { music } from './music.js?v=20261207i';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207i';
+import { initOptions, applySettings } from './options.js?v=20261207i';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207h';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207h';
-import { createPvpArena } from './pvp.js?v=20261207h';
-import { getPvpMap } from './pvp_maps.js?v=20261207h';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207h';
+} from './flight.js?v=20261207i';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207i';
+import { createPvpArena } from './pvp.js?v=20261207i';
+import { getPvpMap } from './pvp_maps.js?v=20261207i';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207i';
 
 const $ = (id) => document.getElementById(id);
 
