@@ -7,11 +7,11 @@
    and smooth mouse parallax. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createHomeBase } from './homebase.js?v=20261207k';
-import { createJetMesh } from './jetmesh.js?v=20261207k';
-import { hornetMesh, stealthMesh } from './enemies.js?v=20261207k';
-import { sampleTerrain, BASE } from './worldgen.js?v=20261207k';
-import { paintedHorizon } from './backdrop.js?v=20261207k';
+import { createHomeBase } from './homebase.js?v=20261207l';
+import { createJetMesh } from './jetmesh.js?v=20261207l';
+import { hornetMesh, stealthMesh } from './enemies.js?v=20261207l';
+import { sampleTerrain, BASE } from './worldgen.js?v=20261207l';
+import { paintedHorizon } from './backdrop.js?v=20261207l';
 
 const W = 640, H = 360;
 

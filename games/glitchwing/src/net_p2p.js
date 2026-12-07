@@ -6,7 +6,7 @@
 
 const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PEER_PREFIX = 'ep-gw-pvp-';
-const MAX_PLAYERS = 6;
+const MAX_PLAYERS = 16;
 
 const PEER_CFG = {
   debug: 0,

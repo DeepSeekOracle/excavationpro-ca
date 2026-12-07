@@ -3,10 +3,10 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261207k';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261207k';
-import * as audio from './audio.js?v=20261207k';
-import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261207k';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261207l';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261207l';
+import * as audio from './audio.js?v=20261207l';
+import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261207l';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -284,7 +284,7 @@ function renderHangar(){
       ubtn.className = 'pbtn is-eq';
       ubtn.disabled = true;
     } else if (owned){
-      ubtn.textContent = spec.isChopper ? 'DEPLOY PREDATOR' : 'SELECT AIRFRAME';
+      ubtn.textContent = spec.isChopper ? ('DEPLOY ' + spec.name.split(' ')[0]) : 'SELECT AIRFRAME';
       ubtn.className = 'pbtn is-ready';
       ubtn.disabled = false;
     } else if (spec.unlockRequiresAllJets){

@@ -5,13 +5,13 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207k';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207k';
-import { sfx } from './sfx.js?v=20261207k';
-import { BOMBERS } from './bombers.js?v=20261207k';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207k';
-import { comms, drawCommsHUD } from './comms.js?v=20261207k';
-import { music } from './music.js?v=20261207k';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207l';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207l';
+import { sfx } from './sfx.js?v=20261207l';
+import { BOMBERS } from './bombers.js?v=20261207l';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207l';
+import { comms, drawCommsHUD } from './comms.js?v=20261207l';
+import { music } from './music.js?v=20261207l';
 
 const W = 640, H = 360;
 const VIEW_H = 360;
@@ -2880,7 +2880,7 @@ export function createArcade(canvas, hud, opts){
     S.stealthT = S.isChopper ? (activePlane.stealthDur || 8.0) : (sp.dur || 6.0);
     addRing(S.px, S.py, 42, sp.hex || 0xC46BFF);
     if (sp.id === 'overdrive'){
-      S.hp = Math.min(S.maxHp, S.hp + 20);
+      S.hp = Math.min(S.hpMax, S.hp + 20);
       S.rollCharges = S.rollChargesMax; S.rollCd = 0;
     } else if (sp.id === 'blink'){
       S.inv = Math.max(S.inv || 0, 1.4);

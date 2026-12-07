@@ -10,20 +10,20 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207k';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207k';
-import { createCombat } from './combat.js?v=20261207k';
-import { createHomeBase } from './homebase.js?v=20261207k';
-import { createAirForce } from './enemies.js?v=20261207k';
+} from './worldgen.js?v=20261207l';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207l';
+import { createCombat } from './combat.js?v=20261207l';
+import { createHomeBase } from './homebase.js?v=20261207l';
+import { createAirForce } from './enemies.js?v=20261207l';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207k';
-import { sfx } from './sfx.js?v=20261207k';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207k';
-import { comms, drawCommsHUD } from './comms.js?v=20261207k';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207k';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207k';
+} from './structures.js?v=20261207l';
+import { sfx } from './sfx.js?v=20261207l';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207l';
+import { comms, drawCommsHUD } from './comms.js?v=20261207l';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207l';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207l';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -451,7 +451,11 @@ function triggerFlightStealth(){
     : (sp.dur || 5.5));
   S.stealthT = dur;
   // Immediate vehicle-specific signature effects across all 10 vehicles!
-  if (sp.id === 'aegis'){
+  if (sp.id === 'overdrive'){
+    S.armour = Math.min(loadout.maxArmour, S.armour + 20);
+    S.burn = 1.0;
+    S.rollCd = 0;
+  } else if (sp.id === 'aegis'){
     S.armour = Math.min(loadout.maxArmour, S.armour + 25);
   } else if (sp.id === 'blink' || sp.id === 'surge'){
     S.burn = 1.0;
@@ -461,7 +465,7 @@ function triggerFlightStealth(){
     for (let i = jMissiles.length - 1; i >= 0; i--){
       const m = jMissiles[i];
       if (Math.hypot(m.pos.x - S.x, m.pos.z - S.z) < 750){
-        combat.boom(m.pos.x, m.pos.y, m.pos.z, 45);
+        combat.blast(m.pos.x, m.pos.y, m.pos.z, 45);
         scene.remove(m.sprite); m.sprite.material.dispose(); jMissiles.splice(i, 1);
       }
     }
@@ -470,9 +474,10 @@ function triggerFlightStealth(){
         if (j.alive && Math.hypot(j.x - S.x, j.z - S.z) < 680) airforce.damageJet(j, 48);
       }
     }
-    combat.boom(S.x, S.y, S.z, 120);
+    combat.blast(S.x, S.y, S.z, 120);
     sfx.flak();
   } else if (sp.id === 'swarm' || sp.id === 'salvo'){
+    S.missiles = Math.min(loadout.maxMissiles, S.missiles + 2);
     fireMissile();
     fireMissile();
   }
@@ -2730,7 +2735,7 @@ function update(dt){
           const a = (k / 8) * Math.PI * 2;
           const bx = tg.x + Math.cos(a) * tg.r * 0.72;
           const bz = tg.z + Math.sin(a) * tg.r * 0.72;
-          combat.boom(bx, tg.y + (k % 2 ? 12 : -8), bz, 95);
+          combat.blast(bx, tg.y + (k % 2 ? 12 : -8), bz, 95);
         }
         sfx.flak();
         if (Math.hypot(S.x - tg.x, S.z - tg.z) < tg.r && S.rollT <= 0){

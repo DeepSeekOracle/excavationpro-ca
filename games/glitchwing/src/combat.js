@@ -3,7 +3,7 @@
    ground shockwave rings, flying flaming debris chunks and rising smoke columns. */
 
 import * as THREE from '../vendor/three.module.js';
-import { sfx } from './sfx.js?v=20261207k';
+import { sfx } from './sfx.js?v=20261207l';
 
 function canvasTex(w, h, draw){
   const c = document.createElement('canvas');
@@ -394,6 +394,7 @@ export function createCombat(scene){
     },
 
     blast(x, y, z, size){ boom(x, y, z, size || 120); },
+    boom(x, y, z, size){ boom(x, y, z, size || 120); },
 
     puff(x, y, z, size, life){
       const sm = sprite(TEX.smoke, size || 18);

@@ -7,8 +7,8 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261207k';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207k';
+import { createJetMesh } from './jetmesh.js?v=20261207l';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207l';
 
 function wrapCached(id, builderFn){
   const mesh = new THREE.Mesh(
@@ -681,7 +681,7 @@ export const PLANES = [
     quirk: 'BALANCED FRAME · RELIABLE ALL-ROUNDER',
     special: {
       id: 'overdrive', name: 'OVERDRIVE CORE', dur: 6.5, cd: 16, col: '#FFB347', hex: 0xFFB347,
-      short: '+45 SHD · +40% ROF · +25% SPD',
+      short: '+75 SHD · +38% ROF · +25% SPD',
       desc: 'Starter duelist clutch: +45 Shield, +40% Vulcan ROF, +25% Speed, resets Roll & +1 Flare'
     },
     accent: '#FFB347',
@@ -717,7 +717,7 @@ export const PLANES = [
     quirk: '+35 MAX HULL · HEAVY 30MM ROUNDS (+35% DMG)',
     special: {
       id: 'aegis', name: 'AEGIS FORTRESS', dur: 6.0, cd: 17, col: '#98D87A', hex: 0x98D87A,
-      short: '+75 SHD · -50% DMG · +45% 30MM',
+      short: '+115 SHD · -40% DMG · +22% 30MM',
       desc: 'Armored juggernaut: +75 Shield, 50% damage reduction & +45% 30mm rotary cannon punch'
     },
     accent: '#98D87A',
@@ -815,7 +815,7 @@ export const PLANES = [
     quirk: 'TWIN TILTROTORS · HEAVY ARMOR · ANTI-MISSILE FLAK BRAWLER',
     special: {
       id: 'flak', name: 'FLAK PULSE', dur: 4.5, cd: 15, col: '#F4A261', hex: 0xF4A261,
-      short: '360° MISSILE CLEAR · +35 SHD · SHRAPNEL',
+      short: '360° MISSILE CLEAR · +55 SHD · SHRAPNEL',
       desc: 'Shreds all nearby enemy missiles/shots, blasts close rivals with flak & grants +35 Shield'
     },
     accent: '#F4A261',
@@ -833,7 +833,7 @@ export const PLANES = [
     quirk: 'FASTEST AIRFRAME · 2X ROLL · HYPERSONIC SCRAMJET DART',
     special: {
       id: 'emp', name: 'EMP DISRUPTOR', dur: 5.0, cd: 16, col: '#3CF28C', hex: 0x3CF28C,
-      short: '520U EMP BLAST · BREAK LOCKS · +30% SPD',
+      short: '540U EMP BLAST · BREAK LOCKS · +30% SPD',
       desc: 'Emits a wide EMP wave that breaks locks, shocks nearby rivals & surges scramjets'
     },
     accent: '#3CF28C',
@@ -1309,7 +1309,15 @@ export function createHangarTurntable(canvas){
   function setPlane(id){
     if (id === currentId) return;
     currentId = id;
-    while (holder.children.length) holder.remove(holder.children[0]);
+    while (holder.children.length){
+      const old = holder.children[0];
+      old.traverse(o => {
+        if (o.isMesh && o.material && !o.userData.isRotorBlur && typeof o.material.dispose === 'function'){
+          o.material.dispose();
+        }
+      });
+      holder.remove(old);
+    }
     const spec = getPlane(id);
     const built = spec.build();
     relight(built.group);
@@ -1403,6 +1411,7 @@ export function renderPlaneSnapshot(planeId){
   snap.width = W; snap.height = H;
   snap.getContext('2d').drawImage(cv, 0, 0);
   renderer.dispose();
+  if (typeof renderer.forceContextLoss === 'function'){ try { renderer.forceContextLoss(); } catch (_) {} }
   SNAP_CACHE.set(spec.id, snap);
   return snap;
 }

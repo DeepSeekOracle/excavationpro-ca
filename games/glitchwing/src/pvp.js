@@ -5,15 +5,15 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207k';
-import { createCombat } from './combat.js?v=20261207k';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207k';
-import { sfx } from './sfx.js?v=20261207k';
-import { announcer } from './announcer.js?v=20261207k';
-import { getPvpMap } from './pvp_maps.js?v=20261207k';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207k';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207k';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207k';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207l';
+import { createCombat } from './combat.js?v=20261207l';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207l';
+import { sfx } from './sfx.js?v=20261207l';
+import { announcer } from './announcer.js?v=20261207l';
+import { getPvpMap } from './pvp_maps.js?v=20261207l';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207l';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207l';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207l';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -2271,7 +2271,7 @@ export function createPvpArena(p2p, opts){
         x: Math.round(me.x), y: Math.round(me.y), z: Math.round(me.z),
         vx: Math.round(Math.sin(me.h) * me.spd), vz: Math.round(Math.cos(me.h) * me.spd), spd: Math.round(me.spd),
         h: +me.h.toFixed(3), b: +me.bank.toFixed(2),
-        hp: Math.round(me.hp), maxHp: me.maxHp, shd: Math.round(me.shield), alive: me.alive,
+        hp: Math.round(me.hp), maxHp: me.maxHp, shd: Math.round(me.shield), maxShd: me.maxShield, alive: me.alive,
         stealth: me.stealthT > 0, team: myTeam, plane: myPlaneId,
         cs: myCallsign, k: me.kills, d: me.deaths, pts: me.pts, stk: me.streak
       });
@@ -2862,7 +2862,7 @@ export function createPvpArena(p2p, opts){
       if (typeof msg.vz === 'number') p.vz = msg.vz;
       if (typeof msg.spd === 'number') p.spd = msg.spd;
       p.lastRx = performance.now();
-      p.hp = msg.hp; p.maxHp = msg.maxHp || 220; p.shield = msg.shd || 0; p.alive = !!msg.alive;
+      p.hp = msg.hp; p.maxHp = msg.maxHp || 430; p.shield = msg.shd || 0; p.maxShield = msg.maxShd || p.maxShield || 115; p.alive = !!msg.alive;
       p.stealth = !!msg.stealth;
       if (typeof msg.k === 'number') p.kills = msg.k;
       if (typeof msg.d === 'number') p.deaths = msg.d;
@@ -2876,7 +2876,8 @@ export function createPvpArena(p2p, opts){
         const fromId = ev.from;
         if (fromId === myId) return;
         const p = peers.get(fromId);
-        spawnBullet(fromId, p ? p.team : 'red', new THREE.Vector3(ev.x, ev.y, ev.z), new THREE.Vector3(ev.vx, ev.vy, ev.vz), 8, 0xFF8078);
+        const col = (p && isFriendly(p)) ? 0x63E0FF : 0xFF8078;
+        spawnBullet(fromId, p ? p.team : 'red', new THREE.Vector3(ev.x, ev.y, ev.z), new THREE.Vector3(ev.vx, ev.vy, ev.vz), 8, col);
       } else if (ev.kind === 'missile'){
         const fromId = ev.from;
         if (fromId === myId) return;

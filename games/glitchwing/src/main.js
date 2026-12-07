@@ -1,26 +1,26 @@
-import { createBackdrop } from './backdrop.js?v=20261207k';
-import { createMenuScene } from './menuscene.js?v=20261207k';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207k';
-import * as save from './save.js?v=20261207k';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207k';
-import { getPlane } from './planes.js?v=20261207k';
-import { sfx } from './sfx.js?v=20261207k';
-import { createArcade } from './arcade.js?v=20261207k';
-import * as audio from './audio.js?v=20261207k';
-import { music } from './music.js?v=20261207k';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207k';
-import { initOptions, applySettings } from './options.js?v=20261207k';
+import { createBackdrop } from './backdrop.js?v=20261207l';
+import { createMenuScene } from './menuscene.js?v=20261207l';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207l';
+import * as save from './save.js?v=20261207l';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207l';
+import { getPlane } from './planes.js?v=20261207l';
+import { sfx } from './sfx.js?v=20261207l';
+import { createArcade } from './arcade.js?v=20261207l';
+import * as audio from './audio.js?v=20261207l';
+import { music } from './music.js?v=20261207l';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207l';
+import { initOptions, applySettings } from './options.js?v=20261207l';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207k';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207k';
-import { createPvpArena } from './pvp.js?v=20261207k';
-import { getPvpMap } from './pvp_maps.js?v=20261207k';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207k';
+} from './flight.js?v=20261207l';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207l';
+import { createPvpArena } from './pvp.js?v=20261207l';
+import { getPvpMap } from './pvp_maps.js?v=20261207l';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207l';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1076,7 +1076,7 @@ function tickRadio(){
 }
 
 function canonicalGameUrl(){
-  if (location.hostname === 'excavationpro.ca' || location.hostname === 'www.excavationpro.ca'){
+  if (location.protocol === 'file:' || location.hostname === 'excavationpro.ca' || location.hostname === 'www.excavationpro.ca'){
     return 'https://excavationpro.ca/games/glitchwing/';
   }
   return location.origin + location.pathname;
