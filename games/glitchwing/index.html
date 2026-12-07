@@ -597,6 +597,13 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 .t-btn.cyan:active{background:var(--cyan);color:#080D14}
 .t-btn.amber{border-color:var(--amber);color:var(--amber)}
 .t-steer{pointer-events:auto;display:grid;grid-template-columns:repeat(2,56px);gap:8px;touch-action:none}
+.storm-sizes{display:flex;align-items:center;gap:4px;margin:-4px 0 4px;padding:4px 8px;
+  background:rgba(10,18,28,.76);border:1px solid rgba(99,224,255,.28)}
+.storm-sizes .ss-lbl{font:700 7.5px/1 var(--ui);letter-spacing:.18em;color:var(--cyan);margin-right:auto}
+.storm-sizes .ss-pill{padding:4px 7px;background:rgba(16,26,38,.9);border:1px solid var(--line2);
+  color:var(--dim);font:700 8px/1 var(--ui);letter-spacing:.08em;cursor:pointer;transition:all .12s}
+.storm-sizes .ss-pill:hover{border-color:var(--cyan);color:var(--text)}
+.storm-sizes .ss-pill.on{background:rgba(99,224,255,.22);border-color:var(--cyan);color:#FFF;box-shadow:0 0 8px rgba(99,224,255,.35)}
 @media (pointer:coarse),(max-width:900px){
   .screen.is-on .touch-hud{display:flex}
   #menu{padding:16px 16px 64px;align-items:flex-end}
@@ -643,7 +650,16 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 
     <nav class="actions">
       <button id="btnStart" class="btn primary"><span>START MISSION</span><span class="k">DEPLOY ▸</span></button>
-      <button id="btnStormDogfight" class="btn pvp-nav" style="border-color:rgba(99,224,255,.65)"><span>STORM DOGFIGHT</span><span class="k">8v8 · 3RD/1ST ▸</span></button>
+      <button id="btnStormDogfight" class="btn pvp-nav" style="border-color:rgba(99,224,255,.65)"><span>STORM DOGFIGHT</span><span class="k" id="stormSizeTag">3v3 · 3RD/1ST ▸</span></button>
+      <div id="stormSizes" class="storm-sizes" role="group" aria-label="Storm Dogfight match size">
+        <span class="ss-lbl">MATCH SIZE</span>
+        <button type="button" class="ss-pill" data-storm-bots="1" data-storm-lbl="1v1">1v1</button>
+        <button type="button" class="ss-pill" data-storm-bots="3" data-storm-lbl="2v2">2v2</button>
+        <button type="button" class="ss-pill on" data-storm-bots="5" data-storm-lbl="3v3">3v3</button>
+        <button type="button" class="ss-pill" data-storm-bots="7" data-storm-lbl="4v4">4v4</button>
+        <button type="button" class="ss-pill" data-storm-bots="11" data-storm-lbl="6v6">6v6</button>
+        <button type="button" class="ss-pill" data-storm-bots="15" data-storm-lbl="8v8">8v8</button>
+      </div>
       <button id="btnMenuPvp" class="btn pvp-nav"><span>PVP MULTIPLAYER</span><span class="k">4 ARENAS · P2P ▸</span></button>
       <button id="btnOptions" class="btn"><span>OPTIONS</span><span class="k">SETTINGS</span></button>
       <button id="btnRadio" class="btn"><span>MUSIC PLAYER</span><span class="k" id="radioState">RADIO</span></button>
@@ -673,7 +689,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.4.0</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.5.0</b></span>
     </div>
   </section>
 </main>
@@ -805,23 +821,26 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       </div>
       <div class="pvp-cfg">
         <span class="pvp-lbl">MODE</span>
-        <button type="button" class="pvp-pill on" data-pvp-mode="ffa">FFA DOGFIGHT</button>
-        <button type="button" class="pvp-pill" data-pvp-mode="tdm">SQUADRON TDM</button>
+        <button type="button" class="pvp-pill" data-pvp-mode="ffa">FFA DOGFIGHT</button>
+        <button type="button" class="pvp-pill on" data-pvp-mode="tdm">SQUADRON TDM</button>
         <button type="button" class="pvp-pill" data-pvp-mode="kotc">KING OF CANYON</button>
-        <span class="pvp-lbl" style="margin-left:auto">AI BOTS</span>
+        <span class="pvp-lbl" style="margin-left:auto">SQUAD SIZE</span>
         <button type="button" class="pvp-pill" data-pvp-bots="0">0</button>
-        <button type="button" class="pvp-pill on" data-pvp-bots="2">2</button>
-        <button type="button" class="pvp-pill" data-pvp-bots="4">4</button>
+        <button type="button" class="pvp-pill" data-pvp-bots="1">1v1</button>
+        <button type="button" class="pvp-pill" data-pvp-bots="3">2v2</button>
+        <button type="button" class="pvp-pill on" data-pvp-bots="5">3v3</button>
+        <button type="button" class="pvp-pill" data-pvp-bots="7">4v4</button>
+        <button type="button" class="pvp-pill" data-pvp-bots="11">6v6</button>
         <button type="button" class="pvp-pill" data-pvp-bots="15">8v8</button>
       </div>
       <div class="pvp-cfg">
         <span class="pvp-lbl">ARENA</span>
-        <button type="button" class="pvp-pill" data-pvp-map="archipelago">STORM ARCHIPELAGO (8v8)</button>
-        <button type="button" class="pvp-pill" data-pvp-map="anvil">IRON ANVIL (MED)</button>
-        <button type="button" class="pvp-pill on" data-pvp-map="canyon">REDLINE CANYON (LRG)</button>
-        <button type="button" class="pvp-pill" data-pvp-map="titan">SALTFLAT TITAN (XL)</button>
+        <button type="button" class="pvp-pill on" data-pvp-map="archipelago">STORM ARCHIPELAGO (14.4KM)</button>
+        <button type="button" class="pvp-pill" data-pvp-map="anvil">IRON ANVIL (6.4KM)</button>
+        <button type="button" class="pvp-pill" data-pvp-map="canyon">REDLINE CANYON (9.6KM)</button>
+        <button type="button" class="pvp-pill" data-pvp-map="titan">SALTFLAT TITAN (13.6KM)</button>
       </div>
-      <div id="pvpMapDesc" class="pvp-mapdesc">LARGE · 7.2 KM · 2v2 / 3v3 classic 3-lane canyon · 16 mountains · 4 escape boost gates · 10 pickups</div>
+      <div id="pvpMapDesc" class="pvp-mapdesc">XL+ OCEAN · 14.4 KM · 1v1 to 8v8 tactical island dogfight · 15 islands · 6 spread buffs</div>
       <div id="pvpRoster" class="pvp-roster">
         <div class="hof-empty">Host a private room to get a 4-letter invite code, or click QUICK PUBLIC ARENA to auto-match online pilots!</div>
       </div>
@@ -1187,8 +1206,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./vendor/peerjs.min.js?v=20261207j"></script>
-<script src="./assets/radio.js?v=20261207j"></script>
-<script type="module" src="./src/main.js?v=20261207j"></script>
+<script src="./vendor/peerjs.min.js?v=20261207k"></script>
+<script src="./assets/radio.js?v=20261207k"></script>
+<script type="module" src="./src/main.js?v=20261207k"></script>
 </body>
 </html>

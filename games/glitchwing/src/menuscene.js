@@ -7,11 +7,11 @@
    and smooth mouse parallax. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createHomeBase } from './homebase.js?v=20261207j';
-import { createJetMesh } from './jetmesh.js?v=20261207j';
-import { hornetMesh, stealthMesh } from './enemies.js?v=20261207j';
-import { sampleTerrain, BASE } from './worldgen.js?v=20261207j';
-import { paintedHorizon } from './backdrop.js?v=20261207j';
+import { createHomeBase } from './homebase.js?v=20261207k';
+import { createJetMesh } from './jetmesh.js?v=20261207k';
+import { hornetMesh, stealthMesh } from './enemies.js?v=20261207k';
+import { sampleTerrain, BASE } from './worldgen.js?v=20261207k';
+import { paintedHorizon } from './backdrop.js?v=20261207k';
 
 const W = 640, H = 360;
 
@@ -790,7 +790,7 @@ export function createMenuScene(canvas){
 
   function frame(ts){
     if (!running) return;
-    const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+    const dt = Math.max(0.001, Math.min(0.05, (ts - last) / 1000 || 0.016));
     last = ts;
     step(dt);
     renderer.render(scene, camera);

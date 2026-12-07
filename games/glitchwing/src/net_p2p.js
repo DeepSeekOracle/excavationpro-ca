@@ -40,7 +40,7 @@ export function createP2PClient(){
   let statusMsg = 'OFFLINE · HOST OR JOIN A ROOM';
   let inMatch = false;
   let myProfile = { callsign: 'PILOT', plane: 'kestrel', team: 'blue' };
-  let settings = { mode: 'ffa', map: 'canyon', bots: 2, killLimit: 10, timeLimit: 300 };
+  let settings = { mode: 'tdm', map: 'archipelago', bots: 5, killLimit: 15, timeLimit: 300 };
   let roster = [];              // [{ id, callsign, plane, team, isHost, ready, rtt }]
   let pingTimer = 0;
 

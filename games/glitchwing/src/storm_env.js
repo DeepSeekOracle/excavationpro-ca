@@ -8,7 +8,7 @@
       attitude indicator ball, CRT radar MFD, airframe hull MFD, analog dials, holographic green HUD) */
 
 import * as THREE from '../vendor/three.module.js';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207j';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207k';
 
 function mulberry32(seed){
   let a = seed >>> 0;

@@ -1,26 +1,26 @@
-import { createBackdrop } from './backdrop.js?v=20261207j';
-import { createMenuScene } from './menuscene.js?v=20261207j';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207j';
-import * as save from './save.js?v=20261207j';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207j';
-import { getPlane } from './planes.js?v=20261207j';
-import { sfx } from './sfx.js?v=20261207j';
-import { createArcade } from './arcade.js?v=20261207j';
-import * as audio from './audio.js?v=20261207j';
-import { music } from './music.js?v=20261207j';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207j';
-import { initOptions, applySettings } from './options.js?v=20261207j';
+import { createBackdrop } from './backdrop.js?v=20261207k';
+import { createMenuScene } from './menuscene.js?v=20261207k';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207k';
+import * as save from './save.js?v=20261207k';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207k';
+import { getPlane } from './planes.js?v=20261207k';
+import { sfx } from './sfx.js?v=20261207k';
+import { createArcade } from './arcade.js?v=20261207k';
+import * as audio from './audio.js?v=20261207k';
+import { music } from './music.js?v=20261207k';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207k';
+import { initOptions, applySettings } from './options.js?v=20261207k';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207j';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207j';
-import { createPvpArena } from './pvp.js?v=20261207j';
-import { getPvpMap } from './pvp_maps.js?v=20261207j';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207j';
+} from './flight.js?v=20261207k';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207k';
+import { createPvpArena } from './pvp.js?v=20261207k';
+import { getPvpMap } from './pvp_maps.js?v=20261207k';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207k';
 
 const $ = (id) => document.getElementById(id);
 
@@ -869,7 +869,8 @@ function bindPvpLobby(){
   if (bSolo) bSolo.addEventListener('click', () => {
     audio.click();
     const cur = p2p.getState().settings;
-    launchPvpMatch({ mode: cur.mode || 'ffa', map: cur.map || 'canyon', bots: Math.max(2, cur.bots || 2), killLimit: 10, timeLimit: 300 });
+    const bots = Math.max(1, cur.bots != null ? cur.bots : 5);
+    launchPvpMatch({ mode: cur.mode || 'tdm', map: cur.map || 'archipelago', bots, killLimit: Math.max(10, Math.min(25, bots + 8)), timeLimit: 300 });
   });
 
   document.querySelectorAll('[data-pvp-mode]').forEach(btn => {
@@ -899,6 +900,7 @@ function launchPvpMatch(cfg, camOverride){
     camMode: camOverride,
     callsign: store.callsign || 'PILOT',
     plane: store.selectedPlane || 'kestrel',
+    upgrades: store.upgrades || {},
     audio: store.settings
   });
 }
@@ -907,10 +909,23 @@ function launchPvpMatch(cfg, camOverride){
 function bindMenu(){
   const b = function(id, fn){ const n = $(id); if (n) n.addEventListener('click', fn); };
 
+  let stormBots = 5;
+  document.querySelectorAll('#stormSizes [data-storm-bots]').forEach(function(pill){
+    pill.addEventListener('click', function(){
+      audio.click();
+      stormBots = Math.max(1, Number(pill.dataset.stormBots) || 5);
+      document.querySelectorAll('#stormSizes [data-storm-bots]').forEach(function(p){ p.classList.toggle('on', p === pill); });
+      const tag = $('stormSizeTag');
+      if (tag) tag.textContent = (pill.dataset.stormLbl || '3v3') + ' · 3RD/1ST ▸';
+      if (p2p) p2p.updateSettings({ bots: stormBots });
+    });
+  });
+
   b('btnStart', toLoadout);
   b('btnStormDogfight', function(){
     audio.click();
-    launchPvpMatch({ mode: 'tdm', map: 'archipelago', bots: 15, killLimit: 25, timeLimit: 300 }, 1);
+    const kLim = Math.max(10, Math.min(25, stormBots + 8));
+    launchPvpMatch({ mode: 'tdm', map: 'archipelago', bots: stormBots, killLimit: kLim, timeLimit: 300 }, 1);
   });
   b('btnMenuPvp', function(){ toLoadout(); setLoadoutTab('pvp'); });
   b('btnOptions', function(){ openModal('options'); });

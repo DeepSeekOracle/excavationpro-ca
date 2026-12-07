@@ -1,20 +1,19 @@
-/* GLITCHWING PVP WARFARE ARENA (v2.0.0) — Studio Visual & Smoothness Overhaul.
-   3 Competitive Esports Battle Maps (IRON ANVIL Med 4.8 KM · REDLINE CANYON Lrg 7.2 KM ·
-   SALTFLAT TITAN XL 10.8 KM), Zero-GC pooled bullet & wingtip contrail renderers, sun-offset
-   ground shadows on all jets, afterburner flames on all peers, parallax cloud wisps, FOV boost kick,
-   shield shimmer rings, predictive gun lead-pip, crosshair hit-markers, [M] Tactical Arena Map,
-   velocity dead-reckoning P2P smoothing, shared pickup/gate sync, mobile touch HUD & Ring Announcer. */
+/* GLITCHWING PVP WARFARE ARENA (v2.5.0) — Esports Balancing, Smart Wingman ACM & Expanded Arenas.
+   4 Competitive Esports Battle Maps (STORM ARCHIPELAGO 14.4 KM · IRON ANVIL 6.4 KM ·
+   REDLINE CANYON 9.6 KM · SALTFLAT TITAN 13.6 KM), Backwards-Tuned High-EHP Hangar Upgrades,
+   Regenerating Shields, Smart Fighter-Tactics & Wingman Squadron AI (Escort/Peel/Flank/Evade/Recover),
+   Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207j';
-import { createCombat } from './combat.js?v=20261207j';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207j';
-import { sfx } from './sfx.js?v=20261207j';
-import { announcer } from './announcer.js?v=20261207j';
-import { getPvpMap } from './pvp_maps.js?v=20261207j';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207j';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207j';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207j';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207k';
+import { createCombat } from './combat.js?v=20261207k';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207k';
+import { sfx } from './sfx.js?v=20261207k';
+import { announcer } from './announcer.js?v=20261207k';
+import { getPvpMap } from './pvp_maps.js?v=20261207k';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207k';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207k';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207k';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -265,7 +264,9 @@ export function createPvpArena(p2p, opts){
 
   const me = {
     x: 0, y: ALT[1], z: -2750, h: 0, bank: 0, pitch: 0,
-    band: 1, altBand: 1, spd: 380, hp: 240, maxHp: 240, shield: 0, maxShield: 80,
+    band: 1, altBand: 1, spd: 380, hp: 440, maxHp: 440, shield: 120, maxShield: 120,
+    upgrades: { gun: 0, firerate: 0, missiles: 0, armour: 0, burn: 0 },
+    gunDmgBase: 9, gunCdBase: 0.125, missileDmg: 78, rollCdBase: 6.0,
     alive: true, respawnT: 0, spawnProtT: 0, outCombatT: 0, terrainCd: 0, terrainWarn: false, burn: 1, slipstreamT: 0,
     missiles: 6, maxMissiles: 6, flares: 6, maxFlares: 6,
     gunCd: 0, mslCd: 0, flareCd: 0, rollT: 0, rollCd: 0, rollDir: 1,
@@ -457,7 +458,7 @@ export function createPvpArena(p2p, opts){
     scene = new THREE.Scene();
     scene.background = new THREE.Color(curMap.fogColor);
     scene.fog = new THREE.Fog(curMap.fogColor, curMap.fogNear, curMap.fogFar);
-    camera = new THREE.PerspectiveCamera(38, VW / VH, 6, 8500);
+    camera = new THREE.PerspectiveCamera(38, VW / VH, 6, 12800);
 
     // Studio 3-point aviation lighting for real PBR CC0 skyscrapers, mountains, hangars & refineries!
     scene.add(new THREE.HemisphereLight(0xFFF3E2, 0x3A2E2A, 1.38));
@@ -565,7 +566,7 @@ export function createPvpArena(p2p, opts){
     beaconRing = null;
 
     // Vibrant Retro Pixel-Art Sky Dome with Layered Cumulus Horizon Clouds!
-    skyDome = createSkyDome(curMap.skyTheme || 'canyon', 7600);
+    skyDome = createSkyDome(curMap.skyTheme || 'canyon', 10800);
     scene.add(skyDome.mesh);
 
     // Sparkling Cobalt Ocean (Storm Archipelago) OR High-Res Themed Esports Arena Floor
@@ -745,7 +746,30 @@ export function createPvpArena(p2p, opts){
     return { rig, spec, flames: fls, shadow: sh };
   }
 
-  function mountMyPlane(planeId){
+  /* Esports Backwards-Balanced PVP Stats: tuned from Maxed Endgame backwards so maxed-vs-maxed
+     takes ~11-16s tactical dogfighting and Lv0 starter planes are NEVER one-shot by maxed gear! */
+  function computePvpLoadout(spec, upgrades){
+    const up = upgrades || {};
+    const gunLv  = Math.max(0, Math.min(3, (up.gun | 0)));
+    const frLv   = Math.max(0, Math.min(5, (up.firerate | 0)));
+    const mslLv  = Math.max(0, Math.min(3, (up.missiles | 0)));
+    const armLv  = Math.max(0, Math.min(3, (up.armour | 0)));
+    const burnLv = Math.max(0, Math.min(3, (up.burn | 0)));
+    const baseHp = spec ? (spec.maxHp || 100) : 100;
+    const baseGun = spec ? (spec.gunDmg || 1.0) : 1.0;
+    return {
+      upgrades: { gun: gunLv, firerate: frLv, missiles: mslLv, armour: armLv, burn: burnLv },
+      maxHp: Math.round(440 + (baseHp - 100) * 1.4) + armLv * 45,
+      maxShield: 120 + armLv * 15,
+      gunDmgBase: +(9 * baseGun * (1 + gunLv * 0.06)).toFixed(2),
+      gunCdBase: +(0.125 / (1 + frLv * 0.04)).toFixed(4),
+      missileDmg: Math.round(78 * (1 + mslLv * 0.08)),
+      maxMissiles: 6 + mslLv,
+      rollCdBase: +(6.0 * (1 - burnLv * 0.10)).toFixed(2)
+    };
+  }
+
+  function mountMyPlane(planeId, upgrades){
     if (me.rig){ scene.remove(me.rig.group); me.rig = null; me.flames = []; }
     if (me.shadow){ scene.remove(me.shadow); me.shadow.geometry.dispose(); me.shadow.material.dispose(); me.shadow = null; }
     const built = buildPlayerRig(planeId, true);
@@ -754,33 +778,46 @@ export function createPvpArena(p2p, opts){
     me.shadow = built.shadow;
     me.spec = built.spec;
     me.lw = null; me.rw = null;
-    // Extended dogfight hull: 220..290 HP so battles reward maneuvering & escapes!
-    me.maxHp = Math.round(220 + (built.spec.maxHp - 100) * 1.15);
+    const st = computePvpLoadout(built.spec, upgrades || me.upgrades);
+    me.upgrades = st.upgrades;
+    me.maxHp = st.maxHp;
+    me.maxShield = st.maxShield;
+    me.gunDmgBase = st.gunDmgBase;
+    me.gunCdBase = st.gunCdBase;
+    me.missileDmg = st.missileDmg;
+    me.maxMissiles = st.maxMissiles;
+    me.rollCdBase = st.rollCdBase;
     me.hp = me.maxHp;
-    me.shield = 0;
+    me.shield = me.maxShield;
   }
 
   function ensurePeer(info){
     let p = peers.get(info.id);
     if (!p){
       const built = buildPlayerRig(info.plane || 'kestrel', true);
-      const botMax = Math.round(215 + (built.spec.maxHp - 100) * 0.9);
+      const botMax = Math.round(430 + ((built.spec.maxHp || 100) - 100) * 1.25);
+      const botShd = 115;
       p = {
         id: info.id,
         callsign: info.callsign || 'PILOT',
         planeId: info.plane || 'kestrel',
         team: info.team || 'red',
         isBot: !!info.isBot,
+        wingSlot: info.wingSlot || 0,
+        tactic: 'engage',
         x: info.x || 0, y: info.y || ALT[1], z: info.z || 2200,
         tx: info.x || 0, ty: info.y || ALT[1], tz: info.z || 2200,
         vx: 0, vy: 0, vz: 0, lastRx: performance.now(),
         h: info.h || Math.PI, th: info.h || Math.PI,
-        bank: 0, tb: 0, spd: 360,
-        hp: botMax, maxHp: botMax, shield: 0, alive: true, respawnT: 0,
+        bank: 0, tb: 0, spd: 375,
+        hp: botMax, maxHp: botMax, shield: botShd, maxShield: botShd,
+        outCombatT: 0, flares: 4, maxFlares: 4, flareCd: 0,
+        evadeT: 0, evadeSign: (Math.random() < 0.5 ? -1 : 1), jinkPhase: Math.random() * Math.PI * 2,
+        alive: true, respawnT: 0,
         stealth: false, kills: 0, deaths: 0, pts: 0, streak: 0,
         rig: built.rig, spec: built.spec, flames: built.flames, shadow: built.shadow,
         lw: null, rw: null, smokeAcc: 0,
-        gunCd: 0.4, mslCd: 5 + Math.random() * 4
+        gunCd: 0.45, mslCd: 6 + Math.random() * 5
       };
       peers.set(info.id, p);
     } else {
@@ -829,8 +866,8 @@ export function createPvpArena(p2p, opts){
     const sp = pickSafeSpawn(myTeam);
     me.x = sp.x; me.z = sp.z; me.y = ALT[1]; me.h = sp.h;
     me.band = 1; me.altBand = 1; me.spd = BANDS[1].speed;
-    me.hp = me.maxHp; me.shield = 0; me.alive = true; me.respawnT = 0;
-    me.spawnProtT = 2.2; me.outCombatT = 0; me.slipstreamT = 0;
+    me.hp = me.maxHp; me.shield = me.maxShield; me.alive = true; me.respawnT = 0;
+    me.spawnProtT = 2.5; me.outCombatT = 0; me.slipstreamT = 0;
     me.burn = 1; me.missiles = me.maxMissiles; me.flares = me.maxFlares;
     me.rollT = 0; me.stealthT = 0; me.specT = 0; me.phaseT = 0; me.overchargeT = 0;
     me.streak = 0; me.multiCount = 0; me.multiTimer = 0;
@@ -899,10 +936,10 @@ export function createPvpArena(p2p, opts){
     }
     const spId = (me.spec && me.spec.special) ? me.spec.special.id : '';
     const specBonus = me.specT > 0
-      ? (spId === 'aegis' ? 1.45 : (spId === 'ecm' || spId === 'stealth' ? 1.20 : (spId === 'overdrive' ? 1.10 : 1.0)))
+      ? (spId === 'aegis' ? 1.22 : (spId === 'ecm' || spId === 'stealth' ? 1.15 : (spId === 'overdrive' ? 1.10 : 1.0)))
       : 1.0;
-    const mult = (me.overchargeT > 0 ? 1.35 : 1.0) * specBonus;
-    const dmg = Math.round(11 * (me.spec ? (me.spec.gunDmg || 1.0) : 1.0) * mult);
+    const mult = (me.overchargeT > 0 ? 1.22 : 1.0) * specBonus;
+    const dmg = Math.round((me.gunDmgBase || 9) * mult);
     const bCol = me.overchargeT > 0 ? 0xE070FF : (me.specT > 0 && me.spec && me.spec.special ? me.spec.special.hex : 0xFFE9A8);
     // VIPER-V [R] Cobra Snap-Turn fires a 3-way Tri-Spread Wing Pod Barrage!
     const angles = (me.specT > 0 && spId === 'cobra') ? [-0.14, 0, 0.14] : [0];
@@ -913,7 +950,7 @@ export function createPvpArena(p2p, opts){
         dVec.set(dVec.x * ca - dVec.z * sa, dVec.y, dVec.x * sa + dVec.z * ca).normalize();
       }
       const vel = dVec.multiplyScalar(2350);
-      spawnBullet(myId, myTeam, origin, vel, ang === 0 ? dmg : Math.round(dmg * 0.75), bCol);
+      spawnBullet(myId, myTeam, origin, vel, ang === 0 ? dmg : Math.round(dmg * 0.68), bCol);
       p2p.sendEvent('fire', { x: Math.round(origin.x), y: Math.round(origin.y), z: Math.round(origin.z), vx: Math.round(vel.x), vy: Math.round(vel.y), vz: Math.round(vel.z) });
     }
     sfx.gun();
@@ -942,7 +979,7 @@ export function createPvpArena(p2p, opts){
     };
 
     if (sp.id === 'overdrive'){
-      me.shield = Math.min(me.maxShield, me.shield + 45);
+      me.shield = Math.min(me.maxShield, me.shield + 75);
       me.rollCd = 0;
       me.flares = Math.min(me.maxFlares, me.flares + 1);
       me.burn = 1.0;
@@ -951,7 +988,7 @@ export function createPvpArena(p2p, opts){
       me.burn = 1.0;
       breakLocks();
     } else if (sp.id === 'aegis'){
-      me.shield = Math.min(me.maxShield, me.shield + 75);
+      me.shield = Math.min(me.maxShield, me.shield + 115);
     } else if (sp.id === 'ecm'){
       me.stealthT = sp.dur;
       breakLocks();
@@ -974,11 +1011,11 @@ export function createPvpArena(p2p, opts){
       me.stealthT = sp.dur;
       breakLocks();
     } else if (sp.id === 'flak'){
-      // HARPY VT-88: 360° Anti-Missile Flak Pulse + Close-Range Shrapnel + +35 Shield!
-      me.shield = Math.min(me.maxShield, me.shield + 35);
+      // HARPY VT-88: 360° Anti-Missile Flak Pulse + Close-Range Shrapnel + +55 Shield!
+      me.shield = Math.min(me.maxShield, me.shield + 55);
       for (let i = missiles.length - 1; i >= 0; i--){
         const m = missiles[i];
-        if (m.ownerId !== myId && Math.hypot(m.pos.x - me.x, m.pos.z - me.z) < 460){
+        if (m.ownerId !== myId && Math.hypot(m.pos.x - me.x, m.pos.z - me.z) < 480){
           combat.blast(m.pos.x, m.pos.y, m.pos.z, 75);
           scene.remove(m.sprite); m.sprite.material.dispose();
           missiles.splice(i, 1);
@@ -986,30 +1023,30 @@ export function createPvpArena(p2p, opts){
       }
       for (const p of peers.values()){
         if (!p.alive || isFriendly(p)) continue;
-        if (Math.hypot(p.x - me.x, p.z - me.z) < 380){
+        if (Math.hypot(p.x - me.x, p.z - me.z) < 400){
           combat.blast(p.x, p.y, p.z, 90);
           flashHitMarker('#F4A261', true);
-          if (p.isBot && isHost) damageBot(p, 55, myId, myCallsign, 'FLAK');
+          if (p.isBot && isHost) damageBot(p, 72, myId, myCallsign, 'FLAK');
           else {
-            addDmg(p.x, p.y + 18, p.z, '55', '#F4A261');
-            p2p.sendEvent('hit', { targetId: p.id, dmg: 55, weapon: 'FLAK', attackerName: myCallsign });
+            addDmg(p.x, p.y + 18, p.z, '72', '#F4A261');
+            p2p.sendEvent('hit', { targetId: p.id, dmg: 72, weapon: 'FLAK', attackerName: myCallsign });
           }
         }
       }
       sfx.flak();
     } else if (sp.id === 'emp'){
-      // NIGHTSTAR SR-X: Wide 520u EMP Shockwave + Breaks Locks + Scramjet Surge!
+      // NIGHTSTAR SR-X: Wide 540u EMP Shockwave + Breaks Locks + Scramjet Surge!
       me.burn = 1.0;
       breakLocks();
       for (const p of peers.values()){
         if (!p.alive || isFriendly(p)) continue;
-        if (Math.hypot(p.x - me.x, p.z - me.z) < 520){
+        if (Math.hypot(p.x - me.x, p.z - me.z) < 540){
           spawnShieldRing(p.x, p.y, p.z, 0x3CF28C);
           flashHitMarker('#3CF28C', false);
-          if (p.isBot && isHost) damageBot(p, 34, myId, myCallsign, 'EMP');
+          if (p.isBot && isHost) damageBot(p, 48, myId, myCallsign, 'EMP');
           else {
-            addDmg(p.x, p.y + 18, p.z, '34 EMP', '#3CF28C');
-            p2p.sendEvent('hit', { targetId: p.id, dmg: 34, weapon: 'EMP', attackerName: myCallsign });
+            addDmg(p.x, p.y + 18, p.z, '48 EMP', '#3CF28C');
+            p2p.sendEvent('hit', { targetId: p.id, dmg: 48, weapon: 'EMP', attackerName: myCallsign });
           }
         }
       }
@@ -1182,7 +1219,7 @@ export function createPvpArena(p2p, opts){
     if (!me.alive || (!isTerrain && (me.rollT > 0 || me.spawnProtT > 0 || me.phaseT > 0))) return;
     me.outCombatT = 0;
     const spId = (me.spec && me.spec.special) ? me.spec.special.id : '';
-    const dr = isTerrain ? 1.0 : ((me.specT > 0 && spId === 'aegis') ? 0.50 : (me.stealthT > 0 ? 0.55 : 1.0));
+    const dr = isTerrain ? 1.0 : ((me.specT > 0 && spId === 'aegis') ? 0.60 : (me.stealthT > 0 ? 0.58 : 1.0));
     let eff = Math.round(dmg * dr);
     if (me.shield > 0 && !isTerrain){
       const absorbed = Math.min(me.shield, eff);
@@ -1237,11 +1274,24 @@ export function createPvpArena(p2p, opts){
 
   function damageBot(bot, dmg, attackerId, attackerName, weapon){
     if (!bot || !bot.alive) return;
-    bot.hp -= dmg;
-    addDmg(bot.x, bot.y + 16, bot.z, String(Math.round(dmg)), '#FFE08A');
+    bot.outCombatT = 0;
+    let eff = Math.round(dmg);
+    if (weapon !== 'MOUNTAIN' && (bot.shield || 0) > 0){
+      const absorbed = Math.min(bot.shield, eff);
+      bot.shield -= absorbed;
+      eff -= absorbed;
+      if (absorbed > 0){
+        addDmg(bot.x, bot.y + 22, bot.z, String(absorbed) + ' SHD', '#63E0FF');
+        spawnShieldRing(bot.x, bot.y, bot.z, 0x63E0FF);
+      }
+    }
+    if (eff > 0){
+      bot.hp -= eff;
+      addDmg(bot.x, bot.y + 16, bot.z, String(eff), '#FFE08A');
+    }
     if (bot.hp <= 0){
       const prevStreak = bot.streak || 0;
-      bot.hp = 0; bot.alive = false; bot.deaths++; bot.streak = 0; bot.respawnT = 3.8;
+      bot.hp = 0; bot.shield = 0; bot.alive = false; bot.deaths++; bot.streak = 0; bot.respawnT = 4.0;
       if (bot.rig) bot.rig.group.visible = false;
       combat.blast(bot.x, bot.y, bot.z, 185);
       sfx.boom();
@@ -1335,8 +1385,39 @@ export function createPvpArena(p2p, opts){
     }
   }
 
+  /* Smart Wingman & Air Combat Maneuvering (ACM) AI:
+     - EVADE: Detects inbound missiles, pops real countermeasure flares & breaks 90° beam/notch!
+     - RECOVER: Below 38% hull breaks off dogfight to harvest Repair/Shield pickups & regen shield.
+     - PEEL (Wingman): Detects enemies threatening player's six & intercepts immediately.
+     - FLANK (Wingman): Brackets player's locked target from ±42° pincer vectors.
+     - ESCORT (Wingman): Holds crisp left/right echelon formation off player's wings between fights.
+     - ENGAGE / BNZ: Predictive lead intercept, boom-and-zoom altitude energy, & 520u cliff avoidance. */
   function updateBots(dt){
     if (!isHost) return;
+    const nowT = performance.now() * 0.001;
+    const meFx = Math.sin(me.h), meFz = Math.cos(me.h);
+    const meRx = Math.cos(me.h), meRz = -Math.sin(me.h);
+
+    // Pre-scan threats on player's six so friendly wingmen can coordinate PEEL defense!
+    let playerTailThreat = null, bestTailScore = 0;
+    if (settings.mode === 'tdm' && me.alive){
+      for (const o of peers.values()){
+        if (!o.alive || o.stealth || o.team === myTeam) continue;
+        const dx = me.x - o.x, dz = me.z - o.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 1450 || d < 1) continue;
+        const oFx = Math.sin(o.h), oFz = Math.cos(o.h);
+        const aimAtMe = (dx / d) * oFx + (dz / d) * oFz;
+        const behindMe = -(dx / d) * meFx - (dz / d) * meFz; // >0 means behind player's 6
+        const threatScore = (aimAtMe > 0.55 ? 2.0 : 0.6) + (behindMe > 0.15 ? 1.5 : 0) + (1 - d / 1450);
+        if (aimAtMe > 0.45 && threatScore > bestTailScore){
+          bestTailScore = threatScore;
+          playerTailThreat = o;
+        }
+      }
+    }
+    const playerLockedPeer = (settings.mode === 'tdm' && me.alive && me.lockId) ? peers.get(me.lockId) : null;
+
     for (const b of peers.values()){
       if (!b.isBot) continue;
       if (!b.alive){
@@ -1344,20 +1425,33 @@ export function createPvpArena(p2p, opts){
         if (b.respawnT <= 0){
           const sp = pickSafeSpawn(b.team);
           b.x = sp.x; b.z = sp.z; b.y = ALT[1]; b.h = sp.h;
-          b.hp = b.maxHp; b.alive = true; b.streak = 0;
+          b.hp = b.maxHp; b.shield = b.maxShield || 115; b.outCombatT = 0;
+          b.flares = b.maxFlares || 4; b.flareCd = 0; b.evadeT = 0;
+          b.alive = true; b.streak = 0; b.tactic = 'engage';
           if (b.rig) b.rig.group.visible = true;
         }
         continue;
       }
-      // Damaged bots break off toward nearest live Repair pickup (genuine chase behavior!)
-      let goalX = 0, goalZ = 0, tgt = null, bestD = 1e9;
-      if (b.hp < b.maxHp * 0.35){
-        const rep = pickups.find(pk => pk.alive && pk.kind === 'repair');
-        if (rep){ goalX = rep.x; goalZ = rep.z; }
+
+      // Out-of-combat shield regen (+14/s after 6s safe) & flare cooldown
+      b.outCombatT = (b.outCombatT || 0) + dt;
+      b.flareCd = Math.max(0, (b.flareCd || 0) - dt);
+      b.evadeT = Math.max(0, (b.evadeT || 0) - dt);
+      if (b.outCombatT >= 6.0 && (b.shield || 0) < (b.maxShield || 115)){
+        b.shield = Math.min(b.maxShield || 115, (b.shield || 0) + 14 * dt);
       }
-      if (me.alive && !(settings.mode === 'tdm' && b.team === myTeam) && !me.stealthT){
+
+      const isWingman = (settings.mode === 'tdm' && b.team === myTeam);
+      let tactic = 'engage';
+      let wantSpd = 385;
+      let wantAlt = ALT[1];
+      let goalX = null, goalZ = null;
+      let tgt = null, bestD = 1e9;
+
+      // 1. Scan nearest valid hostile
+      if (me.alive && !isWingman && !me.stealthT){
         const d = Math.hypot(me.x - b.x, me.z - b.z);
-        if (d < bestD){ bestD = d; tgt = { id: myId, x: me.x, y: me.y, z: me.z, team: myTeam }; }
+        if (d < bestD){ bestD = d; tgt = { id: myId, x: me.x, y: me.y, z: me.z, vx: meFx * me.spd, vz: meFz * me.spd, team: myTeam }; }
       }
       for (const o of peers.values()){
         if (o === b || !o.alive || o.stealth) continue;
@@ -1365,72 +1459,226 @@ export function createPvpArena(p2p, opts){
         const d = Math.hypot(o.x - b.x, o.z - b.z);
         if (d < bestD){ bestD = d; tgt = o; }
       }
-      if (!goalX && !goalZ){
-        goalX = (settings.mode === 'kotc' && (!tgt || bestD > 1300)) ? 0 : (tgt ? tgt.x : 0);
-        goalZ = (settings.mode === 'kotc' && (!tgt || bestD > 1300)) ? 0 : (tgt ? tgt.z : 0);
+
+      // 2. EVADE: Inbound missile defense (real flares + 90° defensive notch turn!)
+      let inboundMsl = null, mBestD = 920;
+      for (const m of missiles){
+        if (m.targetId !== b.id || m.decoy) continue;
+        const md = Math.hypot(m.pos.x - b.x, m.pos.z - b.z);
+        if (md < mBestD){ mBestD = md; inboundMsl = m; }
       }
-      // Steer around solid mountains — and take real crash damage if forced into a cliff!
+      if (inboundMsl){
+        tactic = 'evade';
+        wantSpd = 495;
+        if ((b.flares || 0) > 0 && b.flareCd <= 0 && mBestD < 680){
+          b.flares--; b.flareCd = 3.2; b.evadeT = 1.6;
+          const pts = spawnFlareBurst(b.x, b.y, b.z, b.h);
+          for (const m of missiles){
+            if (m.targetId === b.id && !m.decoy && Math.hypot(m.pos.x - b.x, m.pos.z - b.z) < 880){
+              m.decoy = pts[0];
+              m.life = Math.min(m.life, 1.1);
+            }
+          }
+          p2p.sendEvent('flare', { x: Math.round(b.x), y: Math.round(b.y), z: Math.round(b.z), h: +b.h.toFixed(3) });
+        }
+        // Perpendicular break turn away from missile vector
+        const mAng = Math.atan2(inboundMsl.pos.x - b.x, inboundMsl.pos.z - b.z);
+        const breakAng = mAng + (b.evadeSign || 1) * (Math.PI * 0.55);
+        goalX = b.x + Math.sin(breakAng) * 650;
+        goalZ = b.z + Math.cos(breakAng) * 650;
+        wantAlt = b.y > ALT[1] ? ALT[0] : ALT[2];
+      } else if (b.evadeT > 0){
+        tactic = 'evade';
+        wantSpd = 475;
+        const brk = b.h + (b.evadeSign || 1) * 0.7;
+        goalX = b.x + Math.sin(brk) * 500;
+        goalZ = b.z + Math.cos(brk) * 500;
+      }
+
+      // 3. RECOVER: Tactical disengage to Repair/Shield pickup when low HP & shield down
+      if (goalX === null && b.hp < b.maxHp * 0.38 && (b.shield || 0) < 20){
+        let bestPk = null, bestPkD = 1e9;
+        for (const pk of pickups){
+          if (!pk.alive || (pk.kind !== 'repair' && pk.kind !== 'shield')) continue;
+          const pd = Math.hypot(pk.x - b.x, pk.z - b.z);
+          if (pd < bestPkD){ bestPkD = pd; bestPk = pk; }
+        }
+        if (bestPk){
+          tactic = 'recover';
+          wantSpd = 470;
+          goalX = bestPk.x; goalZ = bestPk.z;
+          wantAlt = ALT[1];
+        }
+      }
+
+      // 4. WINGMAN COORDINATION (PEEL / FLANK / ESCORT) for friendly TDM bots!
+      if (goalX === null && isWingman && me.alive){
+        if (playerTailThreat && Math.hypot(playerTailThreat.x - b.x, playerTailThreat.z - b.z) < 2600){
+          tactic = 'peel';
+          tgt = playerTailThreat;
+          bestD = Math.hypot(tgt.x - b.x, tgt.z - b.z);
+          wantSpd = 470;
+          const tLead = Math.min(0.55, bestD / 2100);
+          goalX = tgt.x + (tgt.vx || 0) * tLead;
+          goalZ = tgt.z + (tgt.vz || 0) * tLead;
+          wantAlt = tgt.y;
+        } else if (playerLockedPeer && playerLockedPeer.alive && !playerLockedPeer.stealth && Math.hypot(playerLockedPeer.x - b.x, playerLockedPeer.z - b.z) < 3200){
+          // Bracket / Pincer flank player's locked target from ±42° off-axis!
+          tactic = 'flank';
+          tgt = playerLockedPeer;
+          bestD = Math.hypot(tgt.x - b.x, tgt.z - b.z);
+          wantSpd = 435;
+          const side = ((b.wingSlot || 0) % 2 === 0 ? 1 : -1);
+          const toT = Math.atan2(tgt.x - b.x, tgt.z - b.z);
+          const offsetAng = bestD > 750 ? (toT + side * 0.58) : toT;
+          const leadT = Math.min(0.45, bestD / 2100);
+          goalX = bestD > 750 ? (b.x + Math.sin(offsetAng) * 700) : (tgt.x + (tgt.vx || 0) * leadT);
+          goalZ = bestD > 750 ? (b.z + Math.cos(offsetAng) * 700) : (tgt.z + (tgt.vz || 0) * leadT);
+          wantAlt = bestD > 1100 ? ALT[2] : tgt.y;
+        } else {
+          const distToMe = Math.hypot(me.x - b.x, me.z - b.z);
+          const nearEnemyToMe = tgt ? Math.hypot(tgt.x - me.x, tgt.z - me.z) : 1e9;
+          if (!tgt || (nearEnemyToMe > 1850 && distToMe < 3600) || distToMe > 2400){
+            // Crisp Echelon Wingman Formation off left/right wings!
+            tactic = 'escort';
+            const slot = b.wingSlot || 0;
+            const side = (slot % 2 === 0 ? -1 : 1);
+            const rank = Math.floor(slot / 2) + 1;
+            const lat = side * (112 * rank);
+            const aft = -(38 * rank);
+            goalX = me.x + meRx * lat + meFx * aft + meFx * 120;
+            goalZ = me.z + meRz * lat + meFz * aft + meFz * 120;
+            const fDist = Math.hypot(goalX - b.x, goalZ - b.z);
+            wantSpd = fDist > 420 ? 505 : Math.max(260, Math.min(480, me.spd + (fDist - 120) * 0.4));
+            wantAlt = me.y + (rank - 1) * 14;
+          }
+        }
+      }
+
+      // 5. Standard ACM ENGAGE / BOOM-AND-ZOOM (predictive lead + energy altitude + merge jink!)
+      if (goalX === null){
+        if (settings.mode === 'kotc' && (!tgt || bestD > 1650)){
+          tactic = 'kotc';
+          goalX = 0; goalZ = 0;
+          wantSpd = 420; wantAlt = ALT[1];
+        } else if (tgt){
+          tactic = bestD > 1450 ? 'bnz' : 'engage';
+          const tLead = Math.min(0.55, bestD / 2100);
+          let ax = tgt.x + (tgt.vx || 0) * tLead;
+          let az = tgt.z + (tgt.vz || 0) * tLead;
+          // Anti-jousting weave when closing head-on inside 480u
+          if (bestD < 480){
+            const jink = Math.sin(nowT * 2.1 + (b.jinkPhase || 0)) * 220;
+            const perpX = Math.cos(b.h), perpZ = -Math.sin(b.h);
+            ax += perpX * jink; az += perpZ * jink;
+          }
+          goalX = ax; goalZ = az;
+          wantSpd = bestD > 1300 ? 455 : (bestD < 420 ? 335 : 395);
+          wantAlt = bestD > 1450 ? ALT[2] : (tgt.y != null ? tgt.y : ALT[1]);
+        } else {
+          goalX = 0; goalZ = 0;
+        }
+      }
+      b.tactic = tactic;
+
+      // Proactive 520u 3D Terrain & Skyscraper Lookahead Avoidance (tangential steer + climb!)
+      const bFx = Math.sin(b.h), bFz = Math.cos(b.h);
+      const lookX = b.x + bFx * 340, lookZ = b.z + bFz * 340;
       for (const m of MESAS){
         const rM = mountainRadiusAt(m, b.y);
         if (rM <= 0) continue;
-        const dm = Math.hypot(b.x - m[0], b.z - m[1]);
-        if (dm < rM + 165){
-          goalX = b.x + (b.x - m[0]) * 3;
-          goalZ = b.z + (b.z - m[1]) * 3;
+        const dmNow = Math.hypot(b.x - m[0], b.z - m[1]);
+        const dmLook = Math.hypot(lookX - m[0], lookZ - m[1]);
+        if (dmNow < rM + 260 || dmLook < rM + 190){
+          const awayX = b.x - m[0], awayZ = b.z - m[1];
+          const al = Math.hypot(awayX, awayZ) || 1;
+          const nx = awayX / al, nz = awayZ / al;
+          // Tangential deflection keeps bots curving gracefully around cliffs/islands
+          const tangSign = ((b.wingSlot || 0) % 2 === 0 ? 1 : -1);
+          goalX = b.x + (nx * 0.72 - nz * tangSign * 0.68) * 520;
+          goalZ = b.z + (nz * 0.72 + nx * tangSign * 0.68) * 520;
+          if (m[3] < 210) wantAlt = Math.max(wantAlt, ALT[2]);
           break;
         }
       }
+
       const wantH = Math.atan2(goalX - b.x, goalZ - b.z);
       let diff = (wantH - b.h) % (Math.PI * 2);
       if (diff > Math.PI) diff -= Math.PI * 2;
       if (diff < -Math.PI) diff += Math.PI * 2;
-      const turnRate = 1.48;
+      const turnRate = (tactic === 'evade' || tactic === 'peel') ? 1.85 : 1.58;
       const stepH = Math.max(-turnRate * dt, Math.min(turnRate * dt, diff));
       b.h += stepH;
-      b.bank = THREE.MathUtils.lerp(b.bank, -Math.sign(stepH) * 0.65, dt * 5);
-      const spd = 345;
-      b.spd = spd;
-      b.vx = Math.sin(b.h) * spd;
-      b.vz = Math.cos(b.h) * spd;
-      b.vy = 0;
+      b.bank = THREE.MathUtils.lerp(b.bank, -Math.sign(stepH) * Math.min(0.75, Math.abs(diff) * 1.4), dt * 5.5);
+      b.spd = THREE.MathUtils.lerp(b.spd || 375, wantSpd, dt * 3.5);
+      b.vx = Math.sin(b.h) * b.spd;
+      b.vz = Math.cos(b.h) * b.spd;
+      b.vy = (wantAlt - b.y) * 1.4;
       b.x += b.vx * dt;
       b.z += b.vz * dt;
+      b.y = THREE.MathUtils.lerp(b.y, wantAlt, dt * 2.0);
+
+      // Bots can harvest live Repair/Shield pickups when flying through them!
+      for (let pi = 0; pi < pickups.length; pi++){
+        const pk = pickups[pi];
+        if (!pk.alive) continue;
+        if (Math.hypot(pk.x - b.x, pk.z - b.z) < 88){
+          pk.alive = false; pk.icon.visible = false; pk.beam.visible = false; pk.pad.material.opacity = 0.2;
+          pk.respawnAt = curMap.pickupRespawn || 28;
+          spawnShieldRing(pk.x, b.y, pk.z, pk.col);
+          p2p.sendEvent('pickup', { idx: pi });
+          if (pk.kind === 'repair'){ b.hp = Math.min(b.maxHp, b.hp + 150); b.shield = Math.min(b.maxShield || 115, (b.shield || 0) + 50); }
+          else if (pk.kind === 'shield'){ b.shield = Math.min(b.maxShield || 115, (b.shield || 0) + 110); }
+          else if (pk.kind === 'flare'){ b.flares = Math.min(b.maxFlares || 4, (b.flares || 0) + 2); }
+          break;
+        }
+      }
+
       // Check solid mountain crash for AI bots!
       for (const m of MESAS){
         const rM = mountainRadiusAt(m, b.y);
         if (rM <= 0) continue;
         const dx = b.x - m[0], dz = b.z - m[1], dm = Math.hypot(dx, dz);
         if (dm < rM + 18 && dm > 0.1){
-          b.x = m[0] + (dx / dm) * (rM + 22);
-          b.z = m[1] + (dz / dm) * (rM + 22);
+          b.x = m[0] + (dx / dm) * (rM + 26);
+          b.z = m[1] + (dz / dm) * (rM + 26);
           combat.blast(b.x, b.y, b.z, 95);
-          damageBot(b, 90, 'terrain', 'MOUNTAIN', 'MOUNTAIN');
+          damageBot(b, 95, 'terrain', 'MOUNTAIN', 'MOUNTAIN');
           break;
         }
       }
       if (!b.alive) continue;
       const r = Math.hypot(b.x, b.z);
-      if (r > ARENA_R - 220){ b.h = Math.atan2(-b.x, -b.z); }
-      b.y = THREE.MathUtils.lerp(b.y, tgt ? tgt.y : ALT[1], dt * 1.5);
+      if (r > ARENA_R - 260){ b.h = angLerp(b.h, Math.atan2(-b.x, -b.z), dt * 3.8); }
       b.tx = b.x; b.ty = b.y; b.tz = b.z; b.th = b.h; b.tb = b.bank;
 
-      // Bot shooting (true 3D mountain LOS cover!)
+      // Bot weapons with predictive lead & true 3D mountain LOS cover!
       b.gunCd -= dt; b.mslCd -= dt;
-      const clearLOS = tgt && !losBlockedByMesa(b.x, b.y, b.z, tgt.x, tgt.y, tgt.z);
-      if (clearLOS && bestD < 860 && Math.abs(diff) < 0.28 && b.gunCd <= 0){
-        b.gunCd = 0.45;
-        const dir = new THREE.Vector3(tgt.x - b.x, tgt.y - b.y, tgt.z - b.z).normalize();
-        const origin = new THREE.Vector3(b.x + dir.x * 38, b.y, b.z + dir.z * 38);
-        const vel = dir.multiplyScalar(2100);
-        spawnBullet(b.id, b.team, origin, vel, 7, 0xFF7870);
-        p2p.sendEvent('fire', { from: b.id, x: Math.round(origin.x), y: Math.round(origin.y), z: Math.round(origin.z), vx: Math.round(vel.x), vy: Math.round(vel.y), vz: Math.round(vel.z) });
-      }
-      if (clearLOS && bestD < 1400 && bestD > 340 && Math.abs(diff) < 0.42 && b.mslCd <= 0){
-        b.mslCd = 12 + Math.random() * 5;
-        const dir = new THREE.Vector3(tgt.x - b.x, tgt.y - b.y, tgt.z - b.z).normalize();
-        const pos = new THREE.Vector3(b.x + dir.x * 26, b.y, b.z + dir.z * 26);
-        spawnMissileObj(b.id, b.team, pos, dir, tgt.id);
-        p2p.sendEvent('missile', { from: b.id, x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z), dx: +dir.x.toFixed(3), dy: +dir.y.toFixed(3), dz: +dir.z.toFixed(3), targetId: tgt.id });
+      if (tgt && tactic !== 'evade' && tactic !== 'recover' && tactic !== 'escort'){
+        const clearLOS = !losBlockedByMesa(b.x, b.y, b.z, tgt.x, tgt.y, tgt.z);
+        const aimAng = Math.atan2(tgt.x - b.x, tgt.z - b.z);
+        let aimDiff = (aimAng - b.h) % (Math.PI * 2);
+        if (aimDiff > Math.PI) aimDiff -= Math.PI * 2;
+        if (aimDiff < -Math.PI) aimDiff += Math.PI * 2;
+        if (clearLOS && bestD < 940 && Math.abs(aimDiff) < 0.30 && b.gunCd <= 0){
+          b.gunCd = 0.34;
+          const tLead = Math.min(0.45, bestD / 2150);
+          const lx = tgt.x + (tgt.vx || 0) * tLead;
+          const lz = tgt.z + (tgt.vz || 0) * tLead;
+          const dir = new THREE.Vector3(lx - b.x, (tgt.y || ALT[1]) - b.y, lz - b.z).normalize();
+          const origin = new THREE.Vector3(b.x + dir.x * 38, b.y, b.z + dir.z * 38);
+          const vel = dir.multiplyScalar(2150);
+          const bCol = isWingman ? 0x63E0FF : 0xFF7870;
+          spawnBullet(b.id, b.team, origin, vel, 10, bCol);
+          p2p.sendEvent('fire', { from: b.id, x: Math.round(origin.x), y: Math.round(origin.y), z: Math.round(origin.z), vx: Math.round(vel.x), vy: Math.round(vel.y), vz: Math.round(vel.z) });
+        }
+        if (clearLOS && bestD < 1550 && bestD > 360 && Math.abs(aimDiff) < 0.42 && b.mslCd <= 0){
+          b.mslCd = 11 + Math.random() * 5;
+          const dir = new THREE.Vector3(tgt.x - b.x, (tgt.y || ALT[1]) - b.y, tgt.z - b.z).normalize();
+          const pos = new THREE.Vector3(b.x + dir.x * 26, b.y, b.z + dir.z * 26);
+          spawnMissileObj(b.id, b.team, pos, dir, tgt.id);
+          p2p.sendEvent('missile', { from: b.id, x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z), dx: +dir.x.toFixed(3), dy: +dir.y.toFixed(3), dz: +dir.z.toFixed(3), targetId: tgt.id });
+        }
       }
     }
   }
@@ -1544,20 +1792,29 @@ export function createPvpArena(p2p, opts){
       const isBotMsl = typeof m.ownerId === 'string' && m.ownerId.startsWith('bot_');
       if (!boom && m.decoy && Math.hypot(m.pos.x - tx, m.pos.y - ty, m.pos.z - tz) < 36) boom = true;
       if (!boom && !m.decoy && m.targetId === myId && me.alive && Math.hypot(m.pos.x - me.x, m.pos.y - me.y, m.pos.z - me.z) < 42){
-        if (isBotMsl) applyLocalDamage(36, m.ownerId, peers.get(m.ownerId)?.callsign, 'MSL');
+        if (isBotMsl) applyLocalDamage(68, m.ownerId, peers.get(m.ownerId)?.callsign, 'MSL');
         boom = true;
       }
       if (!boom && !m.decoy && m.ownerId === myId && m.targetId !== myId){
         const tp = peers.get(m.targetId);
         if (tp && tp.alive && Math.hypot(m.pos.x - tp.x, m.pos.y - tp.y, m.pos.z - tp.z) < 46){
           sfx.hit();
-          const killedNow = tp.isBot && isHost && (tp.hp - 46 <= 0);
+          const mDmg = me.missileDmg || 78;
+          const killedNow = tp.isBot && isHost && ((tp.hp + (tp.shield || 0)) - mDmg <= 0);
           flashHitMarker(killedNow ? '#FF483E' : '#FFD666', true);
-          if (tp.isBot && isHost) damageBot(tp, 46, myId, myCallsign, 'MSL');
+          if (tp.isBot && isHost) damageBot(tp, mDmg, myId, myCallsign, 'MSL');
           else {
-            addDmg(tp.x, tp.y + 18, tp.z, '46', '#FFD666');
-            p2p.sendEvent('hit', { targetId: tp.id, dmg: 46, weapon: 'MSL', attackerName: myCallsign });
+            addDmg(tp.x, tp.y + 18, tp.z, String(mDmg), '#FFD666');
+            p2p.sendEvent('hit', { targetId: tp.id, dmg: mDmg, weapon: 'MSL', attackerName: myCallsign });
           }
+          boom = true;
+        }
+      }
+      // Bot-vs-Bot missile hits (so smart wingmen actually score missile splashes!)
+      if (!boom && !m.decoy && isHost && isBotMsl && m.targetId !== myId){
+        const tp = peers.get(m.targetId);
+        if (tp && tp.isBot && tp.alive && Math.hypot(m.pos.x - tp.x, m.pos.y - tp.y, m.pos.z - tp.z) < 46){
+          damageBot(tp, 68, m.ownerId, peers.get(m.ownerId)?.callsign, 'MSL');
           boom = true;
         }
       }
@@ -1621,9 +1878,12 @@ export function createPvpArena(p2p, opts){
       me.spawnProtT = Math.max(0, me.spawnProtT - dt);
       me.slipstreamT = Math.max(0, me.slipstreamT - dt);
       me.outCombatT += dt;
-      // Out-of-combat light field patch up to 45% hull after 7.5s safe escape!
-      if (me.outCombatT >= 7.5 && me.hp < me.maxHp * 0.45){
-        me.hp = Math.min(me.maxHp * 0.45, me.hp + 5 * dt);
+      // Tactical Out-of-Combat Recovery: Energy Shield recharges after 5.5s (+16/s); Hull field-patches up to 50% after 8.0s (+10/s)!
+      if (me.outCombatT >= 5.5 && me.shield < me.maxShield){
+        me.shield = Math.min(me.maxShield, me.shield + 16 * dt);
+      }
+      if (me.outCombatT >= 8.0 && me.hp < me.maxHp * 0.50){
+        me.hp = Math.min(me.maxHp * 0.50, me.hp + 10 * dt);
       }
 
       let turn = (pad ? pad.turn : 0) + (touch.turn || 0);
@@ -1703,7 +1963,7 @@ export function createPvpArena(p2p, opts){
           } else if (me.terrainCd <= 0){
             me.terrainCd = 0.55;
             combat.blast(me.x, me.y, me.z, 85);
-            const scrapeDmg = Math.round(42 + intoWall * 38);
+            const scrapeDmg = Math.round(58 + intoWall * 44);
             me.msg = 'MOUNTAIN SCRAPE! -' + scrapeDmg + ' HULL'; me.msgT = 1.4;
             applyLocalDamage(scrapeDmg, 'terrain', 'MOUNTAIN', 'MOUNTAIN', true);
           }
@@ -1737,7 +1997,8 @@ export function createPvpArena(p2p, opts){
       }
       me.overchargeT = Math.max(0, me.overchargeT - dt);
 
-      const gunRate = (me.specT > 0 && spId === 'overdrive') ? 0.058 : 0.085;
+      const baseRate = me.gunCdBase || 0.125;
+      const gunRate = (me.specT > 0 && spId === 'overdrive') ? +(baseRate * 0.72).toFixed(4) : baseRate;
       if ((keys.Space || touch.gun || (pad && pad.gun)) && me.gunCd <= 0){ fireMyGun(); me.gunCd = gunRate; }
 
       // Update local 3D jet visual + ground shadow + wingtip contrails + damage smoke
@@ -1804,11 +2065,11 @@ export function createPvpArena(p2p, opts){
           sfx.pickup();
           spawnShieldRing(pk.x, me.y, pk.z, pk.col);
           p2p.sendEvent('pickup', { idx: pi });
-          if (pk.kind === 'repair'){ me.hp = Math.min(me.maxHp, me.hp + 80); me.msg = '+80 HULL REPAIRED'; }
-          else if (pk.kind === 'shield'){ me.shield = Math.min(me.maxShield, me.shield + 55); me.msg = '+55 ENERGY SHIELD'; }
+          if (pk.kind === 'repair'){ me.hp = Math.min(me.maxHp, me.hp + 160); me.shield = Math.min(me.maxShield, me.shield + 60); me.msg = '+160 HULL & +60 SHIELD'; }
+          else if (pk.kind === 'shield'){ me.shield = Math.min(me.maxShield, me.shield + 120); me.msg = '+120 ENERGY SHIELD'; }
           else if (pk.kind === 'missile'){ me.missiles = Math.min(me.maxMissiles, me.missiles + 3); me.msg = '+3 SIDEWINDERS'; }
           else if (pk.kind === 'flare'){ me.flares = Math.min(me.maxFlares, me.flares + 3); me.msg = '+3 COUNTERMEASURE FLARES'; }
-          else { me.overchargeT = 10; me.msg = 'OVERCHARGE ACTIVE (+35% DMG · 10S)'; }
+          else { me.overchargeT = 10; me.msg = 'OVERCHARGE ACTIVE (+22% DMG · 10S)'; }
           me.msgT = 1.9;
         }
       }
@@ -2019,9 +2280,9 @@ export function createPvpArena(p2p, opts){
           if (!bot.isBot) continue;
           p2p.sendState({
             botId: bot.id, x: Math.round(bot.x), y: Math.round(bot.y), z: Math.round(bot.z),
-            vx: Math.round(bot.vx || 0), vz: Math.round(bot.vz || 0), spd: Math.round(bot.spd || 345),
+            vx: Math.round(bot.vx || 0), vz: Math.round(bot.vz || 0), spd: Math.round(bot.spd || 375),
             h: +bot.h.toFixed(3), b: +bot.bank.toFixed(2),
-            hp: Math.round(bot.hp), maxHp: bot.maxHp, alive: bot.alive,
+            hp: Math.round(bot.hp), maxHp: bot.maxHp, shd: Math.round(bot.shield || 0), alive: bot.alive,
             team: bot.team, plane: bot.planeId, cs: bot.callsign,
             k: bot.kills, d: bot.deaths, pts: bot.pts, stk: bot.streak || 0, isBot: true
           });
@@ -2096,12 +2357,20 @@ export function createPvpArena(p2p, opts){
           drawPixelText(g, lt, Math.round(pr[0] - textWidth(lt, 1) / 2), Math.round(pr[1] - 28), 1, '#FFD666', SH);
         }
         const distM = Math.round(Math.hypot(p.x - me.x, p.z - me.z));
-        const showFullTag = distM < 2450 || me.lockId === p.id || isNem || isLead;
+        const showFullTag = distM < 2450 || me.lockId === p.id || isNem || isLead || friendly;
         if (showFullTag){
+          if (friendly && p.isBot && p.tactic && distM < 2600){
+            const rt = 'WING · ' + String(p.tactic).toUpperCase();
+            drawPixelText(g, rt, Math.round(pr[0] - textWidth(rt, 1) / 2), Math.round(pr[1] - 27), 1, '#9AEBFF', SH);
+          }
           const tag = camMode > 0 ? (p.callsign + ' ' + distM + 'M') : p.callsign;
           const tw = textWidth(tag, 1);
           drawPixelText(g, tag, Math.round(pr[0] - tw / 2), Math.round(pr[1] - 18), 1, col, SH);
-          bar(g, Math.round(pr[0] - 18), Math.round(pr[1] - 9), 36, 4, p.hp / (p.maxHp || 220), col);
+          bar(g, Math.round(pr[0] - 18), Math.round(pr[1] - 9), 36, 4, p.hp / (p.maxHp || 430), col);
+          if ((p.shield || 0) > 0){
+            g.fillStyle = '#63E0FF';
+            g.fillRect(Math.round(pr[0] - 17), Math.round(pr[1] - 8), Math.round(34 * Math.min(1, p.shield / (p.maxShield || 115))), 2);
+          }
         } else {
           // Sleek minimal contact diamond for distant 8v8 bogeys so the horizon never clutters!
           g.strokeStyle = col; g.lineWidth = 1.2;
@@ -2188,7 +2457,7 @@ export function createPvpArena(p2p, opts){
     // Top-left Match Status + Esports Arena + Tactical Sector panel
     const mm = Math.floor(matchTime / 60), ss = String(Math.floor(matchTime % 60)).padStart(2, '0');
     const modeTitle = settings.mode === 'tdm' ? 'SQUADRON TDM' : (settings.mode === 'kotc' ? 'KING OF CANYON' : 'PVP DOGFIGHT');
-    const sizeTag = curMap.id === 'anvil' ? 'MED' : (curMap.id === 'titan' ? 'XL' : 'LRG');
+    const sizeTag = curMap.id === 'anvil' ? '6.4KM' : (curMap.id === 'titan' ? '13.6KM' : (curMap.id === 'archipelago' ? '14.4KM' : '9.6KM'));
     const st = p2p.getState();
     panel(g, 6, 6, 192, 78, '#243444', '#63E0FF');
     drawPixelText(g, modeTitle + '  ' + mm + ':' + ss, 12, 11, 1, matchTime <= 60 ? '#FF7870' : '#63E0FF', SH);
@@ -2284,7 +2553,7 @@ export function createPvpArena(p2p, opts){
     if (me.spawnProtT > 0 || me.slipstreamT > 0 || me.overchargeT > 0){
       const bTxt = me.spawnProtT > 0 ? ('SPAWN SHIELD ' + me.spawnProtT.toFixed(1) + 'S')
         : (me.slipstreamT > 0 ? ('SLIPSTREAM SURGE ' + me.slipstreamT.toFixed(1) + 'S')
-        : ('OVERCHARGE +35% DMG ' + me.overchargeT.toFixed(1) + 'S'));
+        : ('OVERCHARGE +22% DMG ' + me.overchargeT.toFixed(1) + 'S'));
       const bCol = me.overchargeT > 0 ? '#E4B8FF' : '#63E0FF';
       panel(g, 6, badgeY, 232, 14, bCol, bCol);
       drawPixelText(g, bTxt, 12, badgeY + 4, 1, bCol, SH);
@@ -2454,7 +2723,8 @@ export function createPvpArena(p2p, opts){
       g.fillStyle = '#FFFFFF';
       g.beginPath(); g.moveTo(0, -5); g.lineTo(3.5, 4); g.lineTo(0, 1.5); g.lineTo(-3.5, 4); g.closePath(); g.fill();
       g.restore();
-      drawPixelText(g, 'CYAN=TOWER ORANGE=PEAK [M] CLOSE', bx + 10, by + ms + 10, 1, '#9FB3C8', SH);
+      const legTxt = curMap.isOcean ? 'GREEN=ISLAND CYAN=CITADEL [M] CLOSE' : 'CYAN=TOWER ORANGE=PEAK [M] CLOSE';
+      drawPixelText(g, legTxt, bx + 10, by + ms + 10, 1, '#9FB3C8', SH);
     }
 
     if (me.hitFlash > 0){
@@ -2506,7 +2776,7 @@ export function createPvpArena(p2p, opts){
       if (showTacMap){ showTacMap = false; }
       else { if (isHost) p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
     }
-    if (edge('roll', b(1)) && me.alive && me.rollCd <= 0){ me.rollDir = ax >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = 6.0; sfx.roll(); }
+    if (edge('roll', b(1)) && me.alive && me.rollCd <= 0){ me.rollDir = ax >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = me.rollCdBase || 6.0; sfx.roll(); }
     const ay = Math.abs(p.axes[1] || 0) > 0.18 ? p.axes[1] : 0;
     return { turn: ax, climb: ay, burn: b(0), gun: b(2) };
   }
@@ -2530,7 +2800,7 @@ export function createPvpArena(p2p, opts){
     if (e.code === 'KeyV') cycleCamMode();
     if (e.code === 'KeyQ' && me.alive && me.rollCd <= 0){
       me.rollDir = (keys.KeyD || keys.ArrowRight) ? 1 : -1;
-      me.rollT = 0.55; me.rollCd = 6.0;
+      me.rollT = 0.55; me.rollCd = me.rollCdBase || 6.0;
       sfx.roll();
     }
     if (e.code === 'KeyR') activateMySpecial();
@@ -2546,7 +2816,7 @@ export function createPvpArena(p2p, opts){
 
   function frame(ts){
     if (!running) return;
-    const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+    const dt = Math.max(0.001, Math.min(0.05, (ts - last) / 1000 || 0.016));
     last = ts;
     try {
       if (!paused) update(dt);
@@ -2698,24 +2968,43 @@ export function createPvpArena(p2p, opts){
     for (const pk of pickups){ pk.alive = true; pk.respawnAt = 0; pk.icon.visible = true; pk.beam.visible = true; pk.pad.material.opacity = 0.72; }
     clearAllPeers();
 
-    mountMyPlane(myPlaneId);
+    mountMyPlane(myPlaneId, cfg && cfg.upgrades);
+    respawnMe();
     for (const r of (st.roster || [])){
       if (r.id !== myId) ensurePeer(r);
     }
     if (isHost && (settings.bots || 0) > 0){
       const nBots = Math.min(15, Math.max(0, settings.bots | 0));
+      const enemyTeam = myTeam === 'blue' ? 'red' : 'blue';
+      let wingIdx = 0;
+      const fx = Math.sin(me.h), fz = Math.cos(me.h);
+      const rx = Math.cos(me.h), rz = -Math.sin(me.h);
       for (let i = 0; i < nBots; i++){
-        const team = (i % 2 === 0) ? 'red' : 'blue';
-        const sp = SPAWNS[(i + 1) % SPAWNS.length];
+        // Strictly balanced teams: 1=1v1, 3=2v2, 5=3v3, 7=4v4, 11=6v6, 15=8v8!
+        const team = (i % 2 === 0) ? enemyTeam : myTeam;
+        const isWing = (settings.mode === 'tdm' && team === myTeam);
+        let sx, sz, sh;
+        if (isWing){
+          const side = (wingIdx % 2 === 0 ? -1 : 1);
+          const rank = Math.floor(wingIdx / 2) + 1;
+          sx = me.x + rx * side * (112 * rank) + fx * (45 - 38 * rank);
+          sz = me.z + rz * side * (112 * rank) + fz * (45 - 38 * rank);
+          sh = me.h;
+        } else {
+          const sp = settings.mode === 'tdm' ? (enemyTeam === 'blue' ? SPAWNS[0] : SPAWNS[1]) : SPAWNS[(i + 1) % SPAWNS.length];
+          sx = sp.x + ((i % 5) - 2) * 165;
+          sz = sp.z + (Math.floor(i / 5) - 1) * 140;
+          sh = sp.h;
+        }
         ensurePeer({
           id: 'bot_' + i,
           callsign: BOT_CALLSIGNS[i % BOT_CALLSIGNS.length],
           plane: BOT_PLANES[i % BOT_PLANES.length],
-          team, isBot: true, x: sp.x, y: ALT[1], z: sp.z, h: sp.h
+          team, isBot: true, wingSlot: isWing ? wingIdx++ : i,
+          x: sx, y: ALT[1], z: sz, h: sh
         });
       }
     }
-    respawnMe();
     bindNetwork();
 
     announcer.reset();
@@ -2761,7 +3050,7 @@ export function createPvpArena(p2p, opts){
       else if (act === 'map'){ showTacMap = !showTacMap; sfx.lock(); }
       else if (act === 'cam'){ cycleCamMode(); }
       else if (act === 'alt'){ me.altBand = (me.altBand + 1) % 3; sfx.lock(); }
-      else if (act === 'roll' && me.alive && me.rollCd <= 0){ me.rollDir = touch.turn >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = 6.0; sfx.roll(); }
+      else if (act === 'roll' && me.alive && me.rollCd <= 0){ me.rollDir = touch.turn >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = me.rollCdBase || 6.0; sfx.roll(); }
       else if (act === 'exit'){ if (isHost) p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
     },
     getState: () => ({
@@ -2777,13 +3066,23 @@ export function createPvpArena(p2p, opts){
       loadedModels: loadedModelCount(),
       specialName: (me.spec && me.spec.special) ? me.spec.special.name : '',
       specT: +me.specT.toFixed(2), specCd: +me.specCd.toFixed(2), specialUses: me.specialUses,
-      x: Math.round(me.x), z: Math.round(me.z), hp: Math.round(me.hp), maxHp: me.maxHp, shield: Math.round(me.shield),
+      x: Math.round(me.x), z: Math.round(me.z), hp: Math.round(me.hp), maxHp: me.maxHp, shield: Math.round(me.shield), maxShield: me.maxShield,
+      ehp: me.maxHp + me.maxShield, gunDmgBase: me.gunDmgBase, gunCdBase: me.gunCdBase, missileDmg: me.missileDmg, maxMissiles: me.maxMissiles, rollCdBase: me.rollCdBase,
+      upgrades: { ...me.upgrades }, outCombatT: +me.outCombatT.toFixed(2),
       kills: me.kills, deaths: me.deaths, pts: me.pts, streak: me.streak,
       nemesisId, medal: me.medal ? me.medal.title : null,
       lastAnnouncer: announcer.lastCall(),
-      peers: [...peers.values()].map(p => ({ id: p.id, callsign: p.callsign, isBot: p.isBot, team: p.team, x: Math.round(p.x), z: Math.round(p.z), hp: Math.round(p.hp), maxHp: p.maxHp, alive: p.alive, kills: p.kills })),
+      peers: [...peers.values()].map(p => ({ id: p.id, callsign: p.callsign, isBot: p.isBot, team: p.team, tactic: p.tactic || '', flares: p.flares || 0, x: Math.round(p.x), z: Math.round(p.z), hp: Math.round(p.hp), maxHp: p.maxHp, shield: Math.round(p.shield || 0), alive: p.alive, kills: p.kills })),
       killFeed: killFeed.slice()
     }),
+    debugSetLoadout(planeId, upgrades){
+      if (planeId) myPlaneId = planeId;
+      mountMyPlane(myPlaneId, upgrades || {});
+      return { maxHp: me.maxHp, maxShield: me.maxShield, ehp: me.maxHp + me.maxShield, gunDmgBase: me.gunDmgBase, gunCdBase: me.gunCdBase, missileDmg: me.missileDmg, maxMissiles: me.maxMissiles, rollCdBase: me.rollCdBase };
+    },
+    debugFastForwardOutCombat(sec){
+      me.outCombatT = (me.outCombatT || 0) + (sec || 6);
+    },
     debugTriggerPickup(idx){
       const pk = pickups[idx];
       if (!pk || !pk.alive) return false;

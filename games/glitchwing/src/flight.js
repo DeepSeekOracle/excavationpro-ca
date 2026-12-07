@@ -10,20 +10,20 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207j';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207j';
-import { createCombat } from './combat.js?v=20261207j';
-import { createHomeBase } from './homebase.js?v=20261207j';
-import { createAirForce } from './enemies.js?v=20261207j';
+} from './worldgen.js?v=20261207k';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207k';
+import { createCombat } from './combat.js?v=20261207k';
+import { createHomeBase } from './homebase.js?v=20261207k';
+import { createAirForce } from './enemies.js?v=20261207k';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207j';
-import { sfx } from './sfx.js?v=20261207j';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207j';
-import { comms, drawCommsHUD } from './comms.js?v=20261207j';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207j';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207j';
+} from './structures.js?v=20261207k';
+import { sfx } from './sfx.js?v=20261207k';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207k';
+import { comms, drawCommsHUD } from './comms.js?v=20261207k';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207k';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207k';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;

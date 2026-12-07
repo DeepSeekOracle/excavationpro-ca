@@ -5,13 +5,13 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207j';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207j';
-import { sfx } from './sfx.js?v=20261207j';
-import { BOMBERS } from './bombers.js?v=20261207j';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207j';
-import { comms, drawCommsHUD } from './comms.js?v=20261207j';
-import { music } from './music.js?v=20261207j';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207k';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207k';
+import { sfx } from './sfx.js?v=20261207k';
+import { BOMBERS } from './bombers.js?v=20261207k';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207k';
+import { comms, drawCommsHUD } from './comms.js?v=20261207k';
+import { music } from './music.js?v=20261207k';
 
 const W = 640, H = 360;
 const VIEW_H = 360;
@@ -3384,7 +3384,7 @@ export function createArcade(canvas, hud, opts){
   function frame(ts){
     if (!S.on) return;
     pollArcadePad();
-    const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+    const dt = Math.max(0.001, Math.min(0.05, (ts - last) / 1000 || 0.016));
     last = ts;
     if (!S.paused){ update(dt); drawSprites(); }
     renderer.render(scene, camera);
