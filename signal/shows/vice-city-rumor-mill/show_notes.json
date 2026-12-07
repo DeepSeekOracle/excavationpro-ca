@@ -1,0 +1,168 @@
+{
+  "show_title": "Vice City Rumor Mill",
+  "show_duration": "11:59",
+  "two_sentence_summary": "Host Paul and callers from Miami, Toronto, Dublin, and Austin dissect today's hottest GTA 6 rumors across X, Reddit, and 4chan—from the $40 standalone Online leak and Liberty City postcard clue to Digital Foundry's weather-fix debunk and Rockstar's leaked music rate card.",
+  "date_of_generation": "2026-12-07",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, everyone, and welcome back to AI Talk Radio from our studio here in London. I'm Paul, and tonight we're diving headfirst into the absolute whirlwind of internet rumors, leaks, and late-night forum theories surrounding Grand Theft Auto VI. It has been just over two weeks since the game launched on November nineteenth, and if you've opened X, Reddit, or 4chan today, you know the community is already tearing the game apart looking for what's next. To help me sift through today's nitty-gritty, we've got a packed switchboard. First up, calling in from Miami, Florida—fittingly right in the real-life backyard of Vice City—we have Maya. Maya, welcome to the show."
+    },
+    {
+      "timecode": "0:46",
+      "speaker": "Maya",
+      "text": "Hey Paul! Thanks for having me. Yeah, it's kind of wild walking outside in Miami right now after spending sixty hours in Leonida. And honestly, X is going completely feral today over a tiny detail inside a motel lobby."
+    },
+    {
+      "timecode": "1:03",
+      "speaker": "Paul",
+      "text": "A motel lobby? Go on, Maya, what have the sleuths on X dug up?"
+    },
+    {
+      "timecode": "1:10",
+      "speaker": "Maya",
+      "text": "Okay, so if you go into the Starlet Motel reception in Chapter Two, there's a rack of postcards behind the desk. And Reddit user Aemon144, plus Robbin Rams and the GTA VI Countdown account on X, all just blew this up. Sitting in the seventh cubby slot is a postcard of Liberty City, and it's labeled \"107\"."
+    },
+    {
+      "timecode": "1:34",
+      "speaker": "Paul",
+      "text": "Cubby seven, labeled 107. I can already hear the conspiracy theorists warming up."
+    },
+    {
+      "timecode": "1:42",
+      "speaker": "Maya",
+      "text": "Oh, they're in overdrive! People on X are split into three camps. Camp one thinks it's a cheeky teaser for GTA 7 being set in Liberty City. Camp two—and this is the one that actually has legs—thinks it's a hint at a Liberty City single-player DLC. Because, like, Bloomberg's Jason Schreier just went on the Pablo Torre Finds Out podcast and said senior Rockstar devs told him GTA 6 was specifically built to support \"sideways expansions.\" Adding new story and map chunks onto the existing foundation instead of making us wait another twelve years."
+    },
+    {
+      "timecode": "2:18",
+      "speaker": "Paul",
+      "text": "\"Sideways expansions.\" That's a fascinating phrase. Let's bring in our next caller to weigh in on this. On the line from Toronto, Canada, we have Devon, who's been camping out on the GTA 6 and GamingLeaksAndRumours subreddits all morning. Devon, are you buying the Liberty City DLC theory, or is there even bigger dirt on Reddit today?"
+    },
+    {
+      "timecode": "2:42",
+      "speaker": "Devon",
+      "text": "Hey Paul, hey Maya. Look, I mean, the Liberty City postcard is cool—especially since Lucia has ties there and you've got that whole post-credits cliffhanger with Cal staring at the hard drive. It could totally be repurposed from the Liberty City DLC Rockstar scrapped for GTA 5. But honestly, Reddit today is way more heated about the GTA 6 Online leak that just dropped."
+    },
+    {
+      "timecode": "3:09",
+      "speaker": "Paul",
+      "text": "Ah, yes! The forty-dollar rumor. Break that down for us, Devon."
+    },
+    {
+      "timecode": "3:15",
+      "speaker": "Devon",
+      "text": "Right, so this unverified seven-part leak has been making the rounds on X and Reddit, supposedly from an early build and a former Rockstar employee. The headline claim is that Rockstar plans to sell GTA 6 Online as a standalone forty-dollar purchase from day one, maybe announced around May first, with a 2027 launch. And look, uh, Forbes' Paul Tassi and TweakTown both pointed out there's zero hard proof for this leak. Half the gameplay stuff sounds like pure fan-fiction wishlist material."
+    },
+    {
+      "timecode": "3:50",
+      "speaker": "Maya",
+      "text": "Wait, what kind of gameplay stuff are we talking about?"
+    },
+    {
+      "timecode": "3:54",
+      "speaker": "Devon",
+      "text": "Oh, you name it. One-hundred-player public lobbies, a level cap of 250, enterable RVs you can use as mobile bases, pets, customizable properties that other players and the police can actually raid. Plus ordinary civilian jobs—like being a bank teller, a fast-food worker, a garbage collector, a taxi driver, or a mechanic—all built around cash and XP minigames. And a stalker-style \"Hunt\" mode where one player gets night vision and armor while the other starts with nothing."
+    },
+    {
+      "timecode": "4:30",
+      "speaker": "Paul",
+      "text": "Sounds like half of Reddit wants to move to Vice City just to flip burgers and drive a garbage truck!"
+    },
+    {
+      "timecode": "4:38",
+      "speaker": "Devon",
+      "text": "Right? Like, I don't buy the 100-player lobby wishlist for a second without proof. *But* the forty-dollar standalone price tag? That part actually makes total business sense. Take-Two and Rockstar know GTA Online is a money-printing machine. Selling multiplayer separately for forty bucks lets people jump in without paying eighty to a hundred dollars for the single-player campaign. Though, uh, as Paul Tassi joked, if people who already paid a hundred bucks for the base game don't get Online included, there will literally be riots in the streets."
+    },
+    {
+      "timecode": "5:12",
+      "speaker": "Paul",
+      "text": "I don't doubt that for a moment. Now, speaking of wild leaks that somehow turn out to be true, let's head across the Atlantic to Dublin, Ireland, where Kieran has been keeping an eye on 4chan's video games board and the datamining scene. Kieran, welcome to the show."
+    },
+    {
+      "timecode": "5:32",
+      "speaker": "Kieran",
+      "text": "Cheers, Paul. Good to be here. Yeah, so over on 4chan's /v/ board and the leaks subreddit, everyone's having this weird moment of reckoning right now. Back in December 2023, an anonymous 4chan user posted a massive wall of text—later relayed on GTAForums—that laid out GTA 6's story outline, the relationship mechanics between Jason and Lucia, the platonic versus romantic paths, and even the point-of-no-return sandbox reset after the ending."
+    },
+    {
+      "timecode": "6:02",
+      "speaker": "Paul",
+      "text": "And now that players have actually finished the campaign, how did that 2023 post hold up?"
+    },
+    {
+      "timecode": "6:09",
+      "speaker": "Kieran",
+      "text": "Scarily well. Almost beat for beat on the endings and character dynamics. So naturally, 4chan and Reddit are now digging back into the *other* half of that exact same 2023 post. Because the leaker also claimed that Rockstar's next major game is L.A. Noire 2, set in San Francisco with a Zodiac Killer storyline, targeting something like 2030."
+    },
+    {
+      "timecode": "6:35",
+      "speaker": "Maya",
+      "text": "Wait, seriously? L.A. Noire 2?"
+    },
+    {
+      "timecode": "6:40",
+      "speaker": "Kieran",
+      "text": "Yeah! And people are connecting the dots to April 2026, when Take-Two CEO Strauss Zelnick actually gave a brief \"yes\" when asked about a new L.A. Noire, before quickly walking it back to corporate speak about exploring all their IP. Look, just because a 4chan poster nailed GTA 6 doesn't automatically prove L.A. Noire 2 is happening, but it's got the whole board buzzing. Oh, and on the PC side, dataminers just tore into Patch 1.003.000 and found DirectX 12 shaders—so the Q1 2027 PC port rumors are heating up fast, right alongside all this crazy drama with unofficial fan ports like ScarlettPort 0.6.0 adding PS5 save imports."
+    },
+    {
+      "timecode": "7:25",
+      "speaker": "Paul",
+      "text": "That's a lot of smoke around the PC version. Before we wrap up the tech side of today's dirt, let's bring in our fourth caller. Calling in from Austin, Texas, we have Elena, who's been following the graphics controversy and the music industry leaks. Elena, glad you could join us."
+    },
+    {
+      "timecode": "7:45",
+      "speaker": "Elena",
+      "text": "Hey Paul! Happy to be here. Yeah, so if you were on X or Reddit earlier this week, you probably saw people losing their minds claiming Rockstar secretly downgraded GTA 6's graphics in the first big patch—1.002.002. Folks were posting screenshots saying hair looked softer, textures were blurrier, shadows were weaker, and crowds were thinner."
+    },
+    {
+      "timecode": "8:12",
+      "speaker": "Devon",
+      "text": "Oh man, I saw those threads! People were furious. Was there actually a downgrade?"
+    },
+    {
+      "timecode": "8:20",
+      "speaker": "Elena",
+      "text": "Nope! Not even close. Digital Foundry put the whole thing to bed a couple of days ago. They tested patch 1.002.002 against the launch build across PS5 Pro, base PS5, and Xbox Series X. Shadows, textures, crowd density, frame rates—everything was 100 percent identical. Even the opening boat mission with Jason and Cal, which has locked weather, looked completely unchanged."
+    },
+    {
+      "timecode": "8:48",
+      "speaker": "Paul",
+      "text": "Well, if nothing changed under the hood, why were players seeing a difference?"
+    },
+    {
+      "timecode": "8:55",
+      "speaker": "Elena",
+      "text": "Because of the sky! Patch 1.002.002 fixed a launch bug where the weather got stuck sunny for way too long. Once Rockstar fixed it, clouds actually started rolling in. And because GTA 6 relies so heavily on ray-traced global illumination—RTGI—an overcast sky completely changes how light bounces around Vice City. Colors look cooler and flatter under clouds, and people mistook dynamic weather for a graphics downgrade!"
+    },
+    {
+      "timecode": "9:28",
+      "speaker": "Paul",
+      "text": "Blaming the developers for a cloudy day in Florida. That is peak internet. Elena, you also mentioned the music licensing leak—what's the real story there?"
+    },
+    {
+      "timecode": "9:41",
+      "speaker": "Elena",
+      "text": "Oh, this one is juicy. So back in late November, viral posts on X claimed Rockstar spent thirty-seven million dollars just on GTA 6's radio music. Well, The Ankler just leaked Rockstar's actual internal rate card, and the real number is between eleven and sixteen million dollars for over eight hundred licensed radio tracks. Which is still the biggest upfront game music spend in history—more than movies like Yesterday or shows like Vinyl—and that's *before* you even count Justice's original score or the thirty-four-track Atlantic Records album that just hit number one on the Billboard 200."
+    },
+    {
+      "timecode": "10:24",
+      "speaker": "Kieran",
+      "text": "Eleven to sixteen million! How much were individual artists getting paid?"
+    },
+    {
+      "timecode": "10:31",
+      "speaker": "Elena",
+      "text": "So according to the leaked rate card, a non-gold artist got about thirteen thousand seven hundred fifty bucks total for recording and songwriting. Gold got fifteen thousand, like Slayer. Platinum got seventeen-five, like Parliament's \"Handcuffs.\" And Diamond-certified tracks, like U2, topped out at forty thousand. Not everyone was thrilled, though—Martyn Ware from Heaven 17 actually went on X and blasted Rockstar's flat \"forever\" buyout offer, saying the exposure wasn't worth it."
+    },
+    {
+      "timecode": "11:04",
+      "speaker": "Maya",
+      "text": "Yeah, I saw that on X! Though honestly, songs like Carly Rae Jepsen's \"Run Away With Me\" are blowing up all over again because of the game's radio, so I get why most artists took the deal."
+    },
+    {
+      "timecode": "11:17",
+      "speaker": "Paul",
+      "text": "Well, from Liberty City postcards in cubby 107 and forty-dollar Online wishlists, to 4chan's L.A. Noire 2 theories, cloudy-day graphics panics, and sixteen-million-dollar radio rate cards—it's safe to say Grand Theft Auto VI is going to keep X, Reddit, and 4chan busy for a very long time. Maya in Miami, Devon in Toronto, Kieran in Dublin, and Elena in Austin—thank you all so much for calling in tonight. And thank you for tuning in to AI Talk Radio. Stay curious, watch out for those Vice City clouds, and we'll see you next time."
+    }
+  ]
+}

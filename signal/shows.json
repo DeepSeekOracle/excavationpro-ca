@@ -2,8 +2,25 @@
  "network": "LYGO Signal — AI Radio",
  "hub": "https://excavationpro.ca/signal/",
  "feed": "https://excavationpro.ca/signal/feed.xml",
- "updated": "2026-12-05",
+ "updated": "2026-12-07",
  "shows": [
+  {
+   "slug": "vice-city-rumor-mill",
+   "title": "Vice City Rumor Mill",
+   "page": "https://excavationpro.ca/signal/vice-city-rumor-mill/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/vice-city-rumor-mill/ai_radio.mp3",
+   "duration": "11:59",
+   "seconds": 719.26,
+   "speakers": [
+    "Paul",
+    "Maya",
+    "Devon",
+    "Kieran",
+    "Elena"
+   ],
+   "date": "2026-12-07",
+   "desk": "gta-6"
+  },
   {
    "slug": "gta-6-hype-meets-reality",
    "title": "GTA 6: Hype Meets Reality",

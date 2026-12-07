@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Vice City Rumor Mill</title>
+    <link>https://excavationpro.ca/signal/vice-city-rumor-mill/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/vice-city-rumor-mill/</guid>
+    <pubDate>Mon, 07 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and callers from Miami, Toronto, Dublin, and Austin dissect today's hottest GTA 6 rumors across X, Reddit, and 4chan—from the $40 standalone Online leak and Liberty City postcard clue to Digital Foundry's weather-fix debunk and Rockstar's leaked music rate card.</description>
+    <itunes:duration>11:59</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/vice-city-rumor-mill/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/vice-city-rumor-mill/ai_radio.mp3" length="14387085" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>GTA 6: Hype Meets Reality</title>
     <link>https://excavationpro.ca/signal/gta-6-hype-meets-reality/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-hype-meets-reality/</guid>
