@@ -6,14 +6,14 @@
    velocity dead-reckoning P2P smoothing, shared pickup/gate sync, mobile touch HUD & Ring Announcer. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207g';
-import { createCombat } from './combat.js?v=20261207g';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207g';
-import { sfx } from './sfx.js?v=20261207g';
-import { announcer } from './announcer.js?v=20261207g';
-import { getPvpMap } from './pvp_maps.js?v=20261207g';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207g';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207g';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207h';
+import { createCombat } from './combat.js?v=20261207h';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207h';
+import { sfx } from './sfx.js?v=20261207h';
+import { announcer } from './announcer.js?v=20261207h';
+import { getPvpMap } from './pvp_maps.js?v=20261207h';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207h';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207h';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -917,11 +917,69 @@ export function createPvpArena(p2p, opts){
           spawnMissileObj(myId, myTeam, pos, d, tgt.id);
           p2p.sendEvent('missile', { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z), dx: +d.x.toFixed(3), dy: +d.y.toFixed(3), dz: +d.z.toFixed(3), targetId: tgt.id });
         }
-        sfx.missile();
+        sfx.rocket();
       }
     } else if (sp.id === 'stealth'){
       me.stealthT = sp.dur;
       breakLocks();
+    } else if (sp.id === 'flak'){
+      // HARPY VT-88: 360° Anti-Missile Flak Pulse + Close-Range Shrapnel + +35 Shield!
+      me.shield = Math.min(me.maxShield, me.shield + 35);
+      for (let i = missiles.length - 1; i >= 0; i--){
+        const m = missiles[i];
+        if (m.ownerId !== myId && Math.hypot(m.pos.x - me.x, m.pos.z - me.z) < 460){
+          combat.blast(m.pos.x, m.pos.y, m.pos.z, 75);
+          scene.remove(m.sprite); m.sprite.material.dispose();
+          missiles.splice(i, 1);
+        }
+      }
+      for (const p of peers.values()){
+        if (!p.alive || isFriendly(p)) continue;
+        if (Math.hypot(p.x - me.x, p.z - me.z) < 380){
+          combat.blast(p.x, p.y, p.z, 90);
+          flashHitMarker('#F4A261', true);
+          if (p.isBot && isHost) damageBot(p, 55, myId, myCallsign, 'FLAK');
+          else {
+            addDmg(p.x, p.y + 18, p.z, '55', '#F4A261');
+            p2p.sendEvent('hit', { targetId: p.id, dmg: 55, weapon: 'FLAK', attackerName: myCallsign });
+          }
+        }
+      }
+      sfx.flak();
+    } else if (sp.id === 'emp'){
+      // NIGHTSTAR SR-X: Wide 520u EMP Shockwave + Breaks Locks + Scramjet Surge!
+      me.burn = 1.0;
+      breakLocks();
+      for (const p of peers.values()){
+        if (!p.alive || isFriendly(p)) continue;
+        if (Math.hypot(p.x - me.x, p.z - me.z) < 520){
+          spawnShieldRing(p.x, p.y, p.z, 0x3CF28C);
+          flashHitMarker('#3CF28C', false);
+          if (p.isBot && isHost) damageBot(p, 34, myId, myCallsign, 'EMP');
+          else {
+            addDmg(p.x, p.y + 18, p.z, '34 EMP', '#3CF28C');
+            p2p.sendEvent('hit', { targetId: p.id, dmg: 34, weapon: 'EMP', attackerName: myCallsign });
+          }
+        }
+      }
+    } else if (sp.id === 'swarm'){
+      // WASP-4: 4x Curving Micro-Seeker Swarm Volley + +2 Rockets!
+      me.missiles = Math.min(me.maxMissiles, me.missiles + 2);
+      const targets = [...peers.values()].filter(p => p.alive && !isFriendly(p) && !p.stealth)
+        .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+      const fx = Math.sin(me.h), fz = Math.cos(me.h);
+      const fan = [-0.52, -0.18, 0.18, 0.52];
+      for (let i = 0; i < 4; i++){
+        const tgt = targets[i % Math.max(1, targets.length)] || null;
+        const ang = fan[i], ca = Math.cos(ang), sa = Math.sin(ang);
+        const dx = fx * ca - fz * sa, dz = fx * sa + fz * ca;
+        const pos = new THREE.Vector3(me.x + dx * 28, me.y - 2, me.z + dz * 28);
+        const dir = new THREE.Vector3(dx, 0, dz).normalize();
+        const tid = tgt ? tgt.id : null;
+        spawnMissileObj(myId, myTeam, pos, dir, tid);
+        p2p.sendEvent('missile', { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z), dx: +dir.x.toFixed(3), dy: 0, dz: +dir.z.toFixed(3), targetId: tid });
+      }
+      sfx.rocket();
     }
 
     me.msg = sp.name + ' ACTIVE! (' + sp.short + ')';
@@ -1526,7 +1584,7 @@ export function createPvpArena(p2p, opts){
       const spdMult = me.spec ? (me.spec.moveSpd / 152) : 1.0;
       const turnMult = me.spec ? (me.spec.handling / 76) : 1.0;
       const spId = (me.spec && me.spec.special) ? me.spec.special.id : '';
-      const specSpdMult = me.specT > 0 ? (spId === 'blink' ? 1.55 : (spId === 'overdrive' ? 1.25 : 1.0)) : 1.0;
+      const specSpdMult = me.specT > 0 ? (spId === 'blink' ? 1.55 : (spId === 'emp' ? 1.30 : (spId === 'overdrive' ? 1.25 : 1.0))) : 1.0;
       const specTurnMult = (me.specT > 0 && spId === 'cobra') ? 1.85 : 1.0;
       const slipMult = me.slipstreamT > 0 ? 1.38 : 1.0;
       const targetSpd = (wantBurn ? 625 : bnd.speed) * Math.min(1.16, Math.max(0.90, spdMult)) * slipMult * specSpdMult;

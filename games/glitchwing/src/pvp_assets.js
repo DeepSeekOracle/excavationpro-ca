@@ -6,7 +6,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 
-const TAG = '?v=20261207g';
+const TAG = '?v=20261207h';
 const BASE = './assets/models/';
 
 const MANIFEST = {

@@ -10,18 +10,19 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207g';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207g';
-import { createCombat } from './combat.js?v=20261207g';
-import { createHomeBase } from './homebase.js?v=20261207g';
-import { createAirForce } from './enemies.js?v=20261207g';
+} from './worldgen.js?v=20261207h';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207h';
+import { createCombat } from './combat.js?v=20261207h';
+import { createHomeBase } from './homebase.js?v=20261207h';
+import { createAirForce } from './enemies.js?v=20261207h';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207g';
-import { sfx } from './sfx.js?v=20261207g';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207g';
-import { comms, drawCommsHUD } from './comms.js?v=20261207g';
+} from './structures.js?v=20261207h';
+import { sfx } from './sfx.js?v=20261207h';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207h';
+import { comms, drawCommsHUD } from './comms.js?v=20261207h';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207h';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -226,6 +227,16 @@ function init(){
   scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
   scene.fog = new THREE.Fog(HAZE, 920, 2550);
+
+  // Studio 3-point aviation lighting for real CC0 skyscrapers, craggy mesas, hangars & refineries
+  scene.add(new THREE.HemisphereLight(0xFFF3E2, 0x3A2E2A, 1.38));
+  const sun = new THREE.DirectionalLight(0xFFF4DC, 2.2);
+  sun.position.set(680, 960, 520);
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x7CC8FF, 0.95);
+  rim.position.set(-640, 420, -580);
+  scene.add(rim);
+  preloadPvpModels();
 
   camera = new THREE.PerspectiveCamera(36, VW/VH, 6, 7200);
 
@@ -631,6 +642,31 @@ function spriteTex(canvas){
 function chunkKey(cx, cz){ return cx + ',' + cz; }
 
 function buildStructureMesh(b, seed){
+  const hasGlb = loadedModelCount() > 0;
+  const rotY = ((seed % 4) * Math.PI) / 2;
+  if (hasGlb){
+    if (b.kind === 'skyscraper'){
+      const k = SKYSCRAPER_KEYS[seed % SKYSCRAPER_KEYS.length];
+      const m = instantiateAsset(k, { w: Math.max(44, b.w * 1.02), h: Math.max(85, b.h * 1.12), d: Math.max(44, b.d * 1.02), rotY });
+      if (m) return m;
+    } else if (b.kind === 'office'){
+      const k = (seed % 2 === 0) ? 'sky_a' : 'sky_e';
+      const m = instantiateAsset(k, { w: Math.max(38, b.w * 0.98), h: Math.max(58, b.h * 1.05), d: Math.max(38, b.d * 0.98), rotY });
+      if (m) return m;
+    } else if (b.kind === 'powerPlant'){
+      const m = instantiateAsset('ind_refinery', { w: Math.max(66, b.w * 1.05), h: Math.max(56, (b.h || 50) * 1.15), d: Math.max(66, b.d * 1.05), rotY });
+      if (m) return m;
+    } else if (b.kind === 'warehouse'){
+      const m = instantiateAsset(seed % 2 === 0 ? 'ind_factory' : 'hangar_a', { w: Math.max(48, b.w), h: Math.max(36, b.h || 34), d: Math.max(44, b.d), rotY });
+      if (m) return m;
+    } else if (b.kind === 'fuelDepot'){
+      const m = instantiateAsset('ind_tank', { w: Math.max(40, b.w), h: Math.max(34, b.h || 34), d: Math.max(40, b.d), rotY });
+      if (m) return m;
+    } else if (b.kind === 'radarTower'){
+      const m = instantiateAsset('hangar_dome', { w: Math.max(40, b.w), h: Math.max(36, b.h || 36), d: Math.max(40, b.d), rotY });
+      if (m) return m;
+    }
+  }
   switch (b.kind){
     case 'skyscraper': return skyscraper(b.w, b.d, b.h, seed);
     case 'office':     return officeTower(b.w, b.d, b.h, seed);
@@ -690,10 +726,14 @@ function ensureChunk(_k, dx, dz){
     rec.props.push(sp);
   }
 
-  // Decorative 3D terraced desert mesas (biome-tinted!)
+  // Real sculpted 3D desert craggy mountain massifs (biome-tinted CC0 GLBs!)
   const mesas = mesasIn(cx, cz);
+  const hasGlb = loadedModelCount() > 0;
   for (const ms of mesas){
-    const mm = mesaMesh(ms.w, ms.h, ms.d, ms.seed, ms.biome);
+    const theme = (ms.biome === 1 || ms.biome === 4) ? 'basalt' : (ms.biome === 3 ? 'canyon' : 'saltflat');
+    const mm = hasGlb
+      ? buildMountainMassif(Math.max(ms.w, ms.d), ms.h, theme, ms.seed)
+      : mesaMesh(ms.w, ms.h, ms.d, ms.seed, ms.biome);
     mm.position.set(ms.x, 0, ms.z);
     scene.add(mm);
     rec.props.push(mm);

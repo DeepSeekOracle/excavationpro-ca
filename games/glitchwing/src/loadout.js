@@ -3,10 +3,10 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261207g';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261207g';
-import * as audio from './audio.js?v=20261207g';
-import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261207g';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261207h';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261207h';
+import * as audio from './audio.js?v=20261207h';
+import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261207h';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -241,7 +241,7 @@ function renderHangar(){
       b.type = 'button';
       b.className = 'pchip' + (isSel ? ' sel' : '') + (isEq ? ' eq' : '') + (!isOwned ? ' lock' : '') + (p.isChopper ? ' apex' : '');
       const tag = isEq ? 'ACTIVE' : (isOwned ? 'READY' : (p.unlockRequiresAllJets ? (ownedJetCount + '/6 JETS') : (p.cost + ' PTS')));
-      b.innerHTML = '<b>0' + (idx + 1) + ' ' + p.name.split(' ')[0] + '</b><span>' + tag + '</span>';
+      b.innerHTML = '<b>' + String(idx + 1).padStart(2, '0') + ' ' + p.name.split(' ')[0] + '</b><span>' + tag + '</span>';
       b.addEventListener('click', () => {
         previewId = p.id;
         if (isOwned){

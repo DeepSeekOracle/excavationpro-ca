@@ -5,13 +5,13 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207g';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207g';
-import { sfx } from './sfx.js?v=20261207g';
-import { BOMBERS } from './bombers.js?v=20261207g';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207g';
-import { comms, drawCommsHUD } from './comms.js?v=20261207g';
-import { music } from './music.js?v=20261207g';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207h';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261207h';
+import { sfx } from './sfx.js?v=20261207h';
+import { BOMBERS } from './bombers.js?v=20261207h';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207h';
+import { comms, drawCommsHUD } from './comms.js?v=20261207h';
+import { music } from './music.js?v=20261207h';
 
 const W = 640, H = 360;
 const VIEW_H = 300;
@@ -569,9 +569,80 @@ export function createArcade(canvas, hud, opts){
     waveBanner: '', waveBannerT: 0,
     shake: 0, hitStop: 0, slowMo: 0, dmgFlash: 0, muzzleT: 0,
     combo: 0, comboT: 0, maxCombo: 0,
-    kills: 0, bossesDown: 0, shotsFired: 0, shotsHit: 0, bestWave: 0
+    kills: 0, bossesDown: 0, shotsFired: 0, shotsHit: 0, bestWave: 0,
+    reviveT: 0
   };
   const keys = {};
+
+  // 2-Player Serverless WebRTC Co-Op Wingman State
+  const coop = {
+    enabled: false, p2p: null, isHost: true, myId: '', myCallsign: 'PILOT',
+    sendAcc: 0, unsubs: [], wing: null
+  };
+  function clearWingman(){
+    if (coop.wing && coop.wing.rig && coop.wing.rig.group){
+      scene.remove(coop.wing.rig.group);
+    }
+    coop.wing = null;
+  }
+  function mountWingman(info){
+    if (!info) return null;
+    if (coop.wing && coop.wing.id === info.id && coop.wing.planeId === (info.plane || 'kestrel')){
+      if (info.callsign) coop.wing.callsign = info.callsign;
+      return coop.wing;
+    }
+    clearWingman();
+    const spec = getPlane(info.plane || 'kestrel');
+    const rig = spec.build();
+    relight(rig.group);
+    rig.group.scale.setScalar(0.58);
+    rig.group.rotation.y = Math.PI;
+    rig.group.position.set(info.x || 44, 3, -(info.y || -74));
+    scene.add(rig.group);
+    coop.wing = {
+      id: info.id || 'wingman',
+      callsign: info.callsign || 'WINGMAN',
+      planeId: spec.id,
+      spec, rig,
+      x: info.x || 44, y: info.y || -74,
+      tx: info.x || 44, ty: info.y || -74,
+      bank: 0, tb: 0, hp: spec.maxHp, hpMax: spec.maxHp,
+      alive: true, firing: false, fireAcc: 0, stealth: false, score: 0
+    };
+    return coop.wing;
+  }
+  function bindCoopNet(){
+    coop.unsubs.forEach(u => u());
+    coop.unsubs = [];
+    if (!coop.enabled || !coop.p2p) return;
+    coop.unsubs.push(coop.p2p.on('roster', (list) => {
+      if (!S.on || !Array.isArray(list)) return;
+      const w = list.find(r => r.id !== coop.myId);
+      if (w) mountWingman(w);
+    }));
+    coop.unsubs.push(coop.p2p.on('state', (msg) => {
+      if (!S.on || !msg || !msg.coop) return;
+      if (msg.id === coop.myId) return;
+      const w = mountWingman({ id: msg.id, callsign: msg.cs, plane: msg.plane, x: msg.x, y: msg.y });
+      if (!w) return;
+      w.tx = msg.x; w.ty = msg.y; w.tb = msg.bank || 0;
+      w.hp = msg.hp ?? w.hpMax; w.hpMax = msg.hpMax || w.hpMax;
+      w.alive = !!msg.alive; w.firing = !!msg.firing; w.stealth = !!msg.stealth;
+      if (typeof msg.score === 'number') w.score = msg.score;
+    }));
+    coop.unsubs.push(coop.p2p.on('event', (ev) => {
+      if (!S.on || !ev || ev.from === coop.myId) return;
+      if (ev.kind === 'coopMsl'){
+        const s = sprite(rocketSpriteTex, 22, false);
+        s.scale.set(11, 26, 1);
+        const fl = sprite(mzlTex, 13, true);
+        fl.material.color.setHex(0x63E0FF);
+        missiles.push({ x: ev.x || 0, y: (ev.y || -74) + 10, vx: 0, vy: 210, s, fl, t: 0 });
+      } else if (ev.kind === 'coopSpec'){
+        addRing(ev.x || 0, ev.y || -74, 44, ev.hex || 0x63E0FF);
+      }
+    }));
+  }
 
   const bosses = [];
   const enemies = [];
@@ -1464,12 +1535,65 @@ export function createArcade(canvas, hud, opts){
     if (S.mCool > 0) S.mCool -= dt;
 
     // Auto fire (starter speed = 50% RPM, +10% per firerate tier up to 100% max; Overdrive/Cobra boost ROF!)
+    if (S.reviveT > 0){
+      S.reviveT -= dt;
+      if (player && player.group) player.group.visible = false;
+      if (S.reviveT <= 0){
+        S.reviveT = 0; S.hp = Math.round(S.hpMax * 0.75); S.inv = 3.0;
+        if (player && player.group) player.group.visible = true;
+        addRing(S.px, S.py, 42, 0x63E0FF);
+        S.waveBanner = 'BACK IN FORMATION!'; S.waveBannerT = 1.6;
+        sfx.pickup();
+      }
+    } else if (player && player.group){
+      player.group.visible = true;
+    }
+
     S.cool -= dt;
-    if (S.autoFire && S.cool <= 0 && S.phase === 'play'){
+    if (S.autoFire && S.cool <= 0 && S.phase === 'play' && S.reviveT <= 0){
       const spId = activePlane.special ? activePlane.special.id : '';
       const rpmMult = (0.50 + 0.10 * (S.fireRateLv || 0)) * (S.stealthT > 0 && (spId === 'overdrive' || spId === 'cobra') ? 1.42 : 1.0);
       S.cool = activePlane.gunRate / rpmMult;
       firePlayerGuns();
+    }
+
+    // 2-Player Co-Op Wingman smooth interpolation, firing & 20 Hz state sync
+    if (coop.enabled && coop.p2p){
+      coop.sendAcc += dt;
+      if (coop.sendAcc >= 0.05){
+        coop.sendAcc = 0;
+        coop.p2p.sendState({
+          coop: 1, x: Math.round(S.px), y: Math.round(S.py), bank: +S.bank.toFixed(2),
+          hp: Math.round(S.hp), hpMax: S.hpMax,
+          alive: S.reviveT <= 0 && S.lives > 0 && S.phase === 'play',
+          firing: S.autoFire && S.phase === 'play' && S.reviveT <= 0,
+          stealth: S.stealthT > 0, plane: S.planeId, cs: coop.myCallsign, score: S.score
+        });
+      }
+      if (coop.wing){
+        const w = coop.wing;
+        const bl = 1 - Math.exp(-14 * dt);
+        w.x = THREE.MathUtils.lerp(w.x, w.tx, bl);
+        w.y = THREE.MathUtils.lerp(w.y, w.ty, bl);
+        w.bank = THREE.MathUtils.lerp(w.bank, w.tb, 1 - Math.exp(-10 * dt));
+        if (w.rig && w.rig.group){
+          w.rig.group.visible = !!w.alive;
+          w.rig.group.position.set(w.x, 3, -w.y);
+          w.rig.bank.rotation.z = w.bank;
+          if (w.spec && w.spec.isChopper){
+            animateRotorcraft(w.rig.group, dt, { rpm: 1.15, firing: w.firing });
+            setStealthVisual(w.rig.group, !!w.stealth, S.t);
+          }
+        }
+        if (w.alive && w.firing && S.phase === 'play'){
+          w.fireAcc += dt;
+          if (w.fireAcc >= 0.14){
+            w.fireAcc = 0;
+            pshots.push({ x: w.x - 6, y: w.y + 10, vx: 0, vy: 280, dmg: 0.9, heavy: false });
+            pshots.push({ x: w.x + 6, y: w.y + 10, vx: 0, vy: 280, dmg: 0.9, heavy: false });
+          }
+        }
+      }
     }
 
     // Player bullets
@@ -1989,7 +2113,9 @@ export function createArcade(canvas, hud, opts){
       startStage: S.startStage || 1, stagesCleared: S.stagesCleared || 0,
       plane: S.planeName,
       kills: S.kills, bosses: S.bossesDown, maxCombo: S.maxCombo,
-      accuracy: acc, bestWave: Math.min(20, S.bestWave)
+      accuracy: acc, bestWave: Math.min(20, S.bestWave),
+      coop: coop.enabled,
+      wingmanName: coop.wing ? coop.wing.callsign : ''
     };
   }
 
@@ -2033,19 +2159,43 @@ export function createArcade(canvas, hud, opts){
       S.hp = Math.min(S.maxHp, S.hp + 20);
       S.rollCharges = S.rollChargesMax; S.rollCd = 0;
     } else if (sp.id === 'blink'){
-      S.invuln = Math.max(S.invuln || 0, 1.4);
-      for (let i = eShots.length - 1; i >= 0; i--){
-        if (Math.hypot(eShots[i].x - S.px, eShots[i].y - S.py) < 90){
-          scene.remove(eShots[i].s); eShots.splice(i, 1);
+      S.inv = Math.max(S.inv || 0, 1.4);
+      for (let i = eshots.length - 1; i >= 0; i--){
+        if (Math.hypot(eshots[i].x - S.px, eshots[i].y - S.py) < 90){
+          dropShot(eshots, i);
         }
       }
     } else if (sp.id === 'aegis'){
-      S.hp = Math.min(S.maxHp, S.hp + 25);
+      S.hp = Math.min(S.hpMax, S.hp + 25);
     } else if (sp.id === 'salvo'){
       S.missiles = Math.min(S.mslCap, S.missiles + 2);
       S.mCool = 0;
       fireMissile();
+    } else if (sp.id === 'flak'){
+      S.hp = Math.min(S.hpMax, S.hp + 20);
+      for (let i = eshots.length - 1; i >= 0; i--){
+        if (Math.hypot(eshots[i].x - S.px, eshots[i].y - S.py) < 155){
+          dropShot(eshots, i);
+        }
+      }
+      for (const e of enemies){
+        if (Math.hypot(e.x - S.px, e.y - S.py) < 165) e.hp -= 8;
+      }
+      sfx.flak();
+    } else if (sp.id === 'emp'){
+      S.inv = Math.max(S.inv || 0, 1.0);
+      for (let i = eshots.length - 1; i >= 0; i--){
+        if (Math.hypot(eshots[i].x - S.px, eshots[i].y - S.py) < 185){
+          dropShot(eshots, i);
+        }
+      }
+      for (const e of enemies){ e.hp -= 6; }
+    } else if (sp.id === 'swarm'){
+      S.missiles = Math.min(S.mslCap, S.missiles + 2);
+      S.mCool = 0; fireMissile();
+      S.mCool = 0; fireMissile();
     }
+    if (coop.enabled && coop.p2p) coop.p2p.sendEvent('coopSpec', { x: Math.round(S.px), y: Math.round(S.py), hex: sp.hex || 0x63E0FF });
     S.waveBanner = sp.name + ' ACTIVE // ' + Math.round(S.stealthT) + 'S';
     S.waveBannerT = 2.0;
     sfx.lock();
@@ -2077,6 +2227,7 @@ export function createArcade(canvas, hud, opts){
       missiles.push({ x: S.px + ox, y: S.py + 10, vx: ox * 4, vy: 205, s, fl, t: 0 });
     }
     sfx.rocket();
+    if (coop.enabled && coop.p2p) coop.p2p.sendEvent('coopMsl', { x: Math.round(S.px), y: Math.round(S.py) });
     comms.say('missile', { index: 0 });
   }
 
@@ -2104,7 +2255,7 @@ export function createArcade(canvas, hud, opts){
   }
 
   function damagePlayer(amount){
-    if (S.inv > 0 || S.rollT > 0 || S.phase !== 'play') return;
+    if (S.inv > 0 || S.rollT > 0 || S.reviveT > 0 || S.phase !== 'play') return;
     const dmg = S.stealthT > 0 ? Math.max(1, Math.round(amount * 0.5)) : amount; // 50% less damage during [R] Stealth!
     S.hp -= dmg; S.inv = 0.72; S.dmgFlash = 1.0; S.combo = 0; S.comboT = 0;
     addShake(0.55); addSparks(S.px, S.py, 7, 100); sfx.thud();
@@ -2116,6 +2267,15 @@ export function createArcade(canvas, hud, opts){
     S.hp = S.hpMax; S.lives -= 1; S.inv = 1.7; S.dmgFlash = 1.3; S.hitStop = 0.045;
     addShake(1.1); boom(S.px, S.py, 48); sfx.boom(220);
     if (S.lives <= 0){
+      if (coop.enabled && coop.wing && coop.wing.alive){
+        S.lives = 1;
+        S.reviveT = 10.0;
+        S.msg = 'WINGMAN COVERING!';
+        S.msgSub = 'AUTO-REVIVING IN 10S';
+        S.msgKind = 'info';
+        S.msgT = 2.6;
+        return;
+      }
       S.phase = 'over'; S.endT = 2.6; S.win = false;
       S.msg = 'AIRFRAME DESTROYED'; S.msgSub = 'SORTIE TERMINATED'; S.msgKind = 'fail'; S.msgT = 3.0;
       comms.say('fail', { force: true, prio: 3 });
@@ -2444,6 +2604,24 @@ export function createArcade(canvas, hud, opts){
       if (S.dmgFlash > 0.78){ g.fillStyle = 'rgba(255,220,200,0.16)'; g.fillRect(0, 0, W, H); }
     }
 
+    // 2P Co-Op Wingman Callsign + Hull Bar + Revive Banner
+    if (coop.enabled && coop.wing && coop.wing.alive){
+      const wp = worldToHud(coop.wing.x, coop.wing.y + 18);
+      if (wp.x > 16 && wp.x < W - 16 && wp.y > 14 && wp.y < H - 46){
+        const tag = 'WING ' + coop.wing.callsign.slice(0, 9);
+        const tw = textWidth(tag, 1);
+        drawPixelText(g, tag, Math.round(wp.x - tw / 2), wp.y - 10, 1, '#63E0FF', SH);
+        g.fillStyle = 'rgba(8,14,22,0.85)'; g.fillRect(wp.x - 16, wp.y - 2, 32, 3);
+        g.fillStyle = '#6CE08A'; g.fillRect(wp.x - 16, wp.y - 2, Math.round(32 * Math.max(0, Math.min(1, coop.wing.hp / (coop.wing.hpMax || 100)))), 3);
+      }
+    }
+    if (coop.enabled && S.reviveT > 0){
+      const rt = 'WINGMAN COVERING · REVIVING IN ' + Math.ceil(S.reviveT) + 'S';
+      const rw = textWidth(rt, 1);
+      drawPanel(g, Math.round(W/2 - rw/2 - 12), Math.round(H/2 - 14), rw + 24, 24, 'rgba(8,16,28,0.92)', '#63E0FF', '#FFD666');
+      drawPixelText(g, rt, Math.round(W/2 - rw/2), Math.round(H/2 - 6), 1, '#63E0FF', SH);
+    }
+
     if (S.phase === 'over' || S.phase === 'clear'){
       g.fillStyle = 'rgba(4,7,12,0.58)'; g.fillRect(0, 0, W, H);
       const cleared = S.phase === 'clear', pw = 320, ph = 92, px = Math.round(W/2 - pw/2), py = Math.round(H/2 - ph/2);
@@ -2512,9 +2690,26 @@ export function createArcade(canvas, hud, opts){
       S.rollCdMax = +(activePlane.rollCd * (1 - Math.min(3, activeUpgrades.burn || 0) * 0.12)).toFixed(2);
       S.rollDur = activePlane.rollDur;
 
-      S.on = true; S.paused = false; S.t = 0; S.score = 0; S.dispScore = 0; S.lives = 3;
+      S.on = true; S.paused = false; S.t = 0; S.score = 0; S.dispScore = 0; S.lives = 3; S.reviveT = 0;
       S.phase = 'play'; S.waveIdx = 0;
-      S.px = 0; S.py = -74; S.cool = 0; S.inv = 1.2; S.win = false; S.msgT = 0;
+      coop.enabled = !!(rc.coop && rc.coop.p2p);
+      coop.p2p = coop.enabled ? rc.coop.p2p : null;
+      coop.isHost = coop.enabled ? !!rc.coop.isHost : true;
+      coop.myId = coop.enabled ? (rc.coop.myId || 'p1') : '';
+      coop.myCallsign = coop.enabled ? (rc.coop.myCallsign || 'PILOT') : 'PILOT';
+      coop.sendAcc = 0;
+      clearWingman();
+      if (coop.enabled && rc.coop.wingman) mountWingman(rc.coop.wingman);
+      bindCoopNet();
+      S.px = coop.enabled ? (coop.isHost ? -44 : 44) : 0;
+      S.py = -74; S.cool = 0; S.inv = 1.2; S.win = false; S.msgT = 0;
+      if (coop.enabled && coop.p2p){
+        coop.p2p.sendState({
+          coop: 1, x: Math.round(S.px), y: Math.round(S.py), bank: 0,
+          hp: Math.round(S.hp), hpMax: S.hpMax, alive: true, firing: S.autoFire,
+          stealth: false, plane: S.planeId, cs: coop.myCallsign, score: 0
+        });
+      }
       S.waveBanner = ''; S.waveBannerT = 0; S.mCool = 0; S.bank = 0;
       S.autoFire = (opts && typeof opts.autoFireDefault === 'function') ? opts.autoFireDefault() : true;
       S.lock = null; S.rollT = 0; S.rollCd = 0; S.spin = 0; S.rollDir = 1;
@@ -2561,8 +2756,21 @@ export function createArcade(canvas, hud, opts){
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVis);
       onBlur();
+      coop.unsubs.forEach(u => u()); coop.unsubs = [];
+      clearWingman();
+      coop.enabled = false; coop.p2p = null;
       comms.clear();
       clearAll();
+    },
+    coopState(){
+      return {
+        coop: coop.enabled,
+        wingmanConnected: !!(coop.wing && coop.wing.rig),
+        wingmanName: coop.wing ? coop.wing.callsign : null,
+        wingmanPlane: coop.wing ? coop.wing.planeId : null,
+        wingmanX: coop.wing ? Math.round(coop.wing.x) : 0,
+        wingmanY: coop.wing ? Math.round(coop.wing.y) : 0
+      };
     },
     state(){ return getSummary(S.win); }
   };

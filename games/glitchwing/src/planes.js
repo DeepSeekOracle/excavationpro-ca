@@ -7,8 +7,8 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261207g';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207g';
+import { createJetMesh } from './jetmesh.js?v=20261207h';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207h';
 
 function wrapCached(id, builderFn){
   const mesh = new THREE.Mesh(
@@ -461,6 +461,214 @@ function buildValkyrieGeo(){
   return v.toGeometry();
 }
 
+/* =========================================================================
+   8 — HARPY VT-88: Twin-Tiltrotor Heavy Assault Gunship (sand/gunmetal/amber)
+   ========================================================================= */
+function buildHarpyHullGeo(){
+  // 0:sand hull, 1:khaki mid, 2:gunmetal slate, 3:dark armor, 4:charcoal,
+  // 5:canopy amber-blue, 6:canopy glint, 7:hazard orange, 8:exhaust orange, 9:amber core
+  const v = new VoxelAirframe([
+    [206,192,162], [164,150,124], [86,96,108], [52,60,70], [28,32,38],
+    [42,126,184],  [168,236,255], [244,142,58],[255,134,42],[252,212,96]
+  ], 0.94, { ox: 36, oy: 20, oz: 40 });
+
+  const PROF = [
+    [ 26, 1.4, 1.4, -0.5], [ 21, 3.8, 2.8,  0.0], [ 14, 5.4, 3.8,  0.2],
+    [  4, 6.0, 4.2,  0.3], [ -8, 5.6, 4.0,  0.2], [-18, 4.4, 3.2,  0.4],
+    [-26, 2.8, 2.4,  0.8]
+  ];
+  v.loftFuselage(PROF, { top: 0, mid: 1, belly: 3, exp: 3.1 });
+  v.canopy(PROF, 10, 22, 3.8, 2.5, 5, 6, 3, 0.2);
+
+  // Heavy high-mounted straight tiltrotor wings with outboard rotor nacelles
+  for (let wx = 5; wx <= 24; wx++){
+    for (let wz = -6; wz <= 6; wz++){
+      const c = (wx >= 18 && wx <= 20) ? 7 : (wz >= 5 ? 2 : 0);
+      v.sym(wx, 3, wz, c);
+      v.sym(wx, 2, wz, 2);
+      v.sym(wx, 1, wz, 3);
+    }
+  }
+  // Twin massive wingtip tiltrotor pods (at x = +-24, y = 4, z = 0)
+  for (const sgn of [-1, 1]){
+    v.nacelle(sgn * 24, 3, -9, 9, 3.6, 2, 3, 9, 7);
+  }
+  // Twin armored rear H-tail stabilizers & vertical fins
+  for (let x = 2; x <= 14; x++) for (let z = -27; z <= -20; z++){
+    v.sym(x, 2, z, z === -20 ? 2 : 0);
+    v.sym(x, 1, z, 3);
+  }
+  for (let ty = 1; ty <= 11; ty++) for (let tz = -27; tz <= -20; tz++){
+    v.sym(14, ty, tz, ty >= 9 ? 7 : 2);
+    v.sym(15, ty, tz, ty >= 9 ? 7 : 3);
+  }
+  // Belly twin heavy flak turret pods
+  for (let z = 14; z <= 27; z++){
+    v.sym(2, -4, z, z === 27 ? 7 : 4);
+    v.sym(3, -4, z, 3);
+  }
+  v.panelPass([0, 1], 1, 2);
+  return v.toGeometry();
+}
+
+function buildHarpyRotorGeo(){
+  const v = new VoxelAirframe([[34,38,48], [150,162,176], [244,142,58]], 0.94, { ox: 18, oy: 4, oz: 18 });
+  for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) v.put(x, 0, z, 1);
+  for (let r = 2; r <= 15; r++){
+    const c = r >= 13 ? 2 : 0;
+    v.put( r, 0,  0, c); v.put(-r, 0,  0, c);
+    v.put( 0, 0,  r, c); v.put( 0, 0, -r, c);
+  }
+  return v.toGeometry();
+}
+
+function buildHarpy(){
+  const hull = new THREE.Mesh(
+    getCachedVoxelGeo('plane_harpy_hull', buildHarpyHullGeo),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
+  );
+  const rGeo = getCachedVoxelGeo('plane_harpy_rotor', buildHarpyRotorGeo);
+  const makeTiltRotor = (x) => {
+    const g = new THREE.Group();
+    g.position.set(x, 8.2, 0);
+    g.add(new THREE.Mesh(rGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })));
+    const disc = new THREE.Mesh(
+      new THREE.RingGeometry(4.0, 14.2, 22),
+      new THREE.MeshBasicMaterial({ color: 0xF4A261, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.userData.isRotorBlur = true;
+    g.add(disc);
+    return g;
+  };
+  const leftRotor = makeTiltRotor(-22.5);
+  const rightRotor = makeTiltRotor(22.5);
+  const bank = new THREE.Group();
+  bank.add(hull, leftRotor, rightRotor);
+  const group = new THREE.Group();
+  group.add(bank);
+  group.userData.isChopper = true;
+  group.userData.leftRotor = leftRotor;
+  group.userData.rightRotor = rightRotor;
+  return { group, bank, mesh: hull, leftRotor, rightRotor };
+}
+
+/* =========================================================================
+   9 — NIGHTSTAR SR-X: Hypersonic Dark-Star Recon Dart (obsidian/emerald-cyan)
+   ========================================================================= */
+function buildNightstarGeo(){
+  // 0:midnight obsidian, 1:stealth charcoal, 2:deep slate, 3:matte black, 4:void,
+  // 5:ice plasma glass, 6:glint, 7:emerald EMP stripe, 8:cyan plasma, 9:white-cyan core
+  const v = new VoxelAirframe([
+    [54,62,76],   [38,44,56],   [74,84,102], [24,28,36], [14,18,24],
+    [34,196,214], [186,252,255],[60,242,140],[72,224,255],[212,252,255]
+  ], 0.94, { ox: 36, oy: 18, oz: 44 });
+
+  const PROF = [
+    [ 38, 0.4, 0.3, 0.0], [ 31, 1.4, 0.8, 0.0], [ 22, 2.8, 1.3, 0.1],
+    [ 12, 4.2, 1.8, 0.2], [  0, 5.4, 2.1, 0.1], [-12, 5.8, 2.0, 0.0],
+    [-24, 5.0, 1.6, 0.0], [-32, 3.8, 1.2, 0.0]
+  ];
+  v.loftFuselage(PROF, { top: 0, mid: 1, belly: 3, exp: 1.45 });
+  v.radome(PROF, 31, 38, 2, 7);
+  v.canopy(PROF, 12, 25, 2.2, 1.5, 5, 6, 3, -0.3);
+
+  // Razor-thin hypersonic blended delta wings with emerald EMP leading flashes
+  for (let wx = 4; wx <= 28; wx++){
+    const t = (wx - 4) / 24;
+    const le = 16 - t * 34;
+    const te = -28 + t * 5;
+    for (let wz = Math.round(te); wz <= Math.round(le); wz++){
+      let c = (wz >= le - 1.3) ? 7 : (wx > 18 ? 2 : 0);
+      if (wx >= 14 && wx <= 15 && wz <= le - 2) c = 8;
+      v.sym(wx, -1, wz, c);
+      v.sym(wx, -2, wz, 3);
+    }
+  }
+  // Wide-set mid-wing scramjet nacelles with cyan-emerald glowing nozzles
+  v.nacelle(-12, -1, -31, -8, 3.0, 1, 3, 9, 8);
+  v.nacelle( 12, -1, -31, -8, 3.0, 1, 3, 9, 8);
+
+  // Twin inward-canted stealth fins mounted atop the scramjet nacelles
+  for (let ty = 1; ty <= 11; ty++){
+    const tx = 12 - Math.round(ty * 0.28);
+    for (let tz = -29; tz <= -16 - Math.round(ty * 0.5); tz++){
+      v.sym(tx, ty, tz, ty >= 9 ? 7 : 0);
+    }
+  }
+  v.panelPass([0, 2], 1, 3);
+  return v.toGeometry();
+}
+
+/* =========================================================================
+   10 — WASP-4: Agile Light Scout Attack Chopper (crimson/pearl/amber)
+   ========================================================================= */
+function buildWaspHullGeo(){
+  // 0:crimson red, 1:deep crimson, 2:pearl white, 3:slate steel, 4:charcoal,
+  // 5:cobalt canopy, 6:glint, 7:gold accent, 8:orange exhaust, 9:amber core
+  const v = new VoxelAirframe([
+    [224,58,76],  [168,38,54], [234,240,246], [88,100,116], [30,36,44],
+    [40,148,224], [176,240,255],[255,204,72], [255,138,42], [255,214,102]
+  ], 0.94, { ox: 30, oy: 18, oz: 38 });
+
+  const PROF = [
+    [ 22, 0.8, 0.9, -1.0], [ 17, 2.6, 2.0, -0.4], [ 10, 3.8, 2.8, 0.1],
+    [  0, 4.0, 3.2,  0.4], [ -8, 3.2, 2.6,  0.5], [-16, 1.8, 1.6, 0.9],
+    [-26, 1.2, 1.3,  1.2]
+  ];
+  v.loftFuselage(PROF, { top: 0, mid: 2, belly: 4, exp: 2.3 });
+  v.canopy(PROF, 5, 19, 2.8, 2.3, 5, 6, 4, 0.2);
+
+  // Stubby swept scout wings with twin 4-tube seeker-swarm pods
+  for (let wx = 4; wx <= 15; wx++) for (let wz = -4; wz <= 3; wz++){
+    v.sym(wx, 0, wz, wx >= 13 ? 7 : 2);
+    v.sym(wx, -1, wz, 1);
+  }
+  v.missile(11, -3, -4, 5, 2, 7, 4);
+  v.missile(14, -3, -3, 4, 0, 7, 4);
+
+  // Swept tail fin + skids + rotor mast
+  for (let ty = 1; ty <= 9; ty++) for (let tz = -27; tz <= -21 - Math.round(ty * 0.35); tz++){
+    v.put(0, ty, tz, ty >= 7 ? 7 : 0);
+  }
+  for (let y = 3; y <= 8; y++) for (let x = -1; x <= 1; x++) v.put(x, y, 0, 3);
+  for (let z = -8; z <= 12; z++) v.sym(5, -5, z, 3);
+  v.nacelle(-4, 2, -13, -4, 2.0, 3, 4, 9, 8);
+  v.nacelle( 4, 2, -13, -4, 2.0, 3, 4, 9, 8);
+
+  v.panelPass([0, 2], 1, 3);
+  return v.toGeometry();
+}
+
+function buildWasp(){
+  const hull = new THREE.Mesh(
+    getCachedVoxelGeo('plane_wasp_hull', buildWaspHullGeo),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
+  );
+  const mainRotor = new THREE.Group();
+  mainRotor.position.set(0, 8.6, 0);
+  mainRotor.add(new THREE.Mesh(
+    getCachedVoxelGeo('plane_predator_mrotor', buildPredatorMainRotorGeo),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
+  ));
+  mainRotor.scale.setScalar(0.78);
+  const blur = new THREE.Mesh(
+    new THREE.RingGeometry(4.5, 20.5, 24),
+    new THREE.MeshBasicMaterial({ color: 0xFF5277, transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false })
+  );
+  blur.rotation.x = -Math.PI / 2; blur.position.y = 0.8;
+  blur.userData.isRotorBlur = true;
+  mainRotor.add(blur);
+
+  const bank = new THREE.Group();
+  bank.add(hull, mainRotor);
+  const group = new THREE.Group();
+  group.add(bank);
+  group.userData.isChopper = true;
+  group.userData.mainRotor = mainRotor;
+  return { group, bank, mesh: hull, mainRotor };
+}
+
 export const PLANES = [
   {
     id: 'kestrel',
@@ -594,6 +802,63 @@ export const PLANES = [
     accent: '#C46BFF',
     nozzles: [[-7.4, 0.4, -15.5], [7.4, 0.4, -15.5]],
     build: () => buildPredator()
+  },
+  {
+    id: 'harpy',
+    name: 'HARPY VT-88',
+    role: 'TILTROTOR GUNSHIP',
+    cost: 3800,
+    isChopper: true,
+    speed: 74, armour: 94, handling: 82, firepower: 90,
+    moveSpd: 146, maxHp: 132, rollCd: 8.2, rollCharges: 1, rollDur: 0.56,
+    gunRate: 0.088, gunDmg: 1.25, startMissiles: 6, builtInSpread: false,
+    quirk: 'TWIN TILTROTORS · HEAVY ARMOR · ANTI-MISSILE FLAK BRAWLER',
+    special: {
+      id: 'flak', name: 'FLAK PULSE', dur: 4.5, cd: 15, col: '#F4A261', hex: 0xF4A261,
+      short: '360° MISSILE CLEAR · +35 SHD · SHRAPNEL',
+      desc: 'Shreds all nearby enemy missiles/shots, blasts close rivals with flak & grants +35 Shield'
+    },
+    accent: '#F4A261',
+    nozzles: [[-22.5, 2.2, -9.5], [22.5, 2.2, -9.5]],
+    build: () => buildHarpy()
+  },
+  {
+    id: 'nightstar',
+    name: 'NIGHTSTAR SR-X',
+    role: 'HYPERSONIC DART',
+    cost: 6800,
+    speed: 98, armour: 66, handling: 92, firepower: 84,
+    moveSpd: 188, maxHp: 94, rollCd: 5.6, rollCharges: 2, rollDur: 0.62,
+    gunRate: 0.072, gunDmg: 1.05, startMissiles: 4, builtInSpread: false,
+    quirk: 'FASTEST AIRFRAME · 2X ROLL · HYPERSONIC SCRAMJET DART',
+    special: {
+      id: 'emp', name: 'EMP DISRUPTOR', dur: 5.0, cd: 16, col: '#3CF28C', hex: 0x3CF28C,
+      short: '520U EMP BLAST · BREAK LOCKS · +30% SPD',
+      desc: 'Emits a wide EMP wave that breaks locks, shocks nearby rivals & surges scramjets'
+    },
+    accent: '#3CF28C',
+    nozzles: [[-11.2, -1.0, -30.0], [11.2, -1.0, -30.0]],
+    build: () => wrapCached('nightstar', buildNightstarGeo)
+  },
+  {
+    id: 'wasp',
+    name: 'WASP-4',
+    role: 'SCOUT CHOPPER',
+    cost: 4600,
+    isChopper: true,
+    noBombs: true,
+    speed: 86, armour: 70, handling: 98, firepower: 82,
+    moveSpd: 168, maxHp: 98, rollCd: 5.5, rollCharges: 2, rollDur: 0.56,
+    gunRate: 0.076, gunDmg: 1.0, startMissiles: 12, builtInSpread: false,
+    quirk: 'ULTRA-AGILE CHOPPER · 12 SEEKER ROCKETS · RAPID TURN',
+    special: {
+      id: 'swarm', name: 'SEEKER SWARM', dur: 3.5, cd: 15, col: '#FF5277', hex: 0xFF5277,
+      short: '4X MICRO-SEEKER VOLLEY · +2 ROCKETS',
+      desc: 'Launches 4 curving micro-seeker darts at nearby targets + reloads 2 missiles'
+    },
+    accent: '#FF5277',
+    nozzles: [[-3.8, 1.8, -13.0], [3.8, 1.8, -13.0]],
+    build: () => buildWasp()
   }
 ];
 
@@ -924,13 +1189,15 @@ function buildPredator(){
   return { group, bank, mesh: hull, mainRotor, tailRotor, chinGun };
 }
 
-/* Shared animation helper for PREDATOR rotors + wide-cone belly Gatling in any scene */
+/* Shared animation helper for PREDATOR / WASP-4 / HARPY twin-tiltrotor craft in any scene */
 export function animateRotorcraft(root, dt, opts){
   if (!root || !root.userData || !root.userData.isChopper) return;
   const o = opts || {};
   const rpm = o.rpm != null ? o.rpm : 1.0;
   if (root.userData.mainRotor) root.userData.mainRotor.rotation.y += dt * 26 * rpm;
   if (root.userData.tailRotor) root.userData.tailRotor.rotation.x += dt * 44 * rpm;
+  if (root.userData.leftRotor) root.userData.leftRotor.rotation.y += dt * 28 * rpm;
+  if (root.userData.rightRotor) root.userData.rightRotor.rotation.y -= dt * 28 * rpm;
   if (root.userData.chinGun){
     const targetYaw = o.gunYaw != null ? o.gunYaw : 0;
     root.userData.chinGun.rotation.y += (targetYaw - root.userData.chinGun.rotation.y) * Math.min(1, dt * 14);

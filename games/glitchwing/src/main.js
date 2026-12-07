@@ -1,26 +1,26 @@
-import { createBackdrop } from './backdrop.js?v=20261207g';
-import { createMenuScene } from './menuscene.js?v=20261207g';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207g';
-import * as save from './save.js?v=20261207g';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207g';
-import { getPlane } from './planes.js?v=20261207g';
-import { sfx } from './sfx.js?v=20261207g';
-import { createArcade } from './arcade.js?v=20261207g';
-import * as audio from './audio.js?v=20261207g';
-import { music } from './music.js?v=20261207g';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207g';
-import { initOptions, applySettings } from './options.js?v=20261207g';
+import { createBackdrop } from './backdrop.js?v=20261207h';
+import { createMenuScene } from './menuscene.js?v=20261207h';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207h';
+import * as save from './save.js?v=20261207h';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207h';
+import { getPlane } from './planes.js?v=20261207h';
+import { sfx } from './sfx.js?v=20261207h';
+import { createArcade } from './arcade.js?v=20261207h';
+import * as audio from './audio.js?v=20261207h';
+import { music } from './music.js?v=20261207h';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207h';
+import { initOptions, applySettings } from './options.js?v=20261207h';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207g';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207g';
-import { createPvpArena } from './pvp.js?v=20261207g';
-import { getPvpMap } from './pvp_maps.js?v=20261207g';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207g';
+} from './flight.js?v=20261207h';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207h';
+import { createPvpArena } from './pvp.js?v=20261207h';
+import { getPvpMap } from './pvp_maps.js?v=20261207h';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207h';
 
 const $ = (id) => document.getElementById(id);
 
@@ -125,12 +125,12 @@ function showArcadeResult(res, pts, won, tierUnlockedNow){
   if ((res.maxCombo || 0) >= 15) arcMedals.push('X' + res.maxCombo + ' COMBO');
   setSummaryTrophy({
     planeId: store.selectedPlane || 'kestrel',
-    modeBadge: 'ARCADE STRIKE · LVL ' + String(tier).padStart(2, '0'),
-    headline: tierUnlockedNow ? ('LEVEL ' + String(tierUnlockedNow).padStart(2, '0') + ' UNLOCKED!') : (won ? 'SEA ASSAULT VICTORY' : 'ARCADE SORTIE RECORD'),
+    modeBadge: (res && res.coop ? '2P CO-OP SEA ASSAULT · LVL ' : 'ARCADE STRIKE · LVL ') + String(tier).padStart(2, '0'),
+    headline: tierUnlockedNow ? ('LEVEL ' + String(tierUnlockedNow).padStart(2, '0') + ' UNLOCKED!') : (won ? (res && res.coop ? 'CO-OP FLEET VICTORY' : 'SEA ASSAULT VICTORY') : (res && res.coop ? '2P CO-OP SORTIE LOG' : 'ARCADE SORTIE RECORD')),
     won: !!won || !!tierUnlockedNow,
-    bragLine,
+    bragLine: (res && res.coop && res.wingmanName) ? ('SQUADRON WITH ' + res.wingmanName + ' · ' + bragLine) : bragLine,
     points: pts,
-    medals: arcMedals,
+    medals: (res && res.coop ? ['2P CO-OP'] : []).concat(arcMedals).slice(0, 4),
     stats: [
       { label: 'FINAL SCORE', value: score.toLocaleString(), col: '#FFD666' },
       { label: 'STAGE / WAVE', value: 'STG ' + (res.level || 1) + '/10 · W' + (res.bestWave || 0), col: '#63E0FF' },
@@ -145,7 +145,7 @@ function showArcadeResult(res, pts, won, tierUnlockedNow){
   openModal('summary');
 }
 
-function launchArcade(){
+function launchArcade(coopPayload){
   try {
     audio.click();
     sfx.unlock();
@@ -172,11 +172,21 @@ function launchArcade(){
       }
     });
     sizeStage();
+    const isCoop = !!(coopPayload && coopPayload.coop && p2p);
+    const st = isCoop ? p2p.getState() : null;
+    const wing = isCoop && st ? (st.roster || []).find(r => r.id !== st.myId) : null;
     arcade.start({
       planeId: store.selectedPlane || 'kestrel',
       upgrades: store.upgrades || {},
-      startLevel: Math.max(0, (store.selectedStage || 1) - 1),
-      tier: Math.max(1, Math.min(TIER_MAX, store.selectedTier || 1))
+      startLevel: isCoop ? Math.max(0, Math.min(9, coopPayload.startLevel || 0)) : Math.max(0, (store.selectedStage || 1) - 1),
+      tier: isCoop ? Math.max(1, Math.min(TIER_MAX, coopPayload.tier || 1)) : Math.max(1, Math.min(TIER_MAX, store.selectedTier || 1)),
+      coop: isCoop ? {
+        p2p,
+        isHost: st.role === 'host',
+        myId: st.myId,
+        myCallsign: store.callsign || 'PILOT',
+        wingman: wing || null
+      } : null
     });
   } catch(err){
     $('arcade').classList.remove('is-on');
@@ -311,8 +321,10 @@ function boot(){
   armAudio();
   scheduleGlitch();
 
-  // Auto-open PVP lobby & join if launched with ?pvp=CODE invite link
-  const urlCode = cleanRoomCode(new URLSearchParams(location.search).get('pvp') || '');
+  // Auto-open PVP or 2P Co-Op lobby & join if launched with ?pvp=CODE or ?coop=CODE invite link
+  const params = new URLSearchParams(location.search);
+  const urlCode = cleanRoomCode(params.get('pvp') || '');
+  const coopCode = cleanRoomCode(params.get('coop') || '');
   if (urlCode){
     setTimeout(() => {
       toLoadout();
@@ -320,6 +332,14 @@ function boot(){
       const inp = $('inpPvpCode');
       if (inp) inp.value = urlCode;
       if (p2p) p2p.joinRoom(urlCode, { callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' }).catch(() => {});
+    }, 350);
+  } else if (coopCode){
+    setTimeout(() => {
+      toLoadout();
+      setLoadoutTab('arcade');
+      const inp = $('inpCoopCode');
+      if (inp) inp.value = coopCode;
+      if (p2p) p2p.joinRoom(coopCode, { callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' }).catch(() => {});
     }, 350);
   }
 
@@ -375,6 +395,7 @@ function boot(){
     leaveFlight: leaveFlight,
     p2p: () => p2p,
     pvp: () => pvpArena,
+    arcade: () => arcade,
     trophy: () => lastTrophyCard,
   };
 }
@@ -734,13 +755,41 @@ function bindPvpLobby(){
         }).join('');
       }
     }
+
+    // Sync 2P Co-Op Sea Assault squadron bar
+    const cSt = $('coopStatusTxt');
+    const cBadge = $('coopCodeBadge');
+    const isCoopRoom = !!(st.roomCode && st.settings && st.settings.coop);
+    if (cBadge) cBadge.textContent = isCoopRoom ? st.roomCode : '—';
+    if (cSt){
+      if (isCoopRoom){
+        const names = (st.roster || []).map(p => p.callsign).join(' + ');
+        cSt.textContent = '2P CO-OP LIVE (' + (st.roster || []).length + 'P): ' + (names || st.message);
+      } else {
+        cSt.textContent = '2P CO-OP SEA ASSAULT · SOLO OR SQUADRON (ZERO SERVER)';
+      }
+    }
+    if ($('btnCoopHost')) $('btnCoopHost').disabled = busy;
+    if ($('btnCoopJoin')) $('btnCoopJoin').disabled = busy;
+    if ($('btnCoopCopy')) $('btnCoopCopy').disabled = !isCoopRoom;
+    if ($('btnCoopLeave')) $('btnCoopLeave').disabled = !active && !busy;
+    if ($('btnCoopLaunch')){
+      $('btnCoopLaunch').disabled = !(isHost && isCoopRoom);
+      $('btnCoopLaunch').textContent = (isHost && isCoopRoom)
+        ? ('LAUNCH 2P CO-OP (' + st.roster.length + 'P) ▸')
+        : (st.role === 'client' && isCoopRoom ? 'WAITING FOR HOST...' : 'LAUNCH 2P CO-OP ▸');
+    }
   };
 
   p2p.on('status', renderPvpUI);
   p2p.on('roster', renderPvpUI);
   p2p.on('settings', renderPvpUI);
   p2p.on('start', (payload) => {
-    launchPvpMatch(payload.settings);
+    if (payload && payload.settings && payload.settings.coop){
+      launchArcade(payload.settings);
+    } else {
+      launchPvpMatch(payload.settings);
+    }
   });
 
   const prof = () => ({ callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' });
@@ -780,7 +829,42 @@ function bindPvpLobby(){
   const bLeave = $('btnPvpLeave');
   if (bLeave) bLeave.addEventListener('click', () => { audio.back(); p2p.leave(); });
   const bLaunch = $('btnPvpLaunch');
-  if (bLaunch) bLaunch.addEventListener('click', () => { audio.click(); p2p.launchMatch(); });
+  if (bLaunch) bLaunch.addEventListener('click', () => { audio.click(); p2p.updateSettings({ coop: false }); p2p.launchMatch(); });
+
+  // 2P Co-Op Sea Assault squadron buttons
+  const bcHost = $('btnCoopHost');
+  if (bcHost) bcHost.addEventListener('click', () => {
+    audio.click();
+    const code = randomRoomCode();
+    if ($('inpCoopCode')) $('inpCoopCode').value = code;
+    p2p.updateSettings({ coop: true, startLevel: Math.max(0, (store.selectedStage || 1) - 1), tier: store.selectedTier || 1 });
+    p2p.hostRoom(code, prof()).catch(() => {});
+  });
+  const bcJoin = $('btnCoopJoin');
+  if (bcJoin) bcJoin.addEventListener('click', () => {
+    audio.click();
+    const code = cleanRoomCode($('inpCoopCode') ? $('inpCoopCode').value : '');
+    if (!code) return;
+    p2p.joinRoom(code, prof()).catch(() => {});
+  });
+  const bcCopy = $('btnCoopCopy');
+  if (bcCopy) bcCopy.addEventListener('click', () => {
+    const code = p2p.getState().roomCode;
+    if (!code) return;
+    const url = location.origin + location.pathname + '?coop=' + code;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
+    bcCopy.textContent = 'COPIED!';
+    setTimeout(() => { bcCopy.textContent = 'COPY LINK'; }, 1600);
+    audio.click();
+  });
+  const bcLeave = $('btnCoopLeave');
+  if (bcLeave) bcLeave.addEventListener('click', () => { audio.back(); p2p.leave(); });
+  const bcLaunch = $('btnCoopLaunch');
+  if (bcLaunch) bcLaunch.addEventListener('click', () => {
+    audio.click();
+    p2p.updateSettings({ coop: true, startLevel: Math.max(0, (store.selectedStage || 1) - 1), tier: store.selectedTier || 1 });
+    p2p.launchMatch();
+  });
   const bSolo = $('btnPvpSoloBots');
   if (bSolo) bSolo.addEventListener('click', () => {
     audio.click();

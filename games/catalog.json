@@ -473,8 +473,8 @@
       "id": "glitchwing",
       "slug": "glitchwing",
       "title": "Glitchwing Jet Fighter",
-      "tagline": "6 jets + Predator chopper",
-      "blurb": "Retro 3D pixel combat with 6 fine-voxel fighter jets + the PREDATOR stealth chopper — every vehicle packing its own Esports-balanced [R] Signature Special Ability, shareable 3D 1200×630 Combat Trophy Cards, dynamic 3-track OST, and three full modes: 10-stage Sea Assault (Levels 1–20), persistent 64×64 KM Desert Sortie, and serverless WebRTC P2P PVP Esports Arena (IRON ANVIL Med, REDLINE CANYON Lrg, SALTFLAT TITAN XL, zero-GC pooled gunplay, wingtip contrails, [M] Tactical Map, synced pickups & mobile touch HUD).",
+      "tagline": "10 jets & choppers · PVP + 2P Co-Op",
+      "blurb": "Retro 3D pixel combat with 10 unique fighter jets, tiltrotors & attack choppers (Kestrel, Falcon-X, Warthog, Spectre, Viper-V, Valkyrie, Predator, Harpy VT-88, Nightstar SR-X, Wasp-4) — every vehicle packing its own Esports-balanced [R] Signature Special Ability, shareable 1200×630 3D Combat Trophy Cards, real CC0 3D skyscrapers/mountains/citadels, and three modes: 1P/2P Serverless WebRTC Co-Op Sea Assault (Levels 1–20), persistent 64×64 KM Desert Sortie, and 2–6P WebRTC PVP Esports Arenas (IRON ANVIL Med, REDLINE CANYON Lrg, SALTFLAT TITAN XL).",
       "status": "live",
       "featured": true,
       "order": 92,
@@ -487,8 +487,8 @@
         "arcade",
         "multiplayer"
       ],
-      "players": "1-6 (P2P PVP)",
-      "version": "2.1.0",
+      "players": "1-6 (PVP + 2P Co-Op)",
+      "version": "2.2.0",
       "links": []
     }
   ]
