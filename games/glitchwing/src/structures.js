@@ -438,3 +438,39 @@ export function convoyTruck(kind){
   }
   return b.mesh();
 }
+
+/* --- 15. Ground-to-Air SAM Missile Battery (angled quad tubes + tracking radar) --- */
+export function samLauncher(){
+  const b = new Build();
+  // Octagonal concrete revetment pad + hazard trim
+  b.box(28, 3.2, 28, 0, 1.6, 0, C.pad);
+  b.box(30, 1.4, 30, 0, 0.7, 0, C.sandDark);
+  b.box(29, 0.9, 2.4, 0, 3.2, 13.5, C.hazard);
+  b.box(29, 0.9, 2.4, 0, 3.2, -13.5, C.hazard);
+  // Armored turret pedestal
+  b.box(14, 7.5, 14, 0, 6.8, 0, C.shedDark);
+  b.box(10, 3.6, 12, 0, 11.4, -1, C.steel);
+  // Quad elevated SAM missile canisters (angled skyward)
+  const pod = new THREE.Group();
+  const pb = new Build();
+  for (const sx of [-4.2, -1.5, 1.5, 4.2]){
+    pb.box(2.3, 2.3, 18.0, sx, 0, 0, C.shed);
+    pb.box(2.5, 2.5, 2.4, sx, 0, 8.6, C.red);   // red warhead cap
+    pb.box(2.5, 2.5, 1.8, sx, 0, -8.5, C.gun);  // exhaust breech
+  }
+  pb.box(11.6, 1.6, 6.0, 0, -1.6, 0, C.gun);
+  const podMesh = pb.mesh();
+  podMesh.position.set(0, 15.2, 0);
+  podMesh.rotation.x = -0.58;
+  // Tracking radar mast beside launcher
+  b.box(2.6, 11.0, 2.6, -9.5, 8.5, -7.5, C.steel);
+  b.box(7.8, 4.2, 1.8, -9.5, 15.2, -7.5, C.white);
+  b.box(2.2, 2.2, 2.2, -9.5, 15.2, -6.4, C.red);
+
+  const g = new THREE.Group();
+  g.add(b.mesh());
+  pod.add(podMesh);
+  g.add(pod);
+  g.userData.pod = pod;
+  return g;
+}

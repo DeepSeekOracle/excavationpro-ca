@@ -10,18 +10,18 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261206zd';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261206zd';
-import { createCombat } from './combat.js?v=20261206zd';
-import { createHomeBase } from './homebase.js?v=20261206zd';
-import { createAirForce } from './enemies.js?v=20261206zd';
+} from './worldgen.js?v=20261207a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207a';
+import { createCombat } from './combat.js?v=20261207a';
+import { createHomeBase } from './homebase.js?v=20261207a';
+import { createAirForce } from './enemies.js?v=20261207a';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
-  flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck
-} from './structures.js?v=20261206zd';
-import { sfx } from './sfx.js?v=20261206zd';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261206zd';
-import { comms, drawCommsHUD } from './comms.js?v=20261206zd';
+  flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
+} from './structures.js?v=20261207a';
+import { sfx } from './sfx.js?v=20261207a';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207a';
+import { comms, drawCommsHUD } from './comms.js?v=20261207a';
 
 const VW = 640, VH = 360;
 const HAZE = 0xC98A5A;
@@ -91,9 +91,9 @@ const S = {
   heading: Math.PI + 0.35, bank: 0, pitch: 0,
   band: 1, speed: 350, altBand: 1,
   fuel: 100, armour: 100, t: 0, dist: 0,
-  bombs: 10, missiles: 6, clusters: 2, deaths: 0, bonus: 0, townsDone: 0, bunkersDone: 0,
-  pts: 0, convoysKilled: 0, bossKills: 0, campaign: 1,
-  gunCd: 0, bombCd: 0, missileCd: 0, clusterCd: 0,
+  bombs: 10, missiles: 6, clusters: 2, flares: 6, deaths: 0, bonus: 0, townsDone: 0, bunkersDone: 0,
+  pts: 0, convoysKilled: 0, bossKills: 0, samsKilled: 0, contractsDone: 0, campaign: 1,
+  gunCd: 0, bombCd: 0, missileCd: 0, clusterCd: 0, flareCd: 0,
   lock: null, shake: 0, destroyed: 0, airKills: 0, frozen: false, shots: 0, bombsDropped: 0,
   burn: 1, hitFlash: 0, zoom: 1, zoomTarget: 1, zoomHud: 0,
   stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
@@ -105,6 +105,10 @@ let renderer, scene, camera, jet, hud, hctx, minimap, shadow, combat, airforce, 
 let baseRigs = [];
 let convoys = [];
 let convoyVehicles = [];
+let samSites = [];
+let flareObjs = [];
+let activeContract = null;
+let nextContractAt = 45;
 let onProgressSave = null;
 let savedDesertState = null;
 let rubbleSmokeT = 0;
@@ -115,7 +119,7 @@ let dmgNums = [];
 let loadout = {
   planeId: 'kestrel', plane: getPlane('kestrel'),
   isChopper: false, noBombs: false, wideCone: false, boostMult: 1.0, rollCdMax: 6.0,
-  maxArmour: 100, maxBombs: 10, maxMissiles: 6, maxClusters: 2,
+  maxArmour: 100, maxBombs: 10, maxMissiles: 6, maxClusters: 2, maxFlares: 6, clusterLv: 0,
   gunDmg: 6, gunLv: 0, missileLv: 0, gunRate: 0.062,
   speedMult: 1, turnMult: 1, burnCap: 1, builtInSpread: false,
   shakeEnabled: true, hitNumbersEnabled: true, level: 1
@@ -202,7 +206,8 @@ function flameTexture(){
 
 function awardPts(base, x, y, z, labelCol){
   const streakMult = 1 + Math.min(1.5, S.bonus / 100);
-  const gained = Math.max(1, Math.round(base * streakMult));
+  const campMult = 1 + Math.min(2.0, ((S.campaign || 1) - 1) * 0.25);
+  const gained = Math.max(1, Math.round(base * streakMult * campMult));
   S.pts += gained;
   if (x != null && y != null && z != null){
     addDmg(x, y + 12, z, '+' + gained, labelCol || '#FFE08A');
@@ -278,6 +283,7 @@ function init(){
   airforce = createAirForce(scene, { worldSize: WORLD, squads });
   window.__airforce = airforce;
   spawnFlaks();
+  spawnSams();
   spawnConvoys();
 
   // Three Regional Command Bunkers + Central Plaza Monuments for Major Cities
@@ -411,11 +417,87 @@ function onHudClick(e){
 
 function triggerFlightStealth(){
   if (!loadout.isChopper || S.mode !== 'fly' || S.stealthT > 0 || S.stealthCd > 0) return false;
-  S.stealthT = (loadout.plane && loadout.plane.stealthDur) || 8.0;
-  S.msg = 'STEALTH CLOAK ACTIVE // 8S (-50% DMG / +25% ATK)';
+  const dur = ((loadout.plane && loadout.plane.stealthDur) || 8.0)
+    + (loadout.clusterLv >= 2 ? 2.0 : 0) + (loadout.clusterLv >= 3 ? 2.0 : 0);
+  S.stealthT = dur;
+  S.msg = 'STEALTH CLOAK ACTIVE // ' + Math.round(dur) + 'S (-50% DMG / +25% ATK)';
   S.msgT = 2.4;
   sfx.lock();
   return true;
+}
+
+let FLARE_TEX = null;
+function flareTex(){
+  if (FLARE_TEX) return FLARE_TEX;
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,190,70,0.45)'; g.fillRect(1, 1, 14, 14);
+  g.fillStyle = '#FFD666'; g.fillRect(3, 3, 10, 10);
+  g.fillStyle = '#FFFFFF'; g.fillRect(5, 5, 6, 6);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  FLARE_TEX = t;
+  return t;
+}
+
+export function triggerFlares(){
+  if (S.mode !== 'fly' || S.flares <= 0 || S.flareCd > 0) return false;
+  S.flares--;
+  S.flareCd = 1.6;
+  fwdOf(S.heading);
+  const rx = Math.cos(S.heading), rz = -Math.sin(S.heading);
+  const spawnPositions = [];
+  for (let i = 0; i < 4; i++){
+    const side = (i % 2 === 0 ? -1 : 1) * (18 + i * 7);
+    const pos = new THREE.Vector3(S.x - fwd.x * 26 + rx * side, S.y - 4, S.z - fwd.z * 26 + rz * side);
+    const vel = new THREE.Vector3(
+      -fwd.x * 95 + rx * side * 3.8,
+      -26 - Math.random() * 14,
+      -fwd.z * 95 + rz * side * 3.8
+    );
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex(), transparent: true, depthWrite: false, fog: true }));
+    sp.scale.set(22, 22, 1);
+    sp.position.copy(pos);
+    scene.add(sp);
+    flareObjs.push({ sprite: sp, pos, vel, life: 2.6 });
+    spawnPositions.push(pos);
+  }
+  let decoyed = 0;
+  for (const m of jMissiles){
+    if (m.decoy) continue;
+    const d = Math.hypot(m.pos.x - S.x, m.pos.z - S.z);
+    if (d < 920){
+      m.decoy = spawnPositions[decoyed % spawnPositions.length];
+      m.life = Math.min(m.life, 1.4);
+      decoyed++;
+    }
+  }
+  sfx.flak();
+  S.msg = decoyed > 0
+    ? ('FLARES OUT! ' + decoyed + ' MISSILE' + (decoyed > 1 ? 'S' : '') + ' DECOYED (' + S.flares + ' LEFT)')
+    : ('COUNTERMEASURE FLARES DEPLOYED (' + S.flares + ' LEFT)');
+  S.msgT = 1.8;
+  return true;
+}
+
+function updateFlares(dt){
+  for (let i = flareObjs.length - 1; i >= 0; i--){
+    const f = flareObjs[i];
+    f.life -= dt;
+    f.vel.multiplyScalar(Math.max(0, 1 - dt * 1.4));
+    f.vel.y -= 18 * dt;
+    f.pos.addScaledVector(f.vel, dt);
+    if (f.pos.y < 3) f.pos.y = 3;
+    f.sprite.position.copy(f.pos);
+    const sc = 12 + Math.max(0, f.life) * 6;
+    f.sprite.scale.set(sc, sc, 1);
+    if (Math.random() < 0.45) combat.puff(f.pos.x, f.pos.y, f.pos.z, 9, 0.45);
+    if (f.life <= 0){
+      scene.remove(f.sprite);
+      f.sprite.material.dispose();
+      flareObjs.splice(i, 1);
+    }
+  }
 }
 
 function triggerFlightRoll(){
@@ -440,6 +522,7 @@ function onKey(e){
   if (e.code === 'KeyC') toggleScopeMode();
   if (e.code === 'KeyM') toggleTheaterMap();
   if (e.code === 'KeyR') triggerFlightStealth();
+  if (e.code === 'KeyG') triggerFlares();
   if (e.code === 'KeyQ'){
     if (loadout.noBombs) triggerFlightRoll();
     else if (S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
@@ -502,6 +585,7 @@ function pollPad(){
     altUp: b(12), altDown: b(13),
     lock: b(4), landB: b(5),
     burn: b(0), gun: b(2), bomb: b(1), missile: b(3), pause: b(9),
+    cluster: b(10),
     stealth: b(11) || b(14),
     scope: b(15),
     tmap: b(8),
@@ -517,7 +601,11 @@ function padEdge(pad){
   if (e('pause', pad.pause)) togglePause();
   if (e('lock', pad.lock)) cycleLock();
   if (e('land', pad.landB) && S.nearBase) startLanding();
-  if (e('stealth', pad.stealth)) triggerFlightStealth();
+  if (e('cluster', pad.cluster)) dropClusterBomb();
+  if (e('stealth', pad.stealth)){
+    if (loadout.isChopper) triggerFlightStealth();
+    else triggerFlares();
+  }
   if (e('scope', pad.scope)) toggleScopeMode();
   if (e('tmap', pad.tmap)) toggleTheaterMap();
   if (e('roll', pad.bomb) && loadout.noBombs) triggerFlightRoll();
@@ -778,6 +866,7 @@ function reviveFlak(fl){
 }
 
 function updateFlaks(dt){
+  const campFireMult = 1 / (1 + Math.min(0.6, ((S.campaign || 1) - 1) * 0.15));
   for (const fl of flaks){
     if (!fl.alive){
       if (S.t > fl.respawnAt) reviveFlak(fl);
@@ -787,7 +876,7 @@ function updateFlaks(dt){
     const d = Math.hypot(S.x - fl.x, S.z - fl.z);
     if (d > 750) continue; // fast spatial skip across 50+ AA guns
     if (S.mode === 'fly' && d < 540 && S.y < 165 && fl.cd <= 0){
-      fl.cd = 2.6;
+      fl.cd = 2.6 * campFireMult;
       sfx.flak();
       const bx = S.x + (Math.random()-0.5)*130;
       const bz = S.z + (Math.random()-0.5)*130;
@@ -795,6 +884,186 @@ function updateFlaks(dt){
       if (Math.hypot(S.x - bx, S.z - bz) < 50) playerHit(7);
       S.shake = Math.max(S.shake, 0.28);
     }
+  }
+}
+
+/* ---------------- ground-to-air SAM missile batteries ---------------- */
+function spawnSams(){
+  for (const sm of samSites){
+    scene.remove(sm.mesh);
+  }
+  samSites = [];
+  const anchors = [];
+  for (let ti = 0; ti < TOWNS.length; ti++){
+    const t = TOWNS[ti];
+    if (t.tier === 'military' || t.name === 'CITADEL CAPITAL'){
+      anchors.push({ x: t.x, z: t.z, r: t.r * 1.18, town: ti, name: t.name, count: 2 });
+    }
+  }
+  for (const bk of BUNKERS){
+    anchors.push({ x: bk.x, z: bk.z, r: 520, town: -1, name: bk.name, count: 2 });
+  }
+  for (let ai = 0; ai < anchors.length; ai++){
+    const a0 = anchors[ai];
+    for (let k = 0; k < a0.count; k++){
+      const ang = ai * 1.3 + k * Math.PI + 0.45;
+      const x = a0.x + Math.cos(ang) * a0.r;
+      const z = a0.z + Math.sin(ang) * a0.r;
+      const mesh = samLauncher();
+      mesh.position.set(x, 0, z);
+      scene.add(mesh);
+      samSites.push({
+        id: 'sam_' + ai + '_' + k,
+        name: a0.name + ' SAM',
+        x, z, mesh, hp: 110, maxHp: 110, alive: true, respawnAt: 0,
+        cd: 4 + Math.random() * 4, isSam: true, town: a0.town, h: 20,
+        center: new THREE.Vector3(x, 12, z),
+        box: { x0: x - 24, x1: x + 24, y0: 0, y1: 22, z0: z - 24, z1: z + 24 }
+      });
+    }
+  }
+  window.__sams = samSites;
+}
+
+function killSam(sm){
+  if (!sm || !sm.alive) return;
+  sm.alive = false;
+  sm.mesh.visible = false;
+  sm.respawnAt = S.t + 160;
+  combat.blast(sm.x, 12, sm.z, 130);
+  S.destroyed += 1;
+  S.samsKilled += 1;
+  const g = awardPts(95, sm.x, 22, sm.z, '#FF8A65');
+  spawnPickup(sm.x, sm.z, Math.random() < 0.5 ? 'missile' : 'repair');
+  S.shake = Math.max(S.shake, 0.45);
+  S.msg = 'SAM BATTERY DESTROYED  +' + g + ' PTS'; S.msgT = 2.0;
+  checkContractComplete('sam', sm.id);
+}
+
+function reviveSam(sm){
+  sm.alive = true; sm.hp = sm.maxHp; sm.mesh.visible = true;
+}
+
+function spawnSamMissile(sm){
+  const dir = new THREE.Vector3(S.x - sm.x, S.y - 16, S.z - sm.z).normalize();
+  sfx.alarm();
+  const pos = new THREE.Vector3(sm.x, 18, sm.z);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: missileTex(), transparent: true, depthWrite: false, fog: true }));
+  sp.scale.set(22, 22, 1);
+  sp.position.copy(pos);
+  scene.add(sp);
+  jMissiles.push({ sprite: sp, pos, vel: dir.multiplyScalar(490), life: 9.5, isSam: true, decoy: null });
+}
+
+function updateSams(dt){
+  const campMult = 1 / (1 + Math.min(0.45, ((S.campaign || 1) - 1) * 0.12));
+  for (const sm of samSites){
+    if (!sm.alive){
+      if (S.t > sm.respawnAt) reviveSam(sm);
+      continue;
+    }
+    sm.cd -= dt;
+    const d = Math.hypot(S.x - sm.x, S.z - sm.z);
+    if (d > 1750) continue;
+    // Track player with angled launcher pod
+    if (sm.mesh.userData && sm.mesh.userData.pod){
+      sm.mesh.userData.pod.rotation.y = Math.atan2(S.x - sm.x, S.z - sm.z);
+    }
+    if (S.mode === 'fly' && d < 1550 && d > 160 && sm.cd <= 0 && S.stealthT <= 0){
+      sm.cd = (9.5 + Math.random() * 2.5) * campMult;
+      spawnSamMissile(sm);
+      comms.say('incoming');
+    }
+  }
+}
+
+/* ---------------- live timed AWACS open-world contracts ---------------- */
+function pickContract(){
+  const options = [];
+  // 1. VIP Convoy interception
+  const liveConvoys = convoys.filter(c => c.vehicles.some(v => v.alive));
+  if (liveConvoys.length){
+    const c = liveConvoys[Math.floor(Math.random() * liveConvoys.length)];
+    const lead = c.vehicles.find(v => v.alive);
+    options.push({
+      kind: 'convoy', refId: c.id, title: 'VIP CONVOY AMBUSH',
+      bonus: 500, x: lead.x, z: lead.z, conv: c
+    });
+  }
+  // 2. Heavy Gunship air boss bounty
+  if (airforce){
+    const liveBoss = airforce.jets.filter(j => j.alive && j.isBoss);
+    if (liveBoss.length){
+      const b = liveBoss[Math.floor(Math.random() * liveBoss.length)];
+      options.push({
+        kind: 'boss', refId: b.label || 'HEAVY GUNSHIP', title: 'GUNSHIP BOUNTY',
+        bonus: 650, x: b.x, z: b.z, jet: b
+      });
+    }
+  }
+  // 3. SAM suppression contract
+  const liveSams = samSites.filter(sm => sm.alive);
+  if (liveSams.length){
+    const sm = liveSams[Math.floor(Math.random() * liveSams.length)];
+    options.push({
+      kind: 'sam', refId: sm.id, title: 'SAM BATTERY',
+      bonus: 450, x: sm.x, z: sm.z, sam: sm
+    });
+  }
+  if (!options.length) return null;
+  const pick = options[Math.floor(Math.random() * options.length)];
+  pick.expiresAt = S.t + 135;
+  pick.totalTime = 135;
+  return pick;
+}
+
+export function spawnContractNow(){
+  const c = pickContract();
+  if (!c) return null;
+  activeContract = c;
+  nextContractAt = S.t + 160;
+  S.msg = 'AWACS CONTRACT: ' + c.title + ' (+' + c.bonus + ' PTS)';
+  S.msgT = 3.2;
+  sfx.lock();
+  comms.say('incoming');
+  return c;
+}
+
+function checkContractComplete(kind, refId){
+  if (!activeContract) return;
+  if (activeContract.kind !== kind) return;
+  if (kind === 'convoy' && activeContract.refId !== refId) return;
+  if (kind === 'sam' && activeContract.refId !== refId) return;
+  const payout = awardPts(activeContract.bonus);
+  S.contractsDone += 1;
+  S.msg = 'CONTRACT COMPLETE: ' + activeContract.title + '  +' + payout + ' PTS!';
+  S.msgT = 3.8;
+  comms.say('win');
+  activeContract = null;
+  nextContractAt = S.t + 115;
+}
+
+function updateContracts(dt){
+  if (S.mode !== 'fly') return;
+  if (!activeContract){
+    if (S.t >= nextContractAt) spawnContractNow();
+    return;
+  }
+  // Refresh moving target coords
+  if (activeContract.kind === 'convoy' && activeContract.conv){
+    const lead = activeContract.conv.vehicles.find(v => v.alive);
+    if (lead){ activeContract.x = lead.x; activeContract.z = lead.z; }
+    else { checkContractComplete('convoy', activeContract.refId); return; }
+  } else if (activeContract.kind === 'boss' && activeContract.jet){
+    if (activeContract.jet.alive){ activeContract.x = activeContract.jet.x; activeContract.z = activeContract.jet.z; }
+    else { checkContractComplete('boss', activeContract.refId); return; }
+  } else if (activeContract.kind === 'sam' && activeContract.sam){
+    if (!activeContract.sam.alive){ checkContractComplete('sam', activeContract.refId); return; }
+  }
+  if (S.t >= activeContract.expiresAt){
+    S.msg = 'AWACS CONTRACT EXPIRED'; S.msgT = 2.0;
+    activeContract = null;
+    nextContractAt = S.t + 95;
   }
 }
 
@@ -880,6 +1149,7 @@ function killConvoyVehicle(v){
     const bonusG = awardPts(200);
     S.msg = 'SUPPLY CONVOY WIPED!  +' + bonusG + ' PTS';
     S.msgT = 2.8;
+    checkContractComplete('convoy', conv.id);
   } else {
     S.msg = 'CONVOY ' + v.kind.toUpperCase() + ' DESTROYED  +' + g + ' PTS';
     S.msgT = 1.6;
@@ -1020,6 +1290,7 @@ function checkTheaterComplete(){
     resetTowns();
     for (const bk of bunkers){ bk.alive = true; bk.hp = bk.maxHp; bk.mesh.visible = true; }
     S.townsDone = 0; S.bunkersDone = 0;
+    if (airforce) airforce.setDifficulty(loadout.level + ((S.campaign || 1) - 1) * 2);
     emitProgress();
   }
 }
@@ -1054,6 +1325,7 @@ function resetTowns(){
     if (t.rubble){ scene.remove(t.rubble); t.rubble = null; }
   }
   for (const fl of flaks) reviveFlak(fl);
+  for (const sm of samSites) reviveSam(sm);
 }
 
 function applyLandingRules(){
@@ -1067,6 +1339,7 @@ function killTarget(t){
   if (!t) return;
   if (t.isAir){ killJet(t); return; }
   if (t.isFlak){ killFlak(t); return; }
+  if (t.isSam){ killSam(t); return; }
   if (t.isBunker){ killBunker(t); return; }
   if (t.isConvoy){ killConvoyVehicle(t); return; }
   destroyBuilding(t);
@@ -1114,6 +1387,7 @@ function killJet(j){
     S.msgT = 3.4;
     S.shake = 0.9;
     comms.say('kill');
+    checkContractComplete('boss', j.label || 'HEAVY GUNSHIP');
     return;
   }
   combat.blast(j.x, j.y, j.z, 120);
@@ -1193,6 +1467,14 @@ function onBlast(x, y, z, radius, dmg){
       if (fl.hp <= 0) killFlak(fl);
     }
   }
+  for (const sm of samSites){
+    if (!sm.alive) continue;
+    if (Math.hypot(sm.x - x, sm.z - z) < radius * 1.15){
+      sm.hp -= dmg;
+      addDmg(sm.x, 18, sm.z, String(Math.round(dmg)), '#FF8A65');
+      if (sm.hp <= 0) killSam(sm);
+    }
+  }
   for (const v of convoyVehicles){
     if (!v.alive) continue;
     if (Math.hypot(v.x - x, v.z - z) < radius * 1.15){
@@ -1238,6 +1520,7 @@ function getAllLiveTargets(){
   for (const t of targets) if (t.alive) out.push(t);
   for (const j of airforce.jets) if (j.alive) out.push(j);
   for (const f of flaks) if (f.alive && Math.hypot(f.x - S.x, f.z - S.z) < 2200) out.push(f);
+  for (const sm of samSites) if (sm.alive && Math.hypot(sm.x - S.x, sm.z - S.z) < 2400) out.push(sm);
   for (const v of convoyVehicles) if (v.alive && Math.hypot(v.x - S.x, v.z - S.z) < 2400) out.push(v);
   for (const bk of bunkers) if (bk.alive) out.push(bk);
   return out;
@@ -1290,7 +1573,7 @@ function fireGun(){
     S.y - (loadout.isChopper ? 6.5 : 1),
     S.z + fwd.z * (loadout.isChopper ? 28 : 46)
   );
-  let airTarget = (S.lock && (S.lock.isAir || S.lock.isFlak || (loadout.wideCone && S.lock.alive)) && S.lock.alive) ? S.lock : null;
+  let airTarget = (S.lock && (S.lock.isAir || S.lock.isFlak || S.lock.isSam || S.lock.isConvoy || (loadout.wideCone && S.lock.alive)) && S.lock.alive) ? S.lock : null;
   if (airTarget && Math.hypot(airTarget.center.x - S.x, airTarget.center.z - S.z) > 1200) airTarget = null;
   const coneDot = loadout.wideCone ? 0.72 : 0.94;
   if (!airTarget){
@@ -1406,18 +1689,20 @@ export function dropClusterBomb(){
   if (loadout.noBombs || S.clusters <= 0 || S.clusterCd > 0) return false;
   S.clusters--;
   S.clusterCd = 1.4;
-  S.bombsDropped += 5;
   fwdOf(S.heading);
   const rx = Math.cos(S.heading), rz = -Math.sin(S.heading);
   const spread = [
     [0, 0], [-65, 35], [65, 35], [-110, -40], [110, -40]
   ];
+  if ((loadout.clusterLv || 0) >= 2){ spread.push([-45, 95], [45, 95]); }
+  if ((loadout.clusterLv || 0) >= 3){ spread.push([-145, 10], [145, 10]); }
+  S.bombsDropped += spread.length;
   for (const [lat, lon] of spread){
     const p = new THREE.Vector3(S.x + rx * (lat * 0.2), S.y - 6, S.z + rz * (lat * 0.2));
     const v = new THREE.Vector3(fwd.x * (S.speed + lon * 1.4) + rx * lat * 1.3, -15, fwd.z * (S.speed + lon * 1.4) + rz * lat * 1.3);
     combat.bomb(p, v);
   }
-  S.msg = 'CLUSTER CARPET RELEASED! (' + S.clusters + ' LEFT)'; S.msgT = 1.8;
+  S.msg = 'CLUSTER CARPET (' + spread.length + 'X) RELEASED! (' + S.clusters + ' LEFT)'; S.msgT = 1.8;
   S.shake = Math.max(S.shake, 0.35);
   return true;
 }
@@ -1608,7 +1893,9 @@ function stepFly(dt){
   if (S.z < M) S.z = M;
   if (S.z > WORLD-M) S.z = WORLD-M;
 
-  S.gunCd -= dt; S.bombCd -= dt; S.missileCd -= dt; S.clusterCd = Math.max(0, S.clusterCd - dt);
+  S.gunCd -= dt; S.bombCd -= dt; S.missileCd -= dt;
+  S.clusterCd = Math.max(0, S.clusterCd - dt);
+  S.flareCd = Math.max(0, S.flareCd - dt);
   const gunHeld = !!keys.Space || padState.gun || touchState.gun;
   if (gunHeld && S.gunCd <= 0){ fireGun(); S.gunCd = loadout.gunRate || 0.062; }
 
@@ -1737,11 +2024,51 @@ function showRearm(){
     if (tag) tag.textContent = (activeBase ? activeBase.name : 'HOME BASE') + ' · CAMPAIGN #' + (S.campaign || 1) + ' · ' + S.pts + ' PTS READY';
     const sn = document.getElementById('reSpecName');
     const sv = document.getElementById('reSpecVal');
-    if (sn) sn.textContent = loadout.noBombs ? 'STEALTH CLOAK [R]' : 'CLUSTER BOMB [X]';
-    if (sv) sv.textContent = loadout.noBombs ? '8S' : String(S.clusters);
+    if (sn) sn.textContent = loadout.noBombs ? 'STEALTH CLOAK [R]' : 'CLUSTER / FLARES';
+    if (sv) sv.textContent = loadout.noBombs ? (Math.round(8 + (loadout.clusterLv >= 2 ? 2 : 0) + (loadout.clusterLv >= 3 ? 2 : 0)) + 'S') : (S.clusters + ' / ' + S.flares);
+    document.querySelectorAll('[data-redeploy]').forEach(btn => {
+      const id = btn.dataset.redeploy;
+      const cur = activeBase && activeBase.id === id;
+      btn.classList.toggle('is-cur', cur);
+      btn.disabled = cur;
+    });
+    const fEl = document.getElementById('reFuel');
+    const aEl = document.getElementById('reArmour');
+    const pEl = document.getElementById('rePct');
+    const bEl = document.getElementById('btnTakeoff');
+    const finEl = document.getElementById('btnFinish');
+    const bc = document.getElementById('reBomb');
+    const mc = document.getElementById('reMsl');
+    const armPct = (S.armour / loadout.maxArmour) * 100;
+    const pct = Math.round(Math.min(S.fuel, armPct));
+    if (fEl) fEl.style.width = Math.min(100, S.fuel) + '%';
+    if (aEl) aEl.style.width = Math.min(100, armPct) + '%';
+    if (pEl) pEl.textContent = pct + '%';
+    if (bEl) bEl.disabled = false;
+    if (finEl) finEl.disabled = !S.tookOff;
+    if (bc) bc.textContent = S.bombs;
+    if (mc) mc.textContent = S.missiles;
     el.classList.add('is-on');
   }
   S.refuel = 0;
+}
+
+export function redeployBase(baseId){
+  if (S.mode !== 'landed') return false;
+  const target = AIRFIELDS.find(af => af.id === baseId);
+  if (!target || target === activeBase) return false;
+  activeBase = target;
+  const rw = runwayOf(activeBase);
+  S.x = activeBase.x; S.z = rw.z2 - 300; S.y = 0;
+  S.heading = Math.PI; S.speed = 0; S.band = 0; S.seq = null;
+  camPos.set(S.x, 240, S.z - 240); camLook.set(S.x, 0, S.z + 200);
+  camPosCur.copy(camPos); camLookCur.copy(camLook);
+  if (inited){ stream(); bakeAll(true); }
+  S.msg = 'REDEPLOYED TO ' + activeBase.name; S.msgT = 2.4;
+  sfx.lock();
+  emitProgress();
+  showRearm();
+  return true;
 }
 function hideRearm(){
   const el = document.getElementById('rearm');
@@ -1769,13 +2096,13 @@ function stepLanded(dt){
     if (finEl) finEl.disabled = !S.tookOff;
     if (pct >= 99 && !S.rearmed){
       S.rearmed = true;
-      S.bombs = loadout.maxBombs; S.missiles = loadout.maxMissiles; S.clusters = loadout.maxClusters;
+      S.bombs = loadout.maxBombs; S.missiles = loadout.maxMissiles; S.clusters = loadout.maxClusters; S.flares = loadout.maxFlares;
       const bc = document.getElementById('reBomb');
       const mc = document.getElementById('reMsl');
       const sv = document.getElementById('reSpecVal');
       if (bc) bc.textContent = S.bombs;
       if (mc) mc.textContent = S.missiles;
-      if (sv) sv.textContent = loadout.noBombs ? '8S' : String(S.clusters);
+      if (sv) sv.textContent = loadout.noBombs ? (Math.round(8 + (loadout.clusterLv >= 2 ? 2 : 0) + (loadout.clusterLv >= 3 ? 2 : 0)) + 'S') : (S.clusters + ' / ' + S.flares);
     }
   }
 }
@@ -1994,14 +2321,19 @@ function updateEnemyMissiles(dt){
   for (let i=jMissiles.length-1;i>=0;i--){
     const m = jMissiles[i];
     m.life -= dt;
-    const want = new THREE.Vector3(S.x - m.pos.x, S.y - m.pos.y, S.z - m.pos.z).normalize().multiplyScalar(520);
-    m.vel.lerp(want, Math.min(1, dt*1.6));
+    const tx = m.decoy ? m.decoy.x : S.x;
+    const ty = m.decoy ? m.decoy.y : S.y;
+    const tz = m.decoy ? m.decoy.z : S.z;
+    const spd = m.isSam ? 490 : 520;
+    const want = new THREE.Vector3(tx - m.pos.x, ty - m.pos.y, tz - m.pos.z).normalize().multiplyScalar(spd);
+    m.vel.lerp(want, Math.min(1, dt * (m.decoy ? 4.2 : 1.7)));
     m.pos.addScaledVector(m.vel, dt);
     m.sprite.position.copy(m.pos);
-    if (Math.random() < 0.6) combat.puff(m.pos.x, m.pos.y, m.pos.z, 12, 0.6);
-    const d = Math.hypot(S.x - m.pos.x, S.y - m.pos.y, S.z - m.pos.z);
-    if (d < 36 || m.life <= 0){
-      if (d < 36) playerHit(16);
+    if (Math.random() < 0.65) combat.puff(m.pos.x, m.pos.y, m.pos.z, m.isSam ? 14 : 12, 0.6);
+    const dPlayer = Math.hypot(S.x - m.pos.x, S.y - m.pos.y, S.z - m.pos.z);
+    const dDecoy = m.decoy ? Math.hypot(tx - m.pos.x, ty - m.pos.y, tz - m.pos.z) : 1e9;
+    if ((!m.decoy && dPlayer < 36) || (m.decoy && dDecoy < 32) || m.life <= 0){
+      if (!m.decoy && dPlayer < 36) playerHit(m.isSam ? 18 : 16);
       combat.blast(m.pos.x, m.pos.y, m.pos.z, 60);
       scene.remove(m.sprite); m.sprite.material.dispose();
       jMissiles.splice(i,1);
@@ -2018,14 +2350,18 @@ function lockCandidates(){
     if (!t.alive) continue;
     const dx = t.center.x - S.x, dz = t.center.z - S.z;
     const d = Math.hypot(dx, dz);
-    if (t.isFlak){
-      if (d > 1400 || d < 40) continue;
+    if (t.isFlak || t.isSam){
+      if (d > 1550 || d < 40) continue;
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
-      if (dot < 0.35 && d > 620) continue;
+      if (dot < 0.35 && d > 650) continue;
     } else if (t.isAir){
-      if (d > 1600 || d < 40) continue;
+      if (d > 1650 || d < 40) continue;
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
       if (dot < 0.55) continue;
+    } else if (t.isConvoy){
+      if (d > 1550 || d < 40) continue;
+      const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
+      if (dot < 0.58) continue;
     } else {
       if (d > (loadout.isChopper ? 1750 : 1550) || d < 60) continue;
       const dot = (dx/d)*fwd.x + (dz/d)*fwd.z;
@@ -2033,7 +2369,7 @@ function lockCandidates(){
     }
     out.push({ t, d });
   }
-  const rank = o => o.t.isFlak ? 0 : (o.t.isAir ? 1 : (o.t.isBunker ? 1.5 : 2));
+  const rank = o => o.t.isSam ? 0 : (o.t.isFlak ? 0.3 : (o.t.isConvoy ? 0.85 : (o.t.isAir ? 1 : (o.t.isBunker ? 1.5 : 2))));
   out.sort((a,b) => (rank(a) - rank(b)) || (a.d - b.d));
   return out.map(o => o.t);
 }
@@ -2176,7 +2512,10 @@ function update(dt){
 
   const liveTargets = getAllLiveTargets();
   updateFlaks(dt);
+  updateSams(dt);
   updateConvoys(dt);
+  updateFlares(dt);
+  updateContracts(dt);
   combat.update(dt, { targets: liveTargets, onBlast });
 
   // Dynamic per-biome atmosphere fog tint (smoothly transitions as you cross desert regions)
@@ -2398,13 +2737,25 @@ function drawTheaterMapOverlay(g, SH){
     drawMapTag(BK_TAG[bk.name] || bk.name, px, py - 12, bk.alive ? '#FF8078' : '#7FD08B');
   }
 
-  // Live highway convoys (amber moving diamonds)
+  // Live highway convoys (amber moving diamonds) + SAM sites + active AWACS contract
+  for (const sm of samSites){
+    if (!sm.alive) continue;
+    const sxm = mx + (sm.x / WORLD) * ms, sym = my + (sm.z / WORLD) * ms;
+    g.fillStyle = '#FF5A4E';
+    g.fillRect(sxm - 1.5, sym - 1.5, 3, 3);
+  }
   for (const conv of convoys){
     const lead = conv.vehicles.find(v => v.alive);
     if (!lead) continue;
     const cx = mx + (lead.x / WORLD) * ms, cy = my + (lead.z / WORLD) * ms;
     g.fillStyle = '#FF9C38';
     g.fillRect(cx - 2, cy - 2, 4, 4);
+  }
+  if (activeContract){
+    const cx = mx + (activeContract.x / WORLD) * ms, cy = my + (activeContract.z / WORLD) * ms;
+    const pr = 6 + Math.sin(S.t * 7) * 2;
+    g.strokeStyle = '#FFD666'; g.lineWidth = 1.6;
+    g.beginPath(); g.arc(cx, cy, pr, 0, Math.PI * 2); g.stroke();
   }
 
   // Live enemy jets & Heavy Gunship bosses
@@ -2630,12 +2981,16 @@ function drawHUD(){
   if (loadout.isChopper){
     const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
     const stTxt = stAct
-      ? ('CLOAK ' + S.stealthT.toFixed(1) + 'S  -50%DMG +25%ATK')
-      : (stRdy ? 'STEALTH READY [R]  (8S)' : ('STEALTH RECHARGE ' + Math.ceil(S.stealthCd) + 'S'));
+      ? ('CLOAK ' + S.stealthT.toFixed(1) + 'S  FLR ' + S.flares + '[G]')
+      : (stRdy ? ('STEALTH [R]  FLR ' + S.flares + '[G]') : ('CLOAK ' + Math.ceil(S.stealthCd) + 'S  FLR ' + S.flares + '[G]'));
     const stCol = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#8FA3B8');
     const stBorder = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#243444');
     hudPanel(g, 6, VH - 80, 232, 15, stBorder, stCol);
     drawPixelText(g, stTxt, 12, VH - 76, 1, stCol, SH);
+  } else {
+    const flTxt = S.flares > 0 ? ('FLARES ' + S.flares + ' [G]  CAMP #' + (S.campaign || 1)) : ('NO FLARES · CAMP #' + (S.campaign || 1));
+    hudPanel(g, 6, VH - 78, 174, 14, '#243444', S.flares > 0 ? '#FFD666' : '#6A7B8C');
+    drawPixelText(g, flTxt, 12, VH - 74, 1, S.flares > 0 ? '#FFE08A' : '#7A8C9E', SH);
   }
 
   // Bottom-right Cockpit ATC Spinning Sweep Radar (10KM) OR Full 64KM Tactical Map (toggle with [C]!)
@@ -2751,10 +3106,12 @@ function drawHUD(){
       if (bk.alive) plotContact(bk.x, bk.z, 'bunker', '#FF483E', bk === nearBk);
     }
     for (const fl of flaks){ if (fl.alive) plotContact(fl.x, fl.z, 'flak', '#FFB347', false); }
+    for (const sm of samSites){ if (sm.alive) plotContact(sm.x, sm.z, 'flak', '#FF483E', false); }
     for (const conv of convoys){
       const lead = conv.vehicles.find(v => v.alive);
       if (lead) plotContact(lead.x, lead.z, 'flak', '#FF9C38', false);
     }
+    if (activeContract) plotContact(activeContract.x, activeContract.z, 'city', '#FFD666', true);
     for (const j of airforce.jets){
       if (j.alive) plotContact(j.x, j.z, j.isBoss ? 'bunker' : 'air', j.isBoss ? '#FF3850' : (j.kind === 'stealth' ? '#E090FF' : '#FF483E'), !!j.isBoss);
     }
@@ -2881,7 +3238,26 @@ function drawHUD(){
       g.closePath(); g.fill();
     }
   }
-  if (nearest < 1100 && S.mode === 'fly' && !S.theaterMap){
+  // Active live AWACS contract pill below top-left tactical panel
+  if (activeContract && S.mode === 'fly' && !S.theaterMap){
+    const rem = Math.max(0, Math.ceil(activeContract.expiresAt - S.t));
+    const dC = (Math.hypot(activeContract.x - S.x, activeContract.z - S.z) / 1000).toFixed(1);
+    const dirC = compassDir(activeContract.x - S.x, activeContract.z - S.z);
+    const cy0 = (curZone ? 108 : 98);
+    hudPanel(g, 6, cy0, 168, 22, '#FFD666', '#FFD666');
+    drawPixelText(g, 'CONTRACT ' + rem + 'S +' + activeContract.bonus, 12, cy0 + 3, 1, '#FFD666', SH);
+    drawPixelText(g, activeContract.title.slice(0, 14) + ' ' + dC + 'K ' + dirC, 12, cy0 + 12, 1, '#FFFFFF', SH);
+  }
+
+  // Incoming SAM / enemy missile lock warning (press [G] for flares!)
+  const inboundMsl = jMissiles.some(m => !m.decoy && Math.hypot(m.pos.x - S.x, m.pos.z - S.z) < 1100);
+  if (inboundMsl && S.mode === 'fly' && !S.theaterMap){
+    const warn = '! MISSILE LOCK [G] FLARE !';
+    const lw = textWidth(warn, 1);
+    const by = (comms.active() ? 48 : 10) + (bossShown ? 25 : 0);
+    hudPanel(g, Math.round(VW/2 - lw/2 - 8), by, lw + 16, 15, '#FF3850', '#FFD666');
+    drawPixelText(g, warn, Math.round(VW/2 - lw/2), by + 4, 1, '#FFD666', SH);
+  } else if (nearest < 1100 && S.mode === 'fly' && !S.theaterMap){
     comms.say(stealthNear ? 'heavy' : 'incoming');
     const label = stealthNear ? '! STEALTH BANDIT !' : '! BANDIT NEAR !';
     const lw = textWidth(label, 1);
@@ -2935,6 +3311,9 @@ export function startFlight(){
   S.bombs = loadout.maxBombs;
   S.missiles = loadout.maxMissiles;
   S.clusters = loadout.maxClusters;
+  S.flares = loadout.maxFlares;
+  S.samsKilled = 0; S.contractsDone = 0;
+  activeContract = null; nextContractAt = 45;
   document.getElementById('flight').classList.add('is-on');
   document.getElementById('loading').style.display = 'none';
   running = true; paused = false;
@@ -3062,6 +3441,7 @@ export function airState(){
 
 export function setRunEndHandler(fn){ onRunEnd = fn; }
 export function setProgressHandler(fn){ onProgressSave = fn; }
+export function saveProgressNow(){ if (inited) emitProgress(); }
 export function resetCampaignState(){
   savedDesertState = { campaign: 1, clearedTowns: [], clearedBunkers: [], destroyedKeys: [], lastBase: 'home' };
   if (inited) applySavedProgress(savedDesertState);
@@ -3070,6 +3450,14 @@ export function listConvoys(){
   return convoyVehicles.filter(v => v.alive).map(v => ({
     kind: v.kind, x: Math.round(v.x), z: Math.round(v.z), hp: Math.round(v.hp), volatile: v.volatile
   }));
+}
+export function listSams(){
+  return samSites.filter(s => s.alive).map(s => ({
+    id: s.id, name: s.name, x: Math.round(s.x), z: Math.round(s.z), hp: Math.round(s.hp)
+  }));
+}
+export function getContract(){
+  return activeContract ? { kind: activeContract.kind, title: activeContract.title, bonus: activeContract.bonus, x: Math.round(activeContract.x), z: Math.round(activeContract.z) } : null;
 }
 export function listBosses(){
   if (!airforce) return [];
@@ -3091,9 +3479,11 @@ export function setLoadout(store){
   loadout.gunLv = Math.min(3, up.gun || 0);
   loadout.fireRateLv = Math.min(5, up.firerate || 0);
   loadout.missileLv = Math.min(3, up.missiles || 0);
+  loadout.clusterLv = Math.min(3, up.clusters || 0);
   loadout.maxArmour = spec.maxHp + 15 * (up.armour || 0);
   loadout.maxBombs = spec.noBombs ? 0 : (10 + (spec.id === 'warthog' ? 4 : (spec.id === 'valkyrie' ? 2 : 0)) + 2 * (up.bombs || 0));
-  loadout.maxClusters = spec.noBombs ? 0 : (2 + ((up.bombs || 0) >= 2 ? 1 : 0));
+  loadout.maxClusters = spec.noBombs ? 0 : (2 + ((up.bombs || 0) >= 2 ? 1 : 0) + loadout.clusterLv);
+  loadout.maxFlares = 6 + 2 * loadout.clusterLv;
   loadout.maxMissiles = spec.isChopper
     ? (24 + 2 * loadout.missileLv + 2 * (up.bombs || 0))
     : (6 + Math.max(0, spec.startMissiles - 3) * 2 + 2 * loadout.missileLv);
@@ -3126,7 +3516,8 @@ export function finishRun(completed, failed){
     kills, structs, deaths, time, points: pts, earned: rawEarned, level: loadout.level,
     townsDone: townsClearedCount, townsTotal: TOWNS.length,
     bunkersDone: bunkersClearedCount, bunkersTotal: BUNKERS.length,
-    bossKills: S.bossKills, convoysKilled: S.convoysKilled, campaign: S.campaign || 1,
+    bossKills: S.bossKills, convoysKilled: S.convoysKilled, samsKilled: S.samsKilled,
+    contractsDone: S.contractsDone, campaign: S.campaign || 1,
     plane: loadout.plane ? loadout.plane.name : 'KESTREL PX-01',
     completed: !!completed, failed: !!failed, bonusPts: extractBonus
   };
@@ -3166,6 +3557,7 @@ export function triggerTouch(act){
     else if (S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
   }
   else if (act === 'cluster'){ dropClusterBomb(); }
+  else if (act === 'flare'){ triggerFlares(); }
   else if (act === 'missile' && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){ fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6; }
   else if (act === 'stealth') triggerFlightStealth();
   else if (act === 'lock') cycleLock();

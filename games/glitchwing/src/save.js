@@ -13,7 +13,7 @@ const DEFAULTS = {
   selectedStage: 1,
   selectedPlane: 'kestrel',
   loadout: { gunConfig: 'auto', mslConfig: 'aoe' },
-  upgrades: { armour: 0, bombs: 0, missiles: 0, gun: 0, firerate: 0, burn: 0 },
+  upgrades: { armour: 0, bombs: 0, clusters: 0, missiles: 0, gun: 0, firerate: 0, burn: 0 },
   best: { score: 0, time: 0, objectives: 0, arcadeStage: 0, maxCombo: 1 },
   unlocks: { jets: ['kestrel', 'falcon', 'warthog'], bombs: ['mk82'], missiles: ['sidewinder'] },
   desert: { campaign: 1, clearedTowns: [], clearedBunkers: [], destroyedKeys: [], lastBase: 'home', totalClearedRuns: 0, bestPoints: 0 },
@@ -74,9 +74,15 @@ export const UPGRADES = {
   },
   bombs:   {
     name: 'MK-82 ORDNANCE RACK',
-    desc: '+2 Bombs & +15% blast radius (Desert Sortie)',
-    tiers: ['8 BOMBS', '10 BOMBS', '12 BOMBS', '14 BOMBS'],
+    desc: '+2 Bombs & +15% blast radius · Lv2 adds +1 Cluster Bomb',
+    tiers: ['8 BOMBS', '10 BOMBS', '12 BOMBS +1 CLU', '14 BOMBS +1 CLU'],
     costs: [500, 950, 1700], max: 3
+  },
+  clusters:{
+    name: 'CLUSTER & FLARE POD',
+    desc: '+1 Cluster Bomb & +2 Flares per tier · Lv2-3 +2 Bomblets / +2s Cloak',
+    tiers: ['2 CLU · 6 FLR', '3 CLU · 8 FLR', '4 CLU · 10 FLR', '5 CLU · 12 FLR'],
+    costs: [600, 1300, 2400], max: 3
   },
 };
 

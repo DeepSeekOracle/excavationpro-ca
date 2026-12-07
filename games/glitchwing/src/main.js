@@ -1,16 +1,24 @@
-import { createBackdrop } from './backdrop.js?v=20261206zd';
-import { createMenuScene } from './menuscene.js?v=20261206zd';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261206zd';
-import * as save from './save.js?v=20261206zd';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261206zd';
-import { getPlane } from './planes.js?v=20261206zd';
-import { sfx } from './sfx.js?v=20261206zd';
-import { createArcade } from './arcade.js?v=20261206zd';
-import * as audio from './audio.js?v=20261206zd';
-import { music } from './music.js?v=20261206zd';
-import { showLoadout, hideLoadout, bindLoadout } from './loadout.js?v=20261206zd';
-import { initOptions, applySettings } from './options.js?v=20261206zd';
-import { startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport, wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler, setProgressHandler, resetCampaignState, clearTown, killPlayer, hurtPlayer, listBuildings, listTowns, listConvoys, listBosses, toggleTheaterMap, setWaypoint, dropClusterBomb } from './flight.js?v=20261206zd';
+import { createBackdrop } from './backdrop.js?v=20261207a';
+import { createMenuScene } from './menuscene.js?v=20261207a';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207a';
+import * as save from './save.js?v=20261207a';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207a';
+import { getPlane } from './planes.js?v=20261207a';
+import { sfx } from './sfx.js?v=20261207a';
+import { createArcade } from './arcade.js?v=20261207a';
+import * as audio from './audio.js?v=20261207a';
+import { music } from './music.js?v=20261207a';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207a';
+import { initOptions, applySettings } from './options.js?v=20261207a';
+import {
+  startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
+  wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
+  setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
+  listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
+  toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
+} from './flight.js?v=20261207a';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207a';
+import { createPvpArena } from './pvp.js?v=20261207a';
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,6 +27,8 @@ let screen = 'menu';
 let menu3d = null;
 let arcade = null;
 let optApi = null;
+let p2p = null;
+let pvpArena = null;
 
 function exitArcade(won){
   const res = arcade ? arcade.state() : { score: 0, level: 1, tier: store.selectedTier || 1, kills: 0, bosses: 0, maxCombo: 0, accuracy: 0, bestWave: 0, stagesCleared: 0, plane: getPlane(store.selectedPlane).name };
@@ -226,7 +236,10 @@ function boot(){
   bindLoadout({
     back: toMenu,
     launch: toFlight,
-    onSave: (next) => { store = next; save.save(store); setLoadout(store); paintProfile(); },
+    onSave: (next) => {
+      store = next; save.save(store); setLoadout(store); paintProfile();
+      if (p2p) p2p.updateProfile({ callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' });
+    },
     onUpgrades: () => { audio.click(); renderUpgrades(); openModal('upgrades'); },
     onResetDesert: () => {
       resetDesertCampaign(store);
@@ -237,12 +250,31 @@ function boot(){
       audio.click();
     }
   });
+  document.querySelectorAll('[data-redeploy]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      audio.click();
+      redeployBase(btn.dataset.redeploy);
+    });
+  });
+  bindPvpLobby();
   bindModals();
   bindTouchControls();
   bindRadio();
   tickRadio();
   armAudio();
   scheduleGlitch();
+
+  // Auto-open PVP lobby & join if launched with ?pvp=CODE invite link
+  const urlCode = cleanRoomCode(new URLSearchParams(location.search).get('pvp') || '');
+  if (urlCode){
+    setTimeout(() => {
+      toLoadout();
+      setLoadoutTab('pvp');
+      const inp = $('inpPvpCode');
+      if (inp) inp.value = urlCode;
+      if (p2p) p2p.joinRoom(urlCode, { callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' }).catch(() => {});
+    }, 350);
+  }
 
   window.addEventListener('keydown', function(e){
     if (e.key === 'Escape'){
@@ -284,11 +316,18 @@ function boot(){
     towns: listTowns,
     convoys: listConvoys,
     bosses: listBosses,
+    sams: listSams,
+    contract: getContract,
+    spawnContract: spawnContractNow,
     waypoint: setWaypoint,
     cluster: dropClusterBomb,
+    flare: triggerFlares,
+    redeploy: redeployBase,
     theaterMap: toggleTheaterMap,
     resetDesert: function(){ resetDesertCampaign(store); resetCampaignState(); setLoadout(store); },
     leaveFlight: leaveFlight,
+    p2p: () => p2p,
+    pvp: () => pvpArena,
   };
 }
 
@@ -330,13 +369,13 @@ function showSummary(s){
   const mm = Math.floor(s.time/60), ss = String(s.time % 60).padStart(2,'0');
   const rows = [
     ['AIRFRAME', s.plane || 'KESTREL PX-01'],
-    ['MISSION', s.failed ? 'SALVAGE' : (s.completed ? 'EXTRACTED' : 'BANKED AT BASE')],
+    ['MISSION', (s.failed ? 'SALVAGE' : (s.completed ? 'EXTRACTED' : 'BANKED AT BASE')) + ' · CAMP #' + (s.campaign || 1)],
     ['ZONES CLEARED', (s.townsDone || 0) + '/' + (s.townsTotal || 18)],
     ['CMD BUNKERS', (s.bunkersDone || 0) + '/' + (s.bunkersTotal || 3)],
-    ['STRUCTURES', s.structs],
-    ['AIR KILLS', s.kills],
-    ['DEATHS', s.deaths],
-    ['FLIGHT TIME', mm + ':' + ss]
+    ['BOSSES / CONVOYS', (s.bossKills || 0) + ' BOSS · ' + (s.convoysKilled || 0) + ' CONVOY'],
+    ['SAM / CONTRACTS', (s.samsKilled || 0) + ' SAM · ' + (s.contractsDone || 0) + ' CONTRACT'],
+    ['STRUCTURES / AIR', s.structs + ' / ' + s.kills],
+    ['FLIGHT TIME', mm + ':' + ss + ' (' + s.deaths + ' DEATHS)']
   ];
   const title = document.querySelector('#summary h3');
   if (title) title.textContent = s.failed ? 'ALL AIRFRAMES LOST' : (s.completed ? 'THEATER EXTRACTION COMPLETE' : 'SORTIE POINTS BANKED');
@@ -480,12 +519,176 @@ function sizeStage(){
 }
 
 function leaveFlight(){
+  saveProgressNow();
   stopFlight();
   audio.back();
   screen = 'loadout';
   music.setScene('menu');
   $('loadout').classList.add('is-on');
   showLoadout(store);
+}
+
+/* ---------------------------------------------------------------- PVP Multiplayer Lobby */
+function bindPvpLobby(){
+  p2p = createP2PClient();
+  pvpArena = createPvpArena(p2p, {
+    onExit: () => {
+      $('pvp').classList.remove('is-on');
+      screen = 'loadout';
+      music.setScene('menu');
+      $('loadout').classList.add('is-on');
+      showLoadout(store);
+      setLoadoutTab('pvp');
+    },
+    onMatchEnd: (res) => {
+      $('pvp').classList.remove('is-on');
+      store.points = (store.points || 0) + (res.pointsEarned || 0);
+      store.stats.kills = (store.stats.kills || 0) + (res.kills || 0);
+      store.stats.deaths = (store.stats.deaths || 0) + (res.deaths || 0);
+      if (res.won) store.stats.wins = (store.stats.wins || 0) + 1;
+      save.save(store);
+      screen = 'loadout';
+      music.setScene('menu');
+      $('loadout').classList.add('is-on');
+      showLoadout(store);
+      setLoadoutTab('pvp');
+      paintProfile();
+      const rows = [
+        ['MODE', res.mode === 'tdm' ? 'SQUADRON TDM' : (res.mode === 'kotc' ? 'KING OF CANYON' : 'FFA DOGFIGHT')],
+        ['RESULT', res.won ? 'VICTORY (+250 BONUS)' : 'MATCH COMPLETE'],
+        ['AIRFRAME', res.plane || 'KESTREL PX-01'],
+        ['KILLS / DEATHS', res.kills + ' / ' + res.deaths],
+        ['TOP PILOT', (res.standings && res.standings[0]) ? (res.standings[0].callsign + ' (' + res.standings[0].kills + 'K)') : '—']
+      ];
+      const title = document.querySelector('#summary h3');
+      if (title) title.textContent = res.won ? 'PVP ARENA VICTORY!' : 'PVP MATCH COMPLETE';
+      $('sumRows').innerHTML = rows.map(r => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
+      $('sumPts').textContent = '+' + (res.pointsEarned || 0);
+      const note = $('sumNote');
+      if (note) note.textContent = 'PVP kills and match bonuses bank straight into your Hangar unlock points.';
+      openModal('summary');
+    }
+  });
+
+  const renderPvpUI = () => {
+    const st = p2p.getState();
+    const stBox = $('pvpStatus');
+    const stTxt = $('pvpStatusTxt');
+    const badge = $('pvpCodeBadge');
+    if (stTxt) stTxt.textContent = st.message;
+    if (badge) badge.textContent = st.roomCode || '—';
+    if (stBox){
+      stBox.classList.toggle('is-err', st.status === 'error');
+      stBox.classList.toggle('is-live', st.status === 'hosting' || st.status === 'connected');
+    }
+    const isHost = st.role === 'host';
+    const active = st.role === 'host' || st.role === 'client';
+    const busy = st.status === 'connecting';
+    if ($('btnPvpPublic')) $('btnPvpPublic').disabled = busy;
+    if ($('btnPvpHost')) $('btnPvpHost').disabled = busy;
+    if ($('btnPvpJoin')) $('btnPvpJoin').disabled = busy;
+    if ($('btnPvpCopy')) $('btnPvpCopy').disabled = !st.roomCode;
+    if ($('btnPvpLeave')) $('btnPvpLeave').disabled = !active && !busy;
+    if ($('btnPvpLaunch')){
+      $('btnPvpLaunch').disabled = !isHost;
+      $('btnPvpLaunch').textContent = isHost
+        ? ('LAUNCH PVP ARENA (' + st.roster.length + 'P) ▸')
+        : (st.role === 'client' ? 'WAITING FOR HOST TO LAUNCH...' : 'HOST OR JOIN TO LAUNCH ▸');
+    }
+    document.querySelectorAll('[data-pvp-mode]').forEach(b => {
+      b.classList.toggle('on', st.settings.mode === b.dataset.pvpMode);
+      b.disabled = st.role === 'client';
+    });
+    document.querySelectorAll('[data-pvp-bots]').forEach(b => {
+      b.classList.toggle('on', Number(b.dataset.pvpBots) === Number(st.settings.bots));
+      b.disabled = st.role === 'client';
+    });
+    const rBox = $('pvpRoster');
+    if (rBox){
+      if (!st.roster.length){
+        rBox.innerHTML = '<div class="hof-empty">Host a private room to get a 4-letter invite code, or click QUICK PUBLIC ARENA to auto-match online pilots!</div>';
+      } else {
+        rBox.innerHTML = st.roster.map(p => {
+          const isMe = p.id === st.myId;
+          const ping = p.isHost ? 'HOST' : ((p.rtt || 0) ? (p.rtt + 'MS') : 'P2P');
+          return '<div class="pvp-prow"><span class="pr-cs">' + p.callsign + (isMe ? ' (YOU)' : '') +
+            '</span><span class="pr-pl">' + getPlane(p.plane).name.split(' ')[0] +
+            '</span><span class="pr-tm ' + p.team + '">' + p.team.toUpperCase() +
+            '</span><span class="pr-ping">' + ping + '</span></div>';
+        }).join('');
+      }
+    }
+  };
+
+  p2p.on('status', renderPvpUI);
+  p2p.on('roster', renderPvpUI);
+  p2p.on('settings', renderPvpUI);
+  p2p.on('start', (payload) => {
+    launchPvpMatch(payload.settings);
+  });
+
+  const prof = () => ({ callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' });
+  const bPub = $('btnPvpPublic');
+  if (bPub) bPub.addEventListener('click', () => { audio.click(); p2p.joinPublic(prof()).catch(() => {}); });
+  const bHost = $('btnPvpHost');
+  if (bHost) bHost.addEventListener('click', () => {
+    audio.click();
+    const code = randomRoomCode();
+    if ($('inpPvpCode')) $('inpPvpCode').value = code;
+    p2p.hostRoom(code, prof()).catch(() => {});
+  });
+  const bJoin = $('btnPvpJoin');
+  if (bJoin) bJoin.addEventListener('click', () => {
+    audio.click();
+    const code = cleanRoomCode($('inpPvpCode') ? $('inpPvpCode').value : '');
+    if (!code) return;
+    p2p.joinRoom(code, prof()).catch(() => {});
+  });
+  const bCopy = $('btnPvpCopy');
+  if (bCopy) bCopy.addEventListener('click', () => {
+    const code = p2p.getState().roomCode;
+    if (!code) return;
+    const url = location.origin + location.pathname + '?pvp=' + code;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
+    bCopy.textContent = 'COPIED!';
+    setTimeout(() => { bCopy.textContent = 'COPY LINK'; }, 1600);
+    audio.click();
+  });
+  const bLeave = $('btnPvpLeave');
+  if (bLeave) bLeave.addEventListener('click', () => { audio.back(); p2p.leave(); });
+  const bLaunch = $('btnPvpLaunch');
+  if (bLaunch) bLaunch.addEventListener('click', () => { audio.click(); p2p.launchMatch(); });
+  const bSolo = $('btnPvpSoloBots');
+  if (bSolo) bSolo.addEventListener('click', () => {
+    audio.click();
+    const cur = p2p.getState().settings;
+    launchPvpMatch({ mode: cur.mode || 'ffa', bots: Math.max(2, cur.bots || 2), killLimit: 10, timeLimit: 300 });
+  });
+
+  document.querySelectorAll('[data-pvp-mode]').forEach(btn => {
+    btn.addEventListener('click', () => { audio.click(); p2p.updateSettings({ mode: btn.dataset.pvpMode }); renderPvpUI(); });
+  });
+  document.querySelectorAll('[data-pvp-bots]').forEach(btn => {
+    btn.addEventListener('click', () => { audio.click(); p2p.updateSettings({ bots: Number(btn.dataset.pvpBots) }); renderPvpUI(); });
+  });
+  renderPvpUI();
+}
+
+function launchPvpMatch(cfg){
+  if (menu3d) menu3d.stop();
+  hideLoadout();
+  $('menu').classList.remove('is-on');
+  $('loadout').classList.remove('is-on');
+  $('flight').classList.remove('is-on');
+  $('arcade').classList.remove('is-on');
+  $('pvp').classList.add('is-on');
+  screen = 'pvp';
+  music.setScene('flight');
+  pvpArena.start({
+    settings: cfg,
+    callsign: store.callsign || 'PILOT',
+    plane: store.selectedPlane || 'kestrel'
+  });
 }
 
 /* ---------------------------------------------------------------- menu */

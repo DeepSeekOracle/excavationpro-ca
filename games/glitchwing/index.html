@@ -407,6 +407,49 @@ button{font:inherit;color:inherit}
 
 /* ============================================================ rearm actions + meta */
 .re-actions{display:grid;grid-template-columns:1fr 150px;gap:8px}
+.re-ferry{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.re-ferry span{font:700 8px/1 var(--ui);letter-spacing:.16em;color:var(--mute);flex:none}
+.re-ferry button{flex:1;padding:7px 6px;background:rgba(12,18,26,.92);border:1px solid var(--line2);
+  color:var(--dim);font:700 8px/1 var(--ui);letter-spacing:.1em;cursor:pointer}
+.re-ferry button:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan)}
+.re-ferry button.is-cur{border-color:var(--green);color:var(--green);background:rgba(127,208,139,.1);cursor:default}
+
+/* ============================================================ PVP Multiplayer Lobby + Arena */
+.pvp-status{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;
+  background:rgba(10,17,26,.92);border:1px solid var(--line2);margin-bottom:8px;
+  font:700 8.5px/1.2 var(--ui);letter-spacing:.14em;color:var(--cyan)}
+.pvp-status.is-err{border-color:var(--red);color:#FF9288}
+.pvp-status.is-live{border-color:var(--green);color:var(--green)}
+.pvp-roombar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.pvp-btn{padding:7px 10px;background:rgba(14,22,32,.95);border:1px solid var(--line2);color:var(--text);
+  font:800 8.5px/1 var(--ui);letter-spacing:.14em;cursor:pointer;transition:border-color .12s,color .12s}
+.pvp-btn:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
+.pvp-btn.primary{border-color:var(--cyan);color:#06121A;background:var(--cyan)}
+.pvp-btn.amber{border-color:var(--amber);color:#0A0D11;background:linear-gradient(180deg,#FFD074,#E79531)}
+.pvp-btn:disabled{opacity:.4;cursor:not-allowed}
+.pvp-input{width:96px;padding:6px 8px;background:#081018;border:1px solid var(--line2);color:var(--amber);
+  font:800 10px/1 var(--ui);letter-spacing:.2em;text-transform:uppercase;text-align:center}
+.pvp-cfg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.pvp-cfg .pvp-lbl{font:700 7.5px/1 var(--ui);letter-spacing:.16em;color:var(--mute)}
+.pvp-pill{padding:5px 8px;background:rgba(10,16,24,.9);border:1px solid var(--line);color:var(--dim);
+  font:700 8px/1 var(--ui);letter-spacing:.12em;cursor:pointer}
+.pvp-pill.on{border-color:var(--amber);color:var(--amber);background:rgba(255,179,71,.12)}
+.pvp-roster{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;max-height:140px;overflow-y:auto}
+.pvp-prow{display:grid;grid-template-columns:1fr 84px 54px 48px;align-items:center;gap:6px;padding:6px 8px;
+  background:rgba(10,16,24,.88);border:1px solid var(--line2);font:700 8.5px/1 var(--ui)}
+.pvp-prow .pr-cs{color:var(--text)}
+.pvp-prow .pr-pl{color:var(--cyan)}
+.pvp-prow .pr-tm{color:var(--amber);text-align:center}
+.pvp-prow .pr-tm.blue{color:var(--cyan)}
+.pvp-prow .pr-tm.red{color:#FF7870}
+.pvp-prow .pr-ping{color:var(--green);text-align:right}
+.pvp-launch-row{display:flex;gap:8px;align-items:center;margin-top:auto}
+#pvp{position:fixed;inset:0;z-index:42;background:#04070d;display:none}
+#pvp.is-on{display:grid;place-items:center}
+#pvpStage{position:relative;width:min(100vw,calc((100vh - 44px) * 16 / 9));aspect-ratio:16/9;background:#000;
+  border:2px solid var(--line2);box-shadow:0 24px 80px -24px #000}
+#pvpGl,#pvpHud{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#pvpHud{pointer-events:none}
 #btnFinish{padding:14px;background:rgba(19,26,34,.95);border:1px solid var(--line2);color:var(--text);
   font:800 11px/1 var(--ui);letter-spacing:.2em;cursor:pointer}
 #btnFinish:hover{border-color:var(--amber);color:var(--amber)}
@@ -616,8 +659,9 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 
   <div class="brief">
     <div id="loTabs" class="lo-tabs">
-      <button type="button" data-tab="arcade" class="on">SEA ASSAULT (10 BOSSES)</button>
+      <button type="button" data-tab="arcade" class="on">SEA ASSAULT</button>
       <button type="button" data-tab="desert">DESERT SORTIE</button>
+      <button type="button" data-tab="pvp">PVP MULTIPLAYER</button>
       <button type="button" data-tab="scores">TOP SCORES</button>
     </div>
 
@@ -650,9 +694,9 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
         <b>10 moving highway convoys</b>, <b>Heavy Gunship air bosses</b>, and <b>3 Command Bunkers</b>. Progress saves automatically when you land!</p>
       <ul class="obj">
         <li><i></i>DESTROY 5 CITIES &amp; 13 TOWNS / REFINERIES <b>+300–1,200 PTS</b></li>
-        <li><i></i>AMBUSH HIGHWAY CONVOYS &amp; HEAVY GUNSHIP BOSSES <b>+200–550 PTS</b></li>
-        <li><i></i>USE [X] CLUSTER BOMBS &amp; CLICK [M] MAP TO PIN WAYPOINTS</li>
-        <li><i></i>LAND AT ANY AIRFIELD [Z] TO SAVE PROGRESS &amp; BANK POINTS</li>
+        <li><i></i>AMBUSH CONVOYS, SAM SITES &amp; AWACS CONTRACTS <b>+200–650 PTS</b></li>
+        <li><i></i>USE [X] CLUSTER BOMBS, [G] FLARES &amp; [M] WAYPOINT MAP</li>
+        <li><i></i>LAND AT ANY AIRFIELD [Z] TO SAVE, BANK &amp; REDEPLOY FOBS</li>
       </ul>
       <div class="meta">
         <div>THEATER<b>64×64 KM</b></div>
@@ -662,6 +706,40 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <div class="mapbox">
         <canvas id="minimap" width="320" height="180"></canvas>
         <div class="mapkey"><span><i class="k-town"></i>CITY/TOWN</span><span><i class="k-flak"></i>BUNKER</span><span><i class="k-bunker"></i>REFINERY</span><span><i class="k-start"></i>AIRFIELD</span></div>
+      </div>
+    </div>
+
+    <div class="lo-pane" data-pane="pvp">
+      <div class="op">SERVERLESS WEBRTC P2P · 2–6 PILOTS · CANYON ARENA</div>
+      <h3>Direct Browser Dogfight Lobby</h3>
+      <div id="pvpStatus" class="pvp-status">
+        <span id="pvpStatusTxt">OFFLINE · HOST, JOIN CODE, OR QUICK PUBLIC ARENA</span>
+        <b id="pvpCodeBadge">—</b>
+      </div>
+      <div class="pvp-roombar">
+        <button type="button" id="btnPvpPublic" class="pvp-btn primary">QUICK PUBLIC ARENA</button>
+        <button type="button" id="btnPvpHost" class="pvp-btn">HOST PRIVATE</button>
+        <input id="inpPvpCode" class="pvp-input" maxlength="6" placeholder="CODE" aria-label="Room code" />
+        <button type="button" id="btnPvpJoin" class="pvp-btn">JOIN</button>
+        <button type="button" id="btnPvpCopy" class="pvp-btn" disabled>COPY LINK</button>
+        <button type="button" id="btnPvpLeave" class="pvp-btn" disabled>LEAVE</button>
+      </div>
+      <div class="pvp-cfg">
+        <span class="pvp-lbl">MODE</span>
+        <button type="button" class="pvp-pill on" data-pvp-mode="ffa">FFA DOGFIGHT</button>
+        <button type="button" class="pvp-pill" data-pvp-mode="tdm">SQUADRON TDM</button>
+        <button type="button" class="pvp-pill" data-pvp-mode="kotc">KING OF CANYON</button>
+        <span class="pvp-lbl" style="margin-left:auto">AI BOTS</span>
+        <button type="button" class="pvp-pill" data-pvp-bots="0">0</button>
+        <button type="button" class="pvp-pill on" data-pvp-bots="2">2</button>
+        <button type="button" class="pvp-pill" data-pvp-bots="4">4</button>
+      </div>
+      <div id="pvpRoster" class="pvp-roster">
+        <div class="hof-empty">Host a private room to get a 4-letter invite code, or click QUICK PUBLIC ARENA to auto-match online pilots!</div>
+      </div>
+      <div class="pvp-launch-row">
+        <button type="button" id="btnPvpLaunch" class="pvp-btn amber" style="flex:1;padding:10px" disabled>LAUNCH PVP ARENA ▸</button>
+        <button type="button" id="btnPvpSoloBots" class="pvp-btn" style="padding:10px">PRACTICE VS BOTS</button>
       </div>
     </div>
 
@@ -804,7 +882,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <b>SHIFT</b><span>Afterburn</span>
       <b>1 / 2 / 3</b><span>Altitude LOW · MID · HIGH</span>
       <b>SPACE</b><span>Machine gun (hold)</span>
-      <b>Q / X</b><span>Bomb (hold for salvo) · [X] 5-bomblet Cluster Carpet</span>
+      <b>Q / X / G</b><span>Bomb [Q] · 5–9x Cluster Carpet [X] · Decoy Flares [G]</span>
       <b>E</b><span>Missile (fires at the lock)</span>
       <b>F</b><span>Next lock target</span>
       <b>C / M</b><span>Toggle 10KM Radar / 64KM Map · [M] Clickable Waypoint Map</span>
@@ -826,7 +904,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     </div>
     <p style="margin-top:10px;color:var(--dim)"><b style="color:var(--cyan)">GAMEPAD &amp; SPECIALS</b> — Arcade: Left Stick / D-Pad move ·
       A / RT auto-fire · B / RB barrel roll · X / Y missile · LB lock · <b>LT / R3</b> Predator stealth · START pause.
-      Desert: <b>C</b> toggle ATC Radar / Tactical Map (Gamepad <b>BACK / D-Right</b>) · <b>R</b> Predator stealth (Gamepad <b>R3 / D-Left</b>).</p>
+      Desert: <b>C</b> toggle ATC Radar / Tactical Map (Gamepad <b>BACK / D-Right</b>) · <b>X</b> Cluster (Gamepad <b>L3</b>) · <b>G / R</b> Flares / Predator Cloak (Gamepad <b>R3 / D-Left</b>).</p>
     <p style="margin-top:8px;color:var(--dim)"><b style="color:var(--green)">COMBAT TIPS</b> — Glowing emerald <b>ELITE</b> jets drop <b>+35 HULL</b> repair kits. On Stages 4–10, shoot off Left &amp; Right <b>Boss Wing Turrets</b> for bonus points and lighter bullet patterns.</p>
     <button class="close" data-close="howto">GOT IT</button>
   </div>
@@ -854,7 +932,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
             <output id="fltMusicVolV">55%</output>
           </div>
         </div>
-        <div class="phint">A / D turn · W / S throttle · SHIFT boost · 1/2/3 alt · SPACE gun · Q bomb/roll · X cluster<br>E missile · F lock · C radar/map · M clickable waypoint map · R stealth · Z land</div>
+        <div class="phint">A / D turn · W / S throttle · SHIFT boost · 1/2/3 alt · SPACE gun · Q bomb/roll · X cluster · G flares<br>E missile · F lock · C radar/map · M clickable waypoint map · R stealth · Z land</div>
       </div>
     </div>
   </div>
@@ -869,9 +947,20 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <button type="button" class="t-btn amber" id="fltGun">GUN</button>
       <button type="button" class="t-btn cyan" data-flt-act="missile">MSL</button>
       <button type="button" class="t-btn" data-flt-act="bomb">BOMB</button>
+      <button type="button" class="t-btn amber" data-flt-act="cluster">CLU</button>
+      <button type="button" class="t-btn" data-flt-act="flare">FLARE</button>
       <button type="button" class="t-btn cyan" data-flt-act="map">MAP</button>
+      <button type="button" class="t-btn" data-flt-act="stealth">CLOAK</button>
       <button type="button" class="t-btn" data-flt-act="land">LAND</button>
     </div>
+  </div>
+</section>
+
+<!-- ============================================================ PVP ARENA -->
+<section id="pvp" class="screen" aria-label="PVP Dogfight Arena">
+  <div id="pvpStage">
+    <canvas id="pvpGl" width="640" height="360"></canvas>
+    <canvas id="pvpHud" width="640" height="360"></canvas>
   </div>
 </section>
 
@@ -890,7 +979,13 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <div class="re-slot"><b>M61 VULCAN</b><span>∞</span></div>
       <div class="re-slot"><b>MK-82 BOMB</b><span id="reBomb">0</span></div>
       <div class="re-slot"><b>SIDEWINDER</b><span id="reMsl">0</span></div>
-      <div class="re-slot"><b id="reSpecName">CLUSTER BOMB [X]</b><span id="reSpecVal">2</span></div>
+      <div class="re-slot"><b id="reSpecName">CLUSTER / FLARES</b><span id="reSpecVal">2 / 6</span></div>
+    </div>
+    <div class="re-ferry">
+      <span>REDEPLOY</span>
+      <button type="button" data-redeploy="home">HOME BASE (S)</button>
+      <button type="button" data-redeploy="fob_mid">OASIS FOB (C)</button>
+      <button type="button" data-redeploy="fob_north">NORTHRIDGE (N)</button>
     </div>
     <div class="re-actions">
       <button id="btnTakeoff" disabled>TAKE OFF ▸</button>
@@ -949,7 +1044,8 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./assets/radio.js?v=20261206zd"></script>
-<script type="module" src="./src/main.js?v=20261206zd"></script>
+<script src="./vendor/peerjs.min.js?v=20261207a"></script>
+<script src="./assets/radio.js?v=20261207a"></script>
+<script type="module" src="./src/main.js?v=20261207a"></script>
 </body>
 </html>

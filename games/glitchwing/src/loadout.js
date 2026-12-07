@@ -3,10 +3,10 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261206zd';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261206zd';
-import * as audio from './audio.js?v=20261206zd';
-import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261206zd';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261207a';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261207a';
+import * as audio from './audio.js?v=20261207a';
+import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261207a';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -131,7 +131,7 @@ function drawMap(){
   g.fillStyle = '#FFB347'; g.fillText('10 HWY CONVOYS', sx, 92);
   g.fillStyle = '#63E0FF'; g.fillText('AIR BOSSES +320', sx, 108);
   g.fillStyle = '#6CE08A'; g.fillText('3 AIRFIELDS [Z]', sx, 124);
-  g.fillStyle = '#8FA3B8'; g.fillText('[M] CLICK WP MAP', sx, 146);
+  g.fillStyle = '#8FA3B8'; g.fillText('[M] WP · [G] FLARE', sx, 146);
   g.fillText('[X] CLUSTER BOMB', sx, 162);
 }
 
@@ -474,6 +474,11 @@ export function showLoadout(save){
   renderHangar();
   renderTabs();
   if (turntable) turntable.start();
+}
+
+export function setLoadoutTab(tab){
+  activeTab = tab || 'arcade';
+  renderTabs();
 }
 
 export function hideLoadout(){
