@@ -7,8 +7,8 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261207b';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207b';
+import { createJetMesh } from './jetmesh.js?v=20261207c';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207c';
 
 function wrapCached(id, builderFn){
   const mesh = new THREE.Mesh(
@@ -907,7 +907,7 @@ export function animateRotorcraft(root, dt, opts){
 
 /* Shared translucent holographic cloak visual for PREDATOR [R] Stealth ability */
 export function setStealthVisual(root, active, t){
-  if (!root) return;
+  if (!root || typeof root.traverse !== 'function') return;
   const pulse = active ? (0.30 + 0.08 * Math.sin((t || 0) * 10)) : 1.0;
   root.traverse(o => {
     if (!o.isMesh || !o.material || o.userData.isRotorBlur) return;

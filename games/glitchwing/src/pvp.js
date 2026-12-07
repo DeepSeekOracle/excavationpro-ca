@@ -4,11 +4,11 @@
    Syncs 20 Hz flight snapshots + combat events (guns, missiles, flares, hits, kills) over net_p2p.js. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207b';
-import { createCombat } from './combat.js?v=20261207b';
-import { mesa as mesaMesh, radarTower } from './structures.js?v=20261207b';
-import { sfx } from './sfx.js?v=20261207b';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207c';
+import { createCombat } from './combat.js?v=20261207c';
+import { mesa as mesaMesh, radarTower } from './structures.js?v=20261207c';
+import { sfx } from './sfx.js?v=20261207c';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261207c';
 
 const VW = 640, VH = 360;
 const ARENA_R = 2850;
@@ -821,8 +821,8 @@ export function createPvpArena(p2p, opts){
         me.rig.group.rotation.y = me.h;
         me.rig.bank.rotation.z = me.bank + (me.rollT > 0 ? (me.rollT / 0.55) * Math.PI * 2 * me.rollDir : 0);
         if (me.spec && me.spec.isChopper){
-          animateRotorcraft(me.rig, dt * 16, dt);
-          setStealthVisual(me.rig, me.stealthT > 0);
+          animateRotorcraft(me.rig.group, dt, { rpm: wantBurn ? 1.45 : 1.05, firing: !!(keys.Space || (pad && pad.gun)) });
+          setStealthVisual(me.rig.group, me.stealthT > 0, performance.now() * 0.001);
         }
         const fScale = wantBurn ? 1.55 : (0.65 + me.band * 0.25);
         for (const f of me.flames) f.scale.set(1, fScale, 1);
@@ -886,8 +886,8 @@ export function createPvpArena(p2p, opts){
         p.rig.group.rotation.y = p.h;
         p.rig.bank.rotation.z = p.bank;
         if (p.spec && p.spec.isChopper){
-          animateRotorcraft(p.rig, dt * 16, dt);
-          setStealthVisual(p.rig, !!p.stealth);
+          animateRotorcraft(p.rig.group, dt, { rpm: 1.1 });
+          setStealthVisual(p.rig.group, !!p.stealth, performance.now() * 0.001);
         }
       }
     }
@@ -1052,6 +1052,15 @@ export function createPvpArena(p2p, opts){
     }
 
     // Bottom-left Cockpit Panel
+    if (me.spec && me.spec.isChopper){
+      const stAct = me.stealthT > 0, stRdy = !stAct && me.stealthCd <= 0;
+      const stTxt = stAct
+        ? ('STEALTH CLOAK ' + me.stealthT.toFixed(1) + 'S')
+        : (stRdy ? 'STEALTH READY [R] (7S)' : ('STEALTH RECHARGE ' + Math.ceil(me.stealthCd) + 'S'));
+      const stCol = stAct ? '#E4B8FF' : (stRdy ? '#C46BFF' : '#8FA3B8');
+      panel(g, 6, VH - 74, 232, 14, stCol, stCol);
+      drawPixelText(g, stTxt, 12, VH - 70, 1, stCol, SH);
+    }
     panel(g, 6, VH - 58, 232, 52, '#243444', '#FFB347');
     drawPixelText(g, 'HULL', 12, VH - 52, 1, '#9FB3C8', SH);
     bar(g, 48, VH - 52, 144, 7, me.hp / me.maxHp, me.hp > 50 ? '#6CE08A' : '#FF483E');
@@ -1196,9 +1205,19 @@ export function createPvpArena(p2p, opts){
     if (!running) return;
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
     last = ts;
-    if (!paused) update(dt);
-    renderer.render(scene, camera);
-    drawHUD();
+    try {
+      if (!paused) update(dt);
+      renderer.render(scene, camera);
+      drawHUD();
+    } catch (err) {
+      console.error('[pvp frame error]', err);
+      if (hctx){
+        hctx.fillStyle = 'rgba(20,8,10,0.9)'; hctx.fillRect(20, 20, VW - 40, 44);
+        drawPixelText(hctx, 'PVP ERROR: ' + String(err && err.message || err).slice(0, 60), 28, 36, 1, '#FF8078', '#000');
+      }
+      running = false;
+      return;
+    }
     raf = requestAnimationFrame(frame);
   }
 
