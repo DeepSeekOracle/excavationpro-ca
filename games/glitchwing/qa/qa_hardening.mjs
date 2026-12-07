@@ -59,9 +59,9 @@ try {
   ok('build badge matches catalog.json version',
     !!gw.version && badge.includes('v' + gw.version), { badge, catalog: gw.version });
 
-  const dbg = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  await dbg.goto(base + '?debug=1', { waitUntil: 'networkidle', timeout: 90000 });
-  await dbg.waitForFunction(() => !!window.__gw, undefined, { timeout: 20000 });
+  // One page, sequential navigations: CI runs on software GL and a second live tab starves it.
+  await page.goto(base + '?debug=1', { waitUntil: 'networkidle', timeout: 120000 });
+  await page.waitForFunction(() => !!window.__gw, undefined, { timeout: 60000 });
   ok('window.__gw present with ?debug=1', true);
 
   // --- accessibility: FLASH EFFECTS setting reduces the damage flash, note is in the help panel
@@ -70,20 +70,17 @@ try {
   const helpNote = await page.locator('#howto').innerText().catch(() => '');
   ok('photosensitivity note in HOW TO PLAY', /PHOTOSENSITIVITY/i.test(helpNote), helpNote.slice(0, 80));
 
-  const lowFlash = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  await lowFlash.addInitScript(() => {
-    localStorage.setItem('glitchwing.save.v1', JSON.stringify({
-      v: 1, callsign: 'PILOT', settings: { flashFx: false },
-    }));
-  });
-  await lowFlash.goto(base + '?debug=1', { waitUntil: 'networkidle', timeout: 90000 });
-  await lowFlash.waitForFunction(() => !!window.__gw, undefined, { timeout: 20000 });
-  const flashVal = await lowFlash.evaluate(() => window.__gw.fx().flash);
+  // same page: seed a save with the setting off, reload, the applied intensity must be 0.2
+  await page.evaluate(() => localStorage.setItem('glitchwing.save.v1', JSON.stringify({
+    v: 1, callsign: 'PILOT', settings: { flashFx: false },
+  })));
+  await page.goto(base + '?debug=1', { waitUntil: 'networkidle', timeout: 120000 });
+  await page.waitForFunction(() => !!window.__gw, undefined, { timeout: 60000 });
+  const flashVal = await page.evaluate(() => window.__gw.fx().flash);
   ok('REDUCED flash setting halves the effect to 0.2', flashVal === 0.2, flashVal);
-  await lowFlash.close();
 
   // --- GPU context loss shows the blocking panel
-  const lost = await dbg.evaluate(async () => {
+  const lost = await page.evaluate(async () => {
     const canvases = [...document.querySelectorAll('canvas')];
     for (const c of canvases) {
       let gl = null;
@@ -92,14 +89,14 @@ try {
       const ext = gl.getExtension('WEBGL_lose_context');
       if (!ext) continue;
       ext.loseContext();
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 600));
       return { found: true, panel: !!document.getElementById('gpuLost') };
     }
     return { found: false };
   });
   ok('a WebGL canvas was found and lost', lost.found, lost);
   ok('GPU reset panel shown on context loss', lost.panel === true, lost);
-  await dbg.screenshot({ path: path.join(OUT, 'qa-gpu-reset-panel.png') });
+  await page.screenshot({ path: path.join(OUT, 'qa-gpu-reset-panel.png') });
 } finally {
   await browser.close();
   srv.close();
