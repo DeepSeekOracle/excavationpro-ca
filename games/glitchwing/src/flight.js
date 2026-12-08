@@ -10,22 +10,23 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261207q';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207q';
-import { createCombat } from './combat.js?v=20261207q';
-import { createHomeBase } from './homebase.js?v=20261207q';
-import { createAirForce } from './enemies.js?v=20261207q';
+} from './worldgen.js?v=20261208a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208a';
+import { createCombat } from './combat.js?v=20261208a';
+import { createHomeBase } from './homebase.js?v=20261208a';
+import { createAirForce } from './enemies.js?v=20261208a';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261207q';
-import { sfx } from './sfx.js?v=20261207q';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207q';
-import { comms, drawCommsHUD } from './comms.js?v=20261207q';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261207q';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207q';
-import { guardContext } from './gpu.js?v=20261207q';
-import { fx } from './fx.js?v=20261207q';
+} from './structures.js?v=20261208a';
+import { sfx } from './sfx.js?v=20261208a';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261208a';
+import { comms, drawCommsHUD } from './comms.js?v=20261208a';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261208a';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261208a';
+import { guardContext } from './gpu.js?v=20261208a';
+import { fx } from './fx.js?v=20261208a';
+import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
 
 /* Flight exposes deep scene handles for QA; a shipped build keeps them out of reach. */
 const GW_DEBUG = new URLSearchParams(location.search).has('debug');
@@ -150,7 +151,6 @@ function mountPlane(planeId){
   if (jet){
     scene.remove(jet.group);
     for (const fl of flames){
-      if (fl.geometry) fl.geometry.dispose();
       if (fl.material) fl.material.dispose();
     }
     flames = [];
@@ -159,22 +159,14 @@ function mountPlane(planeId){
   mountedPlaneId = spec.id;
   scene.add(jet.group);
 
-  const ftex = flameTexture();
-  const fgeo = new THREE.PlaneGeometry(9, 22);
-  fgeo.translate(0, -11, 0);
-  fgeo.rotateX(Math.PI/2);
   const nozzles = spec.nozzles || [[-6.5, -1.5, -28], [6.5, -1.5, -28]];
   for (const [nx, ny, nz] of nozzles){
-    const m = new THREE.Mesh(fgeo.clone(), new THREE.MeshBasicMaterial({
-      map: ftex, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true, opacity: 0.6
-    }));
+    const m = createMachAfterburner({ width: 8.2, length: 25, opacity: 0.95 });
     m.position.set(nx, ny, nz);
     m.renderOrder = 3;
     jet.bank.add(m);
     flames.push(m);
   }
-  fgeo.dispose();
 }
 
 let onRunEnd = null;
@@ -2578,14 +2570,15 @@ function update(dt){
   const smoking = dmgFrac < 0.30;
   const engineOut = dmgFrac < 0.10;
 
+  const flameNow = performance.now() * 0.001;
   for (let i=0;i<flames.length;i++){
     const fl = flames[i];
     fl.visible = !(engineOut && i === 0);
     if (!fl.visible) continue;
-    const base = S.band === 2 ? 2.0 : (S.band === 1 ? 1.0 : 0.6);
-    const flick = 0.9 + Math.random()*0.2;
-    fl.scale.set(1, 1, base*flick);
-    fl.material.opacity = engineOut ? 0.4 : (S.band === 2 ? 0.92 : (S.band === 1 ? 0.55 : 0.35));
+    const base = S.band === 2 ? 1.85 : (S.band === 1 ? 1.05 : 0.65);
+    const boost = S.band === 2 ? 1.15 : (S.band === 1 ? 0.68 : 0.35);
+    const op = engineOut ? 0.45 : (S.band === 2 ? 0.98 : (S.band === 1 ? 0.88 : 0.72));
+    updateMachAfterburner(fl, flameNow + i * 0.37, base * (0.94 + Math.sin(flameNow * 24 + i) * 0.07), boost, op);
   }
 
   if (smoking && (S.mode === 'fly' || S.mode === 'takeoff' || S.mode === 'dead')){

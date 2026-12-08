@@ -7,19 +7,21 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261207q';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207q';
+import { createJetMesh } from './jetmesh.js?v=20261208a';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261208a';
+import { mountUpgradedAirframe, onAircraftModelsReady } from './aircraft_assets.js?v=20261208a';
+import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
 
 function wrapCached(id, builderFn){
-  const mesh = new THREE.Mesh(
+  const fallback = new THREE.Mesh(
     getCachedVoxelGeo('plane_' + id, builderFn),
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
   );
   const group = new THREE.Group();
   const bank = new THREE.Group();
-  bank.add(mesh);
+  const mounted = mountUpgradedAirframe(id, bank, fallback, { fog: true, outlinePx: 1.05 });
   group.add(bank);
-  return { group, bank, mesh };
+  return { group, bank, mesh: mounted.mesh };
 }
 
 /* =========================================================================
@@ -523,7 +525,7 @@ function buildHarpyRotorGeo(){
 }
 
 function buildHarpy(){
-  const hull = new THREE.Mesh(
+  const fallbackHull = new THREE.Mesh(
     getCachedVoxelGeo('plane_harpy_hull', buildHarpyHullGeo),
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
   );
@@ -544,13 +546,16 @@ function buildHarpy(){
   const leftRotor = makeTiltRotor(-22.5);
   const rightRotor = makeTiltRotor(22.5);
   const bank = new THREE.Group();
-  bank.add(hull, leftRotor, rightRotor);
+  const mounted = mountUpgradedAirframe('harpy', bank, fallbackHull, { fog: true, outlinePx: 1.05 });
+  bank.add(leftRotor, rightRotor);
   const group = new THREE.Group();
   group.add(bank);
+  applyArcadeCelMaterial(group, { fog: true });
+  attachHullOutline(group, { px: 1.05 });
   group.userData.isChopper = true;
   group.userData.leftRotor = leftRotor;
   group.userData.rightRotor = rightRotor;
-  return { group, bank, mesh: hull, leftRotor, rightRotor };
+  return { group, bank, mesh: mounted.mesh, leftRotor, rightRotor };
 }
 
 /* =========================================================================
@@ -641,7 +646,7 @@ function buildWaspHullGeo(){
 }
 
 function buildWasp(){
-  const hull = new THREE.Mesh(
+  const fallbackHull = new THREE.Mesh(
     getCachedVoxelGeo('plane_wasp_hull', buildWaspHullGeo),
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
   );
@@ -661,12 +666,15 @@ function buildWasp(){
   mainRotor.add(blur);
 
   const bank = new THREE.Group();
-  bank.add(hull, mainRotor);
+  const mounted = mountUpgradedAirframe('wasp', bank, fallbackHull, { fog: true, outlinePx: 1.05 });
+  bank.add(mainRotor);
   const group = new THREE.Group();
   group.add(bank);
+  applyArcadeCelMaterial(group, { fog: true });
+  attachHullOutline(group, { px: 1.05 });
   group.userData.isChopper = true;
   group.userData.mainRotor = mainRotor;
-  return { group, bank, mesh: hull, mainRotor };
+  return { group, bank, mesh: mounted.mesh, mainRotor };
 }
 
 export const PLANES = [
@@ -1122,7 +1130,7 @@ function buildPredatorChinGunGeo(){
 
 function buildPredator(){
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
-  const hull = new THREE.Mesh(getCachedVoxelGeo('plane_predator_hull', buildPredatorHullGeo), mat);
+  const fallbackHull = new THREE.Mesh(getCachedVoxelGeo('plane_predator_hull', buildPredatorHullGeo), mat);
 
   // Animated main rotor group + translucent blur disc (clear of swept tail fin!)
   const mainRotor = new THREE.Group();
@@ -1175,18 +1183,20 @@ function buildPredator(){
   chinGun.add(cgMesh);
 
   const bank = new THREE.Group();
-  bank.add(hull);
+  const mounted = mountUpgradedAirframe('predator', bank, fallbackHull, { fog: true, outlinePx: 1.05 });
   bank.add(mainRotor);
   bank.add(tailRotor);
   bank.add(chinGun);
 
   const group = new THREE.Group();
   group.add(bank);
+  applyArcadeCelMaterial(group, { fog: true });
+  attachHullOutline(group, { px: 1.05 });
   group.userData.isChopper = true;
   group.userData.mainRotor = mainRotor;
   group.userData.tailRotor = tailRotor;
   group.userData.chinGun = chinGun;
-  return { group, bank, mesh: hull, mainRotor, tailRotor, chinGun };
+  return { group, bank, mesh: mounted.mesh, mainRotor, tailRotor, chinGun };
 }
 
 /* Shared animation helper for PREDATOR / WASP-4 / HARPY twin-tiltrotor craft in any scene */
@@ -1212,7 +1222,11 @@ export function setStealthVisual(root, active, t){
   if (!root || typeof root.traverse !== 'function') return;
   const pulse = active ? (0.30 + 0.08 * Math.sin((t || 0) * 10)) : 1.0;
   root.traverse(o => {
-    if (!o.isMesh || !o.material || o.userData.isRotorBlur) return;
+    if (!o.isMesh || !o.material || o.userData.isRotorBlur || o.userData.isAfterburner) return;
+    if (o.userData.isOutline){
+      o.visible = !active;
+      return;
+    }
     if (o.material.blending === THREE.AdditiveBlending) return; // keep engine flames bright!
     const m = o.material;
     if (active){
@@ -1234,7 +1248,7 @@ export function setStealthVisual(root, active, t){
   });
 }
 
-/* Studio-grade 3D Hangar turntable displaying any of the 6 fine-voxel aircraft */
+/* Studio-grade 3D Hangar turntable displaying any of the 10 pixel-art aircraft */
 export function createHangarTurntable(canvas){
   let renderer;
   try {
@@ -1252,15 +1266,15 @@ export function createHangarTurntable(canvas){
   camera.position.set(0, 30, 82);
   camera.lookAt(0, 1, 0);
 
-  // Studio 3-point aviation lighting + warm bounce
-  scene.add(new THREE.HemisphereLight(0xDCEEFF, 0x1E2A3A, 1.55));
-  const key = new THREE.DirectionalLight(0xFFF4DC, 2.55);
+  // Studio 3-point aviation lighting tuned for 3-step Arcade Cel contrast
+  scene.add(new THREE.HemisphereLight(0xDCEEFF, 0x1E2A3A, 1.45));
+  const key = new THREE.DirectionalLight(0xFFF6E4, 2.35);
   key.position.set(55, 88, 65);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x63E0FF, 1.7);
+  const rim = new THREE.DirectionalLight(0x63E0FF, 1.45);
   rim.position.set(-65, 35, -55);
   scene.add(rim);
-  const warmFill = new THREE.DirectionalLight(0xFFB347, 0.75);
+  const warmFill = new THREE.DirectionalLight(0xFFB347, 0.55);
   warmFill.position.set(-30, -18, 50);
   scene.add(warmFill);
 
@@ -1292,23 +1306,12 @@ export function createHangarTurntable(canvas){
   let currentId = null;
   let yaw = 0.68, drag = false, lastX = 0, raf = 0, running = false, t = 0;
 
-  function relight(root){
-    root.traverse(o => {
-      if (!o.isMesh || o.userData.isRotorBlur) return;
-      const m = o.material;
-      // Preserve baked voxel AO/shading while adding subtle specular sheen on the turntable
-      o.material = new THREE.MeshStandardMaterial({
-        color: m && m.color ? m.color.clone() : new THREE.Color(0xffffff),
-        vertexColors: !!(m && m.vertexColors),
-        roughness: 0.68, metalness: 0.14, side: THREE.DoubleSide
-      });
-    });
-  }
-
   let activeBuilt = null;
+  let activeFlames = [];
   function setPlane(id){
     if (id === currentId) return;
     currentId = id;
+    activeFlames = [];
     while (holder.children.length){
       const old = holder.children[0];
       old.traverse(o => {
@@ -1320,7 +1323,16 @@ export function createHangarTurntable(canvas){
     }
     const spec = getPlane(id);
     const built = spec.build();
-    relight(built.group);
+    applyArcadeCelMaterial(built.group, { fog: false });
+    attachHullOutline(built.group, { px: 1.05 });
+    // Live idling supersonic Mach shock-diamond afterburners in the Hangar showcase!
+    const nozzles = spec.nozzles || [[-6.5, -1.5, -28], [6.5, -1.5, -28]];
+    for (const [nx, ny, nz] of nozzles){
+      const pl = createMachAfterburner({ width: 6.4, length: 20.0, opacity: 0.92 });
+      pl.position.set(nx, ny, nz);
+      built.bank.add(pl);
+      activeFlames.push(pl);
+    }
     built.group.scale.setScalar(spec.isChopper ? 0.88 : 0.94);
     holder.add(built.group);
     activeBuilt = built.group;
@@ -1342,6 +1354,9 @@ export function createHangarTurntable(canvas){
     holder.rotation.y = yaw;
     holder.position.y = Math.sin(t * 2.0) * 1.2;
     holder.rotation.z = Math.sin(t * 1.35) * 0.055;
+    for (let i = 0; i < activeFlames.length; i++){
+      updateMachAfterburner(activeFlames[i], t + i * 0.37, 0.92 + Math.sin(t * 11 + i) * 0.08, 0.65, 0.92);
+    }
     if (activeBuilt && activeBuilt.userData && activeBuilt.userData.isChopper){
       animateRotorcraft(activeBuilt, 0.016, { rpm: 0.72, gunYaw: Math.sin(t * 1.6) * 0.42, firing: false });
     }
@@ -1359,6 +1374,8 @@ export function createHangarTurntable(canvas){
 
 /* Studio-lit transparent 3D hero snapshot of any aircraft/chopper for Shareable Trophy Cards! */
 const SNAP_CACHE = new Map();
+onAircraftModelsReady(() => SNAP_CACHE.clear());
+
 export function renderPlaneSnapshot(planeId){
   const spec = getPlane(planeId);
   if (SNAP_CACHE.has(spec.id)) return SNAP_CACHE.get(spec.id);
@@ -1367,7 +1384,7 @@ export function renderPlaneSnapshot(planeId){
   cv.width = W; cv.height = H;
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, preserveDrawingBuffer: true });
   } catch (_) { return null; }
   renderer.setPixelRatio(1);
   renderer.setSize(W, H, false);
@@ -1379,27 +1396,27 @@ export function renderPlaneSnapshot(planeId){
   camera.position.set(0, 31, 90);
   camera.lookAt(0, 0, 0);
 
-  scene.add(new THREE.HemisphereLight(0xE2F2FF, 0x1E2A3A, 1.65));
-  const key = new THREE.DirectionalLight(0xFFF6E4, 2.75);
+  scene.add(new THREE.HemisphereLight(0xE2F2FF, 0x1E2A3A, 1.50));
+  const key = new THREE.DirectionalLight(0xFFF6E4, 2.55);
   key.position.set(55, 92, 70);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(new THREE.Color(spec.accent || '#63E0FF'), 2.0);
+  const rim = new THREE.DirectionalLight(new THREE.Color(spec.accent || '#63E0FF'), 1.75);
   rim.position.set(-70, 38, -50);
   scene.add(rim);
-  const warm = new THREE.DirectionalLight(0xFFB347, 0.9);
+  const warm = new THREE.DirectionalLight(0xFFB347, 0.70);
   warm.position.set(-24, -20, 52);
   scene.add(warm);
 
   const built = spec.build();
-  built.group.traverse(o => {
-    if (!o.isMesh || o.userData.isRotorBlur) return;
-    const m = o.material;
-    o.material = new THREE.MeshStandardMaterial({
-      color: m && m.color ? m.color.clone() : new THREE.Color(0xffffff),
-      vertexColors: !!(m && m.vertexColors),
-      roughness: 0.62, metalness: 0.16, side: THREE.DoubleSide
-    });
-  });
+  applyArcadeCelMaterial(built.group, { fog: false });
+  attachHullOutline(built.group, { px: 1.35 });
+  const nozzles = spec.nozzles || [[-6.5, -1.5, -28], [6.5, -1.5, -28]];
+  for (const [nx, ny, nz] of nozzles){
+    const pl = createMachAfterburner({ width: 6.8, length: 22.0, opacity: 0.96 });
+    pl.position.set(nx, ny, nz);
+    updateMachAfterburner(pl, 1.25, 1.0, 0.85, 0.96);
+    built.bank.add(pl);
+  }
   built.group.scale.setScalar(spec.isChopper ? 0.94 : 1.02);
   built.group.rotation.y = 0.62;
   built.group.rotation.z = -0.10;

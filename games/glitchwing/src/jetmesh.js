@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { KESTREL_FACES as F, KESTREL_PAL as P } from './ship.js?v=20261207q';
+import { KESTREL_FACES as F, KESTREL_PAL as P } from './ship.js?v=20261208a';
+import { mountUpgradedAirframe } from './aircraft_assets.js?v=20261208a';
 
 const U = [[0,1,0],[0,1,0],[1,0,0],[1,0,0],[1,0,0],[1,0,0]];
 const V = [[0,0,1],[0,0,-1],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -42,10 +43,10 @@ export function buildJetGeometry(){
 export function createJetMesh(){
   const geo = buildJetGeometry();
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
-  const mesh = new THREE.Mesh(geo, mat);
+  const fallback = new THREE.Mesh(geo, mat);
   const group = new THREE.Group();     // heading
   const bank = new THREE.Group();      // roll + pitch
-  bank.add(mesh);
+  const mounted = mountUpgradedAirframe('kestrel', bank, fallback, { fog: true, outlinePx: 1.05 });
   group.add(bank);
-  return { group, bank, mesh };
+  return { group, bank, mesh: mounted.mesh };
 }

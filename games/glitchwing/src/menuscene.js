@@ -7,12 +7,13 @@
    and smooth mouse parallax. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createHomeBase } from './homebase.js?v=20261207q';
-import { createJetMesh } from './jetmesh.js?v=20261207q';
-import { hornetMesh, stealthMesh } from './enemies.js?v=20261207q';
-import { sampleTerrain, BASE } from './worldgen.js?v=20261207q';
-import { paintedHorizon } from './backdrop.js?v=20261207q';
-import { guardContext } from './gpu.js?v=20261207q';
+import { createHomeBase } from './homebase.js?v=20261208a';
+import { createJetMesh } from './jetmesh.js?v=20261208a';
+import { hornetMesh, stealthMesh } from './enemies.js?v=20261208a';
+import { sampleTerrain, BASE } from './worldgen.js?v=20261208a';
+import { paintedHorizon } from './backdrop.js?v=20261208a';
+import { guardContext } from './gpu.js?v=20261208a';
+import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
 
 const W = 640, H = 360;
 
@@ -235,14 +236,8 @@ function shadowTex(){
 function makeTwinFlames(ftex, zOff, spread, len){
   const list = [];
   for (const side of [-1, 1]){
-    const fg = new THREE.PlaneGeometry(8, len || 28);
-    fg.translate(0, -(len || 28) / 2, 0);
-    fg.rotateX(Math.PI / 2);
-    const fm = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({
-      map: ftex, transparent: true, opacity: 0.9, depthWrite: false,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true
-    }));
-    fm.position.set(side * (spread || 6.5), -1.2, zOff || -28);
+    const fm = createMachAfterburner({ width: 7.4, length: len || 28, opacity: 0.92 });
+    fm.position.set(side * (spread || 6.5), -1.5, zOff || -28);
     list.push(fm);
   }
   return list;
@@ -351,9 +346,9 @@ export function createMenuScene(canvas){
 
   function relight(root){
     root.traverse(function(o){
-      if (!o.isMesh) return;
+      if (!o.isMesh || o.userData.isOutline || o.userData.isAfterburner || o.userData.isRotorBlur) return;
       const m = o.material;
-      if (!m || !m.isMeshBasicMaterial) return;
+      if (!m || !m.isMeshBasicMaterial || m.userData?.isArcadeCel) return;
       const col = m.color ? m.color.clone() : new THREE.Color(0xffffff);
       col.multiplyScalar(1.16);
       o.material = new THREE.MeshStandardMaterial({
@@ -497,8 +492,8 @@ export function createMenuScene(canvas){
   scene.add(jet.group);
   window.__menuJet = jet.group;
   addContactShadow(190, 520, 96, 120);
-  const idleFlames = makeTwinFlames(ftex, -27, 6.8, 22);
-  for (const fl of idleFlames){ fl.material.opacity = 0.42; fl.scale.set(0.85, 0.85, 0.48); jet.bank.add(fl); }
+  const idleFlames = makeTwinFlames(ftex, -28, 6.5, 18);
+  for (const fl of idleFlames){ updateMachAfterburner(fl, 0, 0.58, 0.35, 0.72); jet.bank.add(fl); }
   addNavLights(jet.bank, 24, -22, 2);
 
   function parkAircraft(mesh, x, z, yaw, scale, span){
@@ -508,9 +503,9 @@ export function createMenuScene(canvas){
     g.add(bank);
     g.scale.setScalar(scale);
     g.rotation.y = yaw;
-    mesh.geometry.computeBoundingBox();
-    const bb = mesh.geometry.boundingBox;
-    g.position.set(x, -bb.min.y * scale + 2.2, z);
+    const bb = new THREE.Box3().setFromObject(mesh);
+    const minY = Number.isFinite(bb.min.y) ? bb.min.y : -4;
+    g.position.set(x, -minY * scale + 2.2, z);
     scene.add(g);
     relight(g);
     addContactShadow(x, z, 88, 108);
@@ -659,9 +654,8 @@ export function createMenuScene(canvas){
     // crisp wing-rock into banked sunset climb
     flyer.bank.rotation.z = -0.35 + Math.sin(k * Math.PI * 1.35) * 0.68;
 
-    for (const fl of flyer.flames){
-      fl.scale.set(1, 1, 1.35 + Math.random() * 0.55);
-      fl.material.opacity = 0.78 + Math.random() * 0.22;
+    for (let i = 0; i < flyer.flames.length; i++){
+      updateMachAfterburner(flyer.flames[i], t + i * 0.4, 1.25 + Math.sin(t * 28 + i) * 0.14, 1.0, 0.96);
     }
 
     // racing ground shadow on the runway/apron
@@ -732,10 +726,9 @@ export function createMenuScene(canvas){
       rs.sL.scale.set(sc, sc, 1);  rs.sR.scale.set(sc, sc, 1);
     }
 
-    // Parked Kestrel twin idle flame flicker
-    for (const fl of idleFlames){
-      fl.scale.z = 0.42 + Math.random() * 0.16;
-      fl.material.opacity = 0.34 + Math.random() * 0.16;
+    // Parked Kestrel twin idle Mach shock-diamond flicker
+    for (let i = 0; i < idleFlames.length; i++){
+      updateMachAfterburner(idleFlames[i], t + i * 0.3, 0.58 + Math.sin(t * 14 + i) * 0.08, 0.40, 0.74);
     }
 
     // Hero two-ship Kestrel formation flyby

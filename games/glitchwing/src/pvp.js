@@ -5,17 +5,18 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207q';
-import { createCombat } from './combat.js?v=20261207q';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261207q';
-import { sfx } from './sfx.js?v=20261207q';
-import { announcer } from './announcer.js?v=20261207q';
-import { getPvpMap } from './pvp_maps.js?v=20261207q';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261207q';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207q';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261207q';
-import { guardContext } from './gpu.js?v=20261207q';
-import { fx } from './fx.js?v=20261207q';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208a';
+import { createCombat } from './combat.js?v=20261208a';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261208a';
+import { sfx } from './sfx.js?v=20261208a';
+import { announcer } from './announcer.js?v=20261208a';
+import { getPvpMap } from './pvp_maps.js?v=20261208a';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261208a';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261208a';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261208a';
+import { guardContext } from './gpu.js?v=20261208a';
+import { fx } from './fx.js?v=20261208a';
+import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -721,21 +722,14 @@ export function createPvpArena(p2p, opts){
     scene.add(rig.group);
     const fls = [];
     if (attachFlames !== false){
-      const fGeo = new THREE.PlaneGeometry(9, 22);
-      fGeo.translate(0, -11, 0);
-      fGeo.rotateX(Math.PI / 2);
       const nozzles = spec.nozzles || [[-6.5, -1.5, -28], [6.5, -1.5, -28]];
       for (const [nx, ny, nz] of nozzles){
-        const f = new THREE.Mesh(fGeo.clone(), new THREE.MeshBasicMaterial({
-          map: flameTex(), transparent: true, depthWrite: false,
-          blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true, opacity: 0.68
-        }));
+        const f = createMachAfterburner({ width: 8.2, length: 24, opacity: 0.95 });
         f.position.set(nx, ny, nz);
         f.renderOrder = 3;
         rig.bank.add(f);
         fls.push(f);
       }
-      fGeo.dispose();
     }
     const sh = new THREE.Mesh(
       new THREE.PlaneGeometry(66, 76),
@@ -2014,8 +2008,12 @@ export function createPvpArena(p2p, opts){
           animateRotorcraft(me.rig.group, dt, { rpm: wantBurn ? 1.45 : 1.05, firing: !!(keys.Space || touch.gun || (pad && pad.gun)) });
           setStealthVisual(me.rig.group, me.stealthT > 0, performance.now() * 0.001);
         }
-        const fScale = (wantBurn || me.slipstreamT > 0) ? 1.85 : (0.65 + me.band * 0.25);
-        for (const f of me.flames) f.scale.set(1, fScale, 1);
+        const fScale = (wantBurn || me.slipstreamT > 0) ? 1.85 : (0.72 + me.band * 0.28);
+        const fBoost = (wantBurn || me.slipstreamT > 0) ? 1.2 : (0.45 + me.band * 0.25);
+        const fNow = performance.now() * 0.001;
+        for (let fi = 0; fi < me.flames.length; fi++){
+          updateMachAfterburner(me.flames[fi], fNow + fi * 0.37, fScale, fBoost, 0.96);
+        }
       }
       syncJetShadow(me.shadow, me.x, me.y, me.z, me.h, me.alive, me.stealthT > 0);
       const trailActive = Math.abs(me.bank) > 0.22 || wantBurn || me.slipstreamT > 0 || me.spd > 430;
@@ -2125,7 +2123,10 @@ export function createPvpArena(p2p, opts){
         p.rig.bank.rotation.z = p.bank;
         if (p.flames && p.flames.length){
           const pf = (p.spd || 360) > 480 ? 1.55 : 0.95;
-          for (const f of p.flames) f.scale.set(1, pf, 1);
+          const pb = (p.spd || 360) > 480 ? 1.10 : 0.65;
+          for (let fi = 0; fi < p.flames.length; fi++){
+            updateMachAfterburner(p.flames[fi], nowMs * 0.001 + fi * 0.37, pf, pb, 0.92);
+          }
         }
         if (p.spec && p.spec.isChopper){
           animateRotorcraft(p.rig.group, dt, { rpm: 1.1 });

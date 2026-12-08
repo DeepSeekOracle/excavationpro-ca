@@ -3,6 +3,29 @@
    gun, missiles and bomb blast all work on them without special cases. */
 
 import * as THREE from '../vendor/three.module.js';
+import { mountUpgradedAirframe } from './aircraft_assets.js?v=20261208a';
+
+function wrapEnemyGlb(glbId, fallbackMesh){
+  const g = new THREE.Group();
+  mountUpgradedAirframe(glbId, g, fallbackMesh, { fog: true, outlinePx: 1.05 });
+  return g;
+}
+
+function disposeEnemyRoot(root){
+  if (!root) return;
+  if (typeof root.traverse === 'function'){
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.geometry && !o.userData?.sharedGlb && !o.userData?.isOutline && typeof o.geometry.dispose === 'function'){
+        o.geometry.dispose();
+      }
+      if (o.material){
+        if (Array.isArray(o.material)) o.material.forEach(m => m && m.dispose && m.dispose());
+        else if (typeof o.material.dispose === 'function') o.material.dispose();
+      }
+    });
+  }
+}
 
 const COL = {
   hull: '#B8A87C', hullMid: '#8A7A5A', hullDark: '#463E2C',
@@ -85,7 +108,7 @@ export function hornetMesh(){
   b.box(9, 7, 8, 0, 1, -19, COL.hullDark);
   b.box(6, 5, 2, 0, 1, -23, '#2B2824');
   b.box(4, 3, 1.2, 0, 1, -24.2, '#F07A24');
-  return b.mesh();
+  return wrapEnemyGlb('enemy_hornet', b.mesh());
 }
 
 /* ---- Stealth: black arrowhead, no vertical tail ---- */
@@ -104,7 +127,7 @@ export function stealthMesh(){
   b.box(2, 2, 12, 24, 1.6, -16, COL.black3);
   b.box(18, 1.4, 3, 0, -0.2, -24, COL.glow);                        // tail exhaust glow
   b.box(12, 1.0, 2, 0, 0.2, -25.2, '#FFC24B');                      // hot core
-  return b.mesh();
+  return wrapEnemyGlb('enemy_stealth', b.mesh());
 }
 
 /* ---- Heavy Gunship: twin-boom armored destroyer for arcade mid-boss waves ---- */
@@ -143,7 +166,7 @@ export function gunshipMesh(){
   b.box(8, 4, 8, 0, 6.5, -10, armorDk);
   b.box(1.5, 1.5, 10, -2, 8, -4, '#1A1E24');
   b.box(1.5, 1.5, 10,  2, 8, -4, '#1A1E24');
-  return b.mesh();
+  return wrapEnemyGlb('enemy_gunship', b.mesh());
 }
 
 const KIND = {
@@ -197,8 +220,7 @@ export function createAirForce(scene, opts){
     j.deadAt = t;
     if (j.isBoss && j.squad) j.squad.bossDeadAt = t;
     scene.remove(j.mesh);
-    if (j.mesh.geometry) j.mesh.geometry.dispose();
-    if (j.mesh.material) j.mesh.material.dispose();
+    disposeEnemyRoot(j.mesh);
     if (j.kind === 'stealth') stealthAlive--;
   }
 
@@ -207,8 +229,7 @@ export function createAirForce(scene, opts){
     j.alive = false;
     j.deadAt = -999; // instant re-spawn when player returns to this sector
     scene.remove(j.mesh);
-    if (j.mesh.geometry) j.mesh.geometry.dispose();
-    if (j.mesh.material) j.mesh.material.dispose();
+    disposeEnemyRoot(j.mesh);
     if (j.kind === 'stealth') stealthAlive--;
   }
 
@@ -226,8 +247,7 @@ export function createAirForce(scene, opts){
       difficulty = Math.max(1, level | 0);
       for (const j of jets){
         scene.remove(j.mesh);
-        if (j.mesh.geometry) j.mesh.geometry.dispose();
-        if (j.mesh.material) j.mesh.material.dispose();
+        disposeEnemyRoot(j.mesh);
       }
       jets.length = 0; stealthAlive = 0; t = 0; escalate = 0;
       const diffExtra = difficulty >= 5 ? 1 : 0;
@@ -240,8 +260,7 @@ export function createAirForce(scene, opts){
     reset(){
       for (const j of jets){
         scene.remove(j.mesh);
-        if (j.mesh.geometry) j.mesh.geometry.dispose();
-        if (j.mesh.material) j.mesh.material.dispose();
+        disposeEnemyRoot(j.mesh);
       }
       jets.length = 0;
       stealthAlive = 0; t = 0; escalate = 0;

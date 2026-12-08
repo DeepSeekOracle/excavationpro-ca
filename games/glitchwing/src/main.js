@@ -1,28 +1,32 @@
-import { createBackdrop } from './backdrop.js?v=20261207q';
-import { createMenuScene } from './menuscene.js?v=20261207q';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261207q';
-import * as save from './save.js?v=20261207q';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261207q';
-import { getPlane } from './planes.js?v=20261207q';
-import { sfx } from './sfx.js?v=20261207q';
-import { createArcade } from './arcade.js?v=20261207q';
-import * as audio from './audio.js?v=20261207q';
-import { music } from './music.js?v=20261207q';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261207q';
-import { initOptions, applySettings } from './options.js?v=20261207q';
+import { createBackdrop } from './backdrop.js?v=20261208a';
+import { createMenuScene } from './menuscene.js?v=20261208a';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261208a';
+import * as save from './save.js?v=20261208a';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261208a';
+import { getPlane } from './planes.js?v=20261208a';
+import { sfx } from './sfx.js?v=20261208a';
+import { createArcade } from './arcade.js?v=20261208a';
+import * as audio from './audio.js?v=20261208a';
+import { music } from './music.js?v=20261208a';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261208a';
+import { initOptions, applySettings } from './options.js?v=20261208a';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261207q';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261207q';
-import { createPvpArena } from './pvp.js?v=20261207q';
-import { getPvpMap } from './pvp_maps.js?v=20261207q';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261207q';
-import { esc, safeTeam } from './escape.js?v=20261207q';
-import { fx } from './fx.js?v=20261207q';
+} from './flight.js?v=20261208a';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261208a';
+import { createPvpArena } from './pvp.js?v=20261208a';
+import { getPvpMap } from './pvp_maps.js?v=20261208a';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261208a';
+import { esc, safeTeam } from './escape.js?v=20261208a';
+import { fx } from './fx.js?v=20261208a';
+import { preloadAircraftModels, loadedAircraftCount } from './aircraft_assets.js?v=20261208a';
+
+// Begin non-blocking preload of all 7 sculpted pixel-art aircraft GLBs immediately at boot!
+preloadAircraftModels();
 
 const $ = (id) => document.getElementById(id);
 
@@ -367,6 +371,7 @@ function boot(){
   const DEBUG = new URLSearchParams(location.search).has('debug');
   if (DEBUG) window.__gw = {
     screen: function(){ return screen; },
+    aircraftModels: function(){ return loadedAircraftCount(); },
     fx: function(){ return { flash: fx.flash }; },
     save: function(){ return store; },
     music: function(){ return music.state(); },

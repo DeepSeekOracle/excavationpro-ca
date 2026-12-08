@@ -5,15 +5,16 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261207q';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261207q';
-import { sfx } from './sfx.js?v=20261207q';
-import { BOMBERS } from './bombers.js?v=20261207q';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261207q';
-import { guardContext } from './gpu.js?v=20261207q';
-import { fx } from './fx.js?v=20261207q';
-import { comms, drawCommsHUD } from './comms.js?v=20261207q';
-import { music } from './music.js?v=20261207q';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208a';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261208a';
+import { sfx } from './sfx.js?v=20261208a';
+import { BOMBERS } from './bombers.js?v=20261208a';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261208a';
+import { guardContext } from './gpu.js?v=20261208a';
+import { fx } from './fx.js?v=20261208a';
+import { comms, drawCommsHUD } from './comms.js?v=20261208a';
+import { music } from './music.js?v=20261208a';
+import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
 
 const W = 640, H = 360;
 const VIEW_H = 360;
@@ -447,8 +448,9 @@ guardContext(renderer);
 
   function relight(root, disposeOld){
     root.traverse(function(o){
-      if (!o.isMesh || o.userData.isRotorBlur) return;
+      if (!o.isMesh || o.userData.isRotorBlur || o.userData.isOutline || o.userData.isAfterburner) return;
       const m = o.material;
+      if (m && (m.userData?.isArcadeCel || m.blending === THREE.AdditiveBlending)) return;
       o.material = new THREE.MeshStandardMaterial({
         color: m && m.color ? m.color.clone() : new THREE.Color(0xffffff),
         vertexColors: !!(m && m.vertexColors),
@@ -525,21 +527,16 @@ guardContext(renderer);
     activePlane = getPlane(planeId);
     if (player && player.group) scene.remove(player.group);
     player = activePlane.build();
-    relight(player.group);
+    applyArcadeCelMaterial(player.group, { fog: false });
+    attachHullOutline(player.group, { px: 1.05 });
     player.group.scale.setScalar(0.58);
     player.group.rotation.y = Math.PI;
     scene.add(player.group);
     flames = [];
     const nozzles = activePlane.nozzles || [[-6.5, -1.5, -28], [6.5, -1.5, -28]];
     for (const [nx, ny, nz] of nozzles){
-      const fg = new THREE.PlaneGeometry(9, 28);
-      fg.translate(0, -14, 0);
-      fg.rotateX(Math.PI / 2);
-      const fm = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({
-        map: ftex, transparent: true, depthWrite: false, opacity: 0.9,
-        blending: THREE.AdditiveBlending, side: THREE.DoubleSide
-      }));
-      fm.position.set(nx, ny, nz + 2);
+      const fm = createMachAfterburner({ width: 8.6, length: 28, opacity: 0.96 });
+      fm.position.set(nx, ny, nz + 1);
       player.bank.add(fm);
       flames.push(fm);
     }
@@ -2217,10 +2214,10 @@ guardContext(renderer);
     const bankTarget = ax * 0.7;
     S.bank += (bankTarget - S.bank) * Math.min(1, dt * 9);
     player.bank.rotation.z = S.bank + S.spin;
+    const flameT = performance.now() * 0.001;
     for (let i = 0; i < flames.length; i++){
-      const fl = flames[i], boost = ay > 0 ? 1.28 : (ay < 0 ? 0.75 : 1.0);
-      fl.scale.set(1, 1, (0.9 + Math.random()*0.25) * boost);
-      fl.material.opacity = 0.76 + Math.random()*0.22;
+      const fl = flames[i], boost = ay > 0 ? 1.32 : (ay < 0 ? 0.72 : 1.0);
+      updateMachAfterburner(fl, flameT + i * 0.4, (0.94 + Math.sin(flameT * 26 + i) * 0.08) * boost, ay > 0 ? 1.0 : 0.65, 0.96);
     }
 
     contrailT -= dt;

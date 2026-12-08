@@ -7,7 +7,7 @@ game, who owns it, and under which licence.
 
 | content | where | rights |
 |---|---|---|
-| Game code, design, levels, tuning, HUD, pixel font, 3D voxel airframes (all 10 vehicles, bosses, enemies), prop art, effect art | `src/`, `assets/` (except below) | original work, all rights reserved |
+| Game code, design, levels, tuning, HUD, pixel font, 3D airframes (13 sculpted Blender GLBs in `assets/models/aircraft/` covering all 10 playable vehicles + 3 Desert/Menu enemy aircraft, plus voxel Arcade waves/bosses), 3-switch pixel-art shader & Mach afterburners, prop art, effect art | `src/`, `assets/` (except below) | original work, all rights reserved |
 | Music — `intercept.mp3`, `engagement.mp3`, `landing.mp3` | `assets/music/` | **original compositions owned by the studio** (also published on the ExcavationPro artist pages: Spotify / Apple Music / YouTube Music / TuneCore) |
 | Voice lines — comms chatter and announcer callouts (`assets/comms/`, `assets/announcer/`) | `assets/comms/`, `assets/announcer/` | studio-owned recordings, produced with a **local text-to-speech engine (Piper)**; disclosed for the Steam AI-content survey |
 | Radio player links | `assets/radio.js` | links out to the studio's own stations; no third-party audio is bundled |
@@ -37,4 +37,4 @@ bundled.
    (there is a FLASH EFFECTS = REDUCED option and a photosensitivity note in HOW TO PLAY).
 3. Keep this file in the shipped build (`desktop/` packages the game folder) and in the repo.
 
-_Last verified: 2026-12-07 — v2.5.4/2.5.5._
+_Last verified: 2026-12-08 — v2.6.0._

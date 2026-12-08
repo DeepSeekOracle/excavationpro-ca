@@ -5,7 +5,8 @@
    (userData.wingTurrets) that thin the boss's bullet patterns when knocked out. */
 
 import * as THREE from '../vendor/three.module.js';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261207q';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261208a';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261208a';
 
 function newMat(color, rough, metal, emissive){
   return new THREE.MeshStandardMaterial({
@@ -31,8 +32,10 @@ class BossKit {
     const hullMat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.64, metalness: 0.18, side: THREE.DoubleSide
     });
-    this.track(hullMat);
     const hull = new THREE.Mesh(getCachedVoxelGeo('boss_' + geoKey, voxelBuilder), hullMat);
+    applyArcadeCelMaterial(hull, { fog: false, disposeOld: true });
+    attachHullOutline(hull, { px: 1.15 });
+    this.track(hull.material);
     this.g.add(hull);
 
     this.red   = newMat(0xC83A28, 0.70, 0.14);
@@ -45,7 +48,7 @@ class BossKit {
     });
   }
   track(mat){
-    if (mat && mat.isMeshStandardMaterial) this.bodyMats.add(mat);
+    if (mat && (mat.isMeshStandardMaterial || mat.isMeshToonMaterial)) this.bodyMats.add(mat);
   }
   /* Spinning crossed propeller + blur disc + engine smoke anchor */
   prop(x, z, size){
