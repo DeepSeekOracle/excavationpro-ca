@@ -5,8 +5,8 @@
    and drop +35 HULL Health Repair Packs when destroyed. */
 
 import * as THREE from '../vendor/three.module.js';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261208a';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261208a';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261208b';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261208b';
 
 function wrapEnemy(key, builderFn){
   const mesh = new THREE.Mesh(

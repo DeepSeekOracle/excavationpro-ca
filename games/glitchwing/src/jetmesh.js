@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { KESTREL_FACES as F, KESTREL_PAL as P } from './ship.js?v=20261208a';
-import { mountUpgradedAirframe } from './aircraft_assets.js?v=20261208a';
+import { KESTREL_FACES as F, KESTREL_PAL as P } from './ship.js?v=20261208b';
+import { mountUpgradedAirframe } from './aircraft_assets.js?v=20261208b';
 
 const U = [[0,1,0],[0,1,0],[1,0,0],[1,0,0],[1,0,0],[1,0,0]];
 const V = [[0,0,1],[0,0,-1],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];

@@ -6,7 +6,7 @@
 
 const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PEER_PREFIX = 'ep-gw-pvp-';
-import { ICE_SERVERS, hasRelay } from './rtc.js?v=20261207n';
+import { ICE_SERVERS, hasRelay } from './rtc.js?v=20261208b';
 
 const MAX_PLAYERS = 16;
 
@@ -38,6 +38,7 @@ export function createP2PClient(){
   let myProfile = { callsign: 'PILOT', plane: 'kestrel', team: 'blue' };
   let settings = { mode: 'tdm', map: 'archipelago', bots: 5, killLimit: 15, timeLimit: 300 };
   let roster = [];              // [{ id, callsign, plane, team, isHost, ready, rtt }]
+  let chatLog = [];             // bounded host room chat backlog (synced to joiners)
   let pingTimer = 0;
 
   const handlers = {
@@ -109,6 +110,19 @@ export function createP2PClient(){
     }
   }
 
+  function pushHostChat(pkt){
+    chatLog.push(pkt);
+    if (chatLog.length > 40) chatLog.shift();
+    broadcastHost(pkt);
+    emit('chat', pkt);
+  }
+
+  function emitRoomSys(text){
+    const pkt = { t: 'chat', from: 'sys', callsign: 'SYSTEM', team: 'sys', plane: '', text: String(text || '').slice(0, 140), ts: Date.now(), sys: true };
+    if (role === 'host') pushHostChat(pkt);
+    else emit('chat', pkt);
+  }
+
   function sendToHost(msg){
     if (hostConn && hostConn.open){
       try { hostConn.send(msg); } catch (_) {}
@@ -125,6 +139,11 @@ export function createP2PClient(){
       rec.info.plane = String(msg.plane || 'kestrel');
       if (!rec.info.team) rec.info.team = nextTeam();
       rebuildHostRoster();
+      // Sync recent room chat history to joining pilot before announcing arrival
+      if (chatLog.length){
+        try { rec.conn.send({ t: 'chatSync', messages: chatLog.slice(-30) }); } catch (_) {}
+      }
+      emitRoomSys(rec.info.callsign + ' JOINED ROOM (' + rec.info.plane.toUpperCase() + ')');
       // If a match is already live, let late joiners drop straight in!
       if (inMatch){
         try { rec.conn.send({ t: 'start', settings, roster, seed: 1337, lateJoin: true }); } catch (_) {}
@@ -132,10 +151,14 @@ export function createP2PClient(){
       return;
     }
     if (msg.t === 'profile'){
+      const prevPlane = rec.info.plane;
       if (msg.callsign) rec.info.callsign = String(msg.callsign).slice(0, 12).toUpperCase();
       if (msg.plane) rec.info.plane = String(msg.plane);
       if (msg.team === 'blue' || msg.team === 'red') rec.info.team = msg.team;
       rebuildHostRoster();
+      if (msg.plane && prevPlane && prevPlane !== rec.info.plane){
+        emitRoomSys(rec.info.callsign + ' SWAPPED TO ' + rec.info.plane.toUpperCase());
+      }
       return;
     }
     if (msg.t === 'ping'){
@@ -159,9 +182,18 @@ export function createP2PClient(){
       return;
     }
     if (msg.t === 'chat'){
-      const out = { t: 'chat', from: fromId, callsign: rec.info.callsign, text: String(msg.text || '').slice(0, 80) };
-      broadcastHost(out);
-      emit('chat', out);
+      const clean = String(msg.text || '').trim().slice(0, 140);
+      if (!clean) return;
+      const out = {
+        t: 'chat', from: fromId, callsign: rec.info.callsign || 'PILOT',
+        team: rec.info.team || 'red', plane: rec.info.plane || 'kestrel',
+        text: clean, ts: Date.now(), sys: false
+      };
+      pushHostChat(out);
+      return;
+    }
+    if (msg.t === 'rearm'){
+      emitRoomSys((rec.info.callsign || 'PILOT') + ' RETURNED TO HANGAR TO RE-ARM');
     }
   }
 
@@ -202,6 +234,12 @@ export function createP2PClient(){
       emit('event', msg);
       return;
     }
+    if (msg.t === 'chatSync' && Array.isArray(msg.messages)){
+      for (const m of msg.messages){
+        if (m && typeof m === 'object') emit('chat', m);
+      }
+      return;
+    }
     if (msg.t === 'chat'){
       emit('chat', msg);
     }
@@ -220,6 +258,7 @@ export function createP2PClient(){
     myId = '';
     inMatch = false;
     roster = [];
+    chatLog = [];
     if (!silent) setStatus('idle', 'OFFLINE · HOST OR JOIN A ROOM');
     emit('roster', roster);
   }
@@ -278,8 +317,10 @@ export function createP2PClient(){
         settled = true;
         clearTimeout(to);
         myId = id;
+        chatLog = [];
         setStatus('hosting', 'HOSTING ROOM ' + code + ' · SHARE CODE OR LINK');
         rebuildHostRoster();
+        emitRoomSys('ROOM ' + code + ' OPEN — CHAT HERE TO ORGANIZE LOADOUTS & LAUNCH');
         startPingLoop();
         resolve({ code, id, role: 'host' });
       });
@@ -299,9 +340,13 @@ export function createP2PClient(){
         });
         conn.on('data', (d) => handleHostPacket(pid, d));
         conn.on('close', () => {
+          const leftRec = clients.get(pid);
           clients.delete(pid);
           emit('event', { from: pid, kind: 'leave' });
           rebuildHostRoster();
+          if (leftRec && leftRec.info && leftRec.info.callsign){
+            emitRoomSys(leftRec.info.callsign + ' LEFT ROOM');
+          }
         });
         conn.on('error', () => {
           clients.delete(pid);
@@ -415,9 +460,13 @@ export function createP2PClient(){
   }
 
   function updateProfile(patch){
+    const prevPlane = myProfile.plane;
     Object.assign(myProfile, patch || {});
     if (role === 'host'){
       rebuildHostRoster();
+      if (patch && patch.plane && prevPlane && prevPlane !== myProfile.plane){
+        emitRoomSys((myProfile.callsign || 'HOST') + ' SWAPPED TO ' + String(myProfile.plane).toUpperCase());
+      }
     } else if (role === 'client'){
       sendToHost({ t: 'profile', callsign: myProfile.callsign, plane: myProfile.plane, team: myProfile.team });
     }
@@ -433,6 +482,7 @@ export function createP2PClient(){
   function launchMatch(){
     if (role !== 'host') return false;
     inMatch = true;
+    emitRoomSys('LAUNCHING ' + String(settings.map || 'arena').toUpperCase() + ' · ' + String(settings.mode || 'tdm').toUpperCase());
     const payload = { t: 'start', settings, roster, seed: 1337, lateJoin: false };
     broadcastHost(payload);
     emit('start', { settings, roster, lateJoin: false });
@@ -441,7 +491,12 @@ export function createP2PClient(){
 
   function endMatchLobby(){
     inMatch = false;
-    if (role === 'host') rebuildHostRoster();
+    if (role === 'host'){
+      rebuildHostRoster();
+      emitRoomSys('RETURNED TO HANGAR — RE-ARM OR SWAP PLANES BEFORE NEXT SORTIE');
+    } else if (role === 'client'){
+      sendToHost({ t: 'rearm' });
+    }
   }
 
   function sendState(st){
@@ -457,15 +512,21 @@ export function createP2PClient(){
   }
 
   function sendChat(text){
-    const clean = String(text || '').trim().slice(0, 80);
-    if (!clean) return;
+    const clean = String(text || '').trim().slice(0, 140);
+    if (!clean) return false;
     if (role === 'host'){
-      const out = { t: 'chat', from: myId, callsign: myProfile.callsign, text: clean };
-      broadcastHost(out);
-      emit('chat', out);
+      const out = {
+        t: 'chat', from: myId, callsign: myProfile.callsign || 'PILOT',
+        team: myProfile.team || 'blue', plane: myProfile.plane || 'kestrel',
+        text: clean, ts: Date.now(), sys: false
+      };
+      pushHostChat(out);
+      return true;
     } else if (role === 'client'){
       sendToHost({ t: 'chat', text: clean });
+      return true;
     }
+    return false;
   }
 
   return {

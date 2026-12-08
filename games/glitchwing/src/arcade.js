@@ -5,16 +5,16 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208a';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261208a';
-import { sfx } from './sfx.js?v=20261208a';
-import { BOMBERS } from './bombers.js?v=20261208a';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261208a';
-import { guardContext } from './gpu.js?v=20261208a';
-import { fx } from './fx.js?v=20261208a';
-import { comms, drawCommsHUD } from './comms.js?v=20261208a';
-import { music } from './music.js?v=20261208a';
-import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208b';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261208b';
+import { sfx } from './sfx.js?v=20261208b';
+import { BOMBERS } from './bombers.js?v=20261208b';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
+import { guardContext } from './gpu.js?v=20261208b';
+import { fx } from './fx.js?v=20261208b';
+import { comms, drawCommsHUD } from './comms.js?v=20261208b';
+import { music } from './music.js?v=20261208b';
+import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
 
 const W = 640, H = 360;
 const VIEW_H = 360;
@@ -1932,6 +1932,7 @@ guardContext(renderer);
   }
 
   /* ---------------- input (controls & signs preserved 100%) ---------------- */
+  let lastTapDir = 0, lastTapAt = 0;
   const onKey = (e, down) => {
     const k = e.key.toLowerCase();
     if (down && !e.repeat){
@@ -1940,8 +1941,18 @@ guardContext(renderer);
       if (k === ' '){ S.autoFire = !S.autoFire; sfx.lock(); }
       else if (k === 'e' || k === 'x'){ fireMissile(); }
       else if (k === 'f'){ toggleLock(); }
-      else if (k === 'shift'){ barrelRoll(); }
+      else if (k === 'shift' || k === 'q' || k === 'control' || k === 'b'){ barrelRoll(); }
       else if (k === 'r'){ triggerStealth(); }
+      else if (k === 'a' || k === 'arrowleft' || k === 'd' || k === 'arrowright'){
+        const dir = (k === 'd' || k === 'arrowright') ? 1 : -1;
+        const now = performance.now();
+        if (lastTapDir === dir && (now - lastTapAt) < 240){
+          barrelRoll(dir);
+          lastTapDir = 0; lastTapAt = 0;
+        } else {
+          lastTapDir = dir; lastTapAt = now;
+        }
+      }
     }
     const used = ['arrowleft','arrowright','arrowup','arrowdown',' ','a','d','w','s','x','shift'];
     if (used.indexOf(k) >= 0){
@@ -2862,12 +2873,12 @@ guardContext(renderer);
     };
   }
 
-  function barrelRoll(){
+  function barrelRoll(dirOverride){
     if (!S.on || S.paused || S.phase !== 'play') return;
     if (S.rollCharges <= 0 || S.rollT > 0) return;
     const left = !!(keys.arrowleft || keys.a);
     const right = !!(keys.arrowright || keys.d);
-    S.rollDir = right && !left ? 1 : (left && !right ? -1 : (S.px < 0 ? 1 : -1));
+    S.rollDir = dirOverride || (right && !left ? 1 : (left && !right ? -1 : (S.px < 0 ? 1 : -1)));
     S.rollT = S.rollDur;
     S.rollCharges -= 1;
     if (S.rollCd <= 0) S.rollCd = S.rollCdMax;

@@ -3,7 +3,7 @@
    gun, missiles and bomb blast all work on them without special cases. */
 
 import * as THREE from '../vendor/three.module.js';
-import { mountUpgradedAirframe } from './aircraft_assets.js?v=20261208a';
+import { mountUpgradedAirframe } from './aircraft_assets.js?v=20261208b';
 
 function wrapEnemyGlb(glbId, fallbackMesh){
   const g = new THREE.Group();

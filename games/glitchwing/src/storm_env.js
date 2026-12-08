@@ -8,7 +8,7 @@
       attitude indicator ball, CRT radar MFD, airframe hull MFD, analog dials, holographic green HUD) */
 
 import * as THREE from '../vendor/three.module.js';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261208a';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
 
 function mulberry32(seed){
   let a = seed >>> 0;
@@ -565,7 +565,7 @@ export function drawPixelCockpitHUD(g, VW, VH, st){
   g.save();
   g.beginPath(); g.arc(cx, ballY, ballR, 0, Math.PI * 2); g.clip();
   g.translate(cx, ballY);
-  g.rotate(-bank * 0.72);
+  g.rotate(-(bank * 0.72 + (st.rollSpin || 0)));
   const bPitch = Math.max(-16, Math.min(16, pitch * 26));
   // Bright cerulean sky top half
   g.fillStyle = '#3684DC'; g.fillRect(-40, -40 + bPitch, 80, 40);
@@ -606,21 +606,29 @@ export function drawPixelCockpitHUD(g, VW, VH, st){
   g.fillStyle = '#384352'; g.fillRect(sx - 3, sy - 3, sw + 6, sh + 6);
   g.fillStyle = '#071B11'; g.fillRect(sx, sy, sw, sh);
   const hullCol = hpFrac > 0.55 ? '#3CF28C' : (hpFrac > 0.28 ? '#FFB347' : '#FF4238');
-  // Top-down pixel jet/chopper silhouette in MFD
-  const jx = sx + 64, jy = sy + 32;
+  // Top-down pixel jet/chopper silhouette in MFD (shifted right to keep telemetry labels crisp)
+  const jx = sx + 78, jy = sy + 32;
   g.fillStyle = hullCol;
   g.fillRect(jx - 3, jy - 18, 6, 36);         // fuselage
-  g.fillRect(jx - 18, jy - 2, 36, 8);         // swept main wings
-  g.fillRect(jx - 10, jy + 12, 20, 5);        // tailplane
+  g.fillRect(jx - 16, jy - 2, 32, 8);         // swept main wings
+  g.fillRect(jx - 9, jy + 12, 18, 5);         // tailplane
   g.fillStyle = '#E86E24';
-  g.fillRect(jx - 18, jy + 1, 4, 5);          // wingtips
-  g.fillRect(jx + 14, jy + 1, 4, 5);
+  g.fillRect(jx - 16, jy + 1, 4, 5);          // wingtips
+  g.fillRect(jx + 12, jy + 1, 4, 5);
   g.fillStyle = '#63E0FF';
   g.fillRect(jx - 2, jy - 12, 4, 6);          // canopy
-  drawPixelText(g, 'HP ' + Math.round(hpFrac * 100) + '%', sx + 4, sy + 6, 1, hullCol, SH);
-  drawPixelText(g, 'FLR ' + (st.flares != null ? st.flares : 0), sx + 4, sy + 19, 1, '#FFE08A', SH);
-  drawPixelText(g, 'ALT ' + alt, sx + 4, sy + 32, 1, '#63E0FF', SH);
-  drawPixelText(g, 'CAM [V]', sx + 4, sy + 50, 1, '#4CFF9A', SH);
+  drawPixelText(g, 'HP ' + Math.round(hpFrac * 100) + '%', sx + 4, sy + 5, 1, hullCol, SH);
+  drawPixelText(g, 'FLR ' + (st.flares != null ? st.flares : 0), sx + 4, sy + 17, 1, '#FFE08A', SH);
+  drawPixelText(g, 'ALT ' + alt, sx + 4, sy + 29, 1, '#63E0FF', SH);
+  const rKey = st.rollKey || 'Q';
+  const rRdy = st.rollReady != null ? !!st.rollReady : ((st.rollCd || 0) <= 0);
+  const rMax = st.rollChargesMax || 1;
+  const rChg = st.rollCharges != null ? st.rollCharges : (rRdy ? rMax : 0);
+  const rLbl = rRdy
+    ? (rMax > 1 ? ('R' + rChg + '[' + rKey + ']') : ('ROL[' + rKey + ']'))
+    : ('ROL ' + Math.ceil(st.rollCd || 0) + 'S');
+  drawPixelText(g, rLbl, sx + 4, sy + 41, 1, rRdy ? '#63E0FF' : '#7A8C9E', SH);
+  drawPixelText(g, 'CAM [V]', sx + 4, sy + 53, 1, '#4CFF9A', SH);
 
   g.restore();
 }

@@ -6,9 +6,9 @@
 
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261208a';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261208b';
 
-const TAG = '?v=20261208a';
+const TAG = '?v=20261208b';
 const BASE = './assets/models/aircraft/';
 
 export const AIRCRAFT_GLB_IDS = [

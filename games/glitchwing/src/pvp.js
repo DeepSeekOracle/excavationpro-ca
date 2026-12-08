@@ -5,18 +5,18 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208a';
-import { createCombat } from './combat.js?v=20261208a';
-import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261208a';
-import { sfx } from './sfx.js?v=20261208a';
-import { announcer } from './announcer.js?v=20261208a';
-import { getPvpMap } from './pvp_maps.js?v=20261208a';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261208a';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261208a';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261208a';
-import { guardContext } from './gpu.js?v=20261208a';
-import { fx } from './fx.js?v=20261208a';
-import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208b';
+import { createCombat } from './combat.js?v=20261208b';
+import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261208b';
+import { sfx } from './sfx.js?v=20261208b';
+import { announcer } from './announcer.js?v=20261208b';
+import { getPvpMap } from './pvp_maps.js?v=20261208b';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261208b';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261208b';
+import { guardContext } from './gpu.js?v=20261208b';
+import { fx } from './fx.js?v=20261208b';
+import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
 
 // Begin non-blocking background preload of all 19 CC0 3D GLBs right away!
 preloadPvpModels();
@@ -272,7 +272,7 @@ export function createPvpArena(p2p, opts){
     gunDmgBase: 9, gunCdBase: 0.125, missileDmg: 78, rollCdBase: 6.0,
     alive: true, respawnT: 0, spawnProtT: 0, outCombatT: 0, terrainCd: 0, terrainWarn: false, burn: 1, slipstreamT: 0,
     missiles: 6, maxMissiles: 6, flares: 6, maxFlares: 6,
-    gunCd: 0, mslCd: 0, flareCd: 0, rollT: 0, rollCd: 0, rollDir: 1,
+    gunCd: 0, mslCd: 0, flareCd: 0, rollT: 0, rollCd: 0, rollDir: 1, rollSpin: 0, rollDur: 0.55, rollCharges: 1, rollChargesMax: 1,
     stealthT: 0, stealthCd: 0, specT: 0, specCd: 0, phaseT: 0, specialUses: 0, overchargeT: 0,
     kills: 0, deaths: 0, pts: 0, streak: 0, bestStreak: 0,
     multiCount: 0, multiTimer: 0, lastKillerId: '',
@@ -287,7 +287,19 @@ export function createPvpArena(p2p, opts){
   let camMode = (() => { try { const v = parseInt(localStorage.getItem('gw_cam_mode') || '0', 10); return (v >= 0 && v < 3) ? v : 0; } catch(e){ return 0; } })();
   let camHudT = 0;
   let camFovCur = 40;
+  let lastTapDir = 0, lastTapAt = 0;
   const touch = { turn: 0, gun: false, burn: false };
+
+  function triggerPvpRoll(dirOverride){
+    if (!me.alive || me.rollT > 0 || me.rollCharges <= 0) return false;
+    const dir = dirOverride || ((keys.KeyD || keys.ArrowRight) ? 1 : ((keys.KeyA || keys.ArrowLeft) ? -1 : (me.bank >= 0 ? 1 : -1)));
+    me.rollDir = dir >= 0 ? 1 : -1;
+    me.rollT = me.rollDur || (me.spec && me.spec.rollDur) || 0.55;
+    me.rollCharges = Math.max(0, (me.rollCharges || 1) - 1);
+    if (me.rollCd <= 0) me.rollCd = me.rollCdBase || 6.0;
+    sfx.roll();
+    return true;
+  }
 
   function cycleCamMode(){
     camMode = (camMode + 1) % CAM_MODES.length;
@@ -784,6 +796,10 @@ export function createPvpArena(p2p, opts){
     me.missileDmg = st.missileDmg;
     me.maxMissiles = st.maxMissiles;
     me.rollCdBase = st.rollCdBase;
+    me.rollDur = (built.spec && built.spec.rollDur) || 0.55;
+    me.rollChargesMax = (built.spec && built.spec.rollCharges) || 1;
+    me.rollCharges = me.rollChargesMax;
+    me.rollCd = 0;
     me.hp = me.maxHp;
     me.shield = me.maxShield;
   }
@@ -866,7 +882,8 @@ export function createPvpArena(p2p, opts){
     me.hp = me.maxHp; me.shield = me.maxShield; me.alive = true; me.respawnT = 0;
     me.spawnProtT = 2.5; me.outCombatT = 0; me.slipstreamT = 0;
     me.burn = 1; me.missiles = me.maxMissiles; me.flares = me.maxFlares;
-    me.rollT = 0; me.stealthT = 0; me.specT = 0; me.phaseT = 0; me.overchargeT = 0;
+    me.rollT = 0; me.rollSpin = 0; me.rollCharges = me.rollChargesMax || 1; me.rollCd = 0;
+    me.stealthT = 0; me.specT = 0; me.phaseT = 0; me.overchargeT = 0;
     me.streak = 0; me.multiCount = 0; me.multiTimer = 0;
     if (me.rig) me.rig.group.visible = true;
     camPos.set(me.x - Math.sin(me.h) * 380, me.y + 520, me.z - Math.cos(me.h) * 380);
@@ -978,6 +995,7 @@ export function createPvpArena(p2p, opts){
     if (sp.id === 'overdrive'){
       me.shield = Math.min(me.maxShield, me.shield + 75);
       me.rollCd = 0;
+      me.rollCharges = me.rollChargesMax || 1;
       me.flares = Math.min(me.maxFlares, me.flares + 1);
       me.burn = 1.0;
     } else if (sp.id === 'blink'){
@@ -1980,7 +1998,15 @@ export function createPvpArena(p2p, opts){
       me.gunCd = Math.max(0, me.gunCd - dt);
       me.mslCd = Math.max(0, me.mslCd - dt);
       me.flareCd = Math.max(0, me.flareCd - dt);
-      me.rollCd = Math.max(0, me.rollCd - dt);
+      if (me.rollCharges < (me.rollChargesMax || 1)){
+        me.rollCd = Math.max(0, me.rollCd - dt);
+        if (me.rollCd <= 0){
+          me.rollCharges += 1;
+          me.rollCd = me.rollCharges < (me.rollChargesMax || 1) ? (me.rollCdBase || 6.0) : 0;
+        }
+      } else {
+        me.rollCd = 0;
+      }
       me.phaseT = Math.max(0, me.phaseT - dt);
       if (me.specT > 0){
         me.specT = Math.max(0, me.specT - dt);
@@ -1999,10 +2025,12 @@ export function createPvpArena(p2p, opts){
       if ((keys.Space || touch.gun || (pad && pad.gun)) && me.gunCd <= 0){ fireMyGun(); me.gunCd = gunRate; }
 
       // Update local 3D jet visual + ground shadow + wingtip contrails + damage smoke
+      const rollDur = me.rollDur || (me.spec && me.spec.rollDur) || 0.55;
+      me.rollSpin = me.rollT > 0 ? (1 - me.rollT / rollDur) * Math.PI * 2 * me.rollDir : 0;
       if (me.rig){
         me.rig.group.position.set(me.x, me.y, me.z);
         me.rig.group.rotation.y = me.h;
-        me.rig.bank.rotation.z = me.bank + (me.rollT > 0 ? (me.rollT / 0.55) * Math.PI * 2 * me.rollDir : 0);
+        me.rig.bank.rotation.z = me.bank + me.rollSpin;
         me.rig.bank.rotation.x = -(me.pitch || 0) * 0.65;
         if (me.spec && me.spec.isChopper){
           animateRotorcraft(me.rig.group, dt, { rpm: wantBurn ? 1.45 : 1.05, firing: !!(keys.Space || touch.gun || (pad && pad.gun)) });
@@ -2202,7 +2230,7 @@ export function createPvpArena(p2p, opts){
       camPosCur.copy(camPos);
       camLookCur.lerp(camLook, 1 - Math.exp(-18 * dt));
       targetFov = me.slipstreamT > 0 ? 78 : (me.spd > 520 ? 74 : 68);
-      rollAmt = me.bank * 0.36;
+      rollAmt = me.bank * 0.36 + (me.rollSpin || 0);
     } else if (cm === 1){
       // 3RD PERSON CHASE: low behind tail & afterburners looking downrange with pitch follow
       camPos.set(me.x - fx * 136 * zm, me.y + 38 * zm - (me.pitch || 0) * 30, me.z - fz * 136 * zm);
@@ -2210,7 +2238,7 @@ export function createPvpArena(p2p, opts){
       camPosCur.lerp(camPos, 1 - Math.exp(-10 * dt));
       camLookCur.lerp(camLook, 1 - Math.exp(-12 * dt));
       targetFov = me.slipstreamT > 0 ? 70 : (me.spd > 520 ? 66 : 60);
-      rollAmt = me.bank * 0.16;
+      rollAmt = me.bank * 0.16 + Math.sin(me.rollSpin || 0) * 0.14;
     } else {
       // 0: TACTICAL (Forward-tilted! Lower than before + angled forward to see much farther ahead!)
       let lookBiasX = rx * me.bank * 55, lookBiasZ = rz * me.bank * 55;
@@ -2274,7 +2302,7 @@ export function createPvpArena(p2p, opts){
       p2p.sendState({
         x: Math.round(me.x), y: Math.round(me.y), z: Math.round(me.z),
         vx: Math.round(Math.sin(me.h) * me.spd), vz: Math.round(Math.cos(me.h) * me.spd), spd: Math.round(me.spd),
-        h: +me.h.toFixed(3), b: +me.bank.toFixed(2),
+        h: +me.h.toFixed(3), b: +(me.bank + (me.rollSpin || 0)).toFixed(2),
         hp: Math.round(me.hp), maxHp: me.maxHp, shd: Math.round(me.shield), maxShd: me.maxShield, alive: me.alive,
         stealth: me.stealthT > 0, team: myTeam, plane: myPlaneId,
         cs: myCallsign, k: me.kills, d: me.deaths, pts: me.pts, stk: me.streak
@@ -2535,9 +2563,10 @@ export function createPvpArena(p2p, opts){
         blips.push({ nx: rightD / rRange, ny: -fwdD / rRange, col: isFriendly(p) ? '#63E0FF' : '#FF483E' });
       }
       drawPixelCockpitHUD(g, VW, VH, {
-        bank: me.bank, pitch: me.pitch || 0, spd: me.spd, alt: me.y, heading: me.h,
+        bank: me.bank, rollSpin: me.rollSpin || 0, pitch: me.pitch || 0, spd: me.spd, alt: me.y, heading: me.h,
         hpFrac: me.hp / Math.max(1, me.maxHp), burn: me.burn, fuel: Math.min(1, (me.shield / Math.max(1, me.maxShield)) || me.burn),
         missiles: me.missiles, flares: me.flares,
+        rollReady: me.rollCharges > 0, rollCd: me.rollCd, rollCharges: me.rollCharges, rollChargesMax: me.rollChargesMax, rollKey: 'Q',
         specT: me.specT, specCd: me.specCd, specReady: me.specCd <= 0,
         t: performance.now() * 0.001, blips
       });
@@ -2575,9 +2604,12 @@ export function createPvpArena(p2p, opts){
     drawPixelText(g, 'BURN', 12, VH - 40, 1, '#9FB3C8', SH);
     bar(g, 48, VH - 40, 140, 6, me.burn, me.slipstreamT > 0 ? '#FFD666' : '#63E0FF');
     g.fillStyle = '#243444'; g.fillRect(12, VH - 28, 218, 1);
-    const rTxt = me.rollCd <= 0 ? 'ROLL[Q]' : ('R ' + Math.ceil(me.rollCd) + 'S');
+    const rReady = me.rollCharges > 0;
+    const rTxt = rReady
+      ? (me.rollChargesMax > 1 ? ('R' + me.rollCharges + '[Q]') : 'ROLL[Q]')
+      : ('R ' + Math.ceil(me.rollCd) + 'S');
     drawPixelText(g, 'GUN INF', 12, VH - 21, 1, '#CFE0F0', SH);
-    drawPixelText(g, rTxt, 62, VH - 21, 1, me.rollCd <= 0 ? '#63E0FF' : '#7A8C9E', SH);
+    drawPixelText(g, rTxt, 62, VH - 21, 1, rReady ? '#63E0FF' : '#7A8C9E', SH);
     drawPixelText(g, 'FLR ' + me.flares + '[G]', 114, VH - 21, 1, me.flares ? '#FFD666' : '#6A7B8C', SH);
     drawPixelText(g, 'MSL ' + me.missiles + '[E]', 172, VH - 21, 1, me.missiles ? '#63E0FF' : '#FF5244', SH);
 
@@ -2778,9 +2810,9 @@ export function createPvpArena(p2p, opts){
     if (edge('map', b(8))){ showTacMap = !showTacMap; sfx.lock(); }
     if (edge('pause', b(9))){
       if (showTacMap){ showTacMap = false; }
-      else { if (isHost) p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
+      else { p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
     }
-    if (edge('roll', b(1)) && me.alive && me.rollCd <= 0){ me.rollDir = ax >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = me.rollCdBase || 6.0; sfx.roll(); }
+    if (edge('roll', b(1))) triggerPvpRoll(Math.abs(ax) > 0.18 ? (ax > 0 ? 1 : -1) : 0);
     const ay = Math.abs(p.axes[1] || 0) > 0.18 ? p.axes[1] : 0;
     return { turn: ax, climb: ay, burn: b(0), gun: b(2) };
   }
@@ -2802,15 +2834,23 @@ export function createPvpArena(p2p, opts){
     if (e.code === 'KeyG') popMyFlares();
     if (e.code === 'KeyM'){ showTacMap = !showTacMap; sfx.lock(); }
     if (e.code === 'KeyV') cycleCamMode();
-    if (e.code === 'KeyQ' && me.alive && me.rollCd <= 0){
-      me.rollDir = (keys.KeyD || keys.ArrowRight) ? 1 : -1;
-      me.rollT = 0.55; me.rollCd = me.rollCdBase || 6.0;
-      sfx.roll();
+    if (e.code === 'KeyQ' || e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyB'){
+      triggerPvpRoll();
+    }
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft' || e.code === 'KeyD' || e.code === 'ArrowRight'){
+      const dir = (e.code === 'KeyD' || e.code === 'ArrowRight') ? 1 : -1;
+      const now = performance.now();
+      if (lastTapDir === dir && (now - lastTapAt) < 240){
+        triggerPvpRoll(dir);
+        lastTapDir = 0; lastTapAt = 0;
+      } else {
+        lastTapDir = dir; lastTapAt = now;
+      }
     }
     if (e.code === 'KeyR') activateMySpecial();
     if (e.code === 'Escape'){
       if (showTacMap){ showTacMap = false; return; }
-      if (isHost) p2p.endMatchLobby();
+      p2p.endMatchLobby();
       stop();
       if (onExit) onExit();
     }
@@ -3055,8 +3095,8 @@ export function createPvpArena(p2p, opts){
       else if (act === 'map'){ showTacMap = !showTacMap; sfx.lock(); }
       else if (act === 'cam'){ cycleCamMode(); }
       else if (act === 'alt'){ me.altBand = (me.altBand + 1) % 3; sfx.lock(); }
-      else if (act === 'roll' && me.alive && me.rollCd <= 0){ me.rollDir = touch.turn >= 0 ? 1 : -1; me.rollT = 0.55; me.rollCd = me.rollCdBase || 6.0; sfx.roll(); }
-      else if (act === 'exit'){ if (isHost) p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
+      else if (act === 'roll'){ triggerPvpRoll(touch.turn > 0.1 ? 1 : (touch.turn < -0.1 ? -1 : 0)); }
+      else if (act === 'exit'){ p2p.endMatchLobby(); stop(); if (onExit) onExit(); }
     },
     getState: () => ({
       running, mode: settings.mode, map: curMap.id, mapName: curMap.name, arenaR: ARENA_R,
@@ -3072,6 +3112,8 @@ export function createPvpArena(p2p, opts){
       specialName: (me.spec && me.spec.special) ? me.spec.special.name : '',
       specT: +me.specT.toFixed(2), specCd: +me.specCd.toFixed(2), specialUses: me.specialUses,
       x: Math.round(me.x), z: Math.round(me.z), hp: Math.round(me.hp), maxHp: me.maxHp, shield: Math.round(me.shield), maxShield: me.maxShield,
+      rollDir: me.rollDir, rollT: +me.rollT.toFixed(3), rollSpin: +(me.rollSpin || 0).toFixed(3), rollCharges: me.rollCharges, rollChargesMax: me.rollChargesMax,
+      bankZ: +(me.rig ? me.rig.bank.rotation.z : 0).toFixed(3),
       ehp: me.maxHp + me.maxShield, gunDmgBase: me.gunDmgBase, gunCdBase: me.gunCdBase, missileDmg: me.missileDmg, maxMissiles: me.maxMissiles, rollCdBase: me.rollCdBase,
       upgrades: { ...me.upgrades }, outCombatT: +me.outCombatT.toFixed(2),
       kills: me.kills, deaths: me.deaths, pts: me.pts, streak: me.streak,

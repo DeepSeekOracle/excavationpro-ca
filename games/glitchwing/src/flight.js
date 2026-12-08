@@ -10,23 +10,23 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261208a';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208a';
-import { createCombat } from './combat.js?v=20261208a';
-import { createHomeBase } from './homebase.js?v=20261208a';
-import { createAirForce } from './enemies.js?v=20261208a';
+} from './worldgen.js?v=20261208b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208b';
+import { createCombat } from './combat.js?v=20261208b';
+import { createHomeBase } from './homebase.js?v=20261208b';
+import { createAirForce } from './enemies.js?v=20261208b';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261208a';
-import { sfx } from './sfx.js?v=20261208a';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261208a';
-import { comms, drawCommsHUD } from './comms.js?v=20261208a';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261208a';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261208a';
-import { guardContext } from './gpu.js?v=20261208a';
-import { fx } from './fx.js?v=20261208a';
-import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
+} from './structures.js?v=20261208b';
+import { sfx } from './sfx.js?v=20261208b';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
+import { comms, drawCommsHUD } from './comms.js?v=20261208b';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261208b';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261208b';
+import { guardContext } from './gpu.js?v=20261208b';
+import { fx } from './fx.js?v=20261208b';
+import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
 
 /* Flight exposes deep scene handles for QA; a shipped build keeps them out of reach. */
 const GW_DEBUG = new URLSearchParams(location.search).has('debug');
@@ -112,7 +112,7 @@ const S = {
   lock: null, shake: 0, destroyed: 0, airKills: 0, frozen: false, shots: 0, bombsDropped: 0,
   burn: 1, hitFlash: 0, zoom: 1, zoomTarget: 1, zoomHud: 0,
   camMode: loadSavedCamMode(), camHud: 0,
-  stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
+  stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, rollCharges: 1, rollChargesMax: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
   scopeMode: 'radar', theaterMap: false, waypoint: null,
   mode: 'fly', seq: null, nearBase: false, nearBaseName: 'HOME BASE', refuel: 0,
 };
@@ -136,7 +136,7 @@ let smokeT = 0;
 let dmgNums = [];
 let loadout = {
   planeId: 'kestrel', plane: getPlane('kestrel'),
-  isChopper: false, noBombs: false, wideCone: false, boostMult: 1.0, rollCdMax: 6.0,
+  isChopper: false, noBombs: false, wideCone: false, boostMult: 1.0, rollCdMax: 6.0, rollChargesMax: 1,
   maxArmour: 100, maxBombs: 10, maxMissiles: 6, maxClusters: 2, maxFlares: 6, clusterLv: 0,
   gunDmg: 6, gunLv: 0, missileLv: 0, gunRate: 0.062,
   speedMult: 1, turnMult: 1, burnCap: 1, builtInSpread: false,
@@ -453,6 +453,7 @@ function triggerFlightStealth(){
     S.armour = Math.min(loadout.maxArmour, S.armour + 20);
     S.burn = 1.0;
     S.rollCd = 0;
+    S.rollCharges = S.rollChargesMax || 1;
   } else if (sp.id === 'aegis'){
     S.armour = Math.min(loadout.maxArmour, S.armour + 25);
   } else if (sp.id === 'blink' || sp.id === 'surge'){
@@ -576,11 +577,15 @@ function updateFlares(dt){
   }
 }
 
+let lastTapDir = 0, lastTapAt = 0;
+
 function triggerFlightRoll(dirOverride){
-  if (S.mode !== 'fly' || S.rollT > 0 || S.rollCd > 0) return false;
-  S.rollDir = dirOverride || ((keys.KeyD || keys.ArrowRight) ? 1 : ((keys.KeyA || keys.ArrowLeft) ? -1 : 1));
+  if (S.mode !== 'fly' || S.rollT > 0 || S.rollCharges <= 0) return false;
+  const dir = dirOverride || ((keys.KeyD || keys.ArrowRight) ? 1 : ((keys.KeyA || keys.ArrowLeft) ? -1 : (S.bank >= 0 ? 1 : -1)));
+  S.rollDir = dir >= 0 ? 1 : -1;
   S.rollT = (loadout.plane && loadout.plane.rollDur) || 0.60;
-  S.rollCd = loadout.rollCdMax || 6.0;
+  S.rollCharges = Math.max(0, (S.rollCharges || 1) - 1);
+  if (S.rollCd <= 0) S.rollCd = loadout.rollCdMax || 6.0;
   sfx.roll();
   comms.say('roll');
   return true;
@@ -600,8 +605,21 @@ function onKey(e){
   if (e.code === 'KeyV') cycleCamMode();
   if (e.code === 'KeyR') triggerFlightStealth();
   if (e.code === 'KeyG') triggerFlares();
+  if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyB'){
+    triggerFlightRoll();
+  }
+  if (e.code === 'KeyA' || e.code === 'ArrowLeft' || e.code === 'KeyD' || e.code === 'ArrowRight'){
+    const dir = (e.code === 'KeyD' || e.code === 'ArrowRight') ? 1 : -1;
+    const now = performance.now();
+    if (lastTapDir === dir && (now - lastTapAt) < 240){
+      triggerFlightRoll(dir);
+      lastTapDir = 0; lastTapAt = 0;
+    } else {
+      lastTapDir = dir; lastTapAt = now;
+    }
+  }
   if (e.code === 'KeyQ'){
-    if (loadout.noBombs) triggerFlightRoll();
+    if (loadout.noBombs || S.bombs <= 0) triggerFlightRoll();
     else if (S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
   }
   if (e.code === 'KeyX'){
@@ -696,7 +714,7 @@ function padEdge(pad){
   if (e('cam', pad.cam)) cycleCamMode();
   if (e('scope', pad.scope)) toggleScopeMode();
   if (e('tmap', pad.tmap)) toggleTheaterMap();
-  if (e('roll', pad.bomb) && loadout.noBombs) triggerFlightRoll(pad.turn >= 0 ? 1 : -1);
+  if (e('roll', pad.bomb) && (loadout.noBombs || S.bombs <= 0)) triggerFlightRoll(Math.abs(pad.turn) > 0.18 ? (pad.turn > 0 ? 1 : -1) : 0);
 }
 
 /* ---------------- chunks ---------------- */
@@ -1946,7 +1964,15 @@ function stepFly(dt){
   } else if (S.stealthCd > 0){
     S.stealthCd = Math.max(0, S.stealthCd - dt);
   }
-  if (S.rollCd > 0) S.rollCd = Math.max(0, S.rollCd - dt);
+  if (S.rollCharges < (S.rollChargesMax || 1)){
+    S.rollCd = Math.max(0, S.rollCd - dt);
+    if (S.rollCd <= 0){
+      S.rollCharges += 1;
+      S.rollCd = S.rollCharges < (S.rollChargesMax || 1) ? (loadout.rollCdMax || 6.0) : 0;
+    }
+  } else {
+    S.rollCd = 0;
+  }
   if (S.rollT > 0){
     const dur = (loadout.plane && loadout.plane.rollDur) || 0.60;
     S.rollT = Math.max(0, S.rollT - dt);
@@ -2620,7 +2646,7 @@ function update(dt){
     camPosCur.copy(camPos);
     camLookCur.lerp(camLook, 1 - Math.exp(-18 * dt));
     targetFov = S.band === 2 ? 75 : 68;
-    rollAmt = S.bank * 0.36;
+    rollAmt = S.bank * 0.36 + S.spin;
   } else if (cm === 1){
     // 3RD PERSON CHASE: low behind tail & afterburners looking forward
     const back = 136 * z;
@@ -2630,7 +2656,7 @@ function update(dt){
     camPosCur.lerp(camPos, 1 - Math.exp(-9.5 * dt));
     camLookCur.lerp(camLook, 1 - Math.exp(-11 * dt));
     targetFov = S.band === 2 ? 68 : 60;
-    rollAmt = S.bank * 0.16;
+    rollAmt = S.bank * 0.16 + Math.sin(S.spin) * 0.14;
   } else {
     // 0: TACTICAL (Forward-tilted! Lower than before + angled forward to see much farther ahead!)
     const back = (grounds ? 310 : 530) * zoom * z;
@@ -3168,9 +3194,10 @@ function drawHUD(){
       if (Math.hypot(dx, dz) < 10000) blips.push({ nx: (-dx * ch + dz * sh) / 10000, ny: -(dx * sh + dz * ch) / 10000, col: j.isBoss ? '#FFD666' : '#FF5244' });
     }
     drawPixelCockpitHUD(g, VW, VH, {
-      bank: S.bank, pitch: S.pitch || 0, spd: S.speed, alt: S.y, heading: S.heading,
+      bank: S.bank, rollSpin: S.spin, pitch: S.pitch || 0, spd: S.speed, alt: S.y, heading: S.heading,
       hpFrac: S.armour / Math.max(1, loadout.maxArmour), burn: S.burn, fuel: S.fuel / 100,
       missiles: S.missiles, flares: S.flares,
+      rollReady: S.rollCharges > 0, rollCd: S.rollCd, rollCharges: S.rollCharges, rollChargesMax: S.rollChargesMax, rollKey: loadout.noBombs ? 'Q' : 'CTRL',
       specT: S.stealthT, specCd: S.stealthCd, specReady: S.stealthCd <= 0,
       t: S.t, blips
     });
@@ -3195,21 +3222,23 @@ function drawHUD(){
     : ((loadout.gunLv >= 2 || loadout.builtInSpread) ? ('GUN L' + Math.max(2, loadout.gunLv)) : (loadout.gunLv ? 'GUN L1' : 'GUN INF'));
   drawPixelText(g, gunTag, bxL, byL+39, 1, (loadout.gunLv >= 2 || loadout.builtInSpread) ? '#FFD666' : '#CFE0F0', SH);
   if (loadout.noBombs){
-    const rdy = S.rollCd <= 0;
-    drawPixelText(g, rdy ? 'ROLL [Q]' : ('ROLL ' + Math.ceil(S.rollCd) + 'S'), bxL+66, byL+39, 1, rdy ? '#63E0FF' : '#8FA3B8', SH);
+    const rdy = S.rollCharges > 0;
+    const rLbl = rdy ? (S.rollChargesMax > 1 ? ('R' + S.rollCharges + ' [Q]') : 'ROLL [Q]') : ('ROLL ' + Math.ceil(S.rollCd) + 'S');
+    drawPixelText(g, rLbl, bxL+66, byL+39, 1, rdy ? '#63E0FF' : '#8FA3B8', SH);
   } else {
     drawPixelText(g, 'BMB ' + S.bombs + '[Q]', bxL+48, byL+39, 1, S.bombs ? '#FFB347' : '#FF5244', SH);
     drawPixelText(g, 'CLU ' + S.clusters + '[X]', bxL+108, byL+39, 1, S.clusters ? '#FFD666' : '#6A7B8C', SH);
   }
   drawPixelText(g, 'MSL ' + S.missiles + '[E]', bxL + (loadout.noBombs ? 148 : 164), byL+39, 1, S.missiles ? '#63E0FF' : '#FF5244', SH);
 
-  // Signature [R] Special + Flares bar for ALL 10 vehicles!
+  // Signature [R] Special + Flares + Roll bar for ALL 10 vehicles!
   const spSpec = (loadout.plane && loadout.plane.special) || { name: 'OVERDRIVE', col: '#63E0FF' };
   const stAct = S.stealthT > 0, stRdy = !stAct && S.stealthCd <= 0;
   const spShort = spSpec.name.split(' ')[0];
+  const rJetTxt = loadout.noBombs ? '' : (S.rollCharges > 0 ? (S.rollChargesMax > 1 ? (' R' + S.rollCharges + '[CTRL]') : ' ROL[CTRL]') : (' ROL ' + Math.ceil(S.rollCd) + 'S'));
   const stTxt = stAct
-    ? (spShort + ' ' + S.stealthT.toFixed(1) + 'S  FLR ' + S.flares + '[G]')
-    : (stRdy ? (spShort + ' [R]  FLR ' + S.flares + '[G]') : (spShort + ' ' + Math.ceil(S.stealthCd) + 'S  FLR ' + S.flares + '[G]'));
+    ? (spShort + ' ' + S.stealthT.toFixed(1) + 'S FLR' + S.flares + '[G]' + rJetTxt)
+    : (stRdy ? (spShort + '[R] FLR' + S.flares + '[G]' + rJetTxt) : (spShort + ' ' + Math.ceil(S.stealthCd) + 'S FLR' + S.flares + '[G]' + rJetTxt));
   const stCol = stAct ? '#FFFFFF' : (stRdy ? (spSpec.col || '#63E0FF') : '#8FA3B8');
   const stBorder = stAct ? (spSpec.col || '#FFD666') : (stRdy ? (spSpec.col || '#63E0FF') : '#243444');
   hudPanel(g, 6, VH - 80, 232, 15, stBorder, stCol);
@@ -3556,6 +3585,9 @@ export function startFlight(){
   S.missiles = loadout.maxMissiles;
   S.clusters = loadout.maxClusters;
   S.flares = loadout.maxFlares;
+  S.rollChargesMax = loadout.rollChargesMax || 1;
+  S.rollCharges = S.rollChargesMax;
+  S.rollCd = 0; S.rollT = 0; S.spin = 0;
   S.samsKilled = 0; S.contractsDone = 0;
   activeContract = null; nextContractAt = 45;
   document.getElementById('flight').classList.add('is-on');
@@ -3603,7 +3635,9 @@ export function stopFlight(){
     townDestroyed = TOWNS.map(() => 0);
   }
   S.lock = null; S.shake = 0; S.burn = 1;
-  S.stealthT = 0; S.stealthCd = 0; S.rollT = 0; S.rollCd = 0; S.spin = 0; S.gunYaw = 0; S.gunVisT = 0;
+  S.stealthT = 0; S.stealthCd = 0; S.rollT = 0; S.rollCd = 0;
+  S.rollChargesMax = loadout.rollChargesMax || 1; S.rollCharges = S.rollChargesMax;
+  S.spin = 0; S.gunYaw = 0; S.gunVisT = 0;
   if (jet) setStealthVisual(jet.group, false, 0);
   paused = false;
   camPos.set(S.x - Math.sin(S.heading)*250, S.y + 400, S.z - Math.cos(S.heading)*250);
@@ -3622,7 +3656,9 @@ export function flightState(){
            bossesAlive: airforce ? airforce.jets.filter(j => j.alive && j.isBoss).length : 0,
            bossKills: S.bossKills, convoysKilled: S.convoysKilled,
            stealthT: +S.stealthT.toFixed(2), stealthCd: +S.stealthCd.toFixed(1),
-           rollT: +S.rollT.toFixed(2), rollCd: +S.rollCd.toFixed(1),
+           rollT: +S.rollT.toFixed(3), rollCd: +S.rollCd.toFixed(1), rollDir: S.rollDir,
+           spin: +S.spin.toFixed(3), rollCharges: S.rollCharges, rollChargesMax: S.rollChargesMax,
+           bankZ: +(jet && jet.bank ? jet.bank.rotation.z : 0).toFixed(3),
            maxArmour: loadout.maxArmour, gunLv: loadout.gunLv, missileLv: loadout.missileLv,
            bank: S.bank, fuel: S.fuel, armour: S.armour, t: S.t,
            band: S.band, altBand: S.altBand, paused, running, zoom: S.zoom,
@@ -3733,6 +3769,9 @@ export function setLoadout(store){
     ? (24 + 2 * loadout.missileLv + 2 * (up.bombs || 0))
     : (6 + Math.max(0, spec.startMissiles - 3) * 2 + 2 * loadout.missileLv);
   loadout.rollCdMax = +(spec.rollCd * (1 - Math.min(3, up.burn || 0) * 0.12)).toFixed(2);
+  loadout.rollChargesMax = spec.rollCharges || 1;
+  S.rollChargesMax = loadout.rollChargesMax;
+  if (S.rollCharges > S.rollChargesMax) S.rollCharges = S.rollChargesMax;
   loadout.gunDmg = 6 * spec.gunDmg * (1 + 0.25 * loadout.gunLv);
   const rpmMult = 0.50 + 0.10 * loadout.fireRateLv;
   loadout.gunRate = Math.max(0.044, 0.062 * (spec.gunRate / 0.085)) / rpmMult;
@@ -3798,9 +3837,10 @@ export function triggerTouch(act){
   if (act === 'map'){ toggleTheaterMap(); return; }
   if (paused) return;
   if (act === 'bomb'){
-    if (loadout.noBombs) triggerFlightRoll();
+    if (loadout.noBombs || S.bombs <= 0) triggerFlightRoll();
     else if (S.bombCd <= 0 && S.bombs > 0){ dropBomb(); S.bombs--; S.bombCd = 0.26; }
   }
+  else if (act === 'roll'){ triggerFlightRoll(touchState.turn > 0.1 ? 1 : (touchState.turn < -0.1 ? -1 : 0)); }
   else if (act === 'cluster'){ dropClusterBomb(); }
   else if (act === 'flare'){ triggerFlares(); }
   else if (act === 'missile' && S.missileCd <= 0 && S.missiles > 0 && (S.lock || loadout.isChopper)){ fireMissile(); S.missiles--; S.missileCd = loadout.isChopper ? 0.42 : 0.6; }

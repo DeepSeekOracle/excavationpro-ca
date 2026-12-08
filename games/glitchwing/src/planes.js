@@ -7,10 +7,10 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261208a';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261208a';
-import { mountUpgradedAirframe, onAircraftModelsReady } from './aircraft_assets.js?v=20261208a';
-import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208a';
+import { createJetMesh } from './jetmesh.js?v=20261208b';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261208b';
+import { mountUpgradedAirframe, onAircraftModelsReady } from './aircraft_assets.js?v=20261208b';
+import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
 
 function wrapCached(id, builderFn){
   const fallback = new THREE.Mesh(

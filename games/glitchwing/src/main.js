@@ -1,29 +1,29 @@
-import { createBackdrop } from './backdrop.js?v=20261208a';
-import { createMenuScene } from './menuscene.js?v=20261208a';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261208a';
-import * as save from './save.js?v=20261208a';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261208a';
-import { getPlane } from './planes.js?v=20261208a';
-import { sfx } from './sfx.js?v=20261208a';
-import { createArcade } from './arcade.js?v=20261208a';
-import * as audio from './audio.js?v=20261208a';
-import { music } from './music.js?v=20261208a';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261208a';
-import { initOptions, applySettings } from './options.js?v=20261208a';
+import { createBackdrop } from './backdrop.js?v=20261208b';
+import { createMenuScene } from './menuscene.js?v=20261208b';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261208b';
+import * as save from './save.js?v=20261208b';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261208b';
+import { getPlane } from './planes.js?v=20261208b';
+import { sfx } from './sfx.js?v=20261208b';
+import { createArcade } from './arcade.js?v=20261208b';
+import * as audio from './audio.js?v=20261208b';
+import { music } from './music.js?v=20261208b';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261208b';
+import { initOptions, applySettings } from './options.js?v=20261208b';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261208a';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261208a';
-import { createPvpArena } from './pvp.js?v=20261208a';
-import { getPvpMap } from './pvp_maps.js?v=20261208a';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261208a';
-import { esc, safeTeam } from './escape.js?v=20261208a';
-import { fx } from './fx.js?v=20261208a';
-import { preloadAircraftModels, loadedAircraftCount } from './aircraft_assets.js?v=20261208a';
+} from './flight.js?v=20261208b';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261208b';
+import { createPvpArena } from './pvp.js?v=20261208b';
+import { getPvpMap } from './pvp_maps.js?v=20261208b';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261208b';
+import { esc, safeTeam } from './escape.js?v=20261208b';
+import { fx } from './fx.js?v=20261208b';
+import { preloadAircraftModels, loadedAircraftCount } from './aircraft_assets.js?v=20261208b';
 
 // Begin non-blocking preload of all 7 sculpted pixel-art aircraft GLBs immediately at boot!
 preloadAircraftModels();
@@ -38,6 +38,9 @@ let optApi = null;
 let p2p = null;
 let pvpArena = null;
 let lastTrophyCard = null;
+let pvpChatRoom = '';
+let pvpChatHistory = [];
+let appendPvpChatFn = null;
 
 function setSummaryTrophy(cardData){
   try {
@@ -404,6 +407,7 @@ function boot(){
     leaveFlight: leaveFlight,
     p2p: () => p2p,
     pvp: () => pvpArena,
+    pvpChat: () => ({ room: pvpChatRoom, count: pvpChatHistory.length, messages: pvpChatHistory.slice(), push: (m) => appendPvpChatFn && appendPvpChatFn(m) }),
     arcade: () => arcade,
     trophy: () => lastTrophyCard,
   };
@@ -702,8 +706,68 @@ function bindPvpLobby(){
     }
   });
 
+  const fmtChatTime = (ts) => {
+    const d = new Date(ts || Date.now());
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
+
+  const renderPvpChat = () => {
+    const log = $('pvpChatLog');
+    if (!log) return;
+    if (!pvpChatHistory.length){
+      const st = p2p.getState();
+      const live = st.status === 'hosting' || st.status === 'connected';
+      log.innerHTML = '<div class="pvp-chat-empty">' + (live
+        ? 'Room chat live. Say hi, pick planes in the Hangar, or coordinate your next sortie!'
+        : 'Host or join a PVP room to organize loadouts, swap jets between sorties, and coordinate launch.') + '</div>';
+      return;
+    }
+    log.innerHTML = pvpChatHistory.map(m => {
+      const tm = esc(fmtChatTime(m.ts));
+      if (m.sys){
+        return '<div class="pvp-chat-msg sys"><span class="pc-t">' + tm + '</span><span class="pc-txt">▸ ' + esc(m.text) + '</span></div>';
+      }
+      const team = safeTeam(m.team);
+      const planeShort = m.plane ? getPlane(m.plane).name.split(' ')[0] : '';
+      const planeBadge = planeShort ? ('<span class="pc-pl">[' + esc(planeShort) + ']</span>') : '';
+      return '<div class="pvp-chat-msg"><span class="pc-t">' + tm + '</span><span class="pc-cs ' + team + '">' +
+        esc(m.callsign || 'PILOT') + '</span>' + planeBadge + '<span class="pc-txt">' + esc(m.text) + '</span></div>';
+    }).join('');
+    log.scrollTop = log.scrollHeight;
+  };
+
+  const appendPvpChat = (msg) => {
+    if (!msg || typeof msg !== 'object') return;
+    const text = String(msg.text || '').trim().slice(0, 140);
+    if (!text) return;
+    const entry = {
+      from: String(msg.from || ''),
+      callsign: String(msg.callsign || 'PILOT').slice(0, 16),
+      team: msg.sys ? 'sys' : safeTeam(msg.team),
+      plane: String(msg.plane || ''),
+      text,
+      ts: Number(msg.ts) || Date.now(),
+      sys: !!msg.sys
+    };
+    const dup = pvpChatHistory.some(x => x.ts === entry.ts && x.from === entry.from && x.text === entry.text);
+    if (dup) return;
+    pvpChatHistory.push(entry);
+    if (pvpChatHistory.length > 60) pvpChatHistory.shift();
+    renderPvpChat();
+  };
+  appendPvpChatFn = appendPvpChat;
+
   const renderPvpUI = () => {
     const st = p2p.getState();
+    if (!st.roomCode && st.role === 'none'){
+      if (pvpChatRoom || pvpChatHistory.length){
+        pvpChatRoom = '';
+        pvpChatHistory = [];
+      }
+    } else if (st.roomCode && st.roomCode !== pvpChatRoom){
+      pvpChatRoom = st.roomCode;
+      pvpChatHistory = [];
+    }
     const stBox = $('pvpStatus');
     const stTxt = $('pvpStatusTxt');
     const badge = $('pvpCodeBadge');
@@ -766,6 +830,23 @@ function bindPvpLobby(){
       }
     }
 
+    // Sync PVP Room Chat bar (persists across match launch & returning to Hangar to re-arm / swap jets!)
+    const chatLive = st.status === 'hosting' || st.status === 'connected';
+    const chatMeta = $('pvpChatMeta');
+    const chatInp = $('inpPvpChat');
+    const chatBtn = $('btnPvpChatSend');
+    if (chatMeta){
+      chatMeta.textContent = chatLive
+        ? ('ROOM ' + st.roomCode + ' · ' + Math.max(1, st.roster.length) + 'P LIVE')
+        : (busy ? ('CONNECTING ' + (st.roomCode || '') + '...') : 'OFFLINE · HOST OR JOIN TO CHAT');
+    }
+    if (chatInp){
+      chatInp.disabled = !chatLive;
+      chatInp.placeholder = chatLive ? 'Chat with squadron (Enter to send)...' : 'Host or join a room to chat...';
+    }
+    if (chatBtn) chatBtn.disabled = !chatLive;
+    renderPvpChat();
+
     // Sync 2P Co-Op Sea Assault squadron bar
     const cSt = $('coopStatusTxt');
     const cBadge = $('coopCodeBadge');
@@ -794,6 +875,7 @@ function bindPvpLobby(){
   p2p.on('status', renderPvpUI);
   p2p.on('roster', renderPvpUI);
   p2p.on('settings', renderPvpUI);
+  p2p.on('chat', appendPvpChat);
   p2p.on('start', (payload) => {
     if (payload && payload.settings && payload.settings.coop){
       launchArcade(payload.settings);
@@ -892,6 +974,28 @@ function bindPvpLobby(){
   document.querySelectorAll('[data-pvp-map]').forEach(btn => {
     btn.addEventListener('click', () => { audio.click(); p2p.updateSettings({ map: btn.dataset.pvpMap }); renderPvpUI(); });
   });
+  const chatForm = $('pvpChatForm');
+  const chatInpEl = $('inpPvpChat');
+  if (chatForm && chatInpEl){
+    chatForm.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const val = chatInpEl.value.trim();
+      if (!val) return;
+      if (p2p.sendChat(val)){
+        chatInpEl.value = '';
+        audio.click();
+      }
+      chatInpEl.focus();
+    });
+    chatInpEl.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') chatInpEl.blur();
+    });
+  }
+  const codeInpEl = $('inpPvpCode');
+  if (codeInpEl){
+    codeInpEl.addEventListener('keydown', (ev) => { ev.stopPropagation(); });
+  }
   renderPvpUI();
 }
 

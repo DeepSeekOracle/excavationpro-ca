@@ -473,7 +473,7 @@ button{font:inherit;color:inherit}
 .sh-btn.th{border-color:rgba(220,232,244,.45);color:#E8F1F8}
 #sumShare.share-row{margin:8px 0 2px;padding-top:8px;border-top:1px solid rgba(47,66,84,.65)}
 #summary .sheet{width:min(540px,94vw);max-height:92vh;overflow-y:auto}
-.pvp-roster{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;max-height:140px;overflow-y:auto}
+.pvp-roster{display:flex;flex-direction:column;gap:4px;margin-bottom:6px;flex:none;max-height:102px;overflow-y:auto}
 .pvp-prow{display:grid;grid-template-columns:1fr 84px 54px 48px;align-items:center;gap:6px;padding:6px 8px;
   background:rgba(10,16,24,.88);border:1px solid var(--line2);font:700 8.5px/1 var(--ui)}
 .pvp-prow .pr-cs{color:var(--text)}
@@ -482,6 +482,30 @@ button{font:inherit;color:inherit}
 .pvp-prow .pr-tm.blue{color:var(--cyan)}
 .pvp-prow .pr-tm.red{color:#FF7870}
 .pvp-prow .pr-ping{color:var(--green);text-align:right}
+.pvp-chat{display:flex;flex-direction:column;gap:5px;margin-bottom:6px;padding:6px 8px;
+  background:rgba(8,13,20,.92);border:1px solid var(--line2);min-width:0;flex:1 1 auto;min-height:104px}
+.pvp-chat-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font:700 7.5px/1 var(--ui);letter-spacing:.18em;color:var(--cyan)}
+.pvp-chat-meta{color:var(--mute);font-size:7px;letter-spacing:.12em;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvp-chat-log{flex:1;min-height:66px;max-height:104px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:5px 6px;
+  background:rgba(4,8,14,.92);border:1px solid rgba(30,42,53,.85);font:600 9px/1.35 var(--body)}
+.pvp-chat-empty{color:var(--mute);font:600 8.5px/1.45 var(--ui);letter-spacing:.08em;padding:4px 2px}
+.pvp-chat-msg{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;word-break:break-word;color:var(--text)}
+.pvp-chat-msg .pc-t{color:var(--mute);font:600 7px/1 var(--ui);letter-spacing:.06em;flex:none}
+.pvp-chat-msg .pc-cs{font:800 8px/1 var(--ui);letter-spacing:.1em;color:var(--amber);flex:none}
+.pvp-chat-msg .pc-cs.blue{color:var(--cyan)}
+.pvp-chat-msg .pc-cs.red{color:#FF7870}
+.pvp-chat-msg .pc-pl{font:700 7px/1 var(--ui);letter-spacing:.08em;color:var(--mute);flex:none}
+.pvp-chat-msg .pc-txt{color:var(--text);font:500 10px/1.35 var(--body)}
+.pvp-chat-msg.sys{color:var(--amber);font:700 8px/1.35 var(--ui);letter-spacing:.1em}
+.pvp-chat-msg.sys .pc-txt{color:var(--amber);font:700 8px/1.35 var(--ui);letter-spacing:.09em}
+.pvp-chat-form{display:flex;gap:6px;align-items:center;min-width:0}
+.pvp-chat-inp{flex:1;min-width:0;padding:6px 8px;background:#070C12;border:1px solid var(--line2);
+  color:var(--text);font:600 10px/1.2 var(--body);outline:none}
+.pvp-chat-inp:focus{border-color:var(--cyan)}
+.pvp-chat-inp:disabled{opacity:.5;cursor:not-allowed}
+.pvp-btn.cyan{border-color:rgba(99,224,255,.55);color:var(--cyan)}
+.pvp-btn.cyan:hover:not(:disabled){background:rgba(99,224,255,.16);color:#FFF}
 .pvp-launch-row{display:flex;gap:8px;align-items:center;margin-top:auto}
 .share-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:8px}
 .share-row .sh-lbl{font:700 7.5px/1 var(--ui);letter-spacing:.18em;color:var(--mute);margin-right:2px}
@@ -689,7 +713,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.6.0</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.6.1</b></span>
     </div>
   </section>
 </main>
@@ -843,6 +867,19 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <div id="pvpMapDesc" class="pvp-mapdesc">XL+ OCEAN · 14.4 KM · 1v1 to 8v8 tactical island dogfight · 15 islands · 6 spread buffs</div>
       <div id="pvpRoster" class="pvp-roster">
         <div class="hof-empty">Host a private room to get a 4-letter invite code, or click QUICK PUBLIC ARENA to auto-match online pilots!</div>
+      </div>
+      <div id="pvpChatBox" class="pvp-chat" aria-label="PVP Room Chat">
+        <div class="pvp-chat-hd">
+          <span>ROOM CHAT</span>
+          <span id="pvpChatMeta" class="pvp-chat-meta">OFFLINE · HOST OR JOIN TO CHAT</span>
+        </div>
+        <div id="pvpChatLog" class="pvp-chat-log" role="log" aria-live="polite">
+          <div class="pvp-chat-empty">Host or join a PVP room to organize loadouts, swap jets between sorties, and coordinate launch.</div>
+        </div>
+        <form id="pvpChatForm" class="pvp-chat-form" autocomplete="off">
+          <input id="inpPvpChat" class="pvp-chat-inp" type="text" maxlength="140" placeholder="Host or join a room to chat..." aria-label="PVP room chat message" disabled />
+          <button type="submit" id="btnPvpChatSend" class="pvp-btn cyan" disabled>SEND</button>
+        </form>
       </div>
       <div id="pvpShare" class="share-row" aria-label="Share PVP room invite">
         <span class="sh-lbl" id="pvpShareLbl">INVITE</span>
@@ -1004,6 +1041,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <b>1 / 2 / 3</b><span>Altitude LOW · MID · HIGH</span>
       <b>SPACE</b><span>Machine gun (hold)</span>
       <b>Q / X / G</b><span>Bomb [Q] · 5–9x Cluster Carpet [X] · Decoy Flares [G]</span>
+      <b>CTRL / B / 2×A·D</b><span>Dodge Roll in ALL camera views (also [Q] in PVP &amp; choppers)</span>
       <b>E</b><span>Missile (fires at the lock)</span>
       <b>F</b><span>Next lock target</span>
       <b>C / M</b><span>Toggle 10KM Radar / 64KM Map · [M] Clickable Waypoint Map</span>
@@ -1022,7 +1060,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <b>SPACE</b><span>Toggle Vulcan auto-fire (Lv2+ 45° split-fire)</span>
       <b>E / X</b><span>Launch expanding AOE Sidewinder (Lv2+ twin salvo)</span>
       <b>F</b><span>Toggle radar target lock</span>
-      <b>SHIFT</b><span>Barrel roll (evasive i-frames; 2× charges on agile jets)</span>
+      <b>SHIFT / Q / CTRL</b><span>Barrel roll (evasive i-frames; 2× charges on agile jets · or 2×A/D)</span>
       <b>ESC</b><span>Pause · Music Player · Options · Restart stage</span>
     </div>
     <p style="margin-top:10px;color:var(--dim)"><b style="color:var(--cyan)">GAMEPAD &amp; SPECIALS (ARCADE / PVP)</b> — Arcade: Left Stick / D-Pad move ·
@@ -1056,7 +1094,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
             <output id="fltMusicVolV">55%</output>
           </div>
         </div>
-        <div class="phint">A / D turn · W / S throttle · SHIFT boost · 1/2/3 alt · SPACE gun · Q bomb/roll · X cluster · G flares<br>E missile · F lock · V camera (Tac/3rd/1st) · C radar · M waypoint map · R special · Z land</div>
+        <div class="phint">A / D turn · W / S throttle · SHIFT boost · 1/2/3 alt · SPACE gun · CTRL / B / 2×A·D roll · Q bomb · X cluster · G flares<br>E missile · F lock · V camera (Tac/3rd/1st) · C radar · M waypoint map · R special · Z land</div>
       </div>
     </div>
   </div>
@@ -1071,6 +1109,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <button type="button" class="t-btn amber" id="fltGun">GUN</button>
       <button type="button" class="t-btn cyan" data-flt-act="missile">MSL</button>
       <button type="button" class="t-btn" data-flt-act="bomb">BOMB</button>
+      <button type="button" class="t-btn cyan" data-flt-act="roll">ROLL</button>
       <button type="button" class="t-btn amber" data-flt-act="cluster">CLU</button>
       <button type="button" class="t-btn" data-flt-act="flare">FLARE</button>
       <button type="button" class="t-btn cyan" data-flt-act="map">MAP</button>
@@ -1209,9 +1248,9 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./rtc-config.js?v=20261208a"></script>
-<script src="./vendor/peerjs.min.js?v=20261208a"></script>
-<script src="./assets/radio.js?v=20261208a"></script>
-<script type="module" src="./src/main.js?v=20261208a"></script>
+<script src="./rtc-config.js?v=20261208b"></script>
+<script src="./vendor/peerjs.min.js?v=20261208b"></script>
+<script src="./assets/radio.js?v=20261208b"></script>
+<script type="module" src="./src/main.js?v=20261208b"></script>
 </body>
 </html>
