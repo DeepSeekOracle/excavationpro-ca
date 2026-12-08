@@ -37,6 +37,8 @@ let arcade = null;
 let optApi = null;
 let p2p = null;
 let pvpArena = null;
+let tacticsEngine = null;
+let tacticsOpen = false;
 let lastTrophyCard = null;
 let pvpChatRoom = '';
 let pvpChatHistory = [];
@@ -334,6 +336,7 @@ function boot(){
   const params = new URLSearchParams(location.search);
   const urlCode = cleanRoomCode(params.get('pvp') || '');
   const coopCode = cleanRoomCode(params.get('coop') || '');
+  const tacticsCode = cleanRoomCode(params.get('tactics') || '');
   if (urlCode){
     setTimeout(() => {
       toLoadout();
@@ -342,6 +345,13 @@ function boot(){
       if (inp) inp.value = urlCode;
       if (p2p) p2p.joinRoom(urlCode, { callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' }).catch(() => {});
     }, 350);
+  } else if (tacticsCode){
+    setTimeout(function(){
+      openTactics();
+      const inp = $('inpTacCode');
+      if (inp) inp.value = tacticsCode;
+      if (p2p) p2p.joinRoom(tacticsCode, { callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' }).catch(function(){});
+    }, 400);
   } else if (coopCode){
     setTimeout(() => {
       toLoadout();
@@ -353,6 +363,11 @@ function boot(){
   }
 
   window.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && screen === 'tactics' && !(tacticsEngine && tacticsEngine.isRunning())){
+      e.stopImmediatePropagation();
+      closeTactics();
+      return;
+    }
     if (e.key === 'Escape'){
       if (document.querySelector('.modal.is-on')){
         e.stopImmediatePropagation();
@@ -407,6 +422,10 @@ function boot(){
     leaveFlight: leaveFlight,
     p2p: () => p2p,
     pvp: () => pvpArena,
+    tactics: function(){ return tacticsEngine ? tacticsEngine.getState() : null; },
+    tacticsEngine: function(){ return tacticsEngine; },
+    tacticsOpen: function(){ openTactics(); },
+    tacticsPractice: function(){ startTacticsMatch({ mode: 'ai' }); },
     pvpChat: () => ({ room: pvpChatRoom, count: pvpChatHistory.length, messages: pvpChatHistory.slice(), push: (m) => appendPvpChatFn && appendPvpChatFn(m) }),
     arcade: () => arcade,
     trophy: () => lastTrophyCard,
@@ -582,6 +601,406 @@ function toMenu(){
   $('menu').classList.add('is-on');
   $('scrim').style.opacity = '';
   paintProfile();
+}
+
+let tacLobbyBound = false;
+let tacRivalFinal = null;
+let tacLastCfg = null;
+let tacLastResult = null;
+let tacVsTimer = 0;
+let tacEndless = false;
+let tacLiveTimer = 0;
+let tacSession = { matches: 0, wins: 0, losses: 0 };
+
+const TAC_MAP_NAMES = { carrier: 'CARRIER CVN-79', desert_fob: 'IRON SAND FOB', arctic_base: 'FROSTLINE CITADEL' };
+const TAC_MAP_ORDER = ['carrier', 'desert_fob', 'arctic_base'];
+function pickTacticsMap(){ return TAC_MAP_ORDER[Math.floor(Math.random() * TAC_MAP_ORDER.length)]; }
+
+function tacticsProfile(){
+  return { callsign: store.callsign || 'PILOT', plane: store.selectedPlane || 'kestrel' };
+}
+
+function openTactics(){
+  if (tacticsOpen) return;
+  audio.launch();
+  if (menu3d) menu3d.stop();
+  hideLoadout();
+  $('menu').classList.remove('is-on');
+  $('loadout').classList.remove('is-on');
+  $('tactics').classList.add('is-on');
+  $('scrim').style.opacity = '0.92';
+  $('nowPlaying').classList.add('hide');
+  screen = 'tactics';
+  tacticsOpen = true;
+  music.setScene('menu');
+  const over = $('tacOver');
+  if (over) over.classList.remove('is-on');
+  bindTacticsLobby();
+  startTacticsMonitor();
+  showTacticsLobby(true);
+  renderTacticsLobby();
+}
+
+function closeTactics(){
+  tacticsOpen = false;
+  stopTacticsMonitor();
+  tacEndless = false;
+  const eb = $('btnTacAutoEndless'); if (eb) eb.classList.remove('on');
+  if (tacVsTimer){ clearTimeout(tacVsTimer); tacVsTimer = 0; }
+  const vs = $('tacVs'); if (vs) vs.classList.remove('is-on');
+  showTacticsLobby(false);
+  if (tacticsEngine) tacticsEngine.stop();
+  if (p2p && p2p.getState().roomCode) p2p.leave();
+  const sec = $('tactics');
+  if (sec) sec.classList.remove('is-on');
+  const over = $('tacOver');
+  if (over) over.classList.remove('is-on');
+  if (screen !== 'tactics') return;
+  screen = 'menu';
+  if (menu3d) menu3d.start();
+  $('menu').classList.add('is-on');
+  $('scrim').style.opacity = '';
+  music.setScene('menu');
+  paintProfile();
+}
+
+function showTacticsLobby(on){
+  const el = $('tacLobby');
+  if (el) el.classList.toggle('is-on', on !== false);
+}
+
+function renderTacticsLobby(){
+  if (!tacticsOpen) return;
+  const st = p2p ? p2p.getState() : null;
+  const room = st && st.roomCode ? st : null;
+  const codeEl = $('tacRoomCode');
+  if (codeEl) codeEl.textContent = room ? room.roomCode : '—';
+  const copy = $('btnTacCopy');
+  if (copy) copy.disabled = !room;
+  const launch = $('btnTacLaunch');
+  const leave = $('btnTacLeave');
+  const host = !!(room && st.role === 'host');
+  if (launch){
+    const ready = host && (st.roster || []).length >= 2;
+    launch.disabled = !ready;
+    launch.textContent = !room
+      ? 'LAUNCH MATCH'
+      : (!host ? 'WAITING FOR HOST...' : ((st.roster || []).length < 2 ? 'WAITING FOR RIVAL...' : 'LAUNCH MATCH ▸'));
+  }
+  if (leave) leave.disabled = !room;
+  const rosterEl = $('tacRoster');
+  if (rosterEl){
+    const list = room ? (st.roster || []) : [];
+    rosterEl.innerHTML = list.map(function(p){
+      const me = room ? p.id === st.myId : true;
+      const tags = (me ? 'YOU' : 'RIVAL') + (p.isHost ? ' · HOST' : '');
+      return '<div class="tac-roster-row ' + (me ? 'me' : 'rival') + '">' +
+        '<b>' + esc(String(p.callsign || 'PILOT').toUpperCase()) + '</b><i>' + esc(tags) + '</i></div>';
+    }).join('');
+  }
+  const status = $('tacRoomStatus');
+  if (status){
+    let txt = 'SELECT A MODE — PRACTICE, HOST A ROOM, OR JOIN WITH A CODE';
+    let cls = '';
+    if (room){
+      txt = st.message || ('ROOM ' + st.roomCode + ' · ' + String(st.status || '').toUpperCase());
+      cls = st.status === 'error' ? 'err' : ((st.roster || []).length > 1 ? 'ok' : '');
+    } else if (st && st.status === 'error'){
+      txt = st.message;
+      cls = 'err';
+    }
+    status.textContent = String(txt).toUpperCase();
+    status.className = 'tac-roomstatus ' + cls;
+  }
+}
+
+function bindTacticsLobby(){
+  if (tacLobbyBound) return;
+  tacLobbyBound = true;
+  const on = function(id, fn){ const el = $(id); if (el) el.addEventListener('click', fn); };
+  on('btnTacPractice', function(){ audio.click(); startTacticsMatch({ mode: 'ai' }); });
+  on('btnTacPublic', function(){
+    audio.click();
+    if (!p2p) return;
+    p2p.updateSettings({ tactics: true });
+    p2p.joinPublic(tacticsProfile()).catch(function(){});
+  });
+  on('btnTacHost', function(){
+    audio.click();
+    const code = randomRoomCode();
+    const inp = $('inpTacCode');
+    if (inp) inp.value = code;
+    if (!p2p) return;
+    p2p.updateSettings({ tactics: true });
+    p2p.hostRoom(code, tacticsProfile()).catch(function(){});
+  });
+  on('btnTacJoin', function(){
+    audio.click();
+    const inp = $('inpTacCode');
+    const code = cleanRoomCode(inp ? inp.value : '');
+    if (!code || !p2p) return;
+    p2p.joinRoom(code, tacticsProfile()).catch(function(){});
+  });
+  on('btnTacLaunch', function(){
+    audio.click();
+    if (!p2p) return;
+    p2p.updateSettings({ tactics: true });
+    p2p.launchMatch();
+  });
+  on('btnTacLeave', function(){
+    audio.back();
+    if (p2p) p2p.leave();
+    renderTacticsLobby();
+  });
+  on('btnTacLobbyBack', function(){ audio.back(); closeTactics(); });
+  on('btnTacAuto', function(){ audio.click(); toggleTacticsAuto(); });
+  on('btnTacAutoEndless', function(){ audio.click(); toggleTacticsEndless(); });
+  on('btnTacCopy', function(){
+    const st = p2p ? p2p.getState() : null;
+    if (!st || !st.roomCode) return;
+    const url = canonicalGameUrl() + '?tactics=' + st.roomCode;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(function(){});
+    const b = $('btnTacCopy');
+    if (b){ b.textContent = 'COPIED!'; setTimeout(function(){ b.textContent = 'COPY LINK'; }, 1600); }
+    audio.click();
+  });
+}
+
+function startTacticsMatch(cfg){
+  const c = Object.assign({ mode: 'ai', aiDiff: 'veteran', map: pickTacticsMap() }, cfg || {});
+  if (!c.map || c.map === 'random') c.map = pickTacticsMap();
+  tacLastCfg = c;
+  tacRivalFinal = null;
+  showTacticsLobby(false);
+  const over = $('tacOver');
+  if (over) over.classList.remove('is-on');
+  const boot = function(){
+    if (!tacticsEngine) return;
+    tacticsEngine.start(Object.assign({ callsign: (store.callsign || 'PILOT'), audio: (store && store.settings) || null }, c));
+    if (c.auto) tacticsEngine.setAuto(true);
+  };
+  const runVs = function(){ showTacticsVs(c, boot); };
+  if (tacticsEngine){ runVs(); return; }
+  import('./tactics.js?v=20261208c').then(function(mod){
+    tacticsEngine = mod.createTacticsEngine(p2p, {
+      onExit: function(){ closeTactics(); },
+      onMatchEnd: function(res){ onTacticsEnd(res); }
+    });
+    runVs();
+  }).catch(function(err){
+    console.error('[tactics] boot failed', err);
+    closeTactics();
+  });
+}
+
+function showTacticsVs(cfg, then){
+  const st = p2p ? p2p.getState() : null;
+  let rival = 'AI ' + String(cfg.aiDiff || 'veteran').toUpperCase();
+  if (cfg.mode === 'pvp' && st){
+    const peer = (st.roster || []).find(function(r){ return r.id !== st.myId; });
+    rival = peer ? peer.callsign : 'RIVAL COMMANDER';
+  }
+  const versus = $('tacVs');
+  const youEl = $('tacVsYou');
+  const rivalEl = $('tacVsRival');
+  const subEl = $('tacVsSub');
+  const num = $('tacVsCount');
+  if (youEl) youEl.textContent = String(store.callsign || 'PILOT').toUpperCase();
+  const youTag = $('tacVsYouTag');
+  const rivalTag = $('tacVsRivalTag');
+  if (youTag) youTag.textContent = 'HULL 100 · YOU';
+  if (rivalTag) rivalTag.textContent = 'HULL 100 · ' + (cfg.mode === 'pvp' ? 'RIVAL' : 'AI');
+  if (rivalEl) rivalEl.textContent = String(rival).toUpperCase();
+  if (subEl) subEl.textContent = 'STAGE 1-1 · ' + (TAC_MAP_NAMES[cfg.map] || 'CARRIER CVN-79');
+  if (!versus || !num){ then(); return; }
+  versus.classList.add('is-on');
+  if (tacVsTimer){ clearTimeout(tacVsTimer); tacVsTimer = 0; }
+  let n = 3;
+  const tick = function(){
+    if (!tacticsOpen){ versus.classList.remove('is-on'); then(); return; }
+    if (n > 0){
+      num.textContent = String(n);
+      num.classList.remove('go');
+      audio.click();
+      n--;
+      tacVsTimer = setTimeout(tick, 650);
+    } else {
+      num.textContent = 'MATCH START';
+      num.classList.add('go');
+      audio.launch();
+      tacVsTimer = setTimeout(function(){ versus.classList.remove('is-on'); then(); }, 700);
+    }
+  };
+  tick();
+}
+
+function onTacticsEnd(res){
+  tacLastResult = res;
+  tacSession.matches++;
+  if (res.won) tacSession.wins++; else tacSession.losses++;
+  if (tacEndless && res.mode === 'ai'){
+    setTimeout(function(){ if (tacticsOpen && tacEndless) startTacticsMatch({ mode: 'ai' }); }, 1900);
+  }
+  const over = $('tacOver');
+  const title = $('tacOverTitle');
+  if (title){
+    title.textContent = res.won ? 'VICTORY' : 'DEFEAT';
+    title.classList.toggle('bad', !res.won);
+  }
+  const sub = $('tacOverSub');
+  if (sub){
+    sub.textContent = 'MATCH COMPLETE · STAGE ' + (res.stage || '1-1') + ' · ' + (res.mapName || 'CARRIER CVN-79') +
+      (res.mode === 'pvp' ? ' · 1v1 COMMANDER DUEL' : ' · AI ' + String((tacLastCfg && tacLastCfg.aiDiff) || 'veteran').toUpperCase());
+  }
+  updateTacticsScoreboard(res);
+  const rem = $('btnTacRematch');
+  if (rem){
+    rem.style.display = res.mode === 'pvp' ? '' : 'none';
+    rem.textContent = 'REMATCH';
+    rem.disabled = false;
+  }
+  const again = $('btnTacAgain');
+  if (again) again.style.display = res.mode === 'pvp' ? 'none' : '';
+  if (over) over.classList.add('is-on');
+  if (res.pointsEarned){
+    store.points = (store.points || 0) + res.pointsEarned;
+    save.save(store);
+  }
+  paintProfile();
+  if (res.won){ if (audio.win) audio.win(); } else if (audio.lose) audio.lose();
+}
+
+function updateTacticsScoreboard(res){
+  const rowsEl = $('tacOverStats');
+  if (!rowsEl) return;
+  const r = res || tacLastResult || {};
+  const opp = tacRivalFinal || {};
+  const stars = function(n){ return n ? '★'.repeat(Math.max(1, Math.min(3, n))) : '—'; };
+  const pct = function(v){ return v == null ? '—' : Math.max(0, Math.round(v)) + '%'; };
+  const clean = function(v){ return v == null ? '—' : esc(String(v)); };
+  const rows = [
+    ['HULL LEFT', pct(r.hpLeft), pct(opp.hp)],
+    ['ROUNDS WON', String(r.wins || 0), opp.wins != null ? String(opp.wins) : '—'],
+    ['KILLS', String(r.kills || 0), opp.kills != null ? String(opp.kills) : '—'],
+    ['BEST STAR', stars(r.bestStar), stars(opp.bestStar)],
+    ['MVP AIRFRAME', clean(r.mvpName), clean(opp.mvp)],
+    ['POINTS', '+' + (r.pointsEarned || 0), opp.pts != null ? '+' + opp.pts : '—']
+  ];
+  rowsEl.innerHTML = rows.map(function(row){
+    return '<div class="tac-score-row"><span>' + esc(row[0]) + '</span>' +
+      '<b>' + clean(row[1]) + '</b><b>' + clean(row[2]) + '</b></div>';
+  }).join('');
+}
+
+function toggleTacticsAuto(){
+  if (!tacticsEngine || !tacticsEngine.isRunning()){
+    tacEndless = false;
+    startTacticsMatch({ mode: 'ai', auto: true });
+    return;
+  }
+  const on = !tacticsEngine.isAuto();
+  tacticsEngine.setAuto(on);
+  renderTacticsLive();
+}
+
+function toggleTacticsEndless(){
+  tacEndless = !tacEndless;
+  const b = $('btnTacAutoEndless');
+  if (b) b.classList.toggle('on', tacEndless);
+  if (!tacEndless){
+    if (tacticsEngine && tacticsEngine.isRunning()) tacticsEngine.setAuto(false);
+    renderTacticsLive();
+    return;
+  }
+  if (!tacticsEngine || !tacticsEngine.isRunning()) startTacticsMatch({ mode: 'ai' });
+  else tacticsEngine.setAuto(true);
+}
+
+function startTacticsMonitor(){
+  if (tacLiveTimer) return;
+  tacLiveTimer = setInterval(renderTacticsLive, 240);
+}
+
+function stopTacticsMonitor(){
+  if (tacLiveTimer){ clearInterval(tacLiveTimer); tacLiveTimer = 0; }
+}
+
+function renderTacticsLive(){
+  if (!tacticsOpen || !tacticsEngine) return;
+  let s = null;
+  try { s = tacticsEngine.getState(); } catch (_) { return; }
+  if (!s) return;
+
+  const live = $('tacLive');
+  if (live){
+    const rows = [
+      ['ROUND', s.stage + '-' + s.roundInStage + ' · R' + s.totalRound, ''],
+      ['PHASE', String(s.phase).toUpperCase() + ' ' + Math.max(0, Math.ceil(s.phaseT)) + 's', s.phase === 'combat' ? 'warn' : ''],
+      ['HULL', s.hp + ' / ' + s.oppHp, s.hp <= 30 ? 'bad' : ''],
+      ['GOLD', s.gold + '  +' + s.income.total, 'warn'],
+      ['LEVEL', 'LVL ' + s.level + ' · ' + s.xp + '/' + (s.xpNext || 0), ''],
+      ['STREAK', (s.streak > 0 ? s.streak + 'W' : (s.streak < 0 ? Math.abs(s.streak) + 'L' : '—')), s.streak > 0 ? 'good' : (s.streak < 0 ? 'bad' : '')],
+      ['BOARD', s.boardCount + '/' + s.cap + ' · PWR ' + s.power, ''],
+      ['KILLS', String(s.totalKills), ''],
+      ['W–L', s.totalWins + '–' + s.totalLosses, ''],
+      ['WAVE DMG', String(s.stageDmg), 'bad'],
+      ['SESSION', tacSession.matches + 'M · ' + tacSession.wins + 'W', tacSession.wins > tacSession.losses ? 'good' : ''],
+      ['AUTO', s.auto ? 'ON' : 'OFF', s.auto ? 'good' : '']
+    ];
+    if (s.phase === 'combat' && s.combatInfo){
+      rows.push(['ALIVE', s.combatAlivePlayer + ' / ' + s.combatAliveEnemy, s.combatAlivePlayer >= s.combatAliveEnemy ? 'good' : 'bad']);
+      rows.push(['ABILITIES', s.combatInfo.ready + '/' + s.combatInfo.units + ' READY', s.combatInfo.ready > 0 ? 'good' : '']);
+      rows.push(['MANA', s.combatInfo.manaPct + '%', '']);
+    }
+    live.innerHTML = rows.map(function(r){
+      return '<div class="tac-live-row"><span>' + esc(r[0]) + '</span><b class="' + r[2] + '">' + esc(String(r[1])) + '</b></div>';
+    }).join('');
+  }
+
+  const buffs = $('tacBuffs');
+  if (buffs){
+    const parts = [];
+    for (const d of (s.augDetail || [])){
+      parts.push('<div class="tac-buff doctrine" title="' + esc(d.desc) + '"><b>✦ ' + esc(d.name) + '</b><small>' + esc(d.desc) + '</small></div>');
+    }
+    for (const t of (s.traitInfo || [])){
+      const first = (t.tiers && t.tiers[0]) || 2;
+      if (t.count < first) continue;
+      const cls = t.tier >= 2 ? 'tier2' : (t.tier === 1 ? 'tier1' : 'dim');
+      parts.push('<div class="tac-buff ' + cls + '" title="' + esc(t.desc) + '"><b><span style="color:' + esc(t.col) + '">' +
+        esc(t.icon) + '</span> ' + esc(t.name) + ' · ' + t.count + '</b><small>' + esc(t.desc) + '</small></div>');
+    }
+    buffs.innerHTML = parts.length ? parts.join('')
+      : '<div class="tac-buff dim"><b>NO ACTIVE BUFFS</b><small>DOCTRINES AND TRAIT BREAKPOINTS APPEAR HERE</small></div>';
+  }
+
+  const log = $('tacLog');
+  if (log){
+    const rows = (s.roundLog || []).slice().reverse();
+    log.innerHTML = rows.length ? rows.map(function(r){
+      return '<div class="tac-log-row"><span class="r">R' + r.round + '</span>' +
+        '<i class="' + String(r.outcome).toLowerCase() + '">' + esc(r.outcome) + '</i>' +
+        '<span class="d">' + (r.dmg ? '−' + r.dmg : '—') + '</span>' +
+        '<span class="h">H' + r.hp + '</span></div>';
+    }).join('') : '<div class="tac-log-row"><span class="r">—</span><i class="d">·</i><span class="d">NO ROUNDS YET</span><span class="h"></span></div>';
+  }
+
+  const autoBtn = $('btnTacAuto');
+  if (autoBtn){ autoBtn.classList.toggle('on', !!s.auto); autoBtn.textContent = s.auto ? 'AUTO ON' : 'AUTO'; }
+}
+
+function tacticsRematch(){
+  const st = p2p ? p2p.getState() : null;
+  if (!st || !st.roomCode) return;
+  audio.click();
+  if (st.role === 'host'){
+    p2p.sendEvent('tac_rematch', {});
+    startTacticsMatch({ mode: 'pvp', map: 'carrier' });
+  } else {
+    p2p.sendEvent('tac_rematch_req', {});
+    const rem = $('btnTacRematch');
+    if (rem){ rem.textContent = 'WAITING FOR HOST...'; rem.disabled = true; }
+  }
 }
 
 function toFlight(){
@@ -873,10 +1292,29 @@ function bindPvpLobby(){
   };
 
   p2p.on('status', renderPvpUI);
+  p2p.on('status', renderTacticsLobby);
+  p2p.on('roster', renderTacticsLobby);
+  p2p.on('settings', renderTacticsLobby);
+  p2p.on('event', function(ev){
+    if (!ev) return;
+    if (ev.kind === 'tac_final'){
+      tacRivalFinal = ev;
+      updateTacticsScoreboard(tacLastResult);
+    } else if (ev.kind === 'tac_rematch'){
+      if (tacticsOpen) startTacticsMatch({ mode: 'pvp', map: 'carrier' });
+    } else if (ev.kind === 'tac_rematch_req' && p2p && p2p.getState().role === 'host'){
+      p2p.sendEvent('tac_rematch', {});
+      if (tacticsOpen) startTacticsMatch({ mode: 'pvp', map: 'carrier' });
+    }
+  });
   p2p.on('roster', renderPvpUI);
   p2p.on('settings', renderPvpUI);
   p2p.on('chat', appendPvpChat);
   p2p.on('start', (payload) => {
+    if (payload && payload.settings && payload.settings.tactics){
+      startTacticsMatch({ mode: 'pvp', map: 'carrier' });
+      return;
+    }
     if (payload && payload.settings && payload.settings.coop){
       launchArcade(payload.settings);
     } else {
@@ -1042,6 +1480,12 @@ function bindMenu(){
     launchPvpMatch({ mode: 'tdm', map: 'archipelago', bots: stormBots, killLimit: kLim, timeLimit: 300 }, 1);
   });
   b('btnMenuPvp', function(){ toLoadout(); setLoadoutTab('pvp'); });
+  b('btnTactics', function(){ audio.click(); openTactics(); });
+  b('btnTacAgain', function(){
+    startTacticsMatch(Object.assign({}, tacLastCfg || {}, { mode: 'ai', map: pickTacticsMap() }));
+  });
+  b('btnTacRematch', function(){ tacticsRematch(); });
+  b('btnTacHome', function(){ closeTactics(); });
   b('btnOptions', function(){ openModal('options'); });
   b('btnHow', function(){ openModal('howto'); });
   b('btnRadio', function(){
