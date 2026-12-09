@@ -613,7 +613,7 @@ let tacLiveTimer = 0;
 let tacSession = { matches: 0, wins: 0, losses: 0 };
 
 const TAC_MAP_NAMES = { carrier: 'CARRIER CVN-79', desert_fob: 'IRON SAND FOB', arctic_base: 'FROSTLINE CITADEL' };
-const TAC_MAP_ORDER = ['carrier', 'desert_fob', 'arctic_base'];
+const TAC_MAP_ORDER = ['carrier', 'desert_fob', 'storm'];
 function pickTacticsMap(){ return TAC_MAP_ORDER[Math.floor(Math.random() * TAC_MAP_ORDER.length)]; }
 
 function tacticsProfile(){
@@ -767,7 +767,7 @@ function bindTacticsLobby(){
 }
 
 function startTacticsMatch(cfg){
-  const c = Object.assign({ mode: 'ai', aiDiff: 'veteran', map: pickTacticsMap() }, cfg || {});
+  const c = Object.assign({ mode: 'ai', aiDiff: 'veteran', map: pickTacticsMap(), stance: (typeof window !== 'undefined' && window.__tacStance) || 'balanced' }, cfg || {});
   if (!c.map || c.map === 'random') c.map = pickTacticsMap();
   tacLastCfg = c;
   tacRivalFinal = null;
@@ -781,7 +781,7 @@ function startTacticsMatch(cfg){
   };
   const runVs = function(){ showTacticsVs(c, boot); };
   if (tacticsEngine){ runVs(); return; }
-  import('./tactics.js?v=20261208c').then(function(mod){
+  import('./tactics.js?v=20261209n').then(function(mod){
     tacticsEngine = mod.createTacticsEngine(p2p, {
       onExit: function(){ closeTactics(); },
       onMatchEnd: function(res){ onTacticsEnd(res); }
@@ -936,15 +936,12 @@ function renderTacticsLive(){
     const rows = [
       ['ROUND', s.stage + '-' + s.roundInStage + ' · R' + s.totalRound, ''],
       ['PHASE', String(s.phase).toUpperCase() + ' ' + Math.max(0, Math.ceil(s.phaseT)) + 's', s.phase === 'combat' ? 'warn' : ''],
-      ['HULL', s.hp + ' / ' + s.oppHp, s.hp <= 30 ? 'bad' : ''],
       ['GOLD', s.gold + '  +' + s.income.total, 'warn'],
       ['LEVEL', 'LVL ' + s.level + ' · ' + s.xp + '/' + (s.xpNext || 0), ''],
-      ['STREAK', (s.streak > 0 ? s.streak + 'W' : (s.streak < 0 ? Math.abs(s.streak) + 'L' : '—')), s.streak > 0 ? 'good' : (s.streak < 0 ? 'bad' : '')],
       ['BOARD', s.boardCount + '/' + s.cap + ' · PWR ' + s.power, ''],
       ['KILLS', String(s.totalKills), ''],
       ['W–L', s.totalWins + '–' + s.totalLosses, ''],
       ['WAVE DMG', String(s.stageDmg), 'bad'],
-      ['SESSION', tacSession.matches + 'M · ' + tacSession.wins + 'W', tacSession.wins > tacSession.losses ? 'good' : ''],
       ['AUTO', s.auto ? 'ON' : 'OFF', s.auto ? 'good' : '']
     ];
     if (s.phase === 'combat' && s.combatInfo){
@@ -976,13 +973,21 @@ function renderTacticsLive(){
 
   const log = $('tacLog');
   if (log){
-    const rows = (s.roundLog || []).slice().reverse();
-    log.innerHTML = rows.length ? rows.map(function(r){
-      return '<div class="tac-log-row"><span class="r">R' + r.round + '</span>' +
+    const live = (s.combatLog || []).slice().reverse();
+    const rounds = (s.roundLog || []).slice().reverse();
+    const parts = [];
+    for (const e of live){
+      parts.push('<div class="tac-log-row tac-log-live"><span class="r">R' + e.round + '</span>' +
+        '<span class="d" style="color:' + esc(e.col || '#9FB3C8') + '">' + esc(e.text) + '</span></div>');
+    }
+    for (const r of rounds){
+      parts.push('<div class="tac-log-row"><span class="r">R' + r.round + '</span>' +
         '<i class="' + String(r.outcome).toLowerCase() + '">' + esc(r.outcome) + '</i>' +
         '<span class="d">' + (r.dmg ? '−' + r.dmg : '—') + '</span>' +
-        '<span class="h">H' + r.hp + '</span></div>';
-    }).join('') : '<div class="tac-log-row"><span class="r">—</span><i class="d">·</i><span class="d">NO ROUNDS YET</span><span class="h"></span></div>';
+        '<span class="h">H' + r.hp + '</span></div>');
+    }
+    log.innerHTML = parts.length ? parts.slice(0, 16).join('')
+      : '<div class="tac-log-row"><span class="r">—</span><i class="d">·</i><span class="d">NO FIGHTS YET</span><span class="h"></span></div>';
   }
 
   const autoBtn = $('btnTacAuto');

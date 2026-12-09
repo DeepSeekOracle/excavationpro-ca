@@ -689,7 +689,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 .tac-side{display:flex;flex-direction:column;gap:6px;min-height:0;padding:8px;overflow:hidden;
   background:linear-gradient(180deg,rgba(12,21,32,.96),rgba(7,12,18,.96));border-right:1px solid rgba(47,66,84,.5)}
 .tac-right{border-right:0;border-left:1px solid rgba(47,66,84,.5)}
-.tac-side-hd{font:700 8.5px/1 var(--ui);letter-spacing:.3em;color:var(--mute);padding:4px 2px 6px;
+.tac-side-hd{font:700 10px/1 var(--ui);letter-spacing:.26em;color:#9FB3C8;padding:6px 2px 8px;
   border-bottom:1px solid rgba(47,66,84,.45);margin-bottom:2px}
 .tac-traits,.tac-standings,.tac-augchips{display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:0}
 .tac-traits::-webkit-scrollbar,.tac-standings::-webkit-scrollbar,.tac-augchips::-webkit-scrollbar{width:5px}
@@ -895,7 +895,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 
 
 /* ============================================================ TACTICS ESPORT PANELS / AUTOPILOT */
-.tac-wrap{grid-template-columns:186px minmax(0,1fr) 240px}
+.tac-wrap{grid-template-columns:186px minmax(0,1fr) 300px}
 .tac-auto{letter-spacing:.14em}
 .tac-auto.on{border-color:var(--amber);color:#0A0D11;background:linear-gradient(180deg,#FFD074,#E79531);font-weight:800}
 .tac-live{display:flex;flex-direction:column;gap:3px;overflow:auto;min-height:0}
@@ -925,6 +925,58 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 .tac-log-row span.r{color:var(--mute)}
 .tac-log-row span.d{text-align:right;color:#FF9A8A}
 .tac-log-row span.h{text-align:right;color:var(--cyan)}
+
+
+  /* ---- big readable unit preview card ---- */
+  .tac-preview { position: fixed; left: 0; top: 8%; transform: none;
+    width: 430px; max-height: 76vh; overflow: auto; z-index: 60; display: none;
+    background: linear-gradient(180deg,#0E1824,#070D14); border: 2px solid #63E0FF;
+    box-shadow: 0 18px 60px rgba(0,0,0,.75); padding: 16px 18px 18px; color: #E8EEF4;
+    font-family: 'Rajdhani','Segoe UI',sans-serif; }
+  .tac-preview.on { display: block; }
+  .tac-preview .tp-head { display:flex; align-items:center; gap:12px; }
+  .tac-preview .tp-head img { width: 168px; height: 168px; object-fit: contain; image-rendering: pixelated;
+    background: radial-gradient(circle at 50% 45%, #16283A, #070D14 70%); border:1px solid #2C3E52; }
+  .tac-preview h3 { margin:0; font-size: 26px; letter-spacing:.06em; }
+  .tac-preview .tp-sub { color:#8FA6BA; font-size:14px; letter-spacing:.08em; }
+  .tac-preview .tp-cost { color:#FFD048; font-size:18px; font-weight:700; }
+  .tac-preview .tp-stats { display:grid; grid-template-columns: repeat(3, 1fr); gap:6px 10px; margin:12px 0; }
+  .tac-preview .tp-stat { background:#0C1620; border:1px solid #1E2E3E; padding:6px 8px; }
+  .tac-preview .tp-stat span { display:block; color:#7E93A6; font-size:11px; letter-spacing:.14em; }
+  .tac-preview .tp-stat b { font-size:19px; }
+  .tac-preview .tp-block { border:1px solid #1E2E3E; background:#0A141D; padding:10px 12px; margin-top:10px; }
+  .tac-preview .tp-block h4 { margin:0 0 6px; font-size:13px; color:#FFD048; letter-spacing:.14em; }
+  .tac-preview .tp-block p { margin:0; font-size:15px; line-height:1.42; color:#D6E2EE; }
+  .tac-preview .tp-traits { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .tac-preview .tp-traits i { font-style:normal; font-size:13px; padding:3px 8px; border:1px solid currentColor; }
+
+
+  /* readable fight log + data rail */
+  .tac-log-row.tac-log-live { display:block !important; grid-template-columns:none !important;
+    font-size:13px; line-height:1.38; white-space:normal; padding:5px 6px; border-bottom:1px solid #16222E; }
+  .tac-log-row.tac-log-live .r { color:#5C7286; font-size:10px; margin-right:6px; }
+  .tac-log-row.tac-log-live .d { display:inline; font-weight:600; letter-spacing:0; }
+  .tac-log-row:not(.tac-log-live) { font-size:12px; }
+  .tac-log-row:not(.tac-log-live) .d, .tac-log-row:not(.tac-log-live) .h { font-size:12px; }
+  #tacLive, #tacBuffs, #tacLog, #tacStandings { font-size:13px; line-height:1.45; }
+  #tacLog { overflow-y:auto; }
+
+
+  /* readable data rail: 13px body, two-column rows, no squeeze */
+  .tac-right .tac-kv, .tac-right .tac-log-row { font-size: 13px; line-height: 1.4; }
+  .tac-right .tac-kv b { font-size: 13px; }
+  .tac-right .tac-buff { font-size: 13px; line-height: 1.4; }
+
+
+  .tac-right{overflow-y:auto;scrollbar-width:thin}
+  .tac-right .tac-kv{min-height:18px;padding:1px 0}
+  .tac-right .tac-side-hd{margin-top:6px}
+  #tacLive{padding-bottom:4px}
+
+
+  #tacLive{max-height:132px;overflow:hidden}
+  .tac-right .tac-kv, .tac-right .tac-kv b, .tac-right .tac-log-row{font-size:12.5px}
+  .tac-right .tac-side-hd{margin:4px 0 2px}
 
 </style>
 </head>
@@ -986,7 +1038,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.6.1</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.6.2</b></span>
     </div>
   </section>
 </main>
@@ -1494,6 +1546,11 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <div class="tac-lobbyhd">SQUADRON TACTICS</div>
       <div class="tac-lobbysub">AUTO-BATTLER · 1v1 COMMANDER DUEL</div>
       <div class="tac-lobbyrow">
+        <div class="tac-stances" id="tacStances" style="display:flex;gap:6px;margin:8px 0">
+          <button class="tac-btn stance-btn is-on" data-stance="balanced" type="button">BALANCED</button>
+          <button class="tac-btn stance-btn" data-stance="aggressive" type="button">AGGRESSIVE</button>
+          <button class="tac-btn stance-btn" data-stance="evasive" type="button">EVASIVE</button>
+        </div>
         <button id="btnTacPractice" type="button" class="tac-fight">PRACTICE VS AI</button>
         <button id="btnTacPublic" type="button" class="tac-btn">QUICK PUBLIC ARENA</button>
       </div>
@@ -1658,5 +1715,17 @@ window.addEventListener('error', function(ev){
 <script src="./vendor/peerjs.min.js?v=20261208b"></script>
 <script src="./assets/radio.js?v=20261208b"></script>
 <script type="module" src="./src/main.js?v=20261208c"></script>
+
+<div class="tac-preview" id="tacPreview" aria-hidden="true"></div>
+
+<script>
+window.__tacStance = window.__tacStance || 'balanced';
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('#tacStances .stance-btn');
+  if (!b) return;
+  window.__tacStance = b.dataset.stance || 'balanced';
+  document.querySelectorAll('#tacStances .stance-btn').forEach(function(x){ x.classList.toggle('is-on', x === b); });
+});
+</script>
 </body>
 </html>

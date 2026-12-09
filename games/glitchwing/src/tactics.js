@@ -21,11 +21,11 @@ import {
   BAG_SIZES, SHOP_ODDS, XP_TO_NEXT, TIER_COLORS, TRAITS, AUGMENTS,
   TACTICS_UNITS, UNIT_MAP, getTacticsUnit, scaledStats, evaluateTraits,
   stageBaseDamage, unitSellValue
-} from './tactics_roster.js?v=20261208c';
+} from './tactics_roster.js?v=20261209t';
 import {
   buildTacticsArena, hexToWorld, benchToWorld, hexDist, hexNeighbors, getTacticsMap, TACTICS_MAPS
-} from './tactics_arena.js?v=20261208c';
-import { bakeAllUnitPortraits, getUnitPortrait } from './tactics_portraits.js?v=20261208c';
+} from './tactics_arena.js?v=20261209t';
+import { bakeAllUnitPortraits, getUnitPortrait } from './tactics_portraits.js?v=20261209t';
 
 /* Deterministic Mulberry32 PRNG so 1v1 P2P combat runs identically on both peers */
 function makeRng(seed){
@@ -52,7 +52,7 @@ export function createTacticsEngine(p2p, opts){
   const tmpV = new THREE.Vector3();
 
   // Camera rig: wheel zoom, right-drag pan, gamepad look.
-  const CAM = { baseY: 405, baseZ: 368, lookY: -14, lookZ: 34, minZoom: 0.60, maxZoom: 1.75 };
+  const CAM = { baseY: 620, baseZ: 200, lookY: -14, lookZ: 34, minZoom: 0.60, maxZoom: 1.75 };
   let camZoom = 1, camPanX = 0, camPanZ = 0, camPanFrom = null;
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   const hitV = new THREE.Vector3();
@@ -90,11 +90,13 @@ export function createTacticsEngine(p2p, opts){
   let playerAugments = [];  // [augId]
   let pendingAugments = null; // [augObj, augObj, augObj] | null
   let totalWins = 0, totalLosses = 0, totalKills = 0, bestStar = 1;
+let battleStance = 'balanced';   // 'aggressive' | 'balanced' | 'evasive'
   let totalDmgDealt = 0;
   let lowHullCalled = false;
   let autoMode = false;
   let autoTimer = 0;
   let roundLog = [];          // [{ round, outcome, dmg, oppHp }]
+let combatLog = [];         // live fight log: hits, crits, misses, mitigation, abilities
   let lastDmgToEnemy = 0;
 
   // Opponent state
@@ -689,6 +691,25 @@ export function createTacticsEngine(p2p, opts){
       mana: Math.min(st.maxMana, mana), maxMana: st.maxMana,
       atk: Math.round(atk), as: +as.toFixed(2), arm: Math.round(arm),
       range: st.range, spellMul, critChance, critMult, omnivamp, reflect,
+    // hit model: shooters are accurate, missile boats less so, skirmishers evade
+    acc: (function(){
+      let a = 0.86 + Math.max(-0.08, Math.min(0.10, (st.atk - 50) * 0.0015));
+      if (hasTr('striker')) a += 0.05;
+      if (hasTr('interceptor')) a += 0.04;
+      if (hasTr('blackops')) a += 0.03;
+      if (hasTr('skyfire')) a += 0.02;
+      if (st.range >= 4) a += 0.03;
+      return Math.max(0.55, Math.min(0.98, a));
+    })(),
+    eva: (function(){
+      let e = 0.03 + (spec.star - 1) * 0.012;
+      if (hasTr('skirmisher')) e += 0.05;
+      if (hasTr('rotorwing')) e += 0.04;
+      if (hasTr('interceptor')) e += 0.05;
+      if (hasTr('blackops')) e += 0.06;
+      return Math.max(0, Math.min(0.42, e));
+    })(),
+    pen: hasTr('skyfire') ? 0.12 : (st.range >= 4 ? 0.08 : 0),
       stealthT, killMana, bonusSeekers, bomberSplash, strikVolley, leapBackline,
       healOnKill: !!(augs && augs.includes('ace_repair')),
       alive: true, atkCd: 0.35 + combatRng() * 0.25, moveCd: 0, stunT: 0,
@@ -751,9 +772,58 @@ export function createTacticsEngine(p2p, opts){
     renderAllUI();
   }
 
-  function applyDamage(attacker, target, rawDmg, kind, isAbility){
+  function stanceMods(){
+    if (battleStance === 'aggressive') return { atk: 1.12, acc: -0.04, eva: -0.02 };
+    if (battleStance === 'evasive') return { atk: 0.92, acc: 0.02, eva: 0.08 };
+    return { atk: 1.0, acc: 0, eva: 0 };
+  }
+
+  function positionalBonus(u, t, allies){
+    let mult = 1;
+    const tags = [];
+    if (!u || !t) return { mult, tags };
+    // BEHIND: attacker inside the target's rear arc (target faces its own target)
+    const facing = (t.rig && t.rig.bodyPivot) ? t.rig.bodyPivot.rotation.y : 0;
+    const angTo = Math.atan2(u.x - t.x, u.z - t.z);
+    let dAng = Math.abs(((angTo - facing + Math.PI) % (Math.PI * 2)) - Math.PI);
+    if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
+    if (dAng > Math.PI * 0.62){
+      mult *= 1.15; tags.push('BEHIND');
+    }
+    // FLANK: an ally is adjacent to the target on the other side
+    for (const a of (allies || [])){
+      if (!a || a === u || !a.alive) continue;
+      if (hexDist(a.col, a.row, t.col, t.row) <= 1){ mult *= 1.08; tags.push('FLANK'); break; }
+    }
+    // SURROUNDED: 2+ melee allies adjacent
+    let adj = 0;
+    for (const a of (allies || [])){ if (a && a.alive && a !== u && hexDist(a.col, a.row, t.col, t.row) <= 1) adj++; }
+    if (adj >= 2){ mult *= 1.04; tags.push('SURROUNDED'); }
+    return { mult, tags };
+  }
+
+  function logCombat(text, col){
+    combatLog.push({ round: totalRound, text: String(text), col: col || '#9FB3C8', t: Date.now() });
+    if (combatLog.length > 40) combatLog.shift();
+  }
+
+  function applyDamage(attacker, target, rawDmg, kind, isAbility, accMod, tags){
     if (!target || !target.alive) return 0;
-    const armorRed = 100 / (100 + Math.max(0, target.arm));
+    // hit chance: attacker accuracy vs target evasion (abilities are more forgiving)
+    if (attacker && attacker !== target && kind !== 'true'){
+      const acc = (attacker.acc != null ? attacker.acc : 0.88) + (isAbility ? 0.07 : 0) + (accMod || 0);
+      const eva = target.eva != null ? target.eva : 0.04;
+      const hitChance = Math.max(0.35, Math.min(0.99, acc - eva));
+      if (combatRng() > hitChance){
+        spawnPopup(target.x + (combatRng() - 0.5) * 12, 26, target.z, 'MISS', '#9FB3C8', false);
+        spawnRingVfx(target.x, 8, target.z, 0x9FB3C8, 2.6, 0.22);
+        logCombat('MISS · ' + ((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') + ' ✕ ' + ((target.def && target.def.name) || target.unitId || 'TARGET') + ' (' + Math.round(hitChance * 100) + '% hit)', '#7A8CA0');
+        return 0;
+      }
+    }
+    const effArm = Math.max(0, (target.arm || 0) * (1 - (attacker && attacker.pen ? attacker.pen : 0)));
+    const armorRed = 100 / (100 + effArm);
+    const mitigated = kind === 'true' ? 0 : Math.round((1 - armorRed) * 100);
     let dmg = rawDmg * (kind === 'true' ? 1 : armorRed);
     let isCrit = false;
     if (attacker && combatRng() < attacker.critChance){
@@ -785,10 +855,17 @@ export function createTacticsEngine(p2p, opts){
     }
 
     spawnPopup(target.x + (combatRng() - 0.5) * 14, 24, target.z, (isCrit ? '!' : '') + dmg, isCrit ? '#FFD048' : (isAbility ? '#63E0FF' : '#FFFFFF'), isCrit || isAbility);
+    logCombat((tags && tags.length ? tags.join('/') + ' ' : '') + (attacker ? ((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') : 'FIELD') + (isAbility ? ' ABILITY' : ' HIT') +
+      ' → ' + ((target.def && target.def.name) || target.unitId || 'TARGET') + '  ' + dmg +
+      (isCrit ? ' CRIT' : '') + (mitigated ? ' (-' + mitigated + '% ARM)' : '') +
+      (target.shield > 0 ? ' [SHD ' + Math.round(target.shield) + ']' : ''),
+      isCrit ? '#FFD048' : (isAbility ? '#63E0FF' : '#E8EEF4'));
+    if (target.hp <= 0) logCombat('KILL · ' + ((target.def && target.def.name) || target.unitId || 'TARGET') + ' destroyed by ' + (attacker ? ((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') : 'FIELD'), '#FF6B38');
 
     if (target.hp <= 0){
       target.alive = false;
-      spawnRingVfx(target.x, 6, target.z, 0xFF6B38, 4.8, 0.55);
+      spawnRingVfx(target.x, 6, target.z, 0xFF6B38, 7.2, 0.7);
+      spawnRingVfx(target.x, 14, target.z, 0xFFD048, 4.0, 0.5);
       disposeRig(target.rig);
       sfx.boom && sfx.boom(160);
       if (attacker && attacker.alive){
@@ -800,7 +877,7 @@ export function createTacticsEngine(p2p, opts){
     return dmg;
   }
 
-  function fireProjectile(attacker, target, dmg, colHex, isAbility, splashRadius){
+  function fireProjectile(attacker, target, dmg, colHex, isAbility, splashRadius, accMod, tags){
     const m = new THREE.Mesh(
       new THREE.SphereGeometry(isAbility ? 3.8 : 2.4, 6, 5),
       new THREE.MeshBasicMaterial({ color: colHex || 0xFFE08A })
@@ -813,7 +890,7 @@ export function createTacticsEngine(p2p, opts){
       attacker, target, dmg, spd: isAbility ? 340 : 440,
       isAbility: !!isAbility, splashRadius: splashRadius || 0,
       colHex: colHex || 0xFFE08A, life: 1.6
-    });
+    , accMod: accMod || 0, tags: tags || []});
   }
 
   /* Execute each of the 20 unique Glitchwing signature abilities! */
@@ -1009,6 +1086,7 @@ export function createTacticsEngine(p2p, opts){
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
       if (u.castFlash > 0) u.castFlash = Math.max(0, u.castFlash - dt);
       if (u.rollT > 0) u.rollT = Math.max(0, u.rollT - dt);
+      if (u.lungeT > 0) u.lungeT = Math.max(0, u.lungeT - dt);
 
       // Smoothly interpolate 3D position toward hex center
       u.x += (u.targetX - u.x) * Math.min(1, dt * 8.5);
@@ -1017,6 +1095,8 @@ export function createTacticsEngine(p2p, opts){
         const bob = Math.sin(combatElapsed * 3.4 + u.cid) * 1.4;
         u.rig.group.position.set(u.x, bob, u.z);
         u.rig.bodyPivot.rotation.z = u.rollT > 0 ? ((1 - u.rollT / 0.55) * Math.PI * 2) : 0;
+        const lg = 1 + (u.lungeT > 0 ? u.lungeT * 0.22 : 0);
+        u.rig.model.scale.setScalar((u.rig.baseScale || 1) * lg);
         if (u.rig.isChopper) setStealthVisual(u.rig.model, u.stealthT > 0, combatElapsed);
       }
 
@@ -1043,6 +1123,28 @@ export function createTacticsEngine(p2p, opts){
         u.rig.bodyPivot.rotation.y += diff * Math.min(1, dt * 10);
       }
 
+      const kiting = (battleStance === 'evasive' && u.range >= 2 && u.hp < u.maxHp * 0.45 && bestD <= 2);
+      if (kiting){
+        u.moveCd -= dt;
+        if (u.moveCd <= 0){
+          const nbrs = hexNeighbors(u.col, u.row);
+          let step = null, stepD = bestD;
+          for (const [nc, nr] of nbrs){
+            if (occSet.has(nc + ',' + nr)) continue;
+            const d = hexDist(nc, nr, best.col, best.row);
+            if (d > stepD){ stepD = d; step = [nc, nr]; }
+          }
+          if (step){
+            occSet.delete(u.col + ',' + u.row);
+            u.col = step[0]; u.row = step[1];
+            occSet.add(u.col + ',' + u.row);
+            const p2 = hexToWorld(u.col, u.row);
+            u.targetX = p2.x; u.targetZ = p2.z;
+            u.moveCd = 0.5;
+          } else { u.moveCd = 0.3; }
+        }
+        continue;
+      }
       if (bestD <= u.range){
         u.atkCd -= dt * speedMul;
         if (u.atkCd <= 0){
@@ -1054,7 +1156,14 @@ export function createTacticsEngine(p2p, opts){
             u.atkCount++;
             u.mana = Math.min(u.maxMana, u.mana + 12);
             const colHex = u.team === 'player' ? 0x63E0FF : 0xFF7852;
-            fireProjectile(u, best, u.atk, colHex, false);
+            const pb = positionalBonus(u, best, (u.team === 'player' ? playerAlive : enemyAlive));
+            const sm = stanceMods();
+            const distNow = hexDist(u.col, u.row, best.col, best.row);
+            const falloff = -Math.max(0, distNow - u.range) * 0.04;
+            fireProjectile(u, best, Math.round(u.atk * pb.mult * (u.team === 'player' ? sm.atk : 1)), colHex, false, 0, sm.acc + falloff, pb.tags);
+            u.lungeT = 0.18;
+            spawnRingVfx(u.x, 10, u.z, colHex, 2.2, 0.18);
+            if (sfx.laser) sfx.laser(); else if (sfx.shot) sfx.shot();
             if (u.strikVolley > 0 && u.atkCount % 3 === 0){
               fireProjectile(u, best, Math.round(u.atk * u.strikVolley), 0xFFE08A, false);
             }
@@ -1265,7 +1374,7 @@ export function createTacticsEngine(p2p, opts){
       const step = p.spd * dt;
       if (dist <= step + 8 || p.life <= 0){
         if (p.target && p.target.alive){
-          applyDamage(p.attacker, p.target, p.dmg, p.isAbility ? 'ability' : 'attack', p.isAbility);
+          applyDamage(p.attacker, p.target, p.dmg, p.isAbility ? 'ability' : 'attack', p.isAbility, p.accMod, p.tags);
           if (p.splashRadius > 0){
             spawnRingVfx(p.tx, 6, p.tz, p.colHex, 3.6, 0.35);
           }
@@ -1509,6 +1618,43 @@ export function createTacticsEngine(p2p, opts){
       lockBtn.textContent = shopLocked ? '🔒 LOCKED' : '🔓 LOCK';
     }
 
+    function showUnitPreview(u){
+      const prev = $('tacPreview');
+      if (!prev || !u) return;
+      const st = scaledStats(u, 1);
+      const t1 = TRAITS[u.traits[0]], t2 = TRAITS[u.traits[1]];
+      const portrait = getUnitPortrait(u.id);
+      const tc = TIER_COLORS[u.cost] || TIER_COLORS[1];
+      const ab = u.ability || {};
+      prev.innerHTML =
+        '<div class="tp-head">' +
+          (portrait ? '<img src="' + portrait + '" alt="' + esc(u.name) + '" />' : '') +
+          '<div><h3 style="color:' + esc(tc.border) + '">' + esc(u.name) + '</h3>' +
+          '<div class="tp-sub">TIER ' + u.cost + ' · ' + (u.role || 'AIRFRAME') + '</div>' +
+          '<div class="tp-cost">⬡ ' + u.cost + ' GOLD</div></div>' +
+        '</div>' +
+        '<div class="tp-stats">' +
+          '<div class="tp-stat"><span>HP</span><b>' + Math.round(st.hp != null ? st.hp : (st.maxHp || 0)) + '</b></div>' +
+          '<div class="tp-stat"><span>ATTACK</span><b>' + Math.round(st.atk) + '</b></div>' +
+          '<div class="tp-stat"><span>ATTACK SPEED</span><b>' + (+st.as).toFixed(2) + '</b></div>' +
+          '<div class="tp-stat"><span>ARMOR</span><b>' + Math.round(st.arm) + '</b></div>' +
+          '<div class="tp-stat"><span>RANGE</span><b>' + st.range + '</b></div>' +
+          '<div class="tp-stat"><span>MANA</span><b>' + st.maxMana + '</b></div>' +
+        '</div>' +
+        '<div class="tp-block"><h4>SPECIAL — ' + esc(ab.name || 'NONE') + '</h4><p>' + esc(ab.desc || 'No active ability.') + '</p></div>' +
+        '<div class="tp-traits">' +
+          (t1 ? '<i style="color:' + esc(t1.col) + '">' + esc(t1.name) + '</i>' : '') +
+          (t2 ? '<i style="color:' + esc(t2.col) + '">' + esc(t2.name) + '</i>' : '') +
+        '</div>' +
+        '<div class="tp-block"><h4>TRAITS</h4><p>' +
+          (t1 ? '<b style="color:' + esc(t1.col) + '">' + esc(t1.name) + '</b> — ' + esc(t1.desc) + '<br>' : '') +
+          (t2 ? '<b style="color:' + esc(t2.col) + '">' + esc(t2.name) + '</b> — ' + esc(t2.desc) : '') +
+        '</p></div>' +
+        '<div class="tp-block"><h4>STAR SCALING</h4><p>★1 shown. ★2 / ★3 raise HP and ATTACK and pick up trait tiers. Merging 3 copies = ★3.</p></div>';
+      prev.classList.add('on');
+    }
+    function btnPreview(u){ /* reserved */ }
+
     // Render 5 TFT Shop Unit Cards!
     const cardsEl = $('tacShopCards');
     if (cardsEl){
@@ -1522,6 +1668,7 @@ export function createTacticsEngine(p2p, opts){
         const portrait = getUnitPortrait(u.id);
         const canAfford = gold >= u.cost;
         const t1 = TRAITS[u.traits[0]], t2 = TRAITS[u.traits[1]];
+        btnPreview(u);
         return '<button type="button" class="tac-card' + (canAfford ? '' : ' poor') + (mergeStar ? ' merge' : '') + '" data-shop-idx="' + idx + '" style="border-color:' + tc.border + ';background:linear-gradient(180deg,' + tc.bg + ',#090F17)">' +
           (mergeStar ? ('<span class="tc-up">' + (mergeStar === 3 ? '★★★ UPGRADE!' : '★★ UPGRADE!') + '</span>') : '') +
           '<div class="tc-art">' + (portrait ? ('<img src="' + portrait + '" alt="' + esc(u.name) + '" />') : '') + '</div>' +
@@ -1537,8 +1684,20 @@ export function createTacticsEngine(p2p, opts){
 
       cardsEl.querySelectorAll('button.tac-card').forEach(btn => {
         btn.addEventListener('click', () => buyShopSlot(Number(btn.dataset.shopIdx)));
+        const u = getTacticsUnit(shop[Number(btn.dataset.shopIdx)].unitId);
+        const show = () => showUnitPreview(u);
+        btn.addEventListener('pointerenter', show);
+        btn.addEventListener('focus', show);
       });
+      const prev = $('tacPreview');
+      if (prev) prev.classList.remove('on');
     }
+    document.addEventListener('pointerdown', (e) => {
+      const prev = $('tacPreview');
+      if (prev && prev.classList.contains('on') && !e.target.closest('.tac-card') && !e.target.closest('.tac-preview')){
+        prev.classList.remove('on');
+      }
+    });
 
     // Selected Unit Inspector Strip
     renderInspector();
@@ -1865,7 +2024,7 @@ export function createTacticsEngine(p2p, opts){
     renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: false, alpha: false, powerPreference: 'high-performance' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(42, 16 / 9, 10, 2600);
+    camera = new THREE.PerspectiveCamera(40, 16 / 9, 10, 2600);
 
     // Crisp 3-point aviation cel lighting (matches Hangar & Storm Archipelago!)
     scene.add(new THREE.HemisphereLight(0xE0F0FF, 0x1A2534, 1.48));
@@ -1995,12 +2154,14 @@ export function createTacticsEngine(p2p, opts){
       updateVfx(dt, nowSec);
     }
 
-    renderer.render(scene, camera);
+    if (arena && arena.arenaEnv) arena.arenaEnv.setCombat(phase === 'combat');
+  renderer.render(scene, camera);
     drawOverlayHUD(nowSec);
     raf = requestAnimationFrame(frame);
   }
 
   function start(cfg){
+    battleStance = ((cfg && cfg.stance) || 'balanced');
     initThree();
     const c = cfg || {};
     mode = c.mode === 'pvp' ? 'pvp' : 'ai';
@@ -2024,6 +2185,7 @@ export function createTacticsEngine(p2p, opts){
 
     if (arena){ arena.dispose(); arena = null; }
     arena = buildTacticsArena(scene, mapId);
+  if (arena && arena.arenaEnv) arena.arenaEnv.setCamera(camera);
 
     stage = 1; roundInStage = 1; totalRound = 1;
     phase = 'planning'; phaseT = mode === 'pvp' ? 25 : 22;
@@ -2034,7 +2196,7 @@ export function createTacticsEngine(p2p, opts){
     playerAugments = []; pendingAugments = null;
     totalWins = 0; totalLosses = 0; totalKills = 0; bestStar = 1; totalDmgDealt = 0; lowHullCalled = false;
     selectedUid = null; dragUid = null; isDragging = false;
-    autoTimer = 0; roundLog = []; lastDmgToEnemy = 0;
+    autoTimer = 0; roundLog = []; combatLog = []; lastDmgToEnemy = 0;
     pvpMyReady = false; pvpOppReady = false; pvpOppPayload = null;
     if ($('tacAugModal')) $('tacAugModal').classList.remove('is-on');
 
@@ -2121,6 +2283,7 @@ export function createTacticsEngine(p2p, opts){
         return { base, interest, streak: streakInc, aug: augInc, total: base + interest + streakInc + augInc };
       })(),
       roundLog: roundLog.slice(-8),
+      combatLog: combatLog.slice(-12),
       augDetail: playerAugments.map(function(id){
         const a = AUGMENTS.find(x => x.id === id);
         return a ? { id: a.id, name: a.name, col: a.col, desc: a.desc } : { id: id, name: id, col: '#9FB3C8', desc: '' };

@@ -4,12 +4,13 @@
    clean military set-dressing with zero visual clutter over the playing hexes. */
 
 import * as THREE from '../vendor/three.module.js';
+import { ArenaEnvironment, THEME_FOR_MAP } from './arena_environment.js?v=20261209t';
 import { BOARD_COLS, BOARD_ROWS, BENCH_SLOTS } from './tactics_roster.js?v=20261208c';
 
 export const HEX_R = 25.5;
 export const HEX_W = Math.sqrt(3) * HEX_R; // ~44.17
 export const HEX_DZ = 1.5 * HEX_R;         // 38.25
-export const BENCH_Z = 186;
+export const BENCH_Z = 180;
 export const BENCH_STEP = 36.5;
 
 export const TACTICS_MAPS = [
@@ -42,6 +43,21 @@ export const TACTICS_MAPS = [
     allyEdge: 0x7FD08B,
     enemyEdge: 0xFF7852,
     accent: '#FFB347'
+  },
+  {
+    id: 'storm',
+    name: 'STORMLINE ARCHIPELAGO',
+    sub: 'ROCK-BOUND ISLAND NAVAL OUTPOST',
+    sky: 0x0D1726,
+    fog: 0x122236,
+    deckTop: 0x24323F,
+    deckEdge: 0x141E28,
+    rimCol: 0x52F2D6,
+    allyHex: 0x1E3B52,
+    enemyHex: 0x2D2644,
+    allyEdge: 0x52F2D6,
+    enemyEdge: 0xC86EFF,
+    accent: '#52F2D6'
   },
   {
     id: 'arctic_base',
@@ -362,29 +378,10 @@ export function buildTacticsArena(scene, mapId){
   scene.background = new THREE.Color(cfg.sky);
   scene.fog = new THREE.Fog(cfg.fog, 560, 1450);
 
-  // 1) Environment: a painted pixel-city plate behind the board (no procedural set dressing)
-  const BACKDROPS = {
-    carrier: './assets/backdrops/carrier.png',
-    desert_fob: './assets/backdrops/desert.png',
-    arctic_base: './assets/backdrops/arctic.png'
-  };
-  const plateUrl = BACKDROPS[cfg.id];
-  if (plateUrl){
-    const loader = new THREE.TextureLoader();
-    loader.load(plateUrl, (plate) => {
-      plate.colorSpace = THREE.SRGBColorSpace;
-      plate.magFilter = THREE.NearestFilter;
-      plate.minFilter = THREE.LinearMipmapLinearFilter;
-      scene.background = plate;
-      scene.backgroundIntensity = 1.0;
-    }, undefined, () => {
-      // no plate shipped yet: fall back to the map's flat sky so nothing 404s visually
-      scene.background = new THREE.Color(cfg.sky);
-    });
-  } else {
-    scene.background = new THREE.Color(cfg.sky);
-  }
-  scene.fog = new THREE.Fog(cfg.fog, 1600, 3400);
+  // 1) Environment: modular pixel-art arena surroundings (ArenaEnvironment)
+  const arenaEnv = new ArenaEnvironment(scene);
+  arenaEnv.build(THEME_FOR_MAP[cfg.id] || 'NAVAL_CARRIER');
+  anims.push((dt, t) => arenaEnv.update(dt, t, arenaEnv._camera, arenaEnv.combat ? 'combat' : 'planning'));
 
   // soft contact shadow so the board reads as a table over the plate
   const shadowCv = document.createElement('canvas');
@@ -408,17 +405,18 @@ export function buildTacticsArena(scene, mapId){
   // 2) Main Elevated Military Command Platform (Crisp beveled TFT slab!)
   const deckW = 412, deckD = 428;
   const deckTex = cfg.id === 'carrier' ? makeCarrierDeckTex() : (cfg.id === 'desert_fob' ? makeDesertTarmacTex() : makeArcticDeckTex());
+  const slabMat = (extra) => new THREE.MeshBasicMaterial(Object.assign({
+    transparent: true, opacity: 0.10, depthWrite: false
+  }, extra || {}));
   const baseSlab = new THREE.Mesh(
     new THREE.BoxGeometry(deckW, 20, deckD),
     [
-      new THREE.MeshStandardMaterial({ color: cfg.deckEdge, roughness: 0.85, metalness: 0.25 }),
-      new THREE.MeshStandardMaterial({ color: cfg.deckEdge, roughness: 0.85, metalness: 0.25 }),
-      new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.78, metalness: 0.16 }),
-      new THREE.MeshStandardMaterial({ color: cfg.deckEdge, roughness: 0.90 }),
-      new THREE.MeshStandardMaterial({ color: cfg.deckEdge, roughness: 0.85, metalness: 0.25 }),
-      new THREE.MeshStandardMaterial({ color: cfg.deckEdge, roughness: 0.85, metalness: 0.25 })
+      slabMat({ color: cfg.deckEdge }), slabMat({ color: cfg.deckEdge }),
+      slabMat({ map: deckTex }), slabMat({ color: cfg.deckEdge }),
+      slabMat({ color: cfg.deckEdge }), slabMat({ color: cfg.deckEdge })
     ]
   );
+  baseSlab.name = 'decor';
   baseSlab.position.set(0, -10, 14);
   root.add(baseSlab);
 
@@ -428,6 +426,7 @@ export function buildTacticsArena(scene, mapId){
     new THREE.MeshStandardMaterial({ color: 0x101822, roughness: 0.88, metalness: 0.35 })
   );
   skirt.position.set(0, -21, 14);
+  skirt.visible = false;   // the painted hull replaces it
   root.add(skirt);
 
   // Crisp glowing perimeter tactical rail bars (top/bottom/left/right)
@@ -440,6 +439,7 @@ export function buildTacticsArena(scene, mapId){
     [ 204, 14, 8, deckD + 4]
   ]){
     const rail = new THREE.Mesh(new THREE.BoxGeometry(rw, 5, rd), railMat);
+    rail.name = 'decor';
     rail.position.set(rx, 2.2, rz);
     root.add(rail);
   }
@@ -452,6 +452,7 @@ export function buildTacticsArena(scene, mapId){
     [ 178, -3, 6, 324]
   ]){
     const r = new THREE.Mesh(new THREE.BoxGeometry(rw, 2.6, rd), frameMat);
+    r.name = 'decor';
     r.position.set(rx, 1.2, rz);
     root.add(r);
   }
@@ -468,10 +469,13 @@ export function buildTacticsArena(scene, mapId){
   const pylonTops = [];
   for (const [cx, cz] of [[-194, -186], [194, -186], [-194, 214], [194, 214]]){
     const base = new THREE.Mesh(new THREE.BoxGeometry(18, 12, 18), railMat);
+    base.name = 'decor';
     base.position.set(cx, 6, cz);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5.2, 16, 8), frameMat);
+    mast.name = 'decor';
     mast.position.set(cx, 18, cz);
     const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(5.2, 0), glowMat.clone());
+    lamp.name = 'decor';
     lamp.position.set(cx, 28, cz);
     root.add(base, mast, lamp);
     pylonTops.push(lamp);
@@ -540,6 +544,21 @@ export function buildTacticsArena(scene, mapId){
 
     root.add(pad, rim, stripe);
     benchPads.push({ slot: i, x, z, padMat, rimMat, mesh: pad });
+
+    // OPPONENT resting row mirrored on the far side of the board
+    const ez = -(BENCH_Z + 12);   // far side is compressed by perspective, so it sits deeper
+    const ePadMat = new THREE.MeshStandardMaterial({ color: 0x2A1C24, roughness: 0.72, metalness: 0.30 });
+    const ePad = new THREE.Mesh(padGeo, ePadMat);
+    ePad.position.set(x, 1.1, ez);
+    const eRimMat = new THREE.MeshBasicMaterial({ color: 0x8A3A3A, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+    const eRim = new THREE.Mesh(padRimGeo, eRimMat);
+    eRim.position.set(x, 2.35, ez);
+    const eStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(20, 0.5, 2.0),
+      new THREE.MeshBasicMaterial({ color: 0xFF5A52 })
+    );
+    eStripe.position.set(x, 2.25, ez - 12.2);
+    root.add(ePad, eRim, eStripe);
   }
 
   // 5) 5-per-side Gold Interest Supply Silos (TFT signature economy indicator right on the board!)
@@ -555,18 +574,22 @@ export function buildTacticsArena(scene, mapId){
 
     // Player silo (left flank)
     const pBase = new THREE.Mesh(siloBaseGeo, siloShellMat);
+    pBase.name = 'decor';
     pBase.position.set(-192, 2.5, pz);
     const pCoreMat = new THREE.MeshBasicMaterial({ color: 0x2A3644 });
     const pCore = new THREE.Mesh(siloCoreGeo, pCoreMat);
+    pCore.name = 'decor';
     pCore.position.set(-192, 8.5, pz);
     root.add(pBase, pCore);
     playerSilos.push({ core: pCore, mat: pCoreMat, lit: false });
 
     // Enemy silo (right flank)
     const eBase = new THREE.Mesh(siloBaseGeo, siloShellMat);
+    eBase.name = 'decor';
     eBase.position.set(192, 2.5, ez);
     const eCoreMat = new THREE.MeshBasicMaterial({ color: 0x2A3644 });
     const eCore = new THREE.Mesh(siloCoreGeo, eCoreMat);
+    eCore.name = 'decor';
     eCore.position.set(192, 8.5, ez);
     root.add(eBase, eCore);
     enemySilos.push({ core: eCore, mat: eCoreMat, lit: false });
@@ -582,6 +605,7 @@ export function buildTacticsArena(scene, mapId){
   // 6) Spinning AWACS Commander Pads (Player bottom-left, Enemy top-right)
   function buildCommandPad(px, pz, colHex){
     const g = new THREE.Group();
+    g.name = 'decor';
     g.position.set(px, 0, pz);
     const pad = new THREE.Mesh(
       new THREE.CylinderGeometry(16, 19, 4, 8),
@@ -608,7 +632,10 @@ export function buildTacticsArena(scene, mapId){
   buildCommandPad(-186, 164, 0x63E0FF);
   buildCommandPad( 186, -166, 0xFF5A52);
 
-  // 7) Set dressing lives in the painted plate above; nothing procedural is placed around the board.
+  // 7) Painted plate provides the environment; decorative brackets outside the
+  //    hex+bench footprint would overlap the plate's yellow frame, so hide them.
+  root.traverse((o) => { if (o.name === 'decor') o.visible = false; });
+  root.position.z = 14;   // centred: equal top/bottom gap inside the plate border   // slide the whole board+podiums toward the near edge: half the bottom gap
   scene.add(root);
 
   function setInterest(playerGold, enemyGold){
@@ -668,6 +695,7 @@ export function buildTacticsArena(scene, mapId){
   }
 
   function dispose(){
+    arenaEnv.dispose();
     scene.remove(root);
     root.traverse(o => {
       if (o.isMesh){
@@ -681,7 +709,7 @@ export function buildTacticsArena(scene, mapId){
   }
 
   return {
-    root, cfg, hexTiles, benchPads,
+    root, cfg, hexTiles, benchPads, arenaEnv,
     pickMeshes: hexTiles.map(h => h.mesh).concat(benchPads.map(b => b.mesh)),
     setInterest,
     highlightTiles,
