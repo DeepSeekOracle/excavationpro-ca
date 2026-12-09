@@ -30,6 +30,20 @@ Worst case ≈ **1,500 KV writes/day** (50 % over the free write budget if the c
 reached exactly — the global cap of 500 submissions plus counters keeps it at
 ~1,500; if you want a hard floor under 1,000, lower the daily cap to 300).
 
+## Discord mirror
+
+Champions are announced into **#glitchwing-league** (`1580292766762803390`) through the
+webhook stored as the Worker secret `DISCORD_WEBHOOK`. If the secret is absent the
+announce is skipped and the win still records — announcements never fail a write.
+
+```powershell
+# never commit this URL; it is a credential
+npx wrangler secret put DISCORD_WEBHOOK
+```
+
+Verified 2026-12-09: win POST → embed `NEW LEAGUE CHAMPION` appeared in the channel,
+test message deleted afterwards.
+
 ## Setup
 
 ```powershell

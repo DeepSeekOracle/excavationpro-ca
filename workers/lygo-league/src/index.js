@@ -53,8 +53,30 @@ async function bump(env, key, ttl){
   return cur + 1;
 }
 
+async function announce(env, entry){
+  // optional: mirror champions into the GLITCHWING Discord room (#glitchwing-league)
+  if (!env.DISCORD_WEBHOOK) return;
+  const body = {
+    username: 'GLITCHWING League',
+    allowed_mentions: { parse: [] },
+    embeds: [{
+      title: 'NEW LEAGUE CHAMPION',
+      description: '**' + entry.name + '** — ' + entry.achievement,
+      color: 0xFFD048,
+      footer: { text: 'excavationpro.ca/games/glitchwing/' }
+    }]
+  };
+  try {
+    await fetch(env.DISCORD_WEBHOOK, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+  } catch (_) { /* announcements must never fail a win */ }
+}
+
 export default {
-  async fetch(request, env){
+  async fetch(request, env, ctx){
     const origin = request.headers.get('Origin') || '';
     const url = new URL(request.url);
 
@@ -108,6 +130,11 @@ export default {
       await bump(env, ipDay, 90000);
       await bump(env, gDay, 90000);
 
+      const entry = trimmed.find(w => w.name === name && w.ts === (Number(body.ts) || now));
+      if (entry){
+        const task = announce(env, entry);
+        if (ctx && ctx.waitUntil) ctx.waitUntil(task); else await task;
+      }
       return json({ ok: true, rank: trimmed.findIndex(w => w.name === name && w.ts === (Number(body.ts) || now)) + 1 }, 200, origin);
     }
 
