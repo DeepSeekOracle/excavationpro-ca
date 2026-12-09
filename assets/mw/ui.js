@@ -3,8 +3,6 @@
 import { categoryLabel } from './markers.js';
 import { toText, toJSON } from './report.js';
 
-const SEV_ORDER = { critical: 0, warn: 1, info: 2 };
-
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
