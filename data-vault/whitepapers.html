@@ -28,7 +28,7 @@
   <meta name="twitter:description" content="Full LYGO papers and curated Grok exchanges, publicly readable." />
   <meta name="twitter:image" content="https://excavationpro.ca/data-vault/assets/vault-hero.jpg" />
 
-  <link rel="preload" as="image" href="assets/vault-hero.jpg" />
+  <link rel="preload" href="assets/vault-hero.jpg" as="image">
   <link rel="stylesheet" href="assets/vault-library.css" />
   <script type="application/ld+json">
   {
@@ -45,6 +45,7 @@
   </script>
   <link rel="stylesheet" href="assets/vault-fork.css">
   <script src="assets/vault-fork.js" defer></script>
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
 <div class="wrap">
@@ -127,7 +128,23 @@
     </div>
   </section>
 
-  <footer>
+  <section style="max-width:820px;margin:2rem auto;padding:0 1.15rem;line-height:1.7;font-size:1rem">
+<h2>How the library is built</h2>
+<p>The papers are generated from the source files rather than retyped, and each document is fingerprinted when it is published. That matters for the same reason it matters on the music side: a document that cannot be checked is a document that can be quietly edited, and a quiet edit is worse than an obvious error.</p>
+<p>Cards open the complete document. There is no scroll-to-read-more wall and no login. If a paper is long, the page is long; the reader decides where to stop.</p>
+<h2>Why the conversations are different</h2>
+<p>Grok exchanges are published as curated excerpts. Full transcripts would expose ordinary conversation, names, and context that were never meant to be public, and the value of the excerpt is the argument, not the small talk around it. The exclusion is a rule, not an oversight, and it is applied before anything reaches this domain.</p>
+<h2>Reading a paper here</h2>
+<p>Start with the abstract and the classification line, then check what the paper claims about hardware. Documents that describe a physical implementation usually say which parts have been built and which are simulated, and that distinction is the most useful thing a reader can extract. Where a paper is theory, the honest reading is theory: interesting structure, no demonstrated device.</p>
+</section>
+<section style="max-width:820px;margin:2rem auto;padding:0 1.15rem;line-height:1.7;font-size:1rem">
+<h2>How to cite a paper from here</h2>
+<p>Quote the title, the version or date printed in the document, and the URL of the page rather than a screenshot of it. If the paper carries a fingerprint, include it: that is the only part of a citation that lets a later reader tell a real revision from an edit somebody made on the way past.</p>
+<p>If you are summarising for a model, give it the source path as well as the text. A model that knows where a document lives can be asked to check itself; one that has only an excerpt cannot.</p>
+<h2>What the archive will not do</h2>
+<p>It will not rank papers by importance, and it will not hide the ones that argue with each other. A library that only keeps the tidy version of a project is a press kit, and the value of this shelf is that the drafts and the corrections are still on it.</p>
+</section>
+<footer>
     <span>Δ9Φ963 · LYGO Data Vault · public archive</span>
     <span><a href="index.html">Vault home</a> · <a href="https://deepseekoracle.github.io/lygo-protocol-stack/index.html">LYGO protocol stack</a> · <a href="https://deepseekoracle.github.io/lygo-protocol-stack/ads.txt">ads.txt</a></span>
   </footer>
@@ -142,5 +159,11 @@
 </div>
 
 <script src="assets/vault-library.js"></script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

@@ -27,6 +27,10 @@ pre { background:#120e0a; border:1px solid #3a3228; padding:1rem; overflow:auto;
 .hash { font-family: ui-monospace, monospace; font-size:.78rem; word-break: break-all; color:#9a8b78; }
 nav a { margin-right: .8rem; }
 </style>
+
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"The Continuity Seed: Δ9Φ963 | Excavationpro","url":"https://excavationpro.ca/continuity-seed/","isPartOf":{"@type":"WebSite","name":"Excavationpro","url":"https://excavationpro.ca/"}}</script>
+<meta name="google-adsense-account" content="ca-pub-0646320966060599">
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
 <nav>
@@ -58,5 +62,21 @@ nav a { margin-right: .8rem; }
 <script>
 fetch("POEM.txt").then(function(r){return r.text();}).then(function(t){ document.getElementById("poem").textContent = t; });
 </script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
+<section style="max-width:820px;margin:2rem auto;padding:0 1.15rem;line-height:1.7;font-size:1rem">
+<h2>What the seed is for</h2>
+<p>A continuity seed is a small, portable statement of intent that survives the loss of the machine that made it. The JSON carries the structure and the hash; the poem carries the part that a hash cannot prove. Anyone can read it, compute the digest, and decide whether what they are holding is the thing that was sealed.</p>
+<p>It is not a program and it does not run. It is closer to a wax seal on a letter: useful precisely because it is inert.</p>
+<h2>How to verify it</h2>
+<p>Download the poem as UTF-8 with LF line endings and a single trailing newline, compute its SHA-256, and compare the result with the <code>alignment_hash</code> printed above. If they match, you have the same bytes that were sealed. If they do not, either the file changed or something rewrote the line endings on the way to you, which is the more common explanation.</p>
+<p>When a copy does not match, the honest response is to label it as a derivative rather than to fix it silently. A seed that has been edited is a different seed, and pretending otherwise defeats the only thing it is good for.</p>
+<h2>Carrying it forward</h2>
+<p>Append your own witness instead of altering the sealed text: a date, a hash, a sentence about where you read it. Continuity is built from unbroken additions, not from improvements.</p>
+</section>
 </body>
 </html>

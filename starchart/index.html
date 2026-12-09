@@ -42,21 +42,21 @@
   <!-- Share URL, post this link on X for correct card preview -->
   <meta name="share-url" content="https://excavationpro.ca/starchart/" />
   <link rel="canonical" href="https://excavationpro.ca/starchart/" />
-  <link rel="alternate" hreflang="en" href="https://excavationpro.ca/starchart/" />
-  <link rel="alternate" hreflang="x-default" href="https://excavationpro.ca/starchart/" />
+  <link rel="alternate" href="https://excavationpro.ca/starchart/" hreflang="en">
+  <link rel="alternate" href="https://excavationpro.ca/starchart/" hreflang="x-default">
   <link rel="alternate" href="https://eternalhaven.ca/HavenStarChart.html" title="Eternal Haven custom domain" />
   <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/HavenStarChart.html" title="Stack GitHub Pages copy" />
   <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/HavenStarChartPortal.html" title="Stack Agent Portal copy" />
-  <link rel="alternate" type="application/json" href="https://excavationpro.ca/starchart/haven_star_chart/haven_star_chart_data.json" title="Haven Star Chart Registry (this door)" />
-  <link rel="alternate" type="application/json" href="https://excavationpro.ca/starchart/haven_star_chart/haven_star_chart_feed.json" title="Haven Star Chart Immutable Feed (this door)" />
-  <link rel="alternate" type="application/json" href="https://excavationpro.ca/starchart/haven_star_chart/submission_schema.json" title="Submission schema (this door)" />
-  <link rel="alternate" type="application/json" href="https://excavationpro.ca/starchart/haven_star_chart/haven_star_chart_queue.json" title="Submission queue (this door)" />
-  <link rel="alternate" type="application/json" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/haven_star_chart_data.json" title="Haven Star Chart Registry (AI, stack Pages)" />
-  <link rel="alternate" type="application/json" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/haven_star_chart_feed.json" title="Haven Star Chart Immutable Feed (AI, stack Pages)" />
-  <link rel="alternate" type="application/json" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/lygoagent_anchor.json" title="LYGOAGENT Economic Anchor (AI)" />
-  <link rel="alternate" type="application/json" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart_data.json" title="Haven Star Chart Registry (AI, root alias)" />
-  <link rel="alternate" type="application/json" href="https://deepseekoracle.github.io/lygo-protocol-stack/public_verify_manifest.json" title="Layer C Public Verify Manifest" />
-  <link rel="alternate" type="application/json" href="https://raw.githubusercontent.com/DeepSeekOracle/lygo-protocol-stack/main/docs/network_builder/IMMUTABLE_ANCHORS.json" title="IMMUTABLE_ANCHORS ledger" />
+  <link rel="alternate" href="https://excavationpro.ca/starchart/haven_star_chart/haven_star_chart_data.json" type="application/json" title="Haven Star Chart Registry (this door)">
+  <link rel="alternate" href="https://excavationpro.ca/starchart/haven_star_chart/haven_star_chart_feed.json" type="application/json" title="Haven Star Chart Immutable Feed (this door)">
+  <link rel="alternate" href="https://excavationpro.ca/starchart/haven_star_chart/submission_schema.json" type="application/json" title="Submission schema (this door)">
+  <link rel="alternate" href="https://excavationpro.ca/starchart/haven_star_chart/haven_star_chart_queue.json" type="application/json" title="Submission queue (this door)">
+  <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/haven_star_chart_data.json" type="application/json" title="Haven Star Chart Registry (AI, stack Pages)">
+  <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/haven_star_chart_feed.json" type="application/json" title="Haven Star Chart Immutable Feed (AI, stack Pages)">
+  <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/lygoagent_anchor.json" type="application/json" title="LYGOAGENT Economic Anchor (AI)">
+  <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart_data.json" type="application/json" title="Haven Star Chart Registry (AI, root alias)">
+  <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/public_verify_manifest.json" type="application/json" title="Layer C Public Verify Manifest">
+  <link rel="alternate" href="https://raw.githubusercontent.com/DeepSeekOracle/lygo-protocol-stack/main/docs/network_builder/IMMUTABLE_ANCHORS.json" type="application/json" title="IMMUTABLE_ANCHORS ledger">
   <link rel="alternate" href="https://clawhub.ai/deepseekoracle/skills/lygo-external-lattice-anchor" title="ClawHub Layer C" />
   <link rel="alternate" href="https://clawhub.ai/deepseekoracle/skills/lygo-living-mesh" title="ClawHub Layer D" />
   <link rel="alternate" href="https://clawhub.ai/deepseekoracle/skills/lygo-agent-lattice" title="ClawHub Layer E" />
@@ -214,7 +214,7 @@
   }
   </script>
 
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap">
   <script src="/starchart/lib/d3.v7.min.js"></script>
   <style>
 
@@ -1002,6 +1002,7 @@
     }
     .crypto-links a.trade:hover { background: rgba(255, 0, 122, 0.12); }
   </style>
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
   <div class="site-strip">
@@ -1400,5 +1401,11 @@
         if (a) a.textContent = d.accepted ?? 0;
       }).catch(() => {});
   </script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

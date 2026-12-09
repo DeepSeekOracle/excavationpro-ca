@@ -15,7 +15,7 @@
 <meta name="keywords" content="cyborg manager game, autonomous fighter, browser game, HTML5 game, roguelite, power-up cards, excavationpro" />
 <link rel="canonical" href="https://excavationpro.ca/games/forgesmoke/" />
 <link rel="image_src" href="https://excavationpro.ca/games/forgesmoke/og.jpg" />
-<link rel="alternate" type="application/json" href="https://excavationpro.ca/games/catalog.json" title="Games catalog" />
+<link rel="alternate" href="https://excavationpro.ca/games/catalog.json" type="application/json" title="Games catalog">
 
 <!-- AdSense -->
 <meta name="google-adsense-account" content="ca-pub-0646320966060599" />
@@ -191,6 +191,7 @@
   .ad-slot{padding:8px 0 4px}
   .ad-label{font:600 8px ui-monospace,Consolas,monospace;letter-spacing:.22em;color:#54626F;margin-bottom:4px}
 </style>
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
 <div id="errbar" role="alert" aria-live="assertive"></div>
@@ -273,5 +274,11 @@
 <!-- arcade ledger: the shared write path for the live board (mirrors /games/arcade-ledger.js) -->
 <script src="./assets/arcade-ledger.js?v=20261101fx"></script>
 <script type="module" src="./src/main.js?v=20261101fx"></script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

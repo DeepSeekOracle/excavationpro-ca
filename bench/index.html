@@ -16,7 +16,7 @@
 <link rel="canonical" href="https://excavationpro.ca/bench/">
 <link rel="icon" href="/witness/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/bench/app.css?v=1.0.1">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
 <meta property="og:title" content="LYGO Bench, site card, hash, redact">
 <meta property="og:description" content="GET a public page into a card. Hash files locally. Redact keys before you paste.">
 <meta property="og:url" content="https://excavationpro.ca/bench/">
@@ -26,6 +26,9 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"LYGO Bench","url":"https://excavationpro.ca/bench/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Justin Helmer","alternateName":"Excavationpro"}}
 </script>
+
+<meta name="google-adsense-account" content="ca-pub-0646320966060599">
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
 <header class="top">
@@ -142,5 +145,11 @@ npx clawhub@latest install deepseekoracle/lygo-context-guard</pre>
 </footer>
 <script>document.querySelectorAll(".y").forEach(function(n){n.textContent=new Date().getFullYear();});</script>
 <script src="/bench/app.js?v=1.0.1"></script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

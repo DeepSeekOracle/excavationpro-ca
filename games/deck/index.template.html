@@ -14,8 +14,8 @@
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/favicon.svg">
 <link rel="image_src" href="https://excavationpro.ca/games/deck/og-deck.jpg">
-<link rel="alternate" type="application/json" href="https://excavationpro.ca/games/catalog.json" title="Games catalog">
-<link rel="alternate" type="application/json" href="https://excavationpro.ca/games/live.json" title="Live halls">
+<link rel="alternate" href="https://excavationpro.ca/games/catalog.json" type="application/json" title="Games catalog">
+<link rel="alternate" href="https://excavationpro.ca/games/live.json" type="application/json" title="Live halls">
 <meta name="google-adsense-account" content="ca-pub-0646320966060599">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0646320966060599" crossorigin="anonymous"></script>
 <meta property="og:type" content="website">
@@ -39,11 +39,12 @@
 <meta name="twitter:image:alt" content="Arcade Deck console on excavationpro.ca with nineteen browser titles">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/games/deck/deck.css?v=1">
 <script type="application/ld+json">
 {{JSONLD}}
 </script>
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
 <a class="skip-link" href="#games-grid">Skip to the catalog</a>
@@ -229,9 +230,7 @@
 
         <div class="ad-slot" aria-label="Advertisement">
           <span class="ad-slot-label">Advertisement</span>
-          <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-0646320966060599" data-ad-format="auto" data-full-width-responsive="true"></ins>
-          <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-        </div>
+</div>
       </aside>
     </section>
   </main>
@@ -307,5 +306,11 @@
 
 <script type="application/json" id="deck-data">{{DATA}}</script>
 <script src="/games/deck/deck.js?v=1" defer></script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

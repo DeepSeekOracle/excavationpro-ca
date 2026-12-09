@@ -168,7 +168,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap">
 <style>
   :root {
     --cyan: #00f7ff;
@@ -401,6 +401,7 @@
   .ad-consent button.accept { background: var(--cyan); color: #001014; font-weight: 700; }
   .ad-consent button:hover { filter: brightness(1.12); }
 </style>
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
 <canvas id="quantum-particles" aria-hidden="true"></canvas>
@@ -1597,5 +1598,11 @@
 })();
 </script>
 
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

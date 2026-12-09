@@ -10,8 +10,8 @@
 <meta name="theme-color" content="#070b12">
 <link rel="canonical" href="https://excavationpro.ca/games/">
 <link rel="image_src" href="https://excavationpro.ca/games/og.jpg">
-<link rel="alternate" type="application/json" href="https://excavationpro.ca/games/catalog.json" title="Games catalog">
-<link rel="alternate" type="application/json" href="https://excavationpro.ca/games/live.json" title="Live halls">
+<link rel="alternate" href="https://excavationpro.ca/games/catalog.json" type="application/json" title="Games catalog">
+<link rel="alternate" href="https://excavationpro.ca/games/live.json" type="application/json" title="Live halls">
 <meta name="google-adsense-account" content="ca-pub-0646320966060599">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0646320966060599" crossorigin="anonymous"></script>
 <meta property="og:type" content="website">
@@ -35,7 +35,7 @@
 <meta name="twitter:image:alt" content="excavationpro.ca games arcade: strategy, cards, golf, rally">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/games/hub.css?v=10">
 <link rel="stylesheet" href="/assets/lygo-tv-ninja.css?v=8">
@@ -111,6 +111,7 @@
   ]
 }
 </script>
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body class="arcade-portal">
 <div class="portal-fx" aria-hidden="true">
@@ -576,5 +577,11 @@
 <script src="/games/arcade-ledger.js?v=5"></script>
 <script src="/games/hub.js?v=14" defer></script>
 <script src="/assets/lygo-tv-ninja.js?v=8" defer></script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

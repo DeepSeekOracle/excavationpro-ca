@@ -9,14 +9,14 @@
 <meta name="description" content="Eternal vs-AI win ledger for Lattice Marines. Commander names, scores, seeds, and match metadata inscribed automatically when you take the island from the adaptive AI.">
 <meta name="theme-color" content="#070b12">
 <link rel="canonical" href="https://excavationpro.ca/games/lattice-marines/ledger.html">
-<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Lattice Marines. Eternal Ledger">
 <meta property="og:description" content="Public hall of records. Only victories against the adaptive AI are inscribed.">
 <meta property="og:image" content="https://excavationpro.ca/games/lattice-marines/assets/og.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
 :root { --bg:#070b12; --cyan:#22d3ee; --gold:#fbbf24; --mute:#94a3b8; --line:#1e3a4c; --text:#e8eef7; --enemy:#c084fc; }
 * { box-sizing: border-box; }
@@ -62,6 +62,13 @@ tr:hover td { background: #101c2c; }
 .empty { color: var(--mute); padding: 1rem 0; }
 footer { margin-top: 1.5rem; color: var(--mute); font-size: .8rem; }
 </style>
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lattice Marines: Eternal Ledger">
+<meta name="twitter:image" content="https://excavationpro.ca/assets/og-home.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Lattice Marines: Eternal Ledger","url":"https://excavationpro.ca/games/lattice-marines/ledger.html","isPartOf":{"@type":"WebSite","name":"Excavationpro","url":"https://excavationpro.ca/"}}</script>
+<meta name="google-adsense-account" content="ca-pub-0646320966060599">
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
 <header class="hero">
@@ -194,5 +201,11 @@ document.getElementById("ms").addEventListener("change", paint);
 pull();
 setInterval(pull, 90000);
 </script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

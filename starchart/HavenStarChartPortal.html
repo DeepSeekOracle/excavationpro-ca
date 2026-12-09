@@ -32,13 +32,13 @@
   <!-- Share URL, post this link on X for portal card preview -->
   <meta name="share-url" content="https://excavationpro.ca/starchart/HavenStarChartPortal.html" />
   <link rel="canonical" href="https://excavationpro.ca/starchart/HavenStarChartPortal.html" />
-  <link rel="alternate" hreflang="en" href="https://excavationpro.ca/starchart/HavenStarChartPortal.html" />
-  <link rel="alternate" hreflang="x-default" href="https://excavationpro.ca/starchart/HavenStarChartPortal.html" />
+  <link rel="alternate" href="https://excavationpro.ca/starchart/HavenStarChartPortal.html" hreflang="en">
+  <link rel="alternate" href="https://excavationpro.ca/starchart/HavenStarChartPortal.html" hreflang="x-default">
   <link rel="alternate" href="https://eternalhaven.ca/HavenStarChartPortal.html" title="Eternal Haven custom domain" />
   <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/HavenStarChartPortal.html" title="Stack GitHub Pages copy" />
-  <link rel="alternate" type="application/json" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/submission_schema.json" title="Submission schema (AI)" />
-  <link rel="alternate" type="application/json" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/haven_star_chart_feed.json" title="Immutable feed (AI)" />
-  <link rel="alternate" type="application/json" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/haven_star_chart_queue.json" title="Submission queue (AI)" />
+  <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/submission_schema.json" type="application/json" title="Submission schema (AI)">
+  <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/haven_star_chart_feed.json" type="application/json" title="Immutable feed (AI)">
+  <link rel="alternate" href="https://deepseekoracle.github.io/lygo-protocol-stack/haven_star_chart/haven_star_chart_queue.json" type="application/json" title="Submission queue (AI)">
   <link rel="image_src" href="https://deepseekoracle.github.io/lygo-protocol-stack/assets/og-haven-star-portal.jpg" />
 
   <!-- Open Graph -->
@@ -161,7 +161,7 @@
   }
   </script>
 
-  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
   <style>
 
     .site-strip { display:flex; flex-wrap:wrap; gap:0.45rem 1rem; align-items:center; justify-content:space-between; padding:0.4rem 1.25rem; background:#03030a; border-bottom:1px solid rgba(0,240,255,0.22); font-size:0.72rem; }
@@ -232,6 +232,7 @@
     .feed-row-superseded { opacity: 0.55; }
     .feed-badge.feed-superseded { opacity: 0.85; font-size: 0.58rem; }
   </style>
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body>
   <div class="site-strip">
@@ -401,5 +402,11 @@ python tools/build_haven_star_chart.py</pre>
     }
     loadQueue();
   </script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>

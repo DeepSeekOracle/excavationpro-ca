@@ -13,7 +13,7 @@
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="canonical" href="https://excavationpro.ca/games/lattice-arena/">
-<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./favicon.svg">
 <link rel="image_src" href="https://excavationpro.ca/games/lattice-arena/assets/og.jpg">
 <meta property="og:type" content="website">
@@ -42,11 +42,14 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"LYGO Arena","url":"https://excavationpro.ca/games/lattice-arena/","description":"Free real-time arena battler: draft 1v1 to 5v5 from 33 kits, then watch two AI teams fight on their own moves, cards and cooldowns. Built on the Lattice Crypt roster.","image":"https://excavationpro.ca/games/lattice-arena/assets/og.jpg","author":{"@type":"Person","name":"Justin Helmer","alternateName":"Excavationpro"},"publisher":{"@type":"Organization","name":"Eternal Haven","url":"https://eternalhaven.ca/"},"genre":["Real-time","Arena","Battler","Strategy"],"gamePlatform":"Web browser","applicationCategory":"Game","playMode":"SinglePlayer","offers":{"@type":"Offer","price":"0","priceCurrency":"CAD"},"isPartOf":{"@type":"VideoGameSeries","name":"Lattice"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="./arena.css?v=6.18">
 <link rel="stylesheet" href="/games/hub.css?v=2">
 <!-- the donation gate is deliberately not loaded here: its fixed "Supporter access" tab
        sits over this page's own controls and blocks them -->
+
+<meta name="google-adsense-account" content="ca-pub-0646320966060599">
+<link rel="stylesheet" href="/assets/site-kit.css">
 </head>
 <body class="in-menu">
 <audio id="radioEl" preload="none"></audio>
@@ -158,5 +161,11 @@
 <script src="./fx.js?v=1.00"></script>
 <script src="./arena.js?v=5.54"></script>
 <script src="./arena-ui.js?v=8.34"></script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
 </body>
 </html>
