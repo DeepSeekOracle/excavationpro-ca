@@ -690,7 +690,7 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
       shield: Math.round(shield), maxShield: Math.round(shield),
       mana: Math.min(st.maxMana, mana), maxMana: st.maxMana,
       atk: Math.round(atk), as: +as.toFixed(2), arm: Math.round(arm),
-      range: st.range, spellMul, critChance, critMult, omnivamp, reflect,
+      range: st.range, spellMul, critChance, critMult, omnivamp, reflect, abilityCd: 0, dmgRed: 0, dmgRedT: 0,
     // hit model: shooters are accurate, missile boats less so, skirmishers evade
     acc: (function(){
       let a = 0.86 + Math.max(-0.08, Math.min(0.10, (st.atk - 50) * 0.0015));
@@ -825,6 +825,7 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     const armorRed = 100 / (100 + effArm);
     const mitigated = kind === 'true' ? 0 : Math.round((1 - armorRed) * 100);
     let dmg = rawDmg * (kind === 'true' ? 1 : armorRed);
+    if (target.dmgRedT > 0 && target.dmgRed > 0) dmg *= (1 - target.dmgRed);
     let isCrit = false;
     if (attacker && combatRng() < attacker.critChance){
       isCrit = true;
@@ -959,6 +960,42 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
         u.rollT = 0.55;
         for (const f of foes.slice(0, 3)) fireProjectile(u, f, Math.round(175 * sp), colHex, true);
         break;
+      case 'stealth': {
+        // PREDATOR: cloak, port BEHIND the target (rear arc), 50% damage reduction for 3s.
+        u.stealthT = Math.max(u.stealthT, 1.4);
+        u.abilityCd = 60;
+        const nbrsP = hexNeighbors(target.col, target.row);
+        const occP = new Set(combatUnits.filter(x => x.alive).map(x => x.col + ',' + x.row));
+        let bestP = null, bestAng = -1;
+        const tFacing = (target.rig && target.rig.bodyPivot) ? target.rig.bodyPivot.rotation.y : 0;
+        for (const [nc, nr] of nbrsP){
+          if (occP.has(nc + ',' + nr)) continue;
+          const wp = hexToWorld(nc, nr);
+          const ang = Math.atan2(wp.x - target.x, wp.z - target.z);
+          let dA = Math.abs(((ang - tFacing + Math.PI) % (Math.PI * 2)) - Math.PI);
+          if (dA > Math.PI) dA = Math.PI * 2 - dA;
+          if (dA > bestAng){ bestAng = dA; bestP = [nc, nr, wp]; }
+        }
+        if (!bestP){
+          // no free behind hex: fall back to any free neighbour, else abort cleanly
+          for (const [nc, nr] of nbrsP){
+            if (occP.has(nc + ',' + nr)) continue;
+            const wp2 = hexToWorld(nc, nr);
+            bestP = [nc, nr, wp2]; break;
+          }
+        }
+        if (!bestP){
+          u.abilityCd = 4; u.mana = Math.max(0, u.maxMana - 10);
+          logCombat('STEALTH · no free hex — PREDATOR holds', '#C46BFF');
+          break;
+        }
+        u.col = bestP[0]; u.row = bestP[1];
+        u.x = bestP[2].x; u.z = bestP[2].z; u.targetX = u.x; u.targetZ = u.z;
+        spawnRingVfx(u.x, 10, u.z, 0xC46BFF, 3.2, 0.45);
+        u.dmgRed = 0.5; u.dmgRedT = 3;
+        logCombat('STEALTH · PREDATOR ports BEHIND ' + ((target.def && target.def.name) || 'TARGET') + ' (50% DR 3s)', '#C46BFF');
+        break;
+      }
       case 'ecm':
         u.stealthT = Math.max(u.stealthT, 1.6);
         fireProjectile(u, target, Math.round(325 * sp), colHex, true, u.bomberSplash ? 1.0 : 0);
@@ -1087,6 +1124,8 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
       if (u.castFlash > 0) u.castFlash = Math.max(0, u.castFlash - dt);
       if (u.rollT > 0) u.rollT = Math.max(0, u.rollT - dt);
       if (u.lungeT > 0) u.lungeT = Math.max(0, u.lungeT - dt);
+      if (u.abilityCd > 0) u.abilityCd = Math.max(0, u.abilityCd - dt);
+      if (u.dmgRedT > 0) u.dmgRedT = Math.max(0, u.dmgRedT - dt);
 
       // Smoothly interpolate 3D position toward hex center
       u.x += (u.targetX - u.x) * Math.min(1, dt * 8.5);
@@ -1128,7 +1167,9 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
         u.atkCd -= dt * speedMul;
         if (u.atkCd <= 0){
           u.atkCd = 1 / Math.max(0.35, u.as);
-          if (u.mana >= u.maxMana){
+          const abId = (u.def && u.def.ability && u.def.ability.id) || '';
+          const stealthReady = (abId !== 'stealth') || (bestD >= 1 && bestD <= 2 && u.abilityCd <= 0);
+          if (u.mana >= u.maxMana && stealthReady){
             const allies = u.team === 'player' ? playerAlive : enemyAlive;
             castAbility(u, best, foes, allies);
           } else {
@@ -2162,6 +2203,19 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     raf = requestAnimationFrame(frame);
   }
 
+
+  function applyHexGridVisible(){
+    const on = (typeof localStorage !== 'undefined') && localStorage.getItem('gwHexGrid') === '1';
+    if (!arena) return on;
+    for (const h of (arena.hexTiles || [])){
+      if (h.mesh) h.mesh.visible = true;
+      if (h.rimMesh) h.rimMesh.visible = true;
+      if (!on){ if (h.fillMat) h.fillMat.opacity = 0; if (h.rimMat) h.rimMat.opacity = 0; }
+    }
+    for (const b of (arena.benchPads || [])){ if (b.rimMesh) b.rimMesh.visible = on; }
+    return on;
+  }
+
   function start(cfg){
     battleStance = ((cfg && cfg.stance) || 'balanced');
     initThree();
@@ -2188,6 +2242,7 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     if (arena){ arena.dispose(); arena = null; }
     arena = buildTacticsArena(scene, mapId);
   if (arena && arena.arenaEnv) arena.arenaEnv.setCamera(camera);
+  applyHexGridVisible();
 
     stage = 1; roundInStage = 1; totalRound = 1;
     phase = 'planning'; phaseT = mode === 'pvp' ? 25 : 22;
@@ -2285,6 +2340,8 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
         return { base, interest, streak: streakInc, aug: augInc, total: base + interest + streakInc + augInc };
       })(),
       roundLog: roundLog.slice(-8),
+      squadCap: unitCap(),
+      squadPlaced: boardUnitsOfOwner().length,
       combatLog: combatLog.slice(-12),
       augDetail: playerAugments.map(function(id){
         const a = AUGMENTS.find(x => x.id === id);
@@ -2308,6 +2365,18 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
       lastAnnouncer: (function(){ try { return announcer.lastCall(); } catch (_) { return null; } })(),
       radio: (function(){ try { const a = comms.active(); return a ? { spk: a.spk, text: a.text } : null; } catch (_) { return null; } })()
     }),
+    setHexGridVisible(v){
+      const on = !!v;
+      if (arena){
+        for (const h of (arena.hexTiles || [])){
+          if (h.mesh) h.mesh.visible = true;
+          if (h.rimMesh) h.rimMesh.visible = true;
+          if (!on){ if (h.fillMat) h.fillMat.opacity = 0; if (h.rimMat) h.rimMat.opacity = 0; }
+        }
+        for (const b of (arena.benchPads || [])){ if (b.rimMesh) b.rimMesh.visible = on; }
+      }
+      return on;
+    },
     debugGiveGold(n){ gold += (n || 50); renderAllUI(); return gold; },
     debugForceShop(ids){
       shop = (ids || []).slice(0, 5).map(id => ({ unitId: id, bought: false }));

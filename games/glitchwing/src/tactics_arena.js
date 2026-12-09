@@ -513,7 +513,7 @@ export function buildTacticsArena(scene, mapId){
       rimMesh.position.set(x, 0.35, z);
 
       root.add(fillMesh, rimMesh);
-      hexTiles.push({ col, row, x, z, isPlayer, baseFillCol, baseRimCol, fillMat, rimMat, mesh: fillMesh });
+      hexTiles.push({ col, row, x, z, isPlayer, baseFillCol, baseRimCol, fillMat, rimMat, mesh: fillMesh, rimMesh });
     }
   }
 
@@ -543,7 +543,7 @@ export function buildTacticsArena(scene, mapId){
     stripe.position.set(x, 2.25, z + 12.2);
 
     root.add(pad, rim, stripe);
-    benchPads.push({ slot: i, x, z, padMat, rimMat, mesh: pad });
+    benchPads.push({ slot: i, x, z, padMat, rimMat, mesh: pad, rimMesh: rim });
 
     // OPPONENT resting row mirrored on the far side of the board
     const ez = -(BENCH_Z + 12);   // far side is compressed by perspective, so it sits deeper

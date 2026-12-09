@@ -715,6 +715,25 @@ function renderTacticsLobby(){
 }
 
 function bindTacticsLobby(){
+  const stanceBtns = document.querySelectorAll('#tacStances .stance-btn');
+  if (stanceBtns.length){
+    const applyStance = function(val){
+      window.__tacStance = val;
+      stanceBtns.forEach(function(x){ x.classList.toggle('is-on', x.dataset.stance === val); });
+    };
+    applyStance(window.__tacStance || 'balanced');
+    stanceBtns.forEach(function(b){
+      b.addEventListener('click', function(){ audio.click(); applyStance(b.dataset.stance || 'balanced'); });
+    });
+  }
+  const hexToggle = $('optHexGrid');
+  if (hexToggle){
+    hexToggle.checked = localStorage.getItem('gwHexGrid') === '1';
+    hexToggle.addEventListener('change', function(){
+      localStorage.setItem('gwHexGrid', hexToggle.checked ? '1' : '0');
+      if (tacticsEngine) tacticsEngine.setHexGridVisible(hexToggle.checked);
+    });
+  }
   if (tacLobbyBound) return;
   tacLobbyBound = true;
   const on = function(id, fn){ const el = $(id); if (el) el.addEventListener('click', fn); };
@@ -988,6 +1007,13 @@ function renderTacticsLive(){
     }
     log.innerHTML = parts.length ? parts.slice(0, 16).join('')
       : '<div class="tac-log-row"><span class="r">—</span><i class="d">·</i><span class="d">NO FIGHTS YET</span><span class="h"></span></div>';
+  }
+
+  const capEl = $('tacSquadCap');
+  if (capEl){
+    const cap = s.squadCap || 8, placed = s.squadPlaced || 0;
+    $('tacSquadCapTxt').textContent = placed + ' / ' + cap;
+    capEl.classList.toggle('full', placed >= cap);
   }
 
   const autoBtn = $('btnTacAuto');

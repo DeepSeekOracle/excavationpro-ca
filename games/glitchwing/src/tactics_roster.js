@@ -238,7 +238,7 @@ export const TACTICS_UNITS = [
     source: 'plane', modelId: 'predator', scale: 0.45,
     traits: ['rotorwing', 'skirmisher'],
     hp: 1020, atk: 92, as: 0.92, arm: 40, range: 3, mana: 65, startMana: 25,
-    ability: { id: 'stealth', name: 'PHANTOM GATLING', col: '#C46BFF', desc: 'Cloaks briefly, heals 200 HP, and fires 4 Sidewinders across nearby enemies.' }
+    ability: { id: 'stealth', name: 'PHANTOM STRIKE', col: '#C46BFF', desc: 'Cloaks and reappears BEHIND the target (usable at 1-2 hexes only). Gains 50% damage reduction for 3s. 60s cooldown.' }
   },
   {
     id: 'hydra', name: 'HYDRA-95', short: 'HYDRA-95', cost: 4,
