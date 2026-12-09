@@ -809,7 +809,11 @@ function leagueOpen(){
   const roster = (p2p && p2p.getState() && p2p.getState().roomCode) ? (p2p.getState().roster || []) : [];
   const humans = roster.length ? roster.map(r => ({ name: String(r.callsign || 'PILOT').toUpperCase().slice(0, 20), human: true })) : [{ name: leagueHumanName(), human: true }];
   try { showTacticsLobby(false); } catch (_) {}
-  league = createLeague({ size: 8, seed: Date.now(), players: humans });
+  // inside a room every peer must build the identical bracket, so seed from the room code
+  const roomCode = (p2p && p2p.getState && p2p.getState().roomCode) || '';
+  let seed = Date.now();
+  if (roomCode){ seed = 0; for (let i = 0; i < roomCode.length; i++){ seed = (seed * 31 + roomCode.charCodeAt(i)) >>> 0; } seed = seed || 1; }
+  league = createLeague({ size: 8, seed, players: humans });
   leagueHumanPlayed = false;
   pendingLeagueMatch = null;
   leagueEl = $('tacLeague'); leagueBracket = $('lgBracket'); leaguePlayBtn = $('lgPlay'); leagueNote = $('lgNote');
@@ -845,7 +849,21 @@ function leagueAdvance(){
   const involvesMe = (m.a && (m.a.human || m.a.name === me)) || (m.b && (m.b.human || m.b.name === me));
   if (involvesMe){
     pendingLeagueMatch = m.id;
-    if (leaguePlayBtn) leaguePlayBtn.style.display = '';
+    const other = (m.a && (m.a.human || m.a.name === me)) ? m.b : m.a;
+    const h2h = !!(other && other.human);
+    const st = (p2p && p2p.getState) ? p2p.getState() : null;
+    const inRoom = !!(st && st.roomCode);
+    if (h2h && inRoom){
+      if (st.role === 'host'){
+        if (leaguePlayBtn){ leaguePlayBtn.style.display = ''; leaguePlayBtn.textContent = 'HOST PVP DUEL'; }
+        if (leagueNote) leagueNote.textContent = 'PLAYER VS PLAYER DUEL: ' + m.a.name + ' vs ' + m.b.name + ' — launch when the room is ready';
+      } else {
+        if (leaguePlayBtn) leaguePlayBtn.style.display = 'none';
+        if (leagueNote) leagueNote.textContent = 'WAITING FOR HOST TO LAUNCH THE PVP DUEL: ' + m.a.name + ' vs ' + m.b.name;
+      }
+      leagueRender(); return;
+    }
+    if (leaguePlayBtn){ leaguePlayBtn.style.display = ''; leaguePlayBtn.textContent = 'PLAY YOUR MATCH'; }
     if (leagueNote) leagueNote.textContent = 'YOUR MATCH: ' + m.a.name + ' vs ' + m.b.name;
     leagueRender(); return;
   }
@@ -857,9 +875,19 @@ function leaguePlay(){
   if (!league || !pendingLeagueMatch) return;
   const m = league.rounds.flatMap(r => r.matches).find(x => x.id === pendingLeagueMatch);
   if (!m) return;
-  const opp = (m.a && m.a.human) ? m.b : m.a;
-  leagueEl.classList.remove('is-on');
+  const me = leagueHumanName();
+  const opp = (m.a && (m.a.human || m.a.name === me)) ? m.b : m.a;
+  const st = (p2p && p2p.getState) ? p2p.getState() : null;
   leagueHumanPlayed = true;
+  if (opp && opp.human && st && st.roomCode){
+    // true player-vs-player duel for this bracket tie; every peer already knows the tie id
+    if (st.role !== 'host') return;
+    try { p2p.updateSettings({ tactics: true, pvp: true, mode: 'pvp', map: 'carrier' }); } catch (_) {}
+    if (leagueEl) leagueEl.classList.remove('is-on');
+    try { p2p.launchMatch(); } catch (_) {}
+    return;
+  }
+  leagueEl.classList.remove('is-on');
   startTacticsMatch({ mode: 'ai', aiDiff: 'veteran', map: pickTacticsMap(), leagueOpp: opp ? opp.name : 'AI' });
 }
 function leagueResolveHuman(won){
