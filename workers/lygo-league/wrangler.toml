@@ -1,0 +1,16 @@
+name = "lygo-league"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# KV namespace: create once with
+#   npx wrangler kv namespace create LEAGUE
+# then paste the id below.
+[[kv_namespaces]]
+binding = "LEAGUE"
+id = "abbfff4e99b0475c9ec6d4e08aead05b"
+
+# Optional custom route (needs the zone). If omitted, use the workers.dev URL.
+# routes = [
+#   { pattern = "excavationpro.ca/api/league/*", zone_name = "excavationpro.ca" }
+# ]
+

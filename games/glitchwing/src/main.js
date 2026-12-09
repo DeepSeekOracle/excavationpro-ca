@@ -22,6 +22,7 @@ import { createPvpArena } from './pvp.js?v=20261208b';
 import { getPvpMap } from './pvp_maps.js?v=20261208b';
 import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261208b';
 import { esc, safeTeam } from './escape.js?v=20261208b';
+import { createLeague } from './tactics_league.js?v=20261212a';
 import { fx } from './fx.js?v=20261208b';
 import { preloadAircraftModels, loadedAircraftCount } from './aircraft_assets.js?v=20261208b';
 
@@ -426,6 +427,16 @@ function boot(){
     tacticsEngine: function(){ return tacticsEngine; },
     tacticsOpen: function(){ openTactics(); },
     tacticsPractice: function(){ startTacticsMatch({ mode: 'ai' }); },
+    league: function(){ return league ? { champion: league.champion(), rounds: league.rounds.map(r => ({ round: r.round, matches: r.matches.length })), pending: league.pending() } : null; },
+    leagueOpen: function(){ leagueOpen(); },
+    leaguePost: function(name, ach){ return leaguePostWin(name, ach); },
+    leagueSimUntilEnd: function(){
+      if (!league) return null;
+      let guard = 0;
+      while (league.champion() === null && guard++ < 40){ const m = league.currentMatch(); if (!m) break; league.simulateMatch(m.id); }
+      leagueRender(); leagueShowChampion();
+      return league.champion();
+    },
     pvpChat: () => ({ room: pvpChatRoom, count: pvpChatHistory.length, messages: pvpChatHistory.slice(), push: (m) => appendPvpChatFn && appendPvpChatFn(m) }),
     arcade: () => arcade,
     trophy: () => lastTrophyCard,
@@ -738,6 +749,10 @@ function bindTacticsLobby(){
   tacLobbyBound = true;
   const on = function(id, fn){ const el = $(id); if (el) el.addEventListener('click', fn); };
   on('btnTacPractice', function(){ audio.click(); startTacticsMatch({ mode: 'ai' }); });
+  on('btnTacLeague', function(){ audio.click(); leagueOpen(); });
+  on('lgClose', function(){ audio.click(); leagueClose(); });
+  on('lgPlay', function(){ audio.click(); leaguePlay(); });
+  on('lgSim', function(){ audio.click(); if (league){ pendingLeagueMatch = null; leagueAdvance(); } });
   on('btnTacPublic', function(){
     audio.click();
     if (!p2p) return;
@@ -785,6 +800,138 @@ function bindTacticsLobby(){
   });
 }
 
+
+/* ---------------------------------------------------------------- LEAGUE MODE */
+let league = null, leagueEl = null, leaguePlayBtn = null, leagueNote = null, leagueBracket = null;
+let pendingLeagueMatch = null;
+function leagueHumanName(){ return String((store && store.callsign) || 'PILOT').toUpperCase().slice(0, 20); }
+function leagueOpen(){
+  const roster = (p2p && p2p.getState() && p2p.getState().roomCode) ? (p2p.getState().roster || []) : [];
+  const humans = roster.length ? roster.map(r => ({ name: String(r.callsign || 'PILOT').toUpperCase().slice(0, 20), human: true })) : [{ name: leagueHumanName(), human: true }];
+  try { showTacticsLobby(false); } catch (_) {}
+  league = createLeague({ size: 8, seed: Date.now(), players: humans });
+  pendingLeagueMatch = null;
+  leagueEl = $('tacLeague'); leagueBracket = $('lgBracket'); leaguePlayBtn = $('lgPlay'); leagueNote = $('lgNote');
+  $('lgSub').textContent = '8-FIGHTER BRACKET · ' + humans.length + ' PLAYER' + (humans.length > 1 ? 'S' : '') + ' + AI';
+  leagueEl.classList.add('is-on'); leagueRender(); leagueAdvance();
+}
+function leagueClose(){ if (leagueEl) leagueEl.classList.remove('is-on'); }
+function leagueRender(){
+  if (!league || !leagueBracket) return;
+  const me = leagueHumanName();
+  const names = { 1: 'QUARTERFINALS', 2: 'SEMIFINALS', 3: 'FINAL' };
+  leagueBracket.innerHTML = league.rounds.map(function(r){
+    const cur = league.currentMatch();
+    const ms = r.matches.map(function(m){
+      const now = cur && cur.id === m.id ? ' now' : '';
+      function line(p){
+        if (!p) return '<div class="lg-p">—</div>';
+        const isMe = p.human || p.name === me;
+        const won = m.winner === p.name;
+        const lost = m.winner && m.winner !== p.name;
+        return '<div class="lg-p' + (won ? ' win' : '') + (lost ? ' lose' : '') + (isMe ? ' human' : '') + '"><span>' + esc(p.name) + '</span><span>' + (won ? '✓' : '') + '</span></div>';
+      }
+      return '<div class="lg-m' + now + '">' + line(m.a) + line(m.b) + '</div>';
+    }).join('');
+    return '<div class="lg-round"><h4>' + (names[r.round] || ('ROUND ' + r.round)) + '</h4>' + ms + '</div>';
+  }).join('');
+}
+function leagueAdvance(){
+  if (!league) return;
+  const m = league.currentMatch();
+  if (!m){ leagueShowChampion(); return; }
+  const me = leagueHumanName();
+  const involvesMe = (m.a && (m.a.human || m.a.name === me)) || (m.b && (m.b.human || m.b.name === me));
+  if (involvesMe){
+    pendingLeagueMatch = m.id;
+    if (leaguePlayBtn) leaguePlayBtn.style.display = '';
+    if (leagueNote) leagueNote.textContent = 'YOUR MATCH: ' + m.a.name + ' vs ' + m.b.name;
+    leagueRender(); return;
+  }
+  if (leaguePlayBtn) leaguePlayBtn.style.display = 'none';
+  if (leagueNote) leagueNote.textContent = 'AI MATCHES RESOLVING…';
+  league.simulateMatch(m.id); leagueRender(); setTimeout(leagueAdvance, 420);
+}
+function leaguePlay(){
+  if (!league || !pendingLeagueMatch) return;
+  const m = league.rounds.flatMap(r => r.matches).find(x => x.id === pendingLeagueMatch);
+  if (!m) return;
+  const opp = (m.a && m.a.human) ? m.b : m.a;
+  leagueEl.classList.remove('is-on');
+  startTacticsMatch({ mode: 'ai', aiDiff: 'veteran', map: pickTacticsMap(), leagueOpp: opp ? opp.name : 'AI' });
+}
+function leagueResolveHuman(won){
+  if (!league || !pendingLeagueMatch) return;
+  const m = league.rounds.flatMap(r => r.matches).find(x => x.id === pendingLeagueMatch);
+  if (!m) return;
+  const me = leagueHumanName();
+  const opp = (m.a && (m.a.human || m.a.name === me)) ? m.b : m.a;
+  league.resolveMatch(m.id, won ? me : (opp ? opp.name : me));
+  pendingLeagueMatch = null;
+  if (leagueEl) leagueEl.classList.add('is-on');
+  leagueRender(); leagueAdvance();
+}
+
+/* ------------------------------------------------------- LEAGUE HALL / API
+   Set LEAGUE_API to the deployed worker URL to enable the public hall.
+   Until then results are kept locally so the hub card still fills. */
+const LEAGUE_API = 'https://lygo-league.lygo-studio-delta9.workers.dev';   // e.g. 'https://lygo-league.<account>.workers.dev'
+function leagueLocalSave(entry){
+  try {
+    const k = 'gwLeagueTop';
+    const list = JSON.parse(localStorage.getItem(k) || '[]');
+    list.unshift(entry);
+    localStorage.setItem(k, JSON.stringify(list.slice(0, 10)));
+  } catch (_) {}
+}
+async function leaguePostWin(name, achievement){
+  const entry = { name: String(name || 'PILOT').slice(0, 24), achievement: String(achievement || '').slice(0, 80), ts: Date.now() };
+  leagueLocalSave(entry);
+  if (!LEAGUE_API) return { ok: true, local: true };
+  try {
+    const r = await fetch(LEAGUE_API + '/league/win', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry)
+    });
+    return await r.json();
+  } catch (_) { return { ok: false, local: true }; }
+}
+
+function leagueShowChampion(){
+  const me = leagueHumanName();
+  const champ = league.champion();
+  const st = league.cardStats(champ);
+  const wonIt = champ === me;
+  if (leaguePlayBtn) leaguePlayBtn.style.display = 'none';
+  if (leagueNote) leagueNote.textContent = wonIt ? 'YOU ARE THE LEAGUE CHAMPION' : (champ + ' WINS THE LEAGUE');
+  try {
+    const mine = league.cardStats(me);
+    const ach = wonIt ? ('LEAGUE CHAMPION · ' + mine.wins + '-' + mine.losses)
+                      : ('LEAGUE ' + (mine.wins >= 2 ? 'SEMIFINALIST' : 'QUARTERFINALIST') + ' · ' + mine.wins + '-' + mine.losses);
+    leaguePostWin(me, ach);
+  } catch (_) {}
+  const img = leagueChampionCard(champ, st, wonIt);
+  const box = $('lgChamp');
+  if (box){
+    box.innerHTML = '<img alt="League champion card" src="' + img + '" /><div class="lg-share">' +
+      '<a class="tac-mini" target="_blank" rel="noopener" href="https://x.com/intent/post?text=' + encodeURIComponent((wonIt ? 'I WON the Glitchwing League! ' : ('League champion: ' + champ + ' — ')) + 'Climb the bracket: ') + '&url=' + encodeURIComponent('https://excavationpro.ca/games/glitchwing/') + '">SHARE X</a>' +
+      '<a class="tac-mini" target="_blank" rel="noopener" href="https://bsky.app/intent/compose?text=' + encodeURIComponent((wonIt ? 'League CHAMPION in Glitchwing Tactics. ' : ('League champion ' + champ + '. ')) + 'https://excavationpro.ca/games/glitchwing/') + '">SHARE BLUESKY</a></div>';
+  }
+}
+function leagueChampionCard(champ, st, wonIt){
+  const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 630;
+  const g = cv.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 630); grd.addColorStop(0, '#0D1A28'); grd.addColorStop(1, '#050A10');
+  g.fillStyle = grd; g.fillRect(0, 0, 1200, 630);
+  g.strokeStyle = '#FFD048'; g.lineWidth = 6; g.strokeRect(18, 18, 1164, 594);
+  g.fillStyle = '#FFD048'; g.font = 'bold 30px monospace'; g.fillText('GLITCHWING TACTICS', 60, 92);
+  g.fillStyle = '#8FA6BA'; g.font = '20px monospace'; g.fillText('LEAGUE CHAMPION', 60, 130);
+  g.fillStyle = '#E8EEF4'; g.font = 'bold 88px monospace'; g.fillText(String(champ).slice(0, 16), 60, 250);
+  g.fillStyle = wonIt ? '#8CF0A8' : '#63E0FF'; g.font = 'bold 34px monospace'; g.fillText(wonIt ? 'YOU WON THE LEAGUE' : 'CHAMPION', 60, 312);
+  g.fillStyle = '#B9CBDC'; g.font = '26px monospace'; g.fillText('WINS ' + st.wins + '   LOSSES ' + st.losses + '   ·   8-FIGHTER BRACKET', 60, 380);
+  g.fillStyle = '#6E88A0'; g.font = '20px monospace'; g.fillText('excavationpro.ca/games/glitchwing/', 60, 560);
+  return cv.toDataURL('image/png');
+}
+
 function startTacticsMatch(cfg){
   // one intro cue only: stop the menu intro music so the announcer isn't layered on top of it
   try { if (window.music && window.music.stop) window.music.stop(); } catch (_) {}
@@ -803,7 +950,7 @@ function startTacticsMatch(cfg){
   };
   const runVs = function(){ showTacticsVs(c, boot); };
   if (tacticsEngine){ runVs(); return; }
-  import('./tactics.js?v=20261209n').then(function(mod){
+  import('./tactics.js?v=20261212a').then(function(mod){
     tacticsEngine = mod.createTacticsEngine(p2p, {
       onExit: function(){ closeTactics(); },
       onMatchEnd: function(res){ onTacticsEnd(res); }
@@ -857,6 +1004,7 @@ function showTacticsVs(cfg, then){
 }
 
 function onTacticsEnd(res){
+  if (league && pendingLeagueMatch){ leagueResolveHuman(!!res.won); }
   tacLastResult = res;
   tacSession.matches++;
   if (res.won) tacSession.wins++; else tacSession.losses++;

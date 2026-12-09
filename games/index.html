@@ -583,5 +583,54 @@
   <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
 </div>
 <script src="/assets/site-kit.js" defer></script>
+
+<!-- LYGO LEAGUE HALL -->
+<style>
+  #leagueHall{margin:48px auto;max-width:1100px;padding:22px 26px;background:linear-gradient(180deg,#0C1520,#070D14);
+    border:1px solid #22364A;border-top:3px solid #FFD048;font-family:'Rajdhani','Segoe UI',sans-serif;color:#E8EEF4}
+  #leagueHall h2{margin:0 0 4px;font-size:26px;letter-spacing:.18em;color:#FFD048}
+  #leagueHall p.sub{margin:0 0 14px;color:#8FA6BA;font-size:13px;letter-spacing:.12em}
+  #leagueHall ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}
+  #leagueHall li{display:flex;gap:10px;align-items:baseline;border-bottom:1px solid #141F2B;padding:7px 2px}
+  #leagueHall .rank{width:26px;color:#FFD048;font-weight:700;font-size:15px}
+  #leagueHall .who{flex:1;font-weight:700;font-size:16px;letter-spacing:.06em}
+  #leagueHall .ach{color:#8CF0A8;font-size:13px}
+  #leagueHall .when{color:#5C7286;font-size:12px}
+  #leagueHall .empty{color:#5C7286;font-size:14px;grid-column:1/-1}
+</style>
+<section id="leagueHall" aria-label="Glitchwing league hall">
+  <h2>LEAGUE HALL</h2>
+  <p class="sub">TOP 10 RECENT GLITCHWING SQUADRON TACTICS LEAGUE WINNERS</p>
+  <ol id="leagueHallList"><li class="empty">No champions recorded yet — win the bracket to be first.</li></ol>
+</section>
+<script>
+(function(){
+  var LEAGUE_API = 'https://lygo-league.lygo-studio-delta9.workers.dev';   // set to the deployed worker URL, e.g. https://lygo-league.<account>.workers.dev
+  function render(list){
+    var el = document.getElementById('leagueHallList');
+    if (!el) return;
+    if (!list || !list.length){
+      el.innerHTML = '<li class="empty">No champions recorded yet — win the bracket to be first.</li>';
+      return;
+    }
+    el.innerHTML = list.slice(0, 10).map(function(w, i){
+      var d = w.ts ? new Date(w.ts).toLocaleDateString() : '';
+      return '<li><span class="rank">' + (i + 1) + '</span><span class="who">' + String(w.name || 'PILOT').replace(/[<>&]/g, '') +
+        '</span><span class="ach">' + String(w.achievement || '').replace(/[<>&]/g, '') +
+        '</span><span class="when">' + d + '</span></li>';
+    }).join('');
+  }
+  var local = [];
+  try { local = JSON.parse(localStorage.getItem('gwLeagueTop') || '[]'); } catch (e) {}
+  render(local);
+  if (LEAGUE_API){
+    fetch(LEAGUE_API + '/league/top10', { cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if (j && j.winners && j.winners.length) render(j.winners); })
+      .catch(function(){});
+  }
+})();
+</script>
+
 </body>
 </html>

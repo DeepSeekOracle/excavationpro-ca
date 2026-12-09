@@ -4,7 +4,7 @@
    clean military set-dressing with zero visual clutter over the playing hexes. */
 
 import * as THREE from '../vendor/three.module.js';
-import { ArenaEnvironment, THEME_FOR_MAP } from './arena_environment.js?v=20261211c';
+import { ArenaEnvironment, THEME_FOR_MAP } from './arena_environment.js?v=20261212a';
 import { BOARD_COLS, BOARD_ROWS, BENCH_SLOTS } from './tactics_roster.js?v=20261208c';
 
 export const HEX_R = 25.5;
