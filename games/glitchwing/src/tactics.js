@@ -1123,28 +1123,7 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
         u.rig.bodyPivot.rotation.y += diff * Math.min(1, dt * 10);
       }
 
-      const kiting = (battleStance === 'evasive' && u.range >= 2 && u.hp < u.maxHp * 0.45 && bestD <= 2);
-      if (kiting){
-        u.moveCd -= dt;
-        if (u.moveCd <= 0){
-          const nbrs = hexNeighbors(u.col, u.row);
-          let step = null, stepD = bestD;
-          for (const [nc, nr] of nbrs){
-            if (occSet.has(nc + ',' + nr)) continue;
-            const d = hexDist(nc, nr, best.col, best.row);
-            if (d > stepD){ stepD = d; step = [nc, nr]; }
-          }
-          if (step){
-            occSet.delete(u.col + ',' + u.row);
-            u.col = step[0]; u.row = step[1];
-            occSet.add(u.col + ',' + u.row);
-            const p2 = hexToWorld(u.col, u.row);
-            u.targetX = p2.x; u.targetZ = p2.z;
-            u.moveCd = 0.5;
-          } else { u.moveCd = 0.3; }
-        }
-        continue;
-      }
+      // Retreat never cancels an attack: if the target is in range, shoot first.
       if (bestD <= u.range){
         u.atkCd -= dt * speedMul;
         if (u.atkCd <= 0){
@@ -1166,6 +1145,29 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
             if (sfx.laser) sfx.laser(); else if (sfx.shot) sfx.shot();
             if (u.strikVolley > 0 && u.atkCount % 3 === 0){
               fireProjectile(u, best, Math.round(u.atk * u.strikVolley), 0xFFE08A, false);
+            }
+          }
+          // EVASIVE RETREAT: after firing, step one hex toward our own deployment side
+          // (player = lower rows, AI = upper rows) without breaking line of fire.
+          if (u.retreatCd > 0) u.retreatCd = Math.max(0, u.retreatCd - dt);
+          const wantRetreat = (battleStance === 'evasive' && u.hp < u.maxHp * 0.45 && u.retreatCd <= 0);
+          if (wantRetreat){
+            const nbrsR = hexNeighbors(u.col, u.row);
+            let back = null, backD = bestD;
+            for (const [nc, nr] of nbrsR){
+              if (occSet.has(nc + ',' + nr)) continue;
+              const towardOwn = (u.team === 'player') ? (nr < u.row) : (nr > u.row);
+              if (!towardOwn) continue;
+              const d = hexDist(nc, nr, best.col, best.row);
+              if (d >= backD){ backD = d; back = [nc, nr]; }
+            }
+            if (back){
+              occSet.delete(u.col + ',' + u.row);
+              u.col = back[0]; u.row = back[1];
+              occSet.add(u.col + ',' + u.row);
+              const pb = hexToWorld(u.col, u.row);
+              u.targetX = pb.x; u.targetZ = pb.z;
+              u.retreatCd = 1.2;
             }
           }
         }

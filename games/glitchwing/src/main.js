@@ -613,7 +613,7 @@ let tacLiveTimer = 0;
 let tacSession = { matches: 0, wins: 0, losses: 0 };
 
 const TAC_MAP_NAMES = { carrier: 'CARRIER CVN-79', desert_fob: 'IRON SAND FOB', arctic_base: 'FROSTLINE CITADEL' };
-const TAC_MAP_ORDER = ['carrier', 'desert_fob', 'storm'];
+const TAC_MAP_ORDER = ['carrier', 'desert_fob', 'storm', 'arctic_base'];
 function pickTacticsMap(){ return TAC_MAP_ORDER[Math.floor(Math.random() * TAC_MAP_ORDER.length)]; }
 
 function tacticsProfile(){

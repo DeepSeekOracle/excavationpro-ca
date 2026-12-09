@@ -28,8 +28,11 @@ export const ENV_THEMES = {
   },
   ARCTIC_GLACIER: {
     file: 'arctic_glacier.png',
-    pad: { x0: 0.25, x1: 0.75, y0: 0.2, y1: 0.8 },
-    world: { x0: -196, x1: 196, z0: -168, z1: 244 },
+    pad: { x0: 0.2790, x1: 0.6920, y0: 0.1920, y1: 0.9190 },
+    world: { x0: -160, x1: 160, z0: -206, z1: 206 },
+    offsetX: -16,
+    offsetZ: 14,
+    coverBoth: true,
     beacons: [[250, -60], [-200, -180], [200, -180]]
   },
   STORMY_ARCHIPELAGO: {
@@ -133,7 +136,7 @@ export class ArenaEnvironment {
     const worldCX = (w.x0 + w.x1) / 2;
     const worldCZ = (w.z0 + w.z1) / 2;
     // local x = (padCX-0.5)*width ; local y (top) = (0.5-padCY)*height, world z = -local y
-    const cx = worldCX - (padCX - 0.5) * width;
+    const cx = worldCX - (padCX - 0.5) * width + (theme.offsetX || 0);
     const cz = worldCZ + (0.5 - padCY) * height + (theme.offsetZ || 0);
     return { width, height, cx, cz, aspect, wantW };
   }
