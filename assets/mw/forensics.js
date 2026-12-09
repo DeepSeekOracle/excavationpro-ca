@@ -203,12 +203,14 @@ export function wavLsbProbe(bytes) {
   // Only samples above -54 dBFS carry a meaningful low bit.
   const total = Math.min(Math.floor(dataLen / 2), 4000000);
   const bits = [];
+  const bits1 = [];
   let ones = 0;
   for (let i = 0; i < total && bits.length < 2000000; i++) {
     const v = dv.getInt16(dataOff + i * 2, true);
     if (v <= 64 && v >= -64) continue;
     const bit = v & 1;
     bits.push(bit);
+    bits1.push((v >> 1) & 1);
     ones += bit;
   }
   const samples = bits.length;
@@ -230,9 +232,22 @@ export function wavLsbProbe(bytes) {
     const ac = (same / tot) * 2 - 1;
     if (Math.abs(ac) > Math.abs(maxAc)) { maxAc = ac; maxLag = lag; }
   }
+  // Control: the second-lowest bit. A real waveform correlates in every low
+  // bit at the same lag; a written LSB pattern only structures bit 0.
+  let acNext = 0;
+  if (maxLag > 0) {
+    let same = 0, tot = 0;
+    for (let i = 0; i + maxLag < samples; i += 1 + (samples > 400000 ? 3 : 0)) {
+      if (bits1[i] === bits1[i + maxLag]) same++;
+      tot++;
+    }
+    acNext = tot ? (same / tot) * 2 - 1 : 0;
+  }
+
   return {
     supported: true, samples: samples, onesRatio: p1, entropyBits: entropy,
     maxAutocorrelation: maxAc, maxAutocorrLag: maxLag,
+    nextBitAutocorrelation: acNext,
     sampleRate: fmt.sampleRate, channels: fmt.channels
   };
 }
@@ -241,7 +256,10 @@ export function wavLsbProbe(bytes) {
 
 export function forensicFindings(m, lsb) {
   const out = [];
-  if (!m) return out;
+  // The LSB probe reads bytes, not samples, so it still counts when the audio
+  // could not be decoded (a corrupt WAV is exactly when you want it).
+  m = m || {};
+  if (!lsb && !m.sampleRate) return out;
 
   const edge = m.spectralEdgeHz;
   const midBandShare = m.totalEnergy > 0 ? (m.midBandEnergy / m.totalEnergy) : 0;
@@ -299,8 +317,14 @@ export function forensicFindings(m, lsb) {
         note: (lsb.onesRatio * 100).toFixed(1) + '% ones across ' + lsb.samples.toLocaleString() + ' samples. Real audio dithers this plane; a constant plane means the bit depth was truncated, or something wrote into it.' });
     }
     if (Math.abs(lsb.maxAutocorrelation) > 0.5) {
-      out.push({ id: 'audio:lsb-periodic', name: 'Repeating pattern in the lowest bit', category: 'forensic', severity: 'critical',
-        note: 'Autocorrelation ' + lsb.maxAutocorrelation.toFixed(2) + ' at a lag of ' + lsb.maxAutocorrLag + ' samples. That is a periodic signal hiding in the LSB plane — the classic shape of an LSB watermark or an LSB steganography payload.' });
+      if (Math.abs(lsb.nextBitAutocorrelation || 0) > 0.35) {
+        // the plane above is just as periodic, so this is the waveform, not a payload
+        out.push({ id: 'audio:lsb-tonal', name: 'Low-bit periodicity follows the waveform', category: 'forensic', severity: 'info',
+          note: 'The lowest bit repeats at lag ' + lsb.maxAutocorrLag + ' (correlation ' + lsb.maxAutocorrelation.toFixed(2) + '), but so does the next bit (' + lsb.nextBitAutocorrelation.toFixed(2) + '). Tonal or synthetic material does this. Not a watermark by itself.' });
+      } else {
+        out.push({ id: 'audio:lsb-periodic', name: 'Repeating pattern in the lowest bit', category: 'forensic', severity: 'critical',
+          note: 'Correlation ' + lsb.maxAutocorrelation.toFixed(2) + ' at a lag of ' + lsb.maxAutocorrLag + ' samples in the lowest bit, while the next bit stays at ' + (lsb.nextBitAutocorrelation || 0).toFixed(2) + '. Only the LSB plane is structured — the classic shape of an LSB watermark or steganography payload.' });
+      }
     }
     if (lsb.entropyBits < 0.6) {
       out.push({ id: 'audio:lsb-entropy', name: 'Low entropy in the LSB plane', category: 'forensic', severity: 'info',

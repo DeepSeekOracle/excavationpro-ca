@@ -94,59 +94,75 @@ const SEVERITY_ORDER = { critical: 0, warn: 1, info: 2 };
 
 export function categoryLabel(c) { return CATEGORY_LABEL[c] || c; }
 
-/* ASCII-only case-insensitive search that reports one hit per signature. */
-function findSig(bytes, needle, limit) {
-  const n = needle.length;
-  const hits = [];
-  if (n < 3) return hits;
-  const first = needle.charCodeAt(0) | 0x20;
-  const max = Math.min(bytes.length, limit || bytes.length) - n;
-  for (let i = 0; i <= max; i++) {
-    let b = bytes[i];
-    if (b >= 65 && b <= 90) b |= 0x20;
-    if (b !== first) continue;
-    let ok = true;
-    for (let j = 1; j < n; j++) {
-      let c = bytes[i + j];
-      if (c >= 65 && c <= 90) c |= 0x20;
-      if (c !== (needle.charCodeAt(j) | 0)) { ok = false; break; }
-    }
-    if (ok) {
-      hits.push(i);
-      if (hits.length >= 3) break;
+/* One pass over the bytes, indexed by first character.
+ * The old version ran a separate scan per signature — 80 passes over the file,
+ * which on a 10 MB track is close to a billion byte compares and freezes the tab.
+ * Now every byte is touched once and only the candidates that share a first
+ * letter are compared. */
+const SIG_INDEX = (function () {
+  const map = Object.create(null);
+  for (let i = 0; i < SIGS.length; i++) {
+    const c = SIGS[i][0].charCodeAt(0) | 0x20;
+    (map[c] || (map[c] = [])).push(i);
+  }
+  return map;
+})();
+
+function sweep(bytes, from, to, found) {
+  const last = to;
+  for (let i = from; i < last; i++) {
+    let c = bytes[i];
+    if (c >= 65 && c <= 90) c |= 0x20;
+    const list = SIG_INDEX[c];
+    if (!list) continue;
+    for (let k = 0; k < list.length; k++) {
+      const idx = list[k];
+      if (found.has(idx)) continue;
+      const needle = SIGS[idx][0];
+      const n = needle.length;
+      if (i + n > last) continue;
+      let ok = true;
+      for (let j = 1; j < n; j++) {
+        let x = bytes[i + j];
+        if (x >= 65 && x <= 90) x |= 0x20;
+        if (x !== needle.charCodeAt(j)) { ok = false; break; }
+      }
+      if (ok) found.set(idx, i);
     }
   }
-  return hits;
 }
 
 export function scanByteSignatures(bytes) {
   const out = [];
   const seenGroups = {};
-  const limit = bytes.length > 12000000 ? 4000000 : bytes.length;
-  for (let s = 0; s < SIGS.length; s++) {
-    const def = SIGS[s];
-    const hits = findSig(bytes, def[0], bytes.length > 12000000 ? limit : bytes.length);
-    if (!hits.length && bytes.length > 12000000) {
-      // also look in the tail, where tag footers live
-      const tail = bytes.subarray(Math.max(0, bytes.length - 4000000));
-      const h2 = findSig(tail, def[0], tail.length);
-      if (h2.length) hits.push(bytes.length - tail.length + h2[0]);
+  const found = new Map();
+
+  if (bytes.length <= 12000000) {
+    sweep(bytes, 0, bytes.length, found);
+  } else {
+    // big file: head and tail only, which is where tags and footers live
+    const edge = 4000000;
+    sweep(bytes, 0, edge, found);
+    sweep(bytes, bytes.length - edge, bytes.length, found);
+  }
+
+  const order = Array.from(found.keys()).sort(function (a, b) { return a - b; });
+  for (let o = 0; o < order.length; o++) {
+    const idx = order[o];
+    const def = SIGS[idx];
+    const group = def[5];
+    if (group) {
+      if (seenGroups[group]) continue;
+      seenGroups[group] = true;
     }
-    if (hits.length) {
-      const group = def[5];
-      if (group) {
-        if (seenGroups[group]) continue;
-        seenGroups[group] = true;
-      }
-      out.push({
-        id: 'sig:' + def[0],
-        name: def[1],
-        category: def[2],
-        severity: def[3],
-        note: def[4],
-        where: hits.map(function (h) { return '@0x' + h.toString(16).toUpperCase(); }).join(', ')
-      });
-    }
+    out.push({
+      id: 'sig:' + def[0],
+      name: def[1],
+      category: def[2],
+      severity: def[3],
+      note: def[4],
+      where: '@0x' + found.get(idx).toString(16).toUpperCase()
+    });
   }
   return out;
 }
