@@ -24,7 +24,7 @@ import {
 } from './tactics_roster.js?v=20261209t';
 import {
   buildTacticsArena, hexToWorld, benchToWorld, hexDist, hexNeighbors, getTacticsMap, TACTICS_MAPS, gridDims
-} from './tactics_arena.js?v=20261211d';
+} from './tactics_arena.js?v=20261211h';
 import { bakeAllUnitPortraits, getUnitPortrait } from './tactics_portraits.js?v=20261209t';
 
 /* Deterministic Mulberry32 PRNG so 1v1 P2P combat runs identically on both peers */

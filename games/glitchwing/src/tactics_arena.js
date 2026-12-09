@@ -494,21 +494,22 @@ export function buildTacticsArena(scene, mapId){
   for (const [cx, cz] of [[-194, -186], [194, -186], [-194, 214], [194, 214]]){
     const base = new THREE.Mesh(new THREE.BoxGeometry(18, 12, 18), railMat);
     base.name = 'decor';
+    base.visible = false;
     base.position.set(cx, 6, cz);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5.2, 16, 8), frameMat);
     mast.name = 'decor';
+    mast.visible = false;
     mast.position.set(cx, 18, cz);
     const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(5.2, 0), glowMat.clone());
     lamp.name = 'decor';
+    lamp.visible = false;
     lamp.position.set(cx, 28, cz);
     root.add(base, mast, lamp);
     pylonTops.push(lamp);
+    lamp.visible = false;
   }
   anims.push((dt, t) => {
-    for (let i = 0; i < pylonTops.length; i++){
-      pylonTops[i].rotation.y += dt * 1.4;
-      pylonTops[i].position.y = 28 + Math.sin(t * 2.6 + i * 1.4) * 1.2;
-    }
+    /* legacy corner beacons removed — no animation, nothing to flash */
   });
 
   // 3) Interactive 7x8 Hexagonal Board Tiles!
@@ -647,10 +648,12 @@ export function buildTacticsArena(scene, mapId){
     // Player silo (left flank)
     const pBase = new THREE.Mesh(siloBaseGeo, siloShellMat);
     pBase.name = 'decor';
+    pBase.visible = false;
     pBase.position.set(-192, 2.5, pz);
     const pCoreMat = new THREE.MeshBasicMaterial({ color: 0x2A3644 });
     const pCore = new THREE.Mesh(siloCoreGeo, pCoreMat);
     pCore.name = 'decor';
+    pCore.visible = false;
     pCore.position.set(-192, 8.5, pz);
     root.add(pBase, pCore);
     playerSilos.push({ core: pCore, mat: pCoreMat, lit: false });
@@ -658,10 +661,12 @@ export function buildTacticsArena(scene, mapId){
     // Enemy silo (right flank)
     const eBase = new THREE.Mesh(siloBaseGeo, siloShellMat);
     eBase.name = 'decor';
+    eBase.visible = false;
     eBase.position.set(192, 2.5, ez);
     const eCoreMat = new THREE.MeshBasicMaterial({ color: 0x2A3644 });
     const eCore = new THREE.Mesh(siloCoreGeo, eCoreMat);
     eCore.name = 'decor';
+    eCore.visible = false;
     eCore.position.set(192, 8.5, ez);
     root.add(eBase, eCore);
     enemySilos.push({ core: eCore, mat: eCoreMat, lit: false });
