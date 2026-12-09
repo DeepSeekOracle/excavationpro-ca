@@ -803,13 +803,14 @@ function bindTacticsLobby(){
 
 /* ---------------------------------------------------------------- LEAGUE MODE */
 let league = null, leagueEl = null, leaguePlayBtn = null, leagueNote = null, leagueBracket = null;
-let pendingLeagueMatch = null;
+let pendingLeagueMatch = null, leagueHumanPlayed = false;
 function leagueHumanName(){ return String((store && store.callsign) || 'PILOT').toUpperCase().slice(0, 20); }
 function leagueOpen(){
   const roster = (p2p && p2p.getState() && p2p.getState().roomCode) ? (p2p.getState().roster || []) : [];
   const humans = roster.length ? roster.map(r => ({ name: String(r.callsign || 'PILOT').toUpperCase().slice(0, 20), human: true })) : [{ name: leagueHumanName(), human: true }];
   try { showTacticsLobby(false); } catch (_) {}
   league = createLeague({ size: 8, seed: Date.now(), players: humans });
+  leagueHumanPlayed = false;
   pendingLeagueMatch = null;
   leagueEl = $('tacLeague'); leagueBracket = $('lgBracket'); leaguePlayBtn = $('lgPlay'); leagueNote = $('lgNote');
   $('lgSub').textContent = '8-FIGHTER BRACKET · ' + humans.length + ' PLAYER' + (humans.length > 1 ? 'S' : '') + ' + AI';
@@ -858,6 +859,7 @@ function leaguePlay(){
   if (!m) return;
   const opp = (m.a && m.a.human) ? m.b : m.a;
   leagueEl.classList.remove('is-on');
+  leagueHumanPlayed = true;
   startTacticsMatch({ mode: 'ai', aiDiff: 'veteran', map: pickTacticsMap(), leagueOpp: opp ? opp.name : 'AI' });
 }
 function leagueResolveHuman(won){
@@ -904,10 +906,11 @@ function leagueShowChampion(){
   if (leaguePlayBtn) leaguePlayBtn.style.display = 'none';
   if (leagueNote) leagueNote.textContent = wonIt ? 'YOU ARE THE LEAGUE CHAMPION' : (champ + ' WINS THE LEAGUE');
   try {
-    const mine = league.cardStats(me);
-    const ach = wonIt ? ('LEAGUE CHAMPION · ' + mine.wins + '-' + mine.losses)
-                      : ('LEAGUE ' + (mine.wins >= 2 ? 'SEMIFINALIST' : 'QUARTERFINALIST') + ' · ' + mine.wins + '-' + mine.losses);
-    leaguePostWin(me, ach);
+    // public Hall only records real championships won by a human who played the bracket
+    if (wonIt && leagueHumanPlayed){
+      const mine = league.cardStats(me);
+      leaguePostWin(me, 'LEAGUE CHAMPION · ' + mine.wins + '-' + mine.losses);
+    }
   } catch (_) {}
   const img = leagueChampionCard(champ, st, wonIt);
   const box = $('lgChamp');
