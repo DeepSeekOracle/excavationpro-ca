@@ -1025,7 +1025,11 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 
 
   /* Discord: moved to the top-right on the game page and pointed at the GLITCHWING room */
-  #lygoDiscordBtn{top:56px !important;right:12px !important;bottom:auto !important}
+  /* keep the pill in the header strip: the hangar tab row lives at y=55 on the right */
+  #lygoDiscordBtn{top:9px !important;right:212px !important;bottom:auto !important;height:28px;padding:0 10px;font-size:11px}
+  @media (max-width:1100px){ #lygoDiscordBtn{right:12px !important;top:auto !important;bottom:76px !important} }
+  /* hide while a full-screen game screen is open so it never blocks hangar/tactics controls */
+  body:has(#loadout.is-on) #lygoDiscordBtn, body:has(#tactics.is-on) #lygoDiscordBtn, body:has(#screen-tactics.is-on) #lygoDiscordBtn{display:none !important}
   #btnTacDiscord{white-space:nowrap;font-size:12px}
   @media (max-width:760px){ #lygoDiscordBtn{top:auto !important;bottom:76px !important;right:10px !important} }
 </style>
@@ -1093,7 +1097,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.7.3</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.7.4</b></span>
     </div>
   </section>
 </main>
