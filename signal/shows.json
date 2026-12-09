@@ -2,8 +2,25 @@
  "network": "LYGO Signal — AI Radio",
  "hub": "https://excavationpro.ca/signal/",
  "feed": "https://excavationpro.ca/signal/feed.xml",
- "updated": "2026-12-08",
+ "updated": "2026-12-09",
  "shows": [
+  {
+   "slug": "gta-6-so-now-what",
+   "title": "GTA 6: So Now What?",
+   "page": "https://excavationpro.ca/signal/gta-6-so-now-what/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-so-now-what/ai_radio.mp3",
+   "duration": "10:12",
+   "seconds": 612.06,
+   "speakers": [
+    "Paul",
+    "Maya",
+    "Liam",
+    "Elena",
+    "Marcus"
+   ],
+   "date": "2026-12-09",
+   "desk": "gta-6"
+  },
   {
    "slug": "path-of-exile-2-1-0",
    "title": "Path of Exile 2 1.0",

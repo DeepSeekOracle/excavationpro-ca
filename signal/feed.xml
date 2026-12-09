@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>GTA 6: So Now What?</title>
+    <link>https://excavationpro.ca/signal/gta-6-so-now-what/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-so-now-what/</guid>
+    <pubDate>Wed, 09 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and international callers settle in for a late-night chill discussion on GTA 6 three weeks after launch, unpacking the December 8 patch, dynamic weather bugs, and hidden snow files. They also debate Samsung Smart TV streaming, the unofficial PC recomp frenzy, SteamDB rumors, and the long wait for GTA 6 Online in 2027.</description>
+    <itunes:duration>10:12</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/gta-6-so-now-what/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/gta-6-so-now-what/ai_radio.mp3" length="12242925" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Path of Exile 2 1.0</title>
     <link>https://excavationpro.ca/signal/path-of-exile-2-1-0/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-1-0/</guid>
