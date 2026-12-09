@@ -566,27 +566,10 @@
 
 </div>
 
-<footer class="site">
-  <div class="wrap">
-    <p><a href="/">Home</a> · <a href="/games/">Games</a> · <a href="/games/deck/">Arcade Deck</a> · <a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a></p>
-    <p class="family-links">Elsewhere: <a href="https://excavationpro.ca/" rel="me">Excavationpro.ca</a> · <a href="https://justinhelmer.ca/" rel="me">JustinHelmer.ca</a></p>
-    <p>© <span class="y"></span> Justin Helmer. excavationpro.ca.</p>
-  </div>
-</footer>
-<script>document.querySelectorAll(".y").forEach(function(n){n.textContent=new Date().getFullYear()});</script>
-<script src="/games/arcade-ledger.js?v=5"></script>
-<script src="/games/hub.js?v=14" defer></script>
-<script src="/assets/lygo-tv-ninja.js?v=8" defer></script>
-
-<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
-  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
-  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
-</div>
-<script src="/assets/site-kit.js" defer></script>
-
 <!-- LYGO LEAGUE HALL -->
 <style>
-  #leagueHall{margin:48px auto;max-width:1100px;padding:22px 26px;background:linear-gradient(180deg,#0C1520,#070D14);
+  #leagueHall, #leagueHall *{opacity:1 !important; transform:none !important; visibility:visible !important}
+  #leagueHall{margin:48px auto;max-width:1100px;padding:22px 26px;background:linear-gradient(180deg,#0C1520,#070D14);position:relative;z-index:2;
     border:1px solid #22364A;border-top:3px solid #FFD048;font-family:'Rajdhani','Segoe UI',sans-serif;color:#E8EEF4}
   #leagueHall h2{margin:0 0 4px;font-size:26px;letter-spacing:.18em;color:#FFD048}
   #leagueHall p.sub{margin:0 0 14px;color:#8FA6BA;font-size:13px;letter-spacing:.12em}
@@ -631,6 +614,26 @@
   }
 })();
 </script>
+
+<footer class="site">
+  <div class="wrap">
+    <p><a href="/">Home</a> · <a href="/games/">Games</a> · <a href="/games/deck/">Arcade Deck</a> · <a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a></p>
+    <p class="family-links">Elsewhere: <a href="https://excavationpro.ca/" rel="me">Excavationpro.ca</a> · <a href="https://justinhelmer.ca/" rel="me">JustinHelmer.ca</a></p>
+    <p>© <span class="y"></span> Justin Helmer. excavationpro.ca.</p>
+  </div>
+</footer>
+<script>document.querySelectorAll(".y").forEach(function(n){n.textContent=new Date().getFullYear()});</script>
+<script src="/games/arcade-ledger.js?v=5"></script>
+<script src="/games/hub.js?v=14" defer></script>
+<script src="/assets/lygo-tv-ninja.js?v=8" defer></script>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
+  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
+</div>
+<script src="/assets/site-kit.js" defer></script>
+
+
 
 </body>
 </html>
