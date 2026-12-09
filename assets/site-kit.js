@@ -48,7 +48,7 @@
   if (window.__LYGO_DISCORD_WIRED__) return;
   window.__LYGO_DISCORD_WIRED__ = true;
 
-  var INVITE = "https://discord.gg/ktGcEkVN9";
+  var INVITE = "https://discord.gg/H3wCtTGEBn";
   var WIDGET = "https://discord.com/widget?id=346781530246610944&theme=dark";
 
   var css = document.createElement("style");
