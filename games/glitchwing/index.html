@@ -1032,6 +1032,34 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
   body:has(#loadout.is-on) #lygoDiscordBtn, body:has(#tactics.is-on) #lygoDiscordBtn, body:has(#screen-tactics.is-on) #lygoDiscordBtn{display:none !important}
   #btnTacDiscord{white-space:nowrap;font-size:12px}
   @media (max-width:760px){ #lygoDiscordBtn{top:auto !important;bottom:76px !important;right:10px !important} }
+
+  /* ---- Squadron Tactics lobby: studio-size panel (overrides the old 560px compact card) ---- */
+  .tac-lobbybox{width:min(1020px,94vw);max-height:92vh;overflow:auto;padding:34px 40px 26px;border-width:2px;
+    box-shadow:0 30px 90px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.04)}
+  .tac-lobbyhd{font-size:32px;letter-spacing:.34em}
+  .tac-lobbysub{margin:10px 0 26px;font-size:11px;letter-spacing:.4em}
+  .tac-lobbyrow{gap:10px;margin-bottom:12px}
+  .tac-lobbyrow .tac-btn,.tac-lobbyrow .tac-fight,.tac-lobbyrow a{font-size:13.5px;padding:16px 12px;letter-spacing:.18em;min-height:54px;
+    display:flex;align-items:center;justify-content:center}
+  .tac-fight{font-size:16px;letter-spacing:.26em}
+  .tac-btn{font-size:12.5px;letter-spacing:.16em;padding:13px 10px}
+  .tac-mini{font-size:11px;padding:9px 13px;letter-spacing:.16em}
+  .tac-room{margin:20px 0 16px;padding:18px 20px 12px}
+  .tac-roomhd{font-size:11px;letter-spacing:.28em}
+  .tac-roomhd b{font-size:22px;letter-spacing:.34em}
+  .tac-roster{gap:6px;margin:12px 0}
+  .tac-roster:empty:before{font-size:11.5px}
+  .tac-roster-row{font-size:13px;padding:9px 11px;letter-spacing:.12em}
+  .tac-roster-row i{font-size:10px}
+  .tac-roomstatus{font-size:11.5px;line-height:1.6}
+  .tac-lobby .tac-fight{min-height:60px}
+  @media (max-width:900px){
+    .tac-lobbybox{width:min(720px,96vw);padding:24px 20px 18px}
+    .tac-lobbyhd{font-size:22px}
+    .tac-lobbysub{font-size:9.5px;margin-bottom:18px}
+    .tac-lobbyrow .tac-btn,.tac-lobbyrow .tac-fight,.tac-lobbyrow a{font-size:11px;min-height:46px;padding:12px 8px}
+    .tac-roomhd b{font-size:17px}
+  }
 </style>
 
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"GLITCHWING JET FIGHTER — Excavationpro","url":"https://excavationpro.ca/games/glitchwing/","isPartOf":{"@type":"WebSite","name":"Excavationpro","url":"https://excavationpro.ca/"}}</script>
@@ -1097,7 +1125,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.7.5</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.7.6</b></span>
     </div>
   </section>
 </main>
