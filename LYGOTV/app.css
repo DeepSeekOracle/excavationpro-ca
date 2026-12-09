@@ -696,3 +696,12 @@ body {
 .side > .note { order: 5; }
 .side > .donate { order: 6; }
 .side > .rooms { order: 7; }
+
+/* ---- embed mode (?embed=1): framed inside another site ---- */
+html.embed header.top,
+html.embed footer.foot { display: none !important; }
+html.embed body { padding-top: 0 !important; }
+html.embed #lygoDiscordBtn,
+html.embed #lygoDiscordModal { display: none !important; }
+/* keep the player at a usable size when the frame is short */
+html.embed .player-box { min-height: 240px; }

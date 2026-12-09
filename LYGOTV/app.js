@@ -1,6 +1,22 @@
 /* LYGO TV — pick a list, click a channel, watch. */
 (function () {
   "use strict";
+  // ?embed=1 → framed inside another site: no site chrome. ?ch=<room> → open that room first.
+  const QUERY = (typeof location !== "undefined" && location.search) || "";
+  const EMBED = /[?&]embed=1/.test(QUERY);
+  const WANT_CH = ((QUERY.match(/[?&]ch=([a-z0-9_]+)/i) || [])[1] || "").replace(/[^a-z0-9_]/gi, "");
+  if (EMBED) {
+    document.documentElement.classList.add("embed");
+    if (document.body) document.body.classList.add("embed");
+    // the parent site already asked; do not ask twice for the same visit
+    if (/[?&]consent=1/.test(QUERY)) {
+      try {
+        localStorage.setItem("chatagent_cookies", "accepted");
+        // ads.js asks its own question; the parent page already asked it
+        localStorage.setItem("excavationpro_lygo_tv_ads_v1", "yes");
+      } catch (e) {}
+    }
+  }
   const G = window.LYGO_SRC_GUARD;
   const HLS_SRC = "https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js";
   const MAX_PLAYLIST = 3500;
@@ -1303,6 +1319,11 @@
       st.termsOk = termsOk();
       if ($("terms-ok")) $("terms-ok").addEventListener("click", acceptTerms);
       if (openFromHash()) return;
+      // embedded on another domain: ?ch=<room id> opens that live room first
+      if (WANT_CH && (j.live || []).some(function (x) { return x.id === WANT_CH; })) {
+        loadLive(WANT_CH);
+        return;
+      }
       let last = null;
       try { last = JSON.parse(localStorage.getItem(LAST_KEY) || "null"); } catch (e) {}
       if (last && last.bouquet && last.bouquet !== "live" && last.bouquet !== "saved") {
