@@ -613,7 +613,7 @@ let tacLiveTimer = 0;
 let tacSession = { matches: 0, wins: 0, losses: 0 };
 
 const TAC_MAP_NAMES = { carrier: 'CARRIER CVN-79', desert_fob: 'IRON SAND FOB', arctic_base: 'FROSTLINE CITADEL' };
-const TAC_MAP_ORDER = ['carrier', 'desert_fob', 'storm', 'arctic_base'];
+const TAC_MAP_ORDER = ['carrier', 'desert_fob', 'storm', 'arctic_base', 'arctic_large'];
 function pickTacticsMap(){ return TAC_MAP_ORDER[Math.floor(Math.random() * TAC_MAP_ORDER.length)]; }
 
 function tacticsProfile(){
@@ -786,6 +786,9 @@ function bindTacticsLobby(){
 }
 
 function startTacticsMatch(cfg){
+  // one intro cue only: stop the menu intro music so the announcer isn't layered on top of it
+  try { if (window.music && window.music.stop) window.music.stop(); } catch (_) {}
+  try { if (typeof music !== 'undefined' && music && music.stop) music.stop(); } catch (_) {}
   const c = Object.assign({ mode: 'ai', aiDiff: 'veteran', map: pickTacticsMap(), stance: (typeof window !== 'undefined' && window.__tacStance) || 'balanced' }, cfg || {});
   if (!c.map || c.map === 'random') c.map = pickTacticsMap();
   tacLastCfg = c;

@@ -4,13 +4,15 @@
    clean military set-dressing with zero visual clutter over the playing hexes. */
 
 import * as THREE from '../vendor/three.module.js';
-import { ArenaEnvironment, THEME_FOR_MAP } from './arena_environment.js?v=20261209t';
+import { ArenaEnvironment, THEME_FOR_MAP } from './arena_environment.js?v=20261211c';
 import { BOARD_COLS, BOARD_ROWS, BENCH_SLOTS } from './tactics_roster.js?v=20261208c';
 
 export const HEX_R = 25.5;
 export const HEX_W = Math.sqrt(3) * HEX_R; // ~44.17
 export const HEX_DZ = 1.5 * HEX_R;         // 38.25
 export const BENCH_Z = 180;
+let GRID_COLS = BOARD_COLS, GRID_ROWS = BOARD_ROWS;
+export function gridDims(){ return { cols: GRID_COLS, rows: GRID_ROWS }; }
 export const BENCH_STEP = 36.5;
 
 export const TACTICS_MAPS = [
@@ -60,6 +62,28 @@ export const TACTICS_MAPS = [
     accent: '#52F2D6'
   },
   {
+    id: 'arctic_large',
+    name: 'FROSTLINE EXPANSE',
+    cols: 14, rows: 9,
+    numbered: false,
+    sub: 'LARGE ARCTIC FLIGHT DECK · OBSTACLE LANES',
+    notches: [[0,0],[0,2],[0,4],[13,1],[13,3],[13,5],[13,7]],
+    blocks: [[2,3],[3,2],[3,3],[3,4],[4,2],[4,3],[4,4],[5,2],[5,4],[8,3],[9,2],[9,3],[9,4],[10,2],[10,3],[10,4]],
+    obstaclePx: [],
+    platePx: [1344, 756],
+    padPct: [0.248, 0.799, 0.173, 0.890],
+    sky: 0x0D1B2C,
+    fog: 0x12263C,
+    deckTop: 0x233446,
+    deckEdge: 0x14202E,
+    rimCol: 0x52F2D6,
+    allyHex: 0x1E3B52,
+    enemyHex: 0x2D2644,
+    allyEdge: 0x52F2D6,
+    enemyEdge: 0xC86EFF,
+    accent: '#52F2D6'
+  },
+  {
     id: 'arctic_base',
     name: 'FROSTLINE CITADEL',
     sub: 'POLAR RADAR COMMAND PLATFORM',
@@ -82,8 +106,8 @@ export function getTacticsMap(id){
 
 /* Convert (col, row) -> world (x, z) centered cleanly on (0, 0) */
 export function hexToWorld(col, row){
-  const totalW = (BOARD_COLS - 1) * HEX_W + HEX_W * 0.5;
-  const totalZ = (BOARD_ROWS - 1) * HEX_DZ;
+  const totalW = (GRID_COLS - 1) * HEX_W + HEX_W * 0.5;
+  const totalZ = (GRID_ROWS - 1) * HEX_DZ;
   const x = col * HEX_W + ((row & 1) ? HEX_W * 0.5 : 0) - totalW * 0.5;
   const z = row * HEX_DZ - totalZ * 0.5 - 6;
   return { x, z };
@@ -114,7 +138,7 @@ export function hexNeighbors(col, row){
   const out = [];
   for (const [dc, dr] of dirs){
     const nc = col + dc, nr = row + dr;
-    if (nc >= 0 && nc < BOARD_COLS && nr >= 0 && nr < BOARD_ROWS) out.push([nc, nr]);
+    if (nc >= 0 && nc < GRID_COLS && nr >= 0 && nr < GRID_ROWS) out.push([nc, nr]);
   }
   return out;
 }
@@ -492,10 +516,34 @@ export function buildTacticsArena(scene, mapId){
   const hexRimGeo  = makeHexOutlineGeo(HEX_R - 0.8, 1.85);
   const hexTiles = []; // [{ col, row, x, z, isPlayer, fillMat, rimMat, mesh }]
 
-  for (let row = 0; row < BOARD_ROWS; row++){
-    for (let col = 0; col < BOARD_COLS; col++){
+  // derive obstacle cells from the painted structures (pixel boxes → world → cell)
+  if (cfg.obstaclePx && cfg.obstaclePx.length){
+    cfg.blocks = [];
+    const [PW, PH] = cfg.platePx || [1344, 756];
+    const [px0, px1, py0, py1] = cfg.padPct || [0.248, 0.799, 0.173, 0.890];
+    const gCols = cfg.cols || BOARD_COLS, gRows = cfg.rows || BOARD_ROWS;
+    GRID_COLS = gCols; GRID_ROWS = gRows;
+    for (let r = 0; r < gRows; r++){
+      for (let c = 0; c < gCols; c++){
+        const wp = hexToWorld(c, r);
+        const fx = (wp.x + 160) / 320, fz = (wp.z + 206) / 412;
+        const px = (px0 + fx * (px1 - px0)) * PW;
+        const py = (py0 + fz * (py1 - py0)) * PH;
+        for (const [bx0, by0, bx1, by1] of cfg.obstaclePx){
+          if (px >= bx0 && px <= bx1 && py >= by0 && py <= by1){ cfg.blocks.push([c, r]); break; }
+        }
+      }
+    }
+    GRID_COLS = BOARD_COLS; GRID_ROWS = BOARD_ROWS;
+  }
+  GRID_COLS = cfg.cols || BOARD_COLS;
+  GRID_ROWS = cfg.rows || BOARD_ROWS;
+  for (let row = 0; row < GRID_ROWS; row++){
+    for (let col = 0; col < GRID_COLS; col++){
       const { x, z } = hexToWorld(col, row);
-      const isPlayer = row >= 4;
+      if ((cfg.blocks || []).some(b => b[0] === col && b[1] === row)) continue;
+      if ((cfg.notches || []).some(b => b[0] === col && b[1] === row)) continue;
+      const isPlayer = row >= Math.floor(GRID_ROWS / 2);
       const baseFillCol = isPlayer ? cfg.allyHex : cfg.enemyHex;
       const baseRimCol  = isPlayer ? cfg.allyEdge : cfg.enemyEdge;
 
@@ -513,6 +561,30 @@ export function buildTacticsArena(scene, mapId){
       rimMesh.position.set(x, 0.35, z);
 
       root.add(fillMesh, rimMesh);
+
+      if (cfg.numbered){
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 64;
+        const g2 = cv.getContext('2d');
+        g2.clearRect(0, 0, 64, 64);
+        g2.font = 'bold 34px monospace';
+        g2.fillStyle = 'rgba(0,0,0,0.55)';
+        g2.textAlign = 'center'; g2.textBaseline = 'middle';
+        const num = String(row * GRID_COLS + col + 1);
+        g2.fillText(num, 33, 34);
+        g2.fillStyle = '#FFFFFF';
+        g2.fillText(num, 32, 33);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        const lbl = new THREE.Mesh(
+          new THREE.PlaneGeometry(17, 17),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+        );
+        lbl.rotation.x = -Math.PI / 2;
+        lbl.position.set(x, 0.45, z);
+        root.add(lbl);
+      }
       hexTiles.push({ col, row, x, z, isPlayer, baseFillCol, baseRimCol, fillMat, rimMat, mesh: fillMesh, rimMesh });
     }
   }

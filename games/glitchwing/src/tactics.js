@@ -23,8 +23,8 @@ import {
   stageBaseDamage, unitSellValue
 } from './tactics_roster.js?v=20261209t';
 import {
-  buildTacticsArena, hexToWorld, benchToWorld, hexDist, hexNeighbors, getTacticsMap, TACTICS_MAPS
-} from './tactics_arena.js?v=20261209t';
+  buildTacticsArena, hexToWorld, benchToWorld, hexDist, hexNeighbors, getTacticsMap, TACTICS_MAPS, gridDims
+} from './tactics_arena.js?v=20261211d';
 import { bakeAllUnitPortraits, getUnitPortrait } from './tactics_portraits.js?v=20261209t';
 
 /* Deterministic Mulberry32 PRNG so 1v1 P2P combat runs identically on both peers */
@@ -44,6 +44,28 @@ export function createTacticsEngine(p2p, opts){
 
   let renderer = null, scene = null, camera = null, hud = null, hctx = null;
   let arena = null, inited = false, running = false, paused = false, raf = 0, lastTs = 0;
+function losBlocked(a, b){
+  try {
+    const m = getTacticsMap(mapId);
+    const blocks = (m && m.blocks) || [];
+    if (!blocks.length || !a || !b) return false;
+    const total = hexDist(a.col, a.row, b.col, b.row);
+    for (const [bc, br] of blocks){
+      if ((bc === a.col && br === a.row) || (bc === b.col && br === b.row)) continue;
+      if (hexDist(a.col, a.row, bc, br) + hexDist(bc, br, b.col, b.row) === total) return true;
+    }
+  } catch(_) {}
+  return false;
+}
+function blockedAt(c, r){
+  try {
+    const m = getTacticsMap(mapId);
+    const all = ((m && m.blocks) || []).concat((m && m.notches) || []);
+    return all.some(b => b[0] === c && b[1] === r);
+  } catch(_) { return false; }
+}
+function rowsNow(){ try { const g = gridDims(); return (g && g.rows) || BOARD_ROWS; } catch(_) { return BOARD_ROWS; } }
+function colsNow(){ try { const g = gridDims(); return (g && g.cols) || BOARD_COLS; } catch(_) { return BOARD_COLS; } }
   let unsubs = [];
 
   const raycaster = new THREE.Raycaster();
@@ -149,8 +171,8 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
 
   function firstFreePlayerHex(){
     const used = new Set(boardUnitsOfOwner().map(u => u.col + ',' + u.row));
-    for (let r = PLAYER_ROW_MIN; r < BOARD_ROWS; r++){
-      for (let c = 0; c < BOARD_COLS; c++){
+    for (let r = PLAYER_ROW_MIN; r < rowsNow(); r++){
+      for (let c = 0; c < colsNow(); c++){
         if (!used.has(c + ',' + r)) return { col: c, row: r };
       }
     }
@@ -467,7 +489,7 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
   }
 
   function moveUnitToHex(uid, col, row){
-    if (phase !== 'planning' || row < PLAYER_ROW_MIN || row >= BOARD_ROWS || col < 0 || col >= BOARD_COLS) return false;
+    if (phase !== 'planning' || row < PLAYER_ROW_MIN || row >= rowsNow() || col < 0 || col >= colsNow()) return false;
     const u = ownedUnits.find(x => x.uid === uid);
     if (!u) return false;
     const occupant = ownedUnits.find(x => x.uid !== uid && x.loc === 'board' && x.col === col && x.row === row);
@@ -624,8 +646,8 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     const def = getTacticsUnit(spec.unitId);
     const st = scaledStats(def, spec.star);
     // Mirror opponent coords onto rows 0..3
-    const col = team === 'enemy' ? (BOARD_COLS - 1 - spec.col) : spec.col;
-    const row = team === 'enemy' ? (BOARD_ROWS - 1 - spec.row) : spec.row;
+    const col = team === 'enemy' ? (colsNow() - 1 - spec.col) : spec.col;
+    const row = team === 'enemy' ? (rowsNow() - 1 - spec.row) : spec.row;
     const pos = hexToWorld(col, row);
 
     let maxHp = st.maxHp;
@@ -749,13 +771,13 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     // Interceptor backline leap at combat start!
     for (const u of combatUnits){
       if (!u.leapBackline) continue;
-      const targetRow = u.team === 'player' ? 0 : BOARD_ROWS - 1;
+      const targetRow = u.team === 'player' ? 0 : rowsNow() - 1;
       const occ = new Set(combatUnits.filter(x => x.alive && x !== u).map(x => x.col + ',' + x.row));
       let dest = null;
       for (const r of (u.team === 'player' ? [0, 1] : [7, 6])){
         for (const dc of [0, -1, 1, -2, 2, -3, 3]){
           const c = u.col + dc;
-          if (c >= 0 && c < BOARD_COLS && !occ.has(c + ',' + r)){ dest = { col: c, row: r }; break; }
+          if (c >= 0 && c < colsNow() && !occ.has(c + ',' + r)){ dest = { col: c, row: r }; break; }
         }
         if (dest) break;
       }
@@ -809,15 +831,20 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
 
   function applyDamage(attacker, target, rawDmg, kind, isAbility, accMod, tags){
     if (!target || !target.alive) return 0;
+    if (attacker && attacker !== target && losBlocked(attacker, target)){
+      spawnPopup(target.x, 30, target.z, 'BLOCKED', '#8FA6BA', true);
+      return 0;
+    }
     // hit chance: attacker accuracy vs target evasion (abilities are more forgiving)
     if (attacker && attacker !== target && kind !== 'true'){
       const acc = (attacker.acc != null ? attacker.acc : 0.88) + (isAbility ? 0.07 : 0) + (accMod || 0);
       const eva = target.eva != null ? target.eva : 0.04;
       const hitChance = Math.max(0.35, Math.min(0.99, acc - eva));
       if (combatRng() > hitChance){
+        if (attacker) attacker.missStreak = (attacker.missStreak || 0) + 1;
         spawnPopup(target.x + (combatRng() - 0.5) * 12, 26, target.z, 'MISS', '#9FB3C8', false);
         spawnRingVfx(target.x, 8, target.z, 0x9FB3C8, 2.6, 0.22);
-        logCombat('MISS · ' + ((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') + ' ✕ ' + ((target.def && target.def.name) || target.unitId || 'TARGET') + ' (' + Math.round(hitChance * 100) + '% hit)', '#7A8CA0');
+        logCombat('MISS · ' + (((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') + (attacker.team === 'player' ? ' [P]' : ' [E]')) + ' ✕ ' + (((target.def && target.def.name) || target.unitId || 'TARGET') + (target.team === 'player' ? ' [P]' : ' [E]')) + ' (' + Math.round(hitChance * 100) + '% hit)', '#7A8CA0');
         return 0;
       }
     }
@@ -843,7 +870,7 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
       target.mana = Math.min(target.maxMana, target.mana + Math.min(22, Math.round(rem * 0.06)));
     }
     target.hitFlash = 0.14;
-    if (attacker && attacker.team === 'player') totalDmgDealt += dmg;
+    if (attacker){ if (attacker.team === 'player') totalDmgDealt += dmg; attacker.missStreak = 0; }
 
     // Omnivamp heal
     if (attacker && attacker.alive && attacker.omnivamp > 0){
@@ -855,13 +882,14 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
       attacker.hp = Math.max(1, attacker.hp - refDmg);
     }
 
+    if (mitigated >= 35 && target.alive) spawnPopup(target.x, 34, target.z, 'DEFLECT', '#B8ECF8', false);
     spawnPopup(target.x + (combatRng() - 0.5) * 14, 24, target.z, (isCrit ? '!' : '') + dmg, isCrit ? '#FFD048' : (isAbility ? '#63E0FF' : '#FFFFFF'), isCrit || isAbility);
-    logCombat((tags && tags.length ? tags.join('/') + ' ' : '') + (attacker ? ((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') : 'FIELD') + (isAbility ? ' ABILITY' : ' HIT') +
-      ' → ' + ((target.def && target.def.name) || target.unitId || 'TARGET') + '  ' + dmg +
+    logCombat((tags && tags.length ? tags.join('/') + ' ' : '') + (attacker ? (((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') + (attacker.team === 'player' ? ' [P]' : ' [E]')) : 'FIELD') + (isAbility ? ' ABILITY' : ' HIT') +
+      ' → ' + (((target.def && target.def.name) || target.unitId || 'TARGET') + (target.team === 'player' ? ' [P]' : ' [E]')) + '  ' + dmg +
       (isCrit ? ' CRIT' : '') + (mitigated ? ' (-' + mitigated + '% ARM)' : '') +
       (target.shield > 0 ? ' [SHD ' + Math.round(target.shield) + ']' : ''),
       isCrit ? '#FFD048' : (isAbility ? '#63E0FF' : '#E8EEF4'));
-    if (target.hp <= 0) logCombat('KILL · ' + ((target.def && target.def.name) || target.unitId || 'TARGET') + ' destroyed by ' + (attacker ? ((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') : 'FIELD'), '#FF6B38');
+    if (target.hp <= 0) logCombat('KILL · ' + (((target.def && target.def.name) || target.unitId || 'TARGET') + (target.team === 'player' ? ' [P]' : ' [E]')) + ' destroyed by ' + (attacker ? (((attacker.def && attacker.def.name) || attacker.unitId || 'UNIT') + (attacker.team === 'player' ? ' [P]' : ' [E]')) : 'FIELD'), '#FF6B38');
 
     if (target.hp <= 0){
       target.alive = false;
@@ -1197,6 +1225,7 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
             let back = null, backD = bestD;
             for (const [nc, nr] of nbrsR){
               if (occSet.has(nc + ',' + nr)) continue;
+            if (blockedAt(nc, nr)) continue;
               const towardOwn = (u.team === 'player') ? (nr < u.row) : (nr > u.row);
               if (!towardOwn) continue;
               const d = hexDist(nc, nr, best.col, best.row);
@@ -1220,6 +1249,7 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
           let step = null, stepD = bestD;
           for (const [nc, nr] of nbrs){
             if (occSet.has(nc + ',' + nr)) continue;
+            if (blockedAt(nc, nr)) continue;
             const d = hexDist(nc, nr, best.col, best.row);
             if (d < stepD){ stepD = d; step = [nc, nr]; }
           }
@@ -1230,6 +1260,10 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
             const p = hexToWorld(u.col, u.row);
             u.targetX = p.x; u.targetZ = p.z;
             u.moveCd = 0.42;
+            if (u.missStreak >= 3){
+              u.missStreak = 0;
+              logCombat('REPOSITION · ' + (((u.def && u.def.name) || u.unitId) + (u.team === 'player' ? ' [P]' : ' [E]')) + ' seeks a better angle', '#63E0FF');
+            }
           } else {
             u.moveCd = 0.25;
           }
@@ -1778,8 +1812,8 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     const used = new Set(boardUnitsOfOwner().map(u => u.col + ',' + u.row));
     const wantRow = def.range >= 3 ? 7 : 5;
     let best = null, bestD = 1e9;
-    for (let r = PLAYER_ROW_MIN; r < BOARD_ROWS; r++){
-      for (let c = 0; c < BOARD_COLS; c++){
+    for (let r = PLAYER_ROW_MIN; r < rowsNow(); r++){
+      for (let c = 0; c < colsNow(); c++){
         if (used.has(c + ',' + r)) continue;
         const d = Math.abs(r - wantRow) + Math.abs(c - 3) * 0.55;
         if (d < bestD){ bestD = d; best = { col: c, row: r }; }
@@ -1820,7 +1854,15 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     const cost = getTacticsUnit(shop[top.i].unitId).cost;
     const isMerge = top.s >= 1000;
     const benchCount = benchUnitsOfOwner().length;
-    if (!isMerge && firstFreeBenchSlot() === -1) return false;      // bench full: level, don't hoard
+    if (!isMerge && firstFreeBenchSlot() === -1){
+      // bench full: if the shop option is clearly better than our weakest bench unit, swap it
+      const benchNow = benchUnitsOfOwner();
+      if (benchNow.length){
+        const worst = benchNow.slice().sort((a, b) => getTacticsUnit(a.unitId).cost - getTacticsUnit(b.unitId).cost)[0];
+        const worstCost = worst ? getTacticsUnit(worst.unitId).cost : 99;
+        if (worst && cost > worstCost){ sellUnit(worst.uid); } else { return false; }
+      } else { return false; }
+    }
     if (!isMerge && benchCount >= 4) return false;                  // enough material, bank for levels
     if (!isMerge && gold - cost < 10) return false;                 // protect interest
     return buyShopSlot(top.i);
@@ -2340,6 +2382,14 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
         return { base, interest, streak: streakInc, aug: augInc, total: base + interest + streakInc + augInc };
       })(),
       roundLog: roundLog.slice(-8),
+      gridInfo: (function(){
+        try {
+          const m = getTacticsMap(mapId);
+          const g = gridDims();
+          return { map: mapId, cols: g.cols, rows: g.rows,
+                   blocks: (m.blocks || []).length, notches: (m.notches || []).length };
+        } catch(_) { return null; }
+      })(),
       squadCap: unitCap(),
       squadPlaced: boardUnitsOfOwner().length,
       combatLog: combatLog.slice(-12),

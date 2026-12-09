@@ -13,12 +13,20 @@ export const THEME_FOR_MAP = {
   carrier: 'NAVAL_CARRIER',
   arctic_base: 'ARCTIC_GLACIER',
   desert_fob: 'DESERT_CANYON',
-  storm: 'STORMY_ARCHIPELAGO'
+  storm: 'STORMY_ARCHIPELAGO',
+  arctic_large: 'ARCTIC_LARGE'
 };
 
 /* pad = painted landing-pad rectangle in image fractions (0..1, top-left origin)
    world = the board footprint the pad must cover (x/z units, y = 0) */
 export const ENV_THEMES = {
+  ARCTIC_LARGE: {
+    file: 'arctic_large.png',
+    pad: { x0: 0.2480, x1: 0.7990, y0: 0.1730, y1: 0.8900 },
+    world: { x0: -160, x1: 160, z0: -206, z1: 206 },
+    offsetX: 0, offsetZ: 0, coverBoth: true,
+    beacons: [[250, -60], [-200, -180], [200, -180]]
+  },
   NAVAL_CARRIER: {
     file: 'naval_carrier.png',
     pad: { x0: 0.3260, x1: 0.6756, y0: 0.1085, y1: 0.8624 },
@@ -212,7 +220,7 @@ export class ArenaEnvironment {
     this.beaconGroup = new THREE.Group();
     this.beacons = [];
     const geo = new THREE.PlaneGeometry(9, 9);
-    const spots = this.theme.beacons || [];
+    const spots = [];   // legacy border lights removed — no more red/amber dots
     for (let i = 0; i < spots.length; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: i % 2 ? 0xffd27a : 0xff3b30, transparent: true, opacity: 0.9,
