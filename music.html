@@ -518,6 +518,112 @@ html,body{overflow-x:hidden}
 
 </style>
 <link rel="stylesheet" href="https://excavationpro.ca/assets/lygo-tv-ninja.css?v=8">
+<style>
+  /* ===== DEEP META WAVE SCANNER (inside the BPM Lab) ===== */
+  .mw { --text:#eef3fb; --muted:rgba(190,209,234,.62); --panel-edge:rgba(255,255,255,.10);
+    --teal:#3ea8a0; --amber:#f0c36d; --amber-dim:#8a7340; --warn:#ff8d78;
+    margin: 0; padding: 18px 20px 14px; text-align: left; border-top: 1px solid rgba(255,255,255,.07);
+    background: rgba(2,5,10,.18); }
+  .mw [hidden] { display: none !important; }
+  .mw-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+  .mw-eyebrow { margin: 0 0 6px; font: 600 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    letter-spacing: 0.22em; text-transform: uppercase; color: var(--teal); }
+  .mw h2 { margin: 0; font: 500 19px/1.2 Georgia, "Times New Roman", serif; letter-spacing: -0.01em; color: #fff; }
+  .mw-file { margin: 6px 0 0; font: 400 11px/1.4 ui-monospace, monospace; color: var(--muted); word-break: break-all; }
+  .mw-verdict { display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+    border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 12px; min-width: 108px; }
+  .mw-level { font: 700 10.5px/1 ui-monospace, monospace; letter-spacing: 0.16em; color: var(--muted); }
+  .mw-score { font: 700 22px/1 ui-monospace, monospace; color: #fff; }
+  .mw-score small { font: 400 11px/1 ui-monospace, monospace; color: var(--muted); }
+  .mw-verdict.is-clear { border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.06); }
+  .mw-verdict.is-clear .mw-level { color: #4ade80; }
+  .mw-verdict.is-review { border-color: rgba(240,195,109,.5); background: rgba(240,195,109,.07); }
+  .mw-verdict.is-review .mw-level { color: var(--amber); }
+  .mw-verdict.is-flagged { border-color: rgba(255,141,120,.55); background: rgba(255,141,120,.08); }
+  .mw-verdict.is-flagged .mw-level { color: var(--warn); }
+  .mw-sub { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .mw-badges { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .mw-badge { font: 600 10px/1 ui-monospace, monospace; letter-spacing: 0.08em;
+    padding: 5px 9px; border-radius: 999px; border: 1px solid var(--panel-edge); color: var(--muted); }
+  .mw-badge.crit { color: #ffb3a6; border-color: rgba(255,141,120,.5); background: rgba(255,141,120,.1); }
+  .mw-badge.warn { color: var(--amber); border-color: rgba(240,195,109,.4); background: rgba(240,195,109,.08); }
+  .mw-badge.info { color: var(--teal); border-color: rgba(62,168,160,.4); background: rgba(62,168,160,.07); }
+  .mw-badge.clear { color: #4ade80; border-color: rgba(34,197,94,.4); background: rgba(34,197,94,.07); }
+  .mw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .mw-box { border: 1px solid var(--panel-edge); border-radius: 10px; padding: 10px 12px; background: rgba(3,6,12,.55); }
+  .mw-box h3 { margin: 0 0 8px; font: 600 9.5px/1 ui-monospace, monospace;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+  .mw-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0;
+    border-bottom: 1px dashed rgba(255,255,255,.06); }
+  .mw-row:last-child { border-bottom: 0; }
+  .mw-k { font-size: 11px; color: var(--muted); }
+  .mw-v { font-size: 11.5px; color: var(--text); text-align: right; word-break: break-word; }
+  .mw-v.mono { font-family: ui-monospace, monospace; }
+  .mw-section { margin-top: 18px; }
+  .mw-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px;
+    font: 600 10.5px/1 ui-monospace, monospace; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--teal); }
+  .mw-count { color: var(--muted); font-weight: 400; }
+  .mw-hint { color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 10.5px; }
+  .mw-findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .mw-find { border: 1px solid var(--panel-edge); border-left: 3px solid var(--panel-edge);
+    border-radius: 8px; padding: 9px 11px; background: rgba(3,6,12,.5); }
+  .mw-find.critical { border-left-color: var(--warn); }
+  .mw-find.warn { border-left-color: var(--amber); }
+  .mw-find.info { border-left-color: var(--teal); }
+  .mw-find-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .mw-sev { font: 700 9px/1 ui-monospace, monospace; letter-spacing: 0.1em;
+    padding: 3px 5px; border-radius: 4px; background: rgba(255,255,255,.06); color: var(--muted); }
+  .mw-find.critical .mw-sev { color: #ffb3a6; }
+  .mw-find.warn .mw-sev { color: var(--amber); }
+  .mw-find.info .mw-sev { color: var(--teal); }
+  .mw-find strong { font-size: 12.5px; font-weight: 600; color: #fff; }
+  .mw-cat { margin-left: auto; font: 400 10px/1 ui-monospace, monospace; color: var(--muted); }
+  .mw-find p { margin: 6px 0 0; font-size: 12px; line-height: 1.55; color: rgba(205,218,238,.78); }
+  .mw-tools { margin-bottom: 8px; }
+  .mw-tools input { width: 100%; padding: 7px 10px; border-radius: 8px; font-size: 12px;
+    background: rgba(2,5,10,.7); border: 1px solid var(--panel-edge); color: var(--text); }
+  .mw-tools input::placeholder { color: rgba(160,180,210,.45); }
+  .mw-tags { max-height: 330px; overflow: auto; padding: 6px; border-radius: 8px;
+    border: 1px solid var(--panel-edge); background: rgba(2,5,10,.65); }
+  .mw-tag { display: block; padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.05);
+    font: 400 11px/1.45 ui-monospace, monospace; }
+  .mw-tag:last-child { border-bottom: 0; }
+  .mw-tag:nth-child(odd) { background: rgba(255,255,255,.018); }
+  .mw-tag-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .mw-tag-src { padding: 1px 5px; border-radius: 4px; font-size: 9px; letter-spacing: .08em;
+    text-transform: uppercase; color: #c7a967; border: 1px solid rgba(240,195,109,.22); background: rgba(240,195,109,.06); }
+  .mw-tag-key { color: var(--teal); font-weight: 600; }
+  .mw-tag-label { margin-left: auto; font-size: 10.5px; color: var(--muted); }
+  .mw-tag-val { display: block; margin-top: 3px; color: rgba(216,226,242,.9); word-break: break-word; }
+  .mw-more { margin-top: 8px; width: 100%; padding: 7px; border-radius: 8px; cursor: pointer;
+    background: rgba(255,255,255,.05); border: 1px solid var(--panel-edge); color: var(--muted); font-size: 11.5px; }
+  .mw-more:hover { color: #fff; border-color: var(--amber-dim); }
+  .mw-coverage { list-style: none; margin: 0; padding: 0; }
+  .mw-coverage li { display: grid; grid-template-columns: 16px 1fr; gap: 2px 8px; align-items: baseline;
+    font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+  .mw-coverage .ran .mw-check { color: #4ade80; }
+  .mw-coverage .skipped .mw-check { color: var(--warn); }
+  .mw-cov-name { color: rgba(216,226,242,.85); }
+  .mw-cov-detail { grid-column: 2; font: 400 10.5px/1.45 ui-monospace, monospace; color: rgba(150,170,200,.6); }
+  .mw-notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px;
+    font: 400 11px/1.5 ui-monospace, monospace; color: rgba(160,180,210,.7); }
+  .mw-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+  .mw-btn { padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.05); border: 1px solid var(--panel-edge); color: var(--text); }
+  .mw-btn:hover { border-color: var(--amber-dim); }
+  .mw-btn.primary { background: var(--amber); border-color: var(--amber); color: #241a06; }
+  .mw-btn.primary:hover { filter: brightness(1.06); }
+  .mw-copied { font: 500 11px/1 ui-monospace, monospace; color: var(--teal); min-height: 1em; }
+  .mw-caveat { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,.08);
+    font-size: 11px; line-height: 1.55; color: rgba(150,170,200,.6); }
+  @media (max-width: 760px) {
+    .mw { padding: 16px 14px 12px; }
+    .mw-grid { grid-template-columns: 1fr; }
+    .mw-tag-label { display: none; }
+    .mw-cov-detail { font-size: 10px; }
+  }
+</style>
 </head>
 <body id="top">
 
@@ -869,7 +975,7 @@ html,body{overflow-x:hidden}
       <div>
         <p class="bpm-kicker"><span></span> LIVE TOOL / BPM LAB</p>
         <h2 id="bpm-heading">Find the tempo. Then play it.</h2>
-        <p class="bpm-lede">Drop an MP3, WAV, or FLAC. The analysis runs in your browser; nothing is uploaded. Read the BPM, check the confidence, flip half/double, or tap it out by hand.</p>
+        <p class="bpm-lede">Drop an MP3, WAV, or FLAC. The analysis runs in your browser; nothing is uploaded. Read the BPM, check the confidence, flip half/double, or tap it out by hand — and the same drop scans the file's metadata: every tag, the encoder chain, generator markers, and the watermark signals the waveform carries.</p>
       </div>
       <a class="bpm-jump" href="https://bpmfinder.ca/app.html" target="_blank" rel="noopener">Open full BPMfinder ↗</a>
     </div>
@@ -923,6 +1029,7 @@ html,body{overflow-x:hidden}
         </div>
       </aside>
     </div>
+    <section class="mw" id="mwPanel" aria-label="Metadata and wave scan report"></section>
   </div>
 </section>
 
@@ -2545,6 +2652,8 @@ rebuildFilter();
 
 <script type="module">
 /* ===== BPM LAB — local browser tempo detector ===== */
+import { scan as metaWaveScan, createUI as createMetaWaveUI } from '/assets/mw/index.js';
+
 const $bpm = (id) => document.getElementById('bpm-' + id);
 let detect;
 try {
@@ -2571,6 +2680,9 @@ const previewAudio = $bpm('previewAudio');
 const delayTable = $bpm('delayTable');
 const delayBody = $bpm('delayBody');
 const delayEmpty = $bpm('delayEmpty');
+const mwPanelEl = document.getElementById('mwPanel');
+const mwUI = mwPanelEl ? createMetaWaveUI(mwPanelEl) : null;
+let currentFileType = '';
 let currentBpm = null;
 let audioBuffer = null;
 let lastFileName = '';
@@ -2681,6 +2793,23 @@ function drawWaveform(buffer, bpm) {
     }
   }
 }
+async function runMetaScan(bytes, buffer, bpm, confidence) {
+  if (!mwUI) return;
+  try {
+    await metaWaveScan({
+      file: { name: lastFileName, type: currentFileType },
+      bytes: bytes,
+      buffer: buffer,
+      bpm: bpm,
+      confidence: confidence,
+      ui: mwUI
+    });
+  } catch (e) {
+    if (window.console) console.warn('meta scan failed', e);
+    mwUI.fail(e);
+  }
+}
+
 async function handleFile(file) {
   if (!file) return;
   if (!detect) { setStatus('BPM engine failed to load. Check your connection and refresh.', true); return; }
@@ -2688,29 +2817,47 @@ async function handleFile(file) {
   setBpm(null);
   confRow.style.display = 'none';
   lastFileName = file.name || 'audio';
+  currentFileType = file.type || '';
   if (objectUrl) { try { URL.revokeObjectURL(objectUrl); } catch (e) {} objectUrl = null; }
   if (previewAudio) {
     objectUrl = URL.createObjectURL(file);
     previewAudio.src = objectUrl;
     previewAudio.style.display = 'block';
   }
+  const arrayBuf = await file.arrayBuffer();
+  // decodeAudioData detaches its input; the scanner still needs the bytes
+  const scanBytes = new Uint8Array(arrayBuf.slice(0));
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   let buffer;
-  try { buffer = await audioCtx.decodeAudioData(await file.arrayBuffer()); }
-  catch (e) { setStatus('Could not decode this file — try a different format.', true); return; }
+  try { buffer = await audioCtx.decodeAudioData(arrayBuf); }
+  catch (e) {
+    setStatus('Could not decode this audio — the metadata scan below still ran.', true);
+    await runMetaScan(scanBytes, null, null, null);
+    return;
+  }
   audioBuffer = buffer;
   if (buffer.duration < 6) setStatus('Clip is short — detection is less reliable under ~6s.', true);
   let bpm;
   try { bpm = detect(buffer); }
-  catch (e) { setStatus('Could not detect a beat — try tap tempo below.', true); drawWaveform(buffer, null); return; }
+  catch (e) {
+    setStatus('Could not detect a beat — try tap tempo below.', true);
+    drawWaveform(buffer, null);
+    await runMetaScan(scanBytes, buffer, null, null);
+    return;
+  }
   setBpm(bpm);
   drawWaveform(buffer, bpm);
-  setStatus(`Detected from ${file.name}`);
-  const confidence = await estimateConfidence(buffer);
-  confRow.style.display = 'flex';
-  confFill.style.width = `${Math.round(confidence * 100)}%`;
-  confFill.style.background = confidence > 0.7 ? '#3ea8a0' : confidence > 0.4 ? '#e8a13c' : '#d9634a';
-  if (confidence < 0.4) setStatus('Low confidence — check half/double, or verify with tap tempo.', true);
+  setStatus('Detected from ' + file.name);
+  let confidence = null;
+  try {
+    const est = await estimateConfidence(buffer);
+    confidence = est.confidence;
+    confRow.style.display = 'flex';
+    confFill.style.width = Math.round(confidence * 100) + '%';
+    confFill.style.background = confidence > 0.7 ? '#3ea8a0' : confidence > 0.4 ? '#e8a13c' : '#d9634a';
+    if (confidence < 0.4) setStatus('Low confidence — check half/double, or verify with tap tempo.', true);
+  } catch (e) {}
+  await runMetaScan(scanBytes, buffer, bpm, confidence);
 }
 
 fileInput.addEventListener('change', (e) => { handleFile(e.target.files[0]); fileInput.value = ''; });
