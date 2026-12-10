@@ -5,7 +5,7 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261210b';
 import { ENEMY_TYPES } from './enemy_roster.js?v=20261208b';
 import { sfx } from './sfx.js?v=20261208b';
 import { BOMBERS } from './bombers.js?v=20261208b';
@@ -106,7 +106,7 @@ function makePixelTex(w, h, draw, repeatX, repeatY){
 }
 
 function seaTexture(){
-  const S = 128;
+  const S = 256;
   /* Close steps. A hard threshold between these reads as a seam across the whole sea. */
   const PAL = [
     [12, 36, 62], [18, 52, 84], [24, 70, 108], [32, 90, 132],

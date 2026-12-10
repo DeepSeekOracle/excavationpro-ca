@@ -101,16 +101,16 @@ function paintSkyCanvas(g, W, H, themeName){
     }
   }
 
-  for (let i = 0; i < 20; i++){
-    const cx = (i / 20) * W + (rng() - 0.5) * 32;
-    const cy = H * (0.44 + rng() * 0.04);
-    drawCloudBank(cx, cy, 46 + rng() * 52, 12 + rng() * 10);
+  for (let i = 0; i < 26; i++){
+    const cx = (i / 26) * W + (rng() - 0.5) * 26;
+    const cy = H * (0.465 + rng() * 0.025);
+    drawCloudBank(cx, cy, 30 + rng() * 30, 8 + rng() * 6);
   }
-  for (let i = 0; i < 16; i++){
-    const cx = (i / 16) * W + (rng() - 0.5) * 44;
-    const cy = H * (0.29 + rng() * 0.12);
-    const cw = 68 + rng() * 88;
-    const ch = 22 + rng() * 24;
+  for (let i = 0; i < 14; i++){
+    const cx = (i / 14) * W + (rng() - 0.5) * 56;
+    const cy = H * (0.30 + rng() * 0.06);
+    const cw = 40 + rng() * 50;
+    const ch = 14 + rng() * 12;
     drawCloudBank(cx, cy, cw, ch);
     if (cx + cw > W) drawCloudBank(cx - W, cy, cw, ch);
     if (cx - cw < 0) drawCloudBank(cx + W, cy, cw, ch);
@@ -120,16 +120,16 @@ function paintSkyCanvas(g, W, H, themeName){
 /* ---------------- 1. RETRO PIXEL-ART SKY DOME + CUMULUS CLOUDS ---------------- */
 export function createSkyDome(themeName, radius){
   let theme = SKY_THEMES[themeName] ? themeName : 'desert';
-  const W = 1024, H = 512;
+  const W = 2048, H = 1024;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   paintSkyCanvas(g, W, H, theme);
 
   const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.wrapS = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
 
@@ -160,7 +160,7 @@ export function createSkyDome(themeName, radius){
 
 /* ---------------- 2. SPARKLING RETRO OCEAN WATER (storm.game style!) ---------------- */
 export function createSparklingOcean(size){
-  const S = 256;
+  const S = 512;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
   const g = c.getContext('2d');
@@ -199,8 +199,8 @@ export function createSparklingOcean(size){
   const rep = Math.max(12, Math.round((size || 18000) / 480));
   tex.repeat.set(rep, rep);
   tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
+  tex.minFilter = THREE.NearestMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.colorSpace = THREE.SRGBColorSpace;
 
   const geo = new THREE.PlaneGeometry(size || 18000, size || 18000);

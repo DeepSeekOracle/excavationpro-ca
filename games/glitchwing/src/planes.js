@@ -1254,7 +1254,7 @@ export function createHangarTurntable(canvas){
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false });
   } catch (_) { return null; }
-  const W = 360, H = 225;
+  const W = 360, H = 225;                 // minimum fallback render size
   renderer.setPixelRatio(1);
   renderer.setSize(W, H, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1265,6 +1265,25 @@ export function createHangarTurntable(canvas){
   const camera = new THREE.PerspectiveCamera(32, W / H, 1, 500);
   camera.position.set(0, 30, 82);
   camera.lookAt(0, 1, 0);
+
+  /* HD: size the hangar turntable to the real on-screen box (up to 2x DPR)
+     instead of a fixed 360x225 buffer, so the showcase jet stays razor sharp. */
+  function fitTurntable(){
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(W, Math.round(r.width * dpr));
+    const h = Math.max(H, Math.round(r.height * dpr));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  fitTurntable();
+  if (window.ResizeObserver){
+    const turntableRo = new ResizeObserver(fitTurntable);
+    turntableRo.observe(canvas);
+  } else {
+    window.addEventListener('resize', fitTurntable);
+  }
 
   // Studio 3-point aviation lighting tuned for 3-step Arcade Cel contrast
   scene.add(new THREE.HemisphereLight(0xDCEEFF, 0x1E2A3A, 1.45));

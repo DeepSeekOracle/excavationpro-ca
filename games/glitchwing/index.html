@@ -39,7 +39,7 @@ html,body{margin:0;height:100%;background:var(--ink);color:var(--text);overflow:
 body{user-select:none}
 button{font:inherit;color:inherit}
 
-#bg3d{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;display:none;image-rendering:pixelated}
+#bg3d{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;display:none;image-rendering:auto}
 #bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
   image-rendering:pixelated;image-rendering:crisp-edges;background:#080a10}
 #scrim{position:fixed;inset:0;z-index:1;pointer-events:none;
@@ -321,7 +321,7 @@ button{font:inherit;color:inherit}
 #arcade.is-on{display:grid;place-items:center}
 #arcStage{position:relative;width:min(100vw, calc(100vh * 16 / 9));height:min(100vh, calc(100vw * 9 / 16));
   background:#07121e;box-shadow:0 0 0 2px #1C2B3A, 0 0 80px rgba(0,0,0,.9)}
-#arcGame{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#arcGame{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
 #arcHud{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
 #btnArcPauseHot{position:absolute;top:0;right:0;width:14%;height:8%;background:transparent;border:0;cursor:pointer;z-index:3}
 #arcPause{position:absolute;inset:0;z-index:10;display:none;place-items:center;background:rgba(4,7,13,.84)}
@@ -354,7 +354,7 @@ button{font:inherit;color:inherit}
 #flight{background:#05070b;padding-bottom:44px}
 #flight.is-on{display:grid;place-items:center}
 #stage{position:relative;line-height:0;box-shadow:0 0 90px -30px #000;background:#0a0d11}
-#gl{display:block;width:100%;height:100%;image-rendering:pixelated}
+#gl{display:block;width:100%;height:100%;image-rendering:auto}
 #hud{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:#05070b;
   font:700 10px/1 var(--ui);letter-spacing:.3em;color:var(--amber)}
@@ -523,7 +523,8 @@ button{font:inherit;color:inherit}
 #pvp.is-on{display:grid;place-items:center}
 #pvpStage{position:relative;width:min(100vw,calc((100vh - 44px) * 16 / 9));aspect-ratio:16/9;background:#000;
   border:2px solid var(--line2);box-shadow:0 24px 80px -24px #000}
-#pvpGl,#pvpHud{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#pvpGl{position:absolute;inset:0;width:100%;height:100%;image-rendering:auto;display:block}
+#pvpHud{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
 #pvpHud{pointer-events:none}
 #btnFinish{padding:14px;background:rgba(19,26,34,.95);border:1px solid var(--line2);color:var(--text);
   font:800 11px/1 var(--ui);letter-spacing:.2em;cursor:pointer}
@@ -1125,7 +1126,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.7.11</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.7.12</b></span>
     </div>
   </section>
 </main>
@@ -1824,7 +1825,7 @@ window.addEventListener('error', function(ev){
 <script src="./rtc-config.js?v=20261208b"></script>
 <script src="./vendor/peerjs.min.js?v=20261208b"></script>
 <script src="./assets/radio.js?v=20261208b"></script>
-<script type="module" src="./src/main.js?v=20261216f"></script>
+<script type="module" src="./src/main.js?v=20261210f"></script>
 
 <div class="tac-preview" id="tacPreview" aria-hidden="true"></div>
 

@@ -10,9 +10,9 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261216a';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216b';
-import { createCombat } from './combat.js?v=20261216d';
+} from './worldgen.js?v=20261210a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261210b';
+import { createCombat } from './combat.js?v=20261210d';
 import { createHomeBase } from './homebase.js?v=20261208b';
 import { createAirForce } from './enemies.js?v=20261208b';
 import {
@@ -23,7 +23,7 @@ import { sfx } from './sfx.js?v=20261208b';
 import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
 import { comms, drawCommsHUD } from './comms.js?v=20261208b';
 import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261208b';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216c';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261210c';
 import { guardContext } from './gpu.js?v=20261208b';
 import { fx } from './fx.js?v=20261208b';
 import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
@@ -904,8 +904,8 @@ function bakeAll(force){
     const cv = bakeChunk(rec.cx, rec.cz);
     const tex = new THREE.CanvasTexture(cv);
     tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
+    tex.minFilter = THREE.NearestMipmapLinearFilter;
+    tex.generateMipmaps = true;
     tex.colorSpace = THREE.NoColorSpace;
     rec.mat.map = tex;
     rec.mat.color.set(0xffffff);
