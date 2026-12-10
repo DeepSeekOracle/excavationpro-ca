@@ -347,7 +347,9 @@ function init(){
 
   hud = document.getElementById('hud');
   hctx = hud.getContext('2d');
-  hud.width = VW; hud.height = VH;
+  hud.width = VW * 2; hud.height = VH * 2;
+  hctx.setTransform(2, 0, 0, 2, 0, 0);
+  hctx.imageSmoothingEnabled = false;
   hud.addEventListener('pointerdown', onHudClick);
 
   minimap = buildMinimap();

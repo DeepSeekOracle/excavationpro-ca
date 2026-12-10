@@ -569,7 +569,9 @@ export function createPvpArena(p2p, opts){
 
     hud = document.getElementById('pvpHud');
     hctx = hud.getContext('2d');
-    hud.width = VW; hud.height = VH;
+    hud.width = VW * 2; hud.height = VH * 2;
+    hctx.setTransform(2, 0, 0, 2, 0, 0);
+    hctx.imageSmoothingEnabled = false;
   }
 
   function buildArenaMap(mapId){

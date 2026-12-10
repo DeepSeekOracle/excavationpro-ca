@@ -650,10 +650,10 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
   #btnLaunch,#btnArcade,#btnPvpBar{min-width:0;flex:1 1 100%;padding:13px 12px}
   #dock{padding:0 8px;gap:6px;font-size:8.5px;overflow:hidden}
   #dock .hide-sm,#radioVol,#radioVolPct,#radioTitle,#radioDock .rl{display:none}
-  #arcade{padding:16px 0 44px;align-items:flex-start !important;justify-content:center}
+  #arcade{padding:16px 0 44px;align-items:center !important;justify-content:center}
   #arcade.is-on{display:flex !important}
   #arcStage{width:100vw;height:auto;aspect-ratio:16/9;max-height:52vh}
-  #flight{padding:16px 0 44px;align-items:flex-start !important}
+  #flight{padding:16px 0 44px;align-items:center !important}
 }
 
 /* ============================================================ SQUADRON TACTICS */
@@ -1126,7 +1126,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.7.12</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.7.13</b></span>
     </div>
   </section>
 </main>
@@ -1505,7 +1505,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 <section id="flight" class="screen">
   <div id="stage">
     <canvas id="gl" width="1280" height="720"></canvas>
-    <canvas id="hud" width="640" height="360"></canvas>
+    <canvas id="hud" width="1280" height="720"></canvas>
     <div id="loading">LOADING SECTOR…</div>
     <div id="pause">
       <div class="pbox">
@@ -1553,7 +1553,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 <section id="pvp" class="screen" aria-label="PVP Dogfight Arena">
   <div id="pvpStage">
     <canvas id="pvpGl" width="1280" height="720"></canvas>
-    <canvas id="pvpHud" width="640" height="360"></canvas>
+    <canvas id="pvpHud" width="1280" height="720"></canvas>
   </div>
   <div id="pvpTouch" class="touch-hud" style="z-index:46" aria-label="PVP arena touch controls">
     <div class="t-steer">
@@ -1825,7 +1825,7 @@ window.addEventListener('error', function(ev){
 <script src="./rtc-config.js?v=20261208b"></script>
 <script src="./vendor/peerjs.min.js?v=20261208b"></script>
 <script src="./assets/radio.js?v=20261208b"></script>
-<script type="module" src="./src/main.js?v=20261210f"></script>
+<script type="module" src="./src/main.js?v=20261212a"></script>
 
 <div class="tac-preview" id="tacPreview" aria-hidden="true"></div>
 
