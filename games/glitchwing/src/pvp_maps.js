@@ -21,7 +21,7 @@ export const PVP_MAPS = {
     fogFar: 4200,
     biomeNum: 1,
     theme: 'basalt',
-    skyTheme: 'desert',
+    skyTheme: 'basalt',
     kotcR: 720,
     pickupRespawn: 26,
     spawns: [

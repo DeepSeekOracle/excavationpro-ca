@@ -549,10 +549,10 @@ function sampleBaseGround(wx, wz, bayer){
     return rpal[Math.max(0, k)];
   }
 
-  // Sunlit wind-carved dune waves + secondary cross-ripples + fine sand grain
+  // Broad wind ridges (~1.2 km) with fine ripples on the face. The old 260 m sine read as stripes from the air.
   const warp = fbm(wx * 0.0032, wz * 0.0032, SEED + 3, 2);
-  const band = Math.sin((wx * 0.62 + wz * 0.78) * 0.024 + warp * 3.1);
-  const ripple = Math.sin((wx * 0.84 - wz * 0.54) * 0.092 + warp * 4.2) * 0.085;
+  const band = Math.sin((wx * 0.46 + wz * 0.62) * 0.0064 + warp * 2.2);
+  const ripple = Math.sin((wx * 0.9 - wz * 0.48) * 0.048 + warp * 2.6) * 0.055;
   const fine = vnoise(wx * 0.085, wz * 0.085, SEED + 9);
 
   let v = band * 0.5 + 0.5 + ripple + (fine - 0.5) * 0.09;

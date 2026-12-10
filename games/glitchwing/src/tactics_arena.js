@@ -76,12 +76,12 @@ export const TACTICS_MAPS = [
     fog: 0x12263C,
     deckTop: 0x233446,
     deckEdge: 0x14202E,
-    rimCol: 0x52F2D6,
-    allyHex: 0x1E3B52,
-    enemyHex: 0x2D2644,
-    allyEdge: 0x52F2D6,
-    enemyEdge: 0xC86EFF,
-    accent: '#52F2D6'
+    rimCol: 0xB8E4FF,
+    allyHex: 0x243E56,
+    enemyHex: 0x3A2A3A,
+    allyEdge: 0xD6F4FF,
+    enemyEdge: 0xFF7A8A,
+    accent: '#D6F4FF'
   },
   {
     id: 'arctic_base',
@@ -91,12 +91,12 @@ export const TACTICS_MAPS = [
     fog: 0x12263C,
     deckTop: 0x233446,
     deckEdge: 0x14202E,
-    rimCol: 0x52F2D6,
-    allyHex: 0x1E3B52,
-    enemyHex: 0x2D2644,
-    allyEdge: 0x52F2D6,
-    enemyEdge: 0xC86EFF,
-    accent: '#52F2D6'
+    rimCol: 0xB8E4FF,
+    allyHex: 0x1A334C,
+    enemyHex: 0x3A2834,
+    allyEdge: 0xE8F6FF,
+    enemyEdge: 0xFF6A78,
+    accent: '#E8F6FF'
   }
 ];
 
@@ -549,14 +549,14 @@ export function buildTacticsArena(scene, mapId){
       const baseRimCol  = isPlayer ? cfg.allyEdge : cfg.enemyEdge;
 
       const fillMat = new THREE.MeshBasicMaterial({
-        color: baseFillCol, transparent: true, opacity: isPlayer ? 0.50 : 0.34, depthWrite: false
+        color: baseFillCol, transparent: true, opacity: isPlayer ? 0.66 : 0.48, depthWrite: false
       });
       const fillMesh = new THREE.Mesh(hexFillGeo, fillMat);
       fillMesh.position.set(x, 0.25, z);
       fillMesh.userData = { pickKind: 'hex', col, row };
 
       const rimMat = new THREE.MeshBasicMaterial({
-        color: baseRimCol, transparent: true, opacity: isPlayer ? 0.62 : 0.34, depthWrite: false
+        color: baseRimCol, transparent: true, opacity: isPlayer ? 0.92 : 0.74, depthWrite: false
       });
       const rimMesh = new THREE.Mesh(hexRimGeo, rimMat);
       rimMesh.position.set(x, 0.35, z);

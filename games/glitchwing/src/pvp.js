@@ -5,15 +5,15 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { createCombat } from './combat.js?v=20261208b';
 import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261208b';
 import { sfx } from './sfx.js?v=20261208b';
 import { announcer } from './announcer.js?v=20261208b';
-import { getPvpMap } from './pvp_maps.js?v=20261208b';
+import { getPvpMap } from './pvp_maps.js?v=20261216a';
 import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261208b';
 import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261208b';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216a';
 import { guardContext } from './gpu.js?v=20261208b';
 import { fx } from './fx.js?v=20261208b';
 import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
@@ -162,7 +162,9 @@ function makeArenaFloorTex(mapDef){
       let rgb;
       if (r > R - 90){
         const k = Math.min(1, (r - (R - 90)) / 320);
-        rgb = [Math.round(76 - k * 34), Math.round(44 - k * 20), Math.round(38 - k * 14)];
+        const rim = theme === 'basalt' ? [42, 40, 48]
+          : (theme === 'saltflat' ? [132, 128, 116] : [96, 52, 38]);
+        rgb = [Math.round(rim[0] * (1 - k * 0.42)), Math.round(rim[1] * (1 - k * 0.42)), Math.round(rim[2] * (1 - k * 0.42))];
       } else if (r < kotcR){
         const t = Math.max(0, Math.min(0.999, fbm + bayer));
         rgb = PAL_BASIN[Math.floor(t * PAL_BASIN.length)];
@@ -639,6 +641,7 @@ export function createPvpArena(p2p, opts){
 
     // 3D Volumetric Pixel Cumulus Cloud Deck overhead (incredible depth in 3rd & 1st person!)
     cloudDeck = createCloudDeck(ARENA_R * 1.15, 315, 490, curMap.isOcean ? 34 : 24, 5512 + curMap.id.length * 91);
+    if (cloudDeck.setTheme) cloudDeck.setTheme(curMap.skyTheme || 'canyon');
     mapGroup.add(cloudDeck.group);
 
     // Airbase Hangars, Control Domes & Industrial Refinery Landmarks (real CC0 GLBs!)

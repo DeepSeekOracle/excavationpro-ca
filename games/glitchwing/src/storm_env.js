@@ -23,39 +23,51 @@ function mulberry32(seed){
 const SKY_THEMES = {
   tropical: {
     stops: [[0.00, '#1B58B8'], [0.24, '#3480DC'], [0.44, '#6DBAF5'], [0.51, '#C4E8FF'], [0.56, '#74BAE8'], [1.00, '#1B54A2']],
-    cloudHi: '#F5FAFF', cloudMid: '#CFE3F6', cloudLo: '#8CB0D4', sun: '#FFF7D6'
+    cloudHi: '#F5FAFF', cloudMid: '#CFE3F6', cloudLo: '#8CB0D4', sun: '#FFF7D6', seed: 91827
   },
   desert: {
     stops: [[0.00, '#2A6EC4'], [0.22, '#539BE0'], [0.42, '#99CCF0'], [0.50, '#F0D9B5'], [0.56, '#D9A773'], [1.00, '#B5804E']],
-    cloudHi: '#FFF9EC', cloudMid: '#E6D9C6', cloudLo: '#B8A89A', sun: '#FFF2C2'
+    cloudHi: '#FFF9EC', cloudMid: '#E6D9C6', cloudLo: '#B8A89A', sun: '#FFF2C2', seed: 71903
   },
   canyon: {
     stops: [[0.00, '#284C96'], [0.22, '#4E7EC4'], [0.41, '#B8A8C2'], [0.50, '#F0B684'], [0.56, '#C87E52'], [1.00, '#8E4E34']],
-    cloudHi: '#FFF0D8', cloudMid: '#E8B898', cloudLo: '#A67872', sun: '#FFE2A8'
+    cloudHi: '#FFF0D8', cloudMid: '#E8B898', cloudLo: '#A67872', sun: '#FFE2A8', seed: 44123
   },
   saltflat: {
     stops: [[0.00, '#1E5CC0'], [0.24, '#448EE4'], [0.43, '#94CCF6'], [0.51, '#E6F2FA'], [0.57, '#D8D2C0'], [1.00, '#B4AD9A']],
-    cloudHi: '#FFFFFF', cloudMid: '#D8E6F4', cloudLo: '#9AB2CC', sun: '#FFFDF0'
+    cloudHi: '#FFFFFF', cloudMid: '#D8E6F4', cloudLo: '#9AB2CC', sun: '#FFFDF0', seed: 55219
+  },
+  /* Foundry dusk — Iron Anvil and the Basalt Oil Fields. Smoke, not a holiday sky. */
+  basalt: {
+    stops: [[0.00, '#1A2438'], [0.20, '#3A4868'], [0.40, '#8A6848'], [0.50, '#E0A060'], [0.57, '#6A5044'], [1.00, '#2A2428']],
+    cloudHi: '#E8D8C4', cloudMid: '#B89878', cloudLo: '#6A584C', sun: '#FFD090', seed: 22041
+  },
+  /* High mesas — cooler zenith, rust horizon. Citadel Highlands. */
+  highland: {
+    stops: [[0.00, '#16306A'], [0.22, '#3E6CB0'], [0.42, '#C4A088'], [0.50, '#F0C090'], [0.57, '#A86848'], [1.00, '#6A4030']],
+    cloudHi: '#FFF2E0', cloudMid: '#E0B898', cloudLo: '#987060', sun: '#FFE8C0', seed: 33077
   }
 };
 
-/* ---------------- 1. RETRO PIXEL-ART SKY DOME + CUMULUS CLOUDS ---------------- */
-export function createSkyDome(themeName, radius){
-  const th = SKY_THEMES[themeName] || SKY_THEMES.tropical;
-  const W = 1024, H = 512;
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  g.imageSmoothingEnabled = false;
+const CLOUD_DECK_TINT = {
+  tropical: { hi: 0xF4FAFF, lo: 0xB8D0E8 },
+  desert:   { hi: 0xF4E6D0, lo: 0xC4A888 },
+  canyon:   { hi: 0xF0D0B0, lo: 0xC08060 },
+  saltflat: { hi: 0xF4F7FB, lo: 0xC5D0DC },
+  basalt:   { hi: 0xD8C8B4, lo: 0x8A7464 },
+  highland: { hi: 0xF6E2C8, lo: 0xB88868 }
+};
 
-  // Vertical sky gradient quantized slightly for crisp retro banding
+function paintSkyCanvas(g, W, H, themeName){
+  const th = SKY_THEMES[themeName] || SKY_THEMES.desert;
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, W, H);
   const grad = g.createLinearGradient(0, 0, 0, H);
   for (const [stop, col] of th.stops) grad.addColorStop(stop, col);
   g.fillStyle = grad;
   g.fillRect(0, 0, W, H);
 
-  // Subtle pixel dither shimmer near horizon band
-  const rng = mulberry32(themeName === 'tropical' ? 91827 : (themeName === 'canyon' ? 44123 : 71903));
+  const rng = mulberry32(th.seed || 71903);
   g.fillStyle = 'rgba(255,255,255,0.14)';
   for (let i = 0; i < 640; i++){
     const x = Math.floor(rng() * W);
@@ -63,8 +75,8 @@ export function createSkyDome(themeName, radius){
     g.fillRect(x, y, 4 + Math.floor(rng() * 10), 2);
   }
 
-  // Sun disc + soft pixel halo
-  const sx = Math.floor(W * 0.24), sy = Math.floor(H * 0.28);
+  const sx = Math.floor(W * (themeName === 'basalt' ? 0.72 : 0.24));
+  const sy = Math.floor(H * (themeName === 'highland' ? 0.22 : 0.28));
   g.fillStyle = 'rgba(255,248,210,0.16)';
   g.beginPath(); g.arc(sx, sy, 48, 0, Math.PI * 2); g.fill();
   g.fillStyle = 'rgba(255,248,210,0.34)';
@@ -72,7 +84,6 @@ export function createSkyDome(themeName, radius){
   g.fillStyle = th.sun;
   g.beginPath(); g.arc(sx, sy, 12, 0, Math.PI * 2); g.fill();
 
-  // Layered pixel-art cumulus clouds ringing the upper horizon (soft puffy undersides, zero harsh bars!)
   function drawCloudBank(cx, cy, w, h){
     const puffs = 6 + Math.floor(rng() * 4);
     for (let k = 0; k < puffs; k++){
@@ -90,13 +101,11 @@ export function createSkyDome(themeName, radius){
     }
   }
 
-  // Far horizon wispy deck
   for (let i = 0; i < 20; i++){
     const cx = (i / 20) * W + (rng() - 0.5) * 32;
     const cy = H * (0.44 + rng() * 0.04);
     drawCloudBank(cx, cy, 46 + rng() * 52, 12 + rng() * 10);
   }
-  // Dramatic mid-sky cumulus banks
   for (let i = 0; i < 16; i++){
     const cx = (i / 16) * W + (rng() - 0.5) * 44;
     const cy = H * (0.29 + rng() * 0.12);
@@ -106,10 +115,21 @@ export function createSkyDome(themeName, radius){
     if (cx + cw > W) drawCloudBank(cx - W, cy, cw, ch);
     if (cx - cw < 0) drawCloudBank(cx + W, cy, cw, ch);
   }
+}
+
+/* ---------------- 1. RETRO PIXEL-ART SKY DOME + CUMULUS CLOUDS ---------------- */
+export function createSkyDome(themeName, radius){
+  let theme = SKY_THEMES[themeName] ? themeName : 'desert';
+  const W = 1024, H = 512;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  paintSkyCanvas(g, W, H, theme);
 
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
   tex.wrapS = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
 
@@ -120,6 +140,14 @@ export function createSkyDome(themeName, radius){
   return {
     mesh,
     tex,
+    theme(){ return theme; },
+    setTheme(name){
+      const next = SKY_THEMES[name] ? name : 'desert';
+      if (next === theme) return;
+      theme = next;
+      paintSkyCanvas(g, W, H, theme);
+      tex.needsUpdate = true;
+    },
     update(dt, cx, cz){
       mesh.position.set(cx || 0, 0, cz || 0);
       mesh.rotation.y += dt * 0.0028;
@@ -138,44 +166,34 @@ export function createSparklingOcean(size){
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
 
-  // Rich cerulean-cobalt base water
-  g.fillStyle = '#256CC2';
-  g.fillRect(0, 0, S, S);
-
-  const rng = mulberry32(314159);
-  // Subtle multi-tone wave bands & deeper blue swells
-  for (let y = 0; y < S; y += 2){
-    for (let x = 0; x < S; x += 4){
-      const n = Math.sin(x * 0.098 + Math.sin(y * 0.07) * 2.2) + Math.cos(y * 0.147 - x * 0.05);
-      if (n > 0.85){
-        g.fillStyle = '#3380D6';
-        g.fillRect(x, y, 4, 2);
-      } else if (n < -0.75){
-        g.fillStyle = '#1D59A8';
-        g.fillRect(x, y, 4, 2);
-      }
+  /* Long crest bands, not a static-noise field. Glints sit only on the peaks. */
+  const img = g.createImageData(S, S);
+  const px = img.data;
+  for (let y = 0; y < S; y++){
+    for (let x = 0; x < S; x++){
+      const crest = Math.sin(y * 0.086 + Math.sin(x * 0.045) * 1.35);
+      const chop = Math.sin(x * 0.11 + y * 0.04) * 0.28;
+      const h = crest + chop;
+      let r, gc, b;
+      if (h > 0.82 && ((x * 5 + y * 3) & 15) === 0){ r = 255; gc = 255; b = 255; }
+      else if (h > 0.62){ r = 186; gc = 228; b = 248; }
+      else if (h > 0.12){ r = 42; gc = 118; b = 196; }
+      else if (h > -0.38){ r = 22; gc = 74; b = 150; }
+      else { r = 12; gc = 42; b = 96; }
+      const o = (y * S + x) * 4;
+      px[o] = r; px[o + 1] = gc; px[o + 2] = b; px[o + 3] = 255;
     }
   }
-  // Crisp pixel white wave-crest sparkles (matches Image 4!)
-  for (let i = 0; i < 340; i++){
-    const x = Math.floor(rng() * S);
-    const y = Math.floor(rng() * S);
-    const len = rng() < 0.25 ? 4 : (rng() < 0.55 ? 2 : 1);
-    g.fillStyle = rng() < 0.45 ? '#D8F2FF' : '#7BC4F8';
-    g.fillRect(x, y, len, 1);
-    if (rng() < 0.18){
-      g.fillStyle = '#FFFFFF';
-      g.fillRect(x, y, 1, 2);
-    }
-  }
+  g.putImageData(img, 0, 0);
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  const rep = Math.max(16, Math.round((size || 18000) / 360));
+  const rep = Math.max(12, Math.round((size || 18000) / 480));
   tex.repeat.set(rep, rep);
   tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
   tex.colorSpace = THREE.SRGBColorSpace;
 
   const geo = new THREE.PlaneGeometry(size || 18000, size || 18000);
@@ -351,8 +369,8 @@ export function createCloudDeck(spread, yMin, yMax, count, seed){
   const rng = mulberry32(seed || 88442);
   const group = new THREE.Group();
   const puffs = [];
-  const topMat = new THREE.MeshBasicMaterial({ color: 0xF4FAFF, transparent: true, opacity: 0.86, fog: true });
-  const botMat = new THREE.MeshBasicMaterial({ color: 0xB8D0E8, transparent: true, opacity: 0.72, fog: true });
+  const topMat = new THREE.MeshBasicMaterial({ color: 0xF4E6D0, transparent: true, opacity: 0.88, fog: true });
+  const botMat = new THREE.MeshBasicMaterial({ color: 0xC4A888, transparent: true, opacity: 0.74, fog: true });
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
   const n = count || 28;
@@ -382,6 +400,11 @@ export function createCloudDeck(spread, yMin, yMax, count, seed){
   }
   return {
     group,
+    setTheme(name){
+      const tint = CLOUD_DECK_TINT[name] || CLOUD_DECK_TINT.desert;
+      topMat.color.setHex(tint.hi);
+      botMat.color.setHex(tint.lo);
+    },
     update(dt, centerX, centerZ){
       const cx = centerX || 0, cz = centerZ || 0;
       for (const p of puffs){

@@ -8,7 +8,7 @@
    - Smart Synergy-Building AI Commander (Cadet / Veteran / Ace) AND 1v1 P2P WebRTC Sync! */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208c';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { BOMBERS } from './bombers.js?v=20261208c';
 import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208c';
 import { drawPixelText, textWidth } from './wordmark.js?v=20261208c';
@@ -24,8 +24,8 @@ import {
 } from './tactics_roster.js?v=20261209t';
 import {
   buildTacticsArena, hexToWorld, benchToWorld, hexDist, hexNeighbors, getTacticsMap, TACTICS_MAPS, gridDims
-} from './tactics_arena.js?v=20261212a';
-import { bakeAllUnitPortraits, getUnitPortrait } from './tactics_portraits.js?v=20261209t';
+} from './tactics_arena.js?v=20261216a';
+import { bakeAllUnitPortraits, getUnitPortrait } from './tactics_portraits.js?v=20261216a';
 
 /* Deterministic Mulberry32 PRNG so 1v1 P2P combat runs identically on both peers */
 function makeRng(seed){

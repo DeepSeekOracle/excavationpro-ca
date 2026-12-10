@@ -10,7 +10,7 @@ import * as THREE from '../vendor/three.module.js';
 import { createHomeBase } from './homebase.js?v=20261208b';
 import { createJetMesh } from './jetmesh.js?v=20261208b';
 import { hornetMesh, stealthMesh } from './enemies.js?v=20261208b';
-import { sampleTerrain, BASE } from './worldgen.js?v=20261208b';
+import { sampleTerrain, BASE } from './worldgen.js?v=20261216a';
 import { paintedHorizon } from './backdrop.js?v=20261208b';
 import { guardContext } from './gpu.js?v=20261208b';
 import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';

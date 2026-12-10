@@ -5,7 +5,7 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { ENEMY_TYPES } from './enemy_roster.js?v=20261208b';
 import { sfx } from './sfx.js?v=20261208b';
 import { BOMBERS } from './bombers.js?v=20261208b';
@@ -108,38 +108,28 @@ function makePixelTex(w, h, draw, repeatX, repeatY){
 function seaTexture(){
   const S = 128;
   const PAL = [
-    [13, 39, 66], [18, 54, 88], [24, 72, 112],
-    [34, 93, 138], [56, 124, 168], [142, 198, 226]
+    [8, 28, 52],
+    [14, 48, 86],
+    [26, 82, 132],
+    [52, 132, 178],
+    [196, 230, 244]
   ];
-  const B2 = [[0, 2], [3, 1]];
   return makePixelTex(S, S, (g) => {
     const img = g.createImageData(S, S);
-    const TAU = Math.PI * 2;
     for (let y = 0; y < S; y++){
       for (let x = 0; x < S; x++){
-        const u = x / S, v = y / S;
-        const s1 = Math.sin(v * TAU * 4 + Math.sin(u * TAU * 2) * 1.4);
-        const s2 = Math.sin(v * TAU * 8 - u * TAU * 3 + 1.1) * 0.45;
-        const s3 = Math.cos(u * TAU * 5 + Math.sin(v * TAU * 3) * 1.2) * 0.25;
-        const h = (s1 + s2 + s3 + 1.7) / 3.4;
-        const scaled = Math.max(0, Math.min(3.99, h * 4.2));
-        const baseIdx = Math.floor(scaled);
-        const dither = (B2[y & 1][x & 1] + 0.5) / 4;
-        let idx = Math.max(0, Math.min(4, baseIdx + ((scaled - baseIdx) > dither ? 1 : 0)));
-        if (s1 > 0.86 && s2 > 0.22 && ((x * 13 + y * 29) % 17 === 0)) idx = 5;
+        const wave = Math.sin(y * 0.196 + Math.sin(x * 0.062) * 1.45);
+        const chop = Math.sin(x * 0.17 + y * 0.05) * 0.22;
+        const h = wave + chop;
+        let idx = h > 0.48 ? 3 : h > 0.02 ? 2 : h > -0.42 ? 1 : 0;
+        if (h > 0.72 && ((x * 3 + y) % 7 === 0)) idx = 4;
         const col = PAL[idx];
         const o = (y * S + x) * 4;
         img.data[o] = col[0]; img.data[o+1] = col[1]; img.data[o+2] = col[2]; img.data[o+3] = 255;
       }
     }
     g.putImageData(img, 0, 0);
-    g.fillStyle = '#5CA4CC';
-    for (let i = 0; i < 34; i++){
-      const wx = (i * 37 + 11) % (S - 8), wy = (i * 53 + 7) % S;
-      g.fillRect(wx, wy, 3 + (i % 4), 1);
-      if (i % 3 === 0){ g.fillStyle = '#B8E4F8'; g.fillRect(wx + 1, wy, 2, 1); g.fillStyle = '#5CA4CC'; }
-    }
-  }, 10, 8);
+  }, 7, 5);
 }
 
 function propIslandTex(variant){
@@ -204,7 +194,7 @@ function cloudTex(seed){
         if (d < 1) hit = Math.max(hit, 1 - d);
       }
       if (hit <= 0.08 || (hit < 0.30 && ((x + y + seed) & 1) !== 0)) continue;
-      g.fillStyle = hit > 0.55 ? 'rgba(220,238,252,0.22)' : 'rgba(182,214,238,0.14)';
+      g.fillStyle = hit > 0.55 ? 'rgba(232,242,252,0.48)' : 'rgba(186,210,230,0.30)';
       g.fillRect(x, y, 1, 1);
     }
   });
@@ -2177,7 +2167,8 @@ guardContext(renderer);
     const hW = halfW(), hH = halfH();
 
     // Sea + parallax scroll
-    seaMap.offset.y += dt * 0.14;
+    seaMap.offset.y += dt * 0.11;
+    seaMap.offset.x += dt * 0.008;
     for (const p of seaProps){
       p.y -= p.spd * dt;
       if (p.y < -hH - p.h){ p.y = hH + p.h + Math.random() * 140; p.x = (Math.random() - 0.5) * (hW * 2 - 70); }

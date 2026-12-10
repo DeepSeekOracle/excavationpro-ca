@@ -10,8 +10,8 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261208b';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261208b';
+} from './worldgen.js?v=20261216a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { createCombat } from './combat.js?v=20261208b';
 import { createHomeBase } from './homebase.js?v=20261208b';
 import { createAirForce } from './enemies.js?v=20261208b';
@@ -23,7 +23,7 @@ import { sfx } from './sfx.js?v=20261208b';
 import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
 import { comms, drawCommsHUD } from './comms.js?v=20261208b';
 import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261208b';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261208b';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216a';
 import { guardContext } from './gpu.js?v=20261208b';
 import { fx } from './fx.js?v=20261208b';
 import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
@@ -39,6 +39,13 @@ const BIOME_HAZE = {
   'ALKALI SALT FLATS': new THREE.Color(0xD4C8AE),
   'BASALT OIL FIELDS': new THREE.Color(0x8C7866),
   'CITADEL HIGHLANDS': new THREE.Color(0xA66C52),
+};
+const BIOME_SKY = {
+  'GOLDEN DUNES': 'desert',
+  'RED ROCK CANYONS': 'canyon',
+  'ALKALI SALT FLATS': 'saltflat',
+  'BASALT OIL FIELDS': 'basalt',
+  'CITADEL HIGHLANDS': 'highland',
 };
 const curFogColor = new THREE.Color(HAZE);
 
@@ -118,7 +125,7 @@ const S = {
 };
 
 let renderer, scene, camera, jet, hud, hctx, minimap, shadow, combat, airforce, skirtMesh;
-let skyDome = null, cloudDeck = null;
+let skyDome = null, cloudDeck = null, skyThemeNow = 'desert';
 let camFovCur = 42;
 let baseRigs = [];
 let convoys = [];
@@ -2714,12 +2721,19 @@ function update(dt){
   updateContracts(dt);
   combat.update(dt, { targets: liveTargets, onBlast });
 
-  // Dynamic per-biome atmosphere fog tint (smoothly transitions as you cross desert regions)
-  const targetFog = BIOME_HAZE[biomeAt(S.x, S.z)] || BIOME_HAZE['GOLDEN DUNES'];
+  // Dynamic per-biome atmosphere: fog tint plus a sky and cloud deck that actually change region
+  const biomeName = biomeAt(S.x, S.z);
+  const targetFog = BIOME_HAZE[biomeName] || BIOME_HAZE['GOLDEN DUNES'];
   curFogColor.lerp(targetFog, Math.min(1, dt * 1.4));
   scene.background.copy(curFogColor);
   scene.fog.color.copy(curFogColor);
   if (skirtMesh && skirtMesh.material) skirtMesh.material.color.copy(curFogColor);
+  const nextSky = BIOME_SKY[biomeName] || 'desert';
+  if (nextSky !== skyThemeNow){
+    skyThemeNow = nextSky;
+    if (skyDome && skyDome.setTheme) skyDome.setTheme(nextSky);
+    if (cloudDeck && cloudDeck.setTheme) cloudDeck.setTheme(nextSky);
+  }
 
   // Subtle smoldering dark smoke plumes rising from bombed-out city rubble nearby
   rubbleSmokeT -= dt;
