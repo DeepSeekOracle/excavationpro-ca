@@ -11,7 +11,7 @@ import {
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
 } from './worldgen.js?v=20261210a';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261210b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { createCombat } from './combat.js?v=20261210d';
 import { createHomeBase } from './homebase.js?v=20261208b';
 import { createAirForce } from './enemies.js?v=20261215a';
@@ -119,7 +119,7 @@ const S = {
   lock: null, shake: 0, destroyed: 0, airKills: 0, frozen: false, shots: 0, bombsDropped: 0,
   burn: 1, hitFlash: 0, zoom: 1, zoomTarget: 1, zoomHud: 0,
   camMode: loadSavedCamMode(), camHud: 0,
-  stealthT: 0, stealthCd: 0, rollT: 0, rollCd: 0, rollDir: 1, rollCharges: 1, rollChargesMax: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
+  stealthT: 0, stealthCd: 0, rollT: 0, stallT: 0, rollCd: 0, rollDir: 1, rollCharges: 1, rollChargesMax: 1, spin: 0, mslSide: 1, gunVisT: 0, gunYaw: 0,
   scopeMode: 'radar', theaterMap: false, waypoint: null,
   mode: 'fly', seq: null, nearBase: false, nearBaseName: 'HOME BASE', refuel: 0,
 };
@@ -143,7 +143,7 @@ let smokeT = 0;
 let dmgNums = [];
 let loadout = {
   planeId: 'kestrel', plane: getPlane('kestrel'),
-  isChopper: false, noBombs: false, wideCone: false, boostMult: 1.0, rollCdMax: 6.0, rollChargesMax: 1,
+  isChopper: false, noBombs: false, wideCone: false, sideGuns: false, noBoost: false, stallRoll: false, heavy: false, boostMult: 1.0, rollCdMax: 6.0, rollChargesMax: 1,
   maxArmour: 100, maxBombs: 10, maxMissiles: 6, maxClusters: 2, maxFlares: 6, clusterLv: 0,
   gunDmg: 6, gunLv: 0, missileLv: 0, gunRate: 0.062,
   speedMult: 1, turnMult: 1, burnCap: 1, builtInSpread: false,
@@ -616,7 +616,15 @@ function updateFlares(dt){
 let lastTapDir = 0, lastTapAt = 0;
 
 function triggerFlightRoll(dirOverride){
-  if (S.mode !== 'fly' || S.rollT > 0 || S.rollCharges <= 0) return false;
+  if (S.mode !== 'fly' || S.rollT > 0 || S.stallT > 0 || S.rollCharges <= 0) return false;
+  if (loadout.stallRoll){
+    /* Boss airframes: no barrel roll — [Q] is a STALL DIVE that halves speed so a pursuer overshoots. */
+    S.stallT = (loadout.plane && loadout.plane.rollDur) || 1.7;
+    S.rollCharges = Math.max(0, (S.rollCharges || 1) - 1);
+    if (S.rollCd <= 0) S.rollCd = loadout.rollCdMax || 6.0;
+    sfx.roll();
+    return true;
+  }
   const dir = dirOverride || ((keys.KeyD || keys.ArrowRight) ? 1 : ((keys.KeyA || keys.ArrowLeft) ? -1 : (S.bank >= 0 ? 1 : -1)));
   S.rollDir = dir >= 0 ? 1 : -1;
   S.rollT = (loadout.plane && loadout.plane.rollDur) || 0.60;
@@ -630,7 +638,7 @@ function triggerFlightRoll(dirOverride){
 function onKey(e){
   if (e.repeat) return;
   keys[e.code] = true;
-  if (e.code === 'KeyW' && S.band < 2) S.band++;
+  if (e.code === 'KeyW' && S.band < 2 && !loadout.noBoost) S.band++;
   if (e.code === 'KeyS' && S.band > 0) S.band--;
   if (e.code === 'Digit1') S.altBand = 0;
   if (e.code === 'Digit2') S.altBand = 1;
@@ -728,7 +736,7 @@ function pollPad(){
 
 function padEdge(pad){
   const e = (k, v) => { const was = prevPad[k]; prevPad[k] = v; return v && !was; };
-  if (e('thrUp', pad.throttleUp) && S.band < 2) S.band++;
+  if (e('thrUp', pad.throttleUp) && S.band < 2 && !loadout.noBoost) S.band++;
   if (e('thrDn', pad.throttleDown) && S.band > 0) S.band--;
   if (e('altUp', pad.altUp) && S.altBand < 2) S.altBand++;
   if (e('altDn', pad.altDown) && S.altBand > 0) S.altBand--;
@@ -2002,9 +2010,10 @@ function stepFly(dt){
   turn += (padState.turn || 0) + (touchState.turn || 0);
   turn = Math.max(-1, Math.min(1, turn));
 
-  const wantBurn = !!(keys.ShiftLeft || keys.ShiftRight || padState.burn || touchState.burn);
+  const wantBurn = !!(keys.ShiftLeft || keys.ShiftRight || padState.burn || touchState.burn) && !loadout.noBoost;
   if (wantBurn && !S.burnLock){ if (S.band < 2) S.band = 2; }
   else if (S.band === 2) S.band = 1;
+  if (loadout.noBoost && S.band > 1) S.band = 1;
   const drain = 0.20 / (loadout.burnCap || 1);
   S.burn = Math.max(0, Math.min(1, S.burn + (S.band === 2 ? -drain : 0.19) * dt));
   if (S.burn <= 0.001){ S.burn = 0; S.burnLock = true; }
@@ -2030,6 +2039,7 @@ function stepFly(dt){
   } else {
     S.rollCd = 0;
   }
+  if (S.stallT > 0) S.stallT = Math.max(0, S.stallT - dt);
   if (S.rollT > 0){
     const dur = (loadout.plane && loadout.plane.rollDur) || 0.60;
     S.rollT = Math.max(0, S.rollT - dt);
@@ -2056,6 +2066,7 @@ function stepFly(dt){
   } else {
     target = BANDS[S.band].speed * (loadout.speedMult || 1);
   }
+  if (S.stallT > 0) target *= 0.5;
   const accel = S.frozen ? 2000 : (S.band === 2 ? 1650 : (loadout.isChopper ? 520 : 340));
   S.speed += Math.sign(target - S.speed) * Math.min(Math.abs(target - S.speed), accel*dt);
 
@@ -3834,7 +3845,11 @@ export function setLoadout(store){
   loadout.plane = spec;
   loadout.isChopper = !!spec.isChopper;
   loadout.noBombs = !!spec.noBombs;
-  loadout.wideCone = !!spec.wideCone;
+  loadout.wideCone = !!spec.wideCone || !!spec.sideGuns;
+  loadout.sideGuns = !!spec.sideGuns;
+  loadout.noBoost = !!spec.noBoost;
+  loadout.stallRoll = !!spec.stallRoll;
+  loadout.heavy = !!spec.heavy;
   loadout.boostMult = spec.boostMult || 1.0;
   loadout.gunLv = Math.min(3, up.gun || 0);
   loadout.fireRateLv = Math.min(5, up.firerate || 0);
@@ -3843,10 +3858,12 @@ export function setLoadout(store){
   loadout.maxArmour = spec.maxHp + 15 * (up.armour || 0);
   loadout.maxBombs = spec.noBombs ? 0 : (10 + (spec.id === 'warthog' ? 4 : (spec.id === 'valkyrie' ? 2 : 0)) + 2 * (up.bombs || 0));
   loadout.maxClusters = spec.noBombs ? 0 : (2 + ((up.bombs || 0) >= 2 ? 1 : 0) + loadout.clusterLv);
-  loadout.maxFlares = 6 + 2 * loadout.clusterLv;
-  loadout.maxMissiles = spec.isChopper
-    ? (24 + 2 * loadout.missileLv + 2 * (up.bombs || 0))
-    : (6 + Math.max(0, spec.startMissiles - 3) * 2 + 2 * loadout.missileLv);
+  loadout.maxFlares = Math.round((6 + 2 * loadout.clusterLv) * (spec.flareMult || 1));
+  loadout.maxMissiles = spec.heavy
+    ? (12 + 2 * loadout.missileLv)
+    : (spec.isChopper
+      ? (24 + 2 * loadout.missileLv + 2 * (up.bombs || 0))
+      : (6 + Math.max(0, spec.startMissiles - 3) * 2 + 2 * loadout.missileLv));
   loadout.rollCdMax = +(spec.rollCd * (1 - Math.min(3, up.burn || 0) * 0.12)).toFixed(2);
   loadout.rollChargesMax = spec.rollCharges || 1;
   S.rollChargesMax = loadout.rollChargesMax;

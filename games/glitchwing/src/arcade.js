@@ -5,7 +5,7 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261210b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { ENEMY_TYPES } from './enemy_roster.js?v=20261208b';
 import { sfx } from './sfx.js?v=20261208b';
 import { BOMBERS } from './bombers.js?v=20261208b';

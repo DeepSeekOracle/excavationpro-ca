@@ -3,7 +3,7 @@
    card portraits on demand (cached once per session). */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane } from './planes.js?v=20261210b';
+import { getPlane } from './planes.js?v=20261216a';
 import { BOMBERS } from './bombers.js?v=20261208c';
 import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261208c';
 import { TACTICS_UNITS, TIER_COLORS } from './tactics_roster.js?v=20261208c';

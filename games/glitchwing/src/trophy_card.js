@@ -6,7 +6,7 @@
    - 4-tile combat stats grid, airframe nameplate & signature [R] Special badge
    - Native image Web Share, Copy-Image-to-Clipboard (Discord/X/FB paste), and PNG Download. */
 
-import { getPlane, renderPlaneSnapshot } from './planes.js?v=20261210b';
+import { getPlane, renderPlaneSnapshot } from './planes.js?v=20261216a';
 
 function hexToRgba(hex, a){
   const s = String(hex || '#FFB347').replace('#', '');

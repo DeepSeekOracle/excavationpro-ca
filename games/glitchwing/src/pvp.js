@@ -5,7 +5,7 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261210b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { createCombat } from './combat.js?v=20261210d';
 import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261208b';
 import { sfx } from './sfx.js?v=20261208b';
@@ -36,7 +36,7 @@ const BOT_CALLSIGNS = [
   'BOT-COBRA', 'BOT-REAPER', 'BOT-PHOENIX', 'BOT-WRAITH', 'BOT-TALON',
   'BOT-FALCON', 'BOT-STORM', 'BOT-JAVELIN', 'BOT-RAZOR', 'BOT-NOVA'
 ];
-const BOT_PLANES = ['kestrel', 'falcon', 'spectre', 'viper', 'valkyrie', 'warthog', 'predator', 'harpy', 'nightstar', 'wasp'];
+const BOT_PLANES = ['kestrel', 'falcon', 'spectre', 'viper', 'valkyrie', 'warthog', 'predator', 'harpy', 'nightstar', 'wasp', 'gunship', 'overlord'];
 
 let curMap = getPvpMap('canyon');
 let ARENA_R = curMap.arenaR;
@@ -277,6 +277,7 @@ export function createPvpArena(p2p, opts){
   let unsubs = [];
 
   let settings = { mode: 'ffa', map: 'canyon', bots: 2, killLimit: 10, timeLimit: 300 };
+let waveMode = false, waveIdx = 0, waveT = 0;
   let isHost = true;
   let myId = 'local';
   let myCallsign = 'PILOT';
@@ -298,7 +299,7 @@ export function createPvpArena(p2p, opts){
     gunDmgBase: 9, gunCdBase: 0.125, missileDmg: 78, rollCdBase: 6.0,
     alive: true, respawnT: 0, spawnProtT: 0, outCombatT: 0, terrainCd: 0, terrainWarn: false, burn: 1, slipstreamT: 0,
     missiles: 6, maxMissiles: 6, flares: 6, maxFlares: 6,
-    gunCd: 0, mslCd: 0, flareCd: 0, rollT: 0, rollCd: 0, rollDir: 1, rollSpin: 0, rollDur: 0.55, rollCharges: 1, rollChargesMax: 1,
+    gunCd: 0, mslCd: 0, flareCd: 0, rollT: 0, stallT: 0, rollCd: 0, rollDir: 1, rollSpin: 0, rollDur: 0.55, rollCharges: 1, rollChargesMax: 1,
     stealthT: 0, stealthCd: 0, specT: 0, specCd: 0, phaseT: 0, specialUses: 0, overchargeT: 0,
     kills: 0, deaths: 0, pts: 0, streak: 0, bestStreak: 0,
     multiCount: 0, multiTimer: 0, lastKillerId: '',
@@ -317,7 +318,15 @@ export function createPvpArena(p2p, opts){
   const touch = { turn: 0, gun: false, burn: false };
 
   function triggerPvpRoll(dirOverride){
-    if (!me.alive || me.rollT > 0 || me.rollCharges <= 0) return false;
+    if (!me.alive || me.rollT > 0 || me.stallT > 0 || me.rollCharges <= 0) return false;
+    if (me.spec && me.spec.stallRoll){
+      /* Boss airframes: no barrel roll — [Q] is a STALL DIVE that halves speed so a pursuer overshoots. */
+      me.stallT = (me.spec.rollDur) || 1.7;
+      me.rollCharges = Math.max(0, (me.rollCharges || 1) - 1);
+      if (me.rollCd <= 0) me.rollCd = me.rollCdBase || 6.0;
+      sfx.roll();
+      return true;
+    }
     const dir = dirOverride || ((keys.KeyD || keys.ArrowRight) ? 1 : ((keys.KeyA || keys.ArrowLeft) ? -1 : (me.bank >= 0 ? 1 : -1)));
     me.rollDir = dir >= 0 ? 1 : -1;
     me.rollT = me.rollDur || (me.spec && me.spec.rollDur) || 0.55;
@@ -802,8 +811,8 @@ export function createPvpArena(p2p, opts){
       gunDmgBase: +(9 * baseGun * (1 + gunLv * 0.06)).toFixed(2),
       gunCdBase: +(0.125 / (1 + frLv * 0.04)).toFixed(4),
       missileDmg: Math.round(78 * (1 + mslLv * 0.08)),
-      maxMissiles: 6 + mslLv,
-      rollCdBase: +(6.0 * (1 - burnLv * 0.10)).toFixed(2)
+      maxMissiles: (spec && spec.heavy) ? (12 + mslLv) : (6 + mslLv),
+      rollCdBase: +(((spec && spec.rollCd) || 6.0) * (1 - burnLv * 0.10)).toFixed(2)
     };
   }
 
@@ -829,6 +838,8 @@ export function createPvpArena(p2p, opts){
     me.rollChargesMax = (built.spec && built.spec.rollCharges) || 1;
     me.rollCharges = me.rollChargesMax;
     me.rollCd = 0;
+    me.maxFlares = Math.round(6 * ((built.spec && built.spec.flareMult) || 1));
+    me.flares = me.maxFlares;
     me.hp = me.maxHp;
     me.shield = me.maxShield;
   }
@@ -853,7 +864,7 @@ export function createPvpArena(p2p, opts){
         h: info.h || Math.PI, th: info.h || Math.PI,
         bank: 0, tb: 0, spd: 375,
         hp: botMax, maxHp: botMax, shield: botShd, maxShield: botShd,
-        outCombatT: 0, flares: 4, maxFlares: 4, flareCd: 0,
+        outCombatT: 0, flares: Math.round(4 * ((built.spec && built.spec.flareMult) || 1)), maxFlares: Math.round(4 * ((built.spec && built.spec.flareMult) || 1)), flareCd: 0, stallT: 0,
         evadeT: 0, evadeSign: (Math.random() < 0.5 ? -1 : 1), jinkPhase: Math.random() * Math.PI * 2,
         alive: true, respawnT: 0,
         stealth: false, kills: 0, deaths: 0, pts: 0, streak: 0,
@@ -985,7 +996,9 @@ export function createPvpArena(p2p, opts){
     const dmg = Math.round((me.gunDmgBase || 9) * mult);
     const bCol = me.overchargeT > 0 ? 0xE070FF : (me.specT > 0 && me.spec && me.spec.special ? me.spec.special.hex : 0xFFE9A8);
     // VIPER-V [R] Cobra Snap-Turn fires a 3-way Tri-Spread Wing Pod Barrage!
-    const angles = (me.specT > 0 && spId === 'cobra') ? [-0.14, 0, 0.14] : [0];
+    // Boss airframes: fore + side turrets, never rearward.
+    const angles = (me.specT > 0 && spId === 'cobra') ? [-0.14, 0, 0.14]
+      : ((me.spec && me.spec.sideGuns) ? [-0.24, 0, 0.24] : [0]);
     for (const ang of angles){
       let dVec = dir.clone();
       if (ang !== 0){
@@ -1711,10 +1724,15 @@ export function createPvpArena(p2p, opts){
           const lz = tgt.z + (tgt.vz || 0) * tLead;
           const dir = new THREE.Vector3(lx - b.x, (tgt.y || ALT[1]) - b.y, lz - b.z).normalize();
           const origin = new THREE.Vector3(b.x + dir.x * 38, b.y, b.z + dir.z * 38);
-          const vel = dir.multiplyScalar(2150);
           const bCol = isWingman ? 0x63E0FF : 0xFF7870;
-          spawnBullet(b.id, b.team, origin, vel, 10, bCol);
-          p2p.sendEvent('fire', { from: b.id, x: Math.round(origin.x), y: Math.round(origin.y), z: Math.round(origin.z), vx: Math.round(vel.x), vy: Math.round(vel.y), vz: Math.round(vel.z) });
+          const bAngles = (b.spec && b.spec.sideGuns) ? [-0.24, 0, 0.24] : [0];
+          for (const bang of bAngles){
+            let bVec = dir.clone();
+            if (bang !== 0){ const ca = Math.cos(bang), sa = Math.sin(bang); bVec.set(bVec.x * ca - bVec.z * sa, bVec.y, bVec.x * sa + bVec.z * ca).normalize(); }
+            const vel = bVec.multiplyScalar(2150);
+            spawnBullet(b.id, b.team, origin, vel, 10, bCol);
+            p2p.sendEvent('fire', { from: b.id, x: Math.round(origin.x), y: Math.round(origin.y), z: Math.round(origin.z), vx: Math.round(vel.x), vy: Math.round(vel.y), vz: Math.round(vel.z) });
+          }
         }
         if (clearLOS && bestD < 1550 && bestD > 360 && Math.abs(aimDiff) < 0.42 && b.mslCd <= 0){
           b.mslCd = 11 + Math.random() * 5;
@@ -1932,8 +1950,35 @@ export function createPvpArena(p2p, opts){
     if (me.lockId && me.lockId !== prev) sfx.lock();
   }
 
+  /* Human vs AI wave survival: escalating enemy waves (boss airframes join at waves 3 & 6). */
+  function updateWaves(dt){
+    if (!waveMode || !isHost) return;
+    const enemyTeam = myTeam === 'blue' ? 'red' : 'blue';
+    const aliveEnemies = [...peers.values()].filter(p => p.isBot && p.alive && p.team === enemyTeam).length;
+    if (waveT > 0) waveT -= dt;
+    if (waveT <= 0 && aliveEnemies === 0){
+      waveIdx++;
+      const n = Math.min(9, 1 + waveIdx);
+      const pool = ['kestrel', 'falcon', 'viper', 'spectre', 'valkyrie', 'warthog', 'harpy', 'nightstar'];
+      const ang0 = Math.random() * Math.PI * 2;
+      for (let i = 0; i < n; i++){
+        let plane = pool[(waveIdx + i) % pool.length];
+        if (waveIdx >= 3 && i === 0) plane = 'gunship';
+        if (waveIdx >= 6 && i === 1) plane = 'overlord';
+        const a = ang0 + (i / Math.max(1, n)) * Math.PI * 2;
+        const sx = me.x + Math.cos(a) * (ARENA_R * 0.72);
+        const sz = me.z + Math.sin(a) * (ARENA_R * 0.72);
+        ensurePeer({ id: 'wave_' + waveIdx + '_' + i, callsign: BOT_CALLSIGNS[i % BOT_CALLSIGNS.length], plane, team: enemyTeam, isBot: true, wingSlot: i, x: sx, y: ALT[1], z: sz, h: Math.atan2(me.x - sx, me.z - sz) });
+      }
+      me.msg = 'WAVE ' + waveIdx + ' — ' + n + ' BANDITS INBOUND'; me.msgT = 2.6;
+      sfx.lock();
+      waveT = 26;
+    }
+  }
+
   function update(dt){
     if (matchOver) return;
+    updateWaves(dt);
     matchTime = Math.max(0, matchTime - dt);
     if (!finalMinCalled && matchTime <= 60 && matchTime > 10){
       finalMinCalled = true;
@@ -1965,14 +2010,14 @@ export function createPvpArena(p2p, opts){
       if (keys.KeyD || keys.ArrowRight) turn += 1;
       turn = Math.max(-1, Math.min(1, turn));
       const bnd = BANDS[me.band];
-      const wantBurn = !!(keys.ShiftLeft || keys.ShiftRight || touch.burn || (pad && pad.burn)) && me.burn > 0.05;
+      const wantBurn = !!(keys.ShiftLeft || keys.ShiftRight || touch.burn || (pad && pad.burn)) && me.burn > 0.05 && !(me.spec && me.spec.noBoost);
       const spdMult = me.spec ? (me.spec.moveSpd / 152) : 1.0;
       const turnMult = me.spec ? (me.spec.handling / 76) : 1.0;
       const spId = (me.spec && me.spec.special) ? me.spec.special.id : '';
       const specSpdMult = me.specT > 0 ? (spId === 'blink' ? 1.55 : (spId === 'emp' ? 1.30 : (spId === 'overdrive' ? 1.25 : 1.0))) : 1.0;
       const specTurnMult = (me.specT > 0 && spId === 'cobra') ? 1.85 : 1.0;
       const slipMult = me.slipstreamT > 0 ? 1.38 : 1.0;
-      const targetSpd = (wantBurn ? 625 : bnd.speed) * Math.min(1.16, Math.max(0.90, spdMult)) * slipMult * specSpdMult;
+      const targetSpd = (wantBurn ? 625 : bnd.speed) * Math.min(1.16, Math.max(0.90, spdMult)) * slipMult * specSpdMult * (me.stallT > 0 ? 0.5 : 1.0);
       me.spd = THREE.MathUtils.lerp(me.spd, targetSpd, dt * 4.5);
       if (wantBurn && me.slipstreamT <= 0 && !(me.specT > 0 && spId === 'blink')) me.burn = Math.max(0, me.burn - dt * 0.30);
       else me.burn = Math.min(1, me.burn + dt * 0.24);
@@ -2003,6 +2048,7 @@ export function createPvpArena(p2p, opts){
       const fx = Math.sin(me.h), fz = Math.cos(me.h);
       me.x += fx * me.spd * dt;
       me.z += fz * me.spd * dt;
+      if (me.stallT > 0) me.stallT = Math.max(0, me.stallT - dt);
       if (me.rollT > 0){
         me.rollT = Math.max(0, me.rollT - dt);
         const rx = Math.cos(me.h), rz = -Math.sin(me.h);
@@ -2547,11 +2593,12 @@ export function createPvpArena(p2p, opts){
 
     // Top-left Match Status + Esports Arena + Tactical Sector panel
     const mm = Math.floor(matchTime / 60), ss = String(Math.floor(matchTime % 60)).padStart(2, '0');
-    const modeTitle = settings.mode === 'tdm' ? 'SQUADRON TDM' : (settings.mode === 'kotc' ? 'KING OF CANYON' : 'PVP DOGFIGHT');
+    const modeTitle = settings.mode === 'tdm' ? 'SQUADRON TDM' : (settings.mode === 'kotc' ? 'KING OF CANYON' : (settings.mode === 'waves' ? 'WAVE SURVIVAL' : 'PVP DOGFIGHT'));
+    const timeTag = waveMode ? ('WAVE ' + waveIdx) : (mm + ':' + ss);
     const sizeTag = curMap.id === 'anvil' ? '6.4KM' : (curMap.id === 'titan' ? '13.6KM' : (curMap.id === 'archipelago' ? '14.4KM' : '9.6KM'));
     const st = p2p.getState();
     panel(g, 6, 6, 192, 78, '#243444', '#63E0FF');
-    drawPixelText(g, modeTitle + '  ' + mm + ':' + ss, 12, 11, 1, matchTime <= 60 ? '#FF7870' : '#63E0FF', SH);
+    drawPixelText(g, modeTitle + '  ' + timeTag, 12, 11, 1, (waveMode ? '#FFB347' : (matchTime <= 60 ? '#FF7870' : '#63E0FF')), SH);
     g.fillStyle = '#243444'; g.fillRect(11, 20, 180, 1);
     drawPixelText(g, curMap.name + ' [' + sizeTag + ']', 12, 24, 1, '#7FD08B', SH);
     drawPixelText(g, sectorAt(me.x, me.z), 12, 35, 1, '#FFB347', SH);
@@ -2563,7 +2610,7 @@ export function createPvpArena(p2p, opts){
       const top = getStandings()[0];
       drawPixelText(g, 'LEAD ' + (top ? top.callsign.slice(0, 9) + ' ' + top.kills : '0') + '/' + (settings.killLimit || 10), 12, 46, 1, '#FFD666', SH);
     }
-    drawPixelText(g, 'K ' + me.kills + '  D ' + me.deaths + '  STK ' + me.streak + '  ' + (st.roomCode || 'SOLO'), 12, 57, 1, '#CFE0F0', SH);
+    drawPixelText(g, 'K ' + me.kills + '  D ' + me.deaths + '  STK ' + me.streak + '  ' + (waveMode ? ('WAVE ' + waveIdx) : (st.roomCode || 'SOLO')), 12, 57, 1, '#CFE0F0', SH);
     drawPixelText(g, '[TAB] SCORES [M] MAP [ESC]', 12, 68, 1, '#7A8C9E', SH);
 
     // Top-right Pilot telemetry + Camera Mode pill + Kill Feed
@@ -3033,6 +3080,8 @@ export function createPvpArena(p2p, opts){
     initThree();
     const st = p2p.getState();
     settings = Object.assign({ mode: 'ffa', map: 'canyon', bots: 2, killLimit: 10, timeLimit: 300 }, (cfg && cfg.settings) || st.settings || {});
+    waveMode = settings.mode === 'waves';
+    if (waveMode){ waveIdx = 0; waveT = 4; }
     buildArenaMap(settings.map || 'canyon');
     isHost = (st.role !== 'client');
     myId = st.myId || 'solo-host';
@@ -3040,7 +3089,7 @@ export function createPvpArena(p2p, opts){
     myPlaneId = (cfg && cfg.plane) || (st.profile && st.profile.plane) || 'kestrel';
     myTeam = (st.profile && st.profile.team) || 'blue';
     matchOver = false;
-    matchTime = settings.timeLimit || 300;
+    matchTime = waveMode ? 999999 : (settings.timeLimit || 300);
     firstBloodDone = false; finalMinCalled = false; curLeaderId = '';
     me.kills = 0; me.deaths = 0; me.pts = 0; me.streak = 0; me.bestStreak = 0;
     me.multiCount = 0; me.multiTimer = 0; me.lastKillerId = ''; me.medal = null;
@@ -3077,7 +3126,7 @@ export function createPvpArena(p2p, opts){
     for (const r of (st.roster || [])){
       if (r.id !== myId) ensurePeer(r);
     }
-    if (isHost && (settings.bots || 0) > 0){
+    if (isHost && !waveMode && (settings.bots || 0) > 0){
       const nBots = Math.min(15, Math.max(0, settings.bots | 0));
       const enemyTeam = myTeam === 'blue' ? 'red' : 'blue';
       let wingIdx = 0;

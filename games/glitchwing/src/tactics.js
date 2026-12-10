@@ -8,7 +8,7 @@
    - Smart Synergy-Building AI Commander (Cadet / Veteran / Ace) AND 1v1 P2P WebRTC Sync! */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261210b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { BOMBERS } from './bombers.js?v=20261208c';
 import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208c';
 import { drawPixelText, textWidth } from './wordmark.js?v=20261208c';

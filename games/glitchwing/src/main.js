@@ -3,7 +3,7 @@ import { createMenuScene } from './menuscene.js?v=20261210a';
 import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261208b';
 import * as save from './save.js?v=20261208b';
 import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261208b';
-import { getPlane } from './planes.js?v=20261210b';
+import { getPlane } from './planes.js?v=20261216a';
 import { sfx } from './sfx.js?v=20261208b';
 import { createArcade } from './arcade.js?v=20261210f';
 import * as audio from './audio.js?v=20261208b';
@@ -16,9 +16,9 @@ import {
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261215a';
+} from './flight.js?v=20261216a';
 import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261208b';
-import { createPvpArena } from './pvp.js?v=20261214a';
+import { createPvpArena } from './pvp.js?v=20261216a';
 import { getPvpMap } from './pvp_maps.js?v=20261210a';
 import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261210b';
 import { esc, safeTeam } from './escape.js?v=20261208b';
@@ -1613,8 +1613,7 @@ function bindPvpLobby(){
   if (bSolo) bSolo.addEventListener('click', () => {
     audio.click();
     const cur = p2p.getState().settings;
-    const bots = Math.max(1, cur.bots != null ? cur.bots : 5);
-    launchPvpMatch({ mode: cur.mode || 'tdm', map: cur.map || 'archipelago', bots, killLimit: Math.max(10, Math.min(25, bots + 8)), timeLimit: 300 });
+    launchPvpMatch({ mode: 'waves', map: cur.map || 'archipelago', bots: 0, killLimit: 0, timeLimit: 0 });
   });
 
   document.querySelectorAll('[data-pvp-mode]').forEach(btn => {

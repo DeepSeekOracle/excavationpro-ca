@@ -24,6 +24,19 @@ function wrapCached(id, builderFn){
   return { group, bank, mesh: mounted.mesh };
 }
 
+/* Boss airframes (JACKAL-38 / CITADEL OVERLORD) reuse the sculpted enemy_gunship GLB. */
+function bossBuild(glbId){
+  const fallback = new THREE.Mesh(
+    new THREE.BoxGeometry(46, 11, 34),
+    new THREE.MeshBasicMaterial({ color: 0x5A646E, fog: true })
+  );
+  const group = new THREE.Group();
+  const bank = new THREE.Group();
+  const mounted = mountUpgradedAirframe(glbId, bank, fallback, { fog: true, outlinePx: 1.05 });
+  group.add(bank);
+  return { group, bank, mesh: mounted.mesh };
+}
+
 /* =========================================================================
    2 — FALCON-X: Sleek needle-nosed cranked-delta interceptor (silver/cyan)
    ========================================================================= */
@@ -867,6 +880,44 @@ export const PLANES = [
     accent: '#FF5277',
     nozzles: [[-3.8, 1.8, -13.0], [3.8, 1.8, -13.0]],
     build: () => buildWasp()
+  },
+  {
+    id: 'gunship',
+    name: 'JACKAL-38',
+    role: 'HEAVY GUNSHIP · SIEGE AIRFRAME',
+    cost: 5200,
+    heavy: true, noBoost: true, noBombs: true, stallRoll: true, sideGuns: true, flareMult: 2,
+    speed: 34, armour: 94, handling: 52, firepower: 80,
+    moveSpd: 108, maxHp: 260, rollCd: 9.0, rollCharges: 1, rollDur: 1.7,
+    gunRate: 0.13, gunDmg: 1.15, startMissiles: 12,
+    quirk: 'NO BOOST · FORE+SIDE TURRETS · 2X FLARES · [Q] STALL OVERSHOOT',
+    special: {
+      id: 'stall', name: 'STALL DIVE', dur: 1.7, cd: 9.0, col: '#C83B28', hex: 0xC83B28,
+      short: 'SLOW 50% · FORCE OVERSHOOT',
+      desc: 'No barrel roll: [Q] slams speed to half for a beat so a pursuer overshoots into your turret arc.'
+    },
+    accent: '#C83B28',
+    nozzles: [[-17, 0, -30], [17, 0, -30]],
+    build: () => bossBuild('enemy_gunship')
+  },
+  {
+    id: 'overlord',
+    name: 'CITADEL OVERLORD',
+    role: 'FLAGSHIP AIRFORTRESS',
+    cost: 9800,
+    heavy: true, noBoost: true, noBombs: true, stallRoll: true, sideGuns: true, flareMult: 2,
+    speed: 24, armour: 100, handling: 44, firepower: 90,
+    moveSpd: 98, maxHp: 460, rollCd: 11.0, rollCharges: 1, rollDur: 2.0,
+    gunRate: 0.15, gunDmg: 1.35, startMissiles: 12,
+    quirk: 'FLAGSHIP HULL · FORE+SIDE TURRETS · 2X FLARES · [Q] STALL OVERSHOOT',
+    special: {
+      id: 'stall', name: 'STALL DIVE', dur: 2.0, cd: 11.0, col: '#E0574C', hex: 0xE0574C,
+      short: 'SLOW 50% · FORCE OVERSHOOT',
+      desc: 'No barrel roll: [Q] slams speed to half for a beat so a pursuer overshoots into your turret arc.'
+    },
+    accent: '#E0574C',
+    nozzles: [[-17, 0, -30], [17, 0, -30]],
+    build: () => bossBuild('enemy_gunship')
   }
 ];
 
