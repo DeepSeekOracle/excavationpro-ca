@@ -16,7 +16,7 @@ import {
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261212a';
+} from './flight.js?v=20261213a';
 import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261208b';
 import { createPvpArena } from './pvp.js?v=20261212a';
 import { getPvpMap } from './pvp_maps.js?v=20261210a';

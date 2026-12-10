@@ -255,11 +255,11 @@ function init(){
   scene.add(rim);
   preloadPvpModels();
 
-  camera = new THREE.PerspectiveCamera(36, VW/VH, 6, 7200);
+  camera = new THREE.PerspectiveCamera(36, VW/VH, 6, 9000);
 
   skirtMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(WORLD * 2, WORLD * 2),
-    new THREE.MeshBasicMaterial({ color: HAZE, fog: false })
+    new THREE.MeshBasicMaterial({ color: HAZE, fog: true })
   );
   skirtMesh.rotation.x = -Math.PI/2;
   skirtMesh.position.set(WORLD / 2, -6, WORLD / 2);
@@ -920,7 +920,7 @@ function bakeAll(force){
 
 function stream(){
   const cx0 = S.x/CHUNK|0, cz0 = S.z/CHUNK|0;
-  const R = 4;
+  const R = 7;
   for (let dz=-R; dz<=R; dz++) for (let dx=-R; dx<=R; dx++) ensureChunk(null, dx, dz);
   let removed = false;
   for (const [k, rec] of chunks){
@@ -2699,8 +2699,9 @@ function update(dt){
     camera.updateProjectionMatrix();
   }
   if (scene.fog){
-    const wantNear = cm === 0 ? 1150 : 1450;
-    const wantFar  = cm === 0 ? 3200 : 4500;
+    /* Campaign see-distance: wide clear air, haze only near the far terrain edge. */
+    const wantNear = 2600;
+    const wantFar  = 3700;
     scene.fog.near += (wantNear - scene.fog.near) * Math.min(1, dt * 5);
     scene.fog.far  += (wantFar  - scene.fog.far)  * Math.min(1, dt * 5);
   }
