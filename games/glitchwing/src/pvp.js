@@ -951,7 +951,7 @@ export function createPvpArena(p2p, opts){
     for (let i = 0; i < 4; i++){
       const s = (i % 2 === 0 ? -1 : 1) * (18 + i * 7);
       const pos = new THREE.Vector3(x - fx * 26 + rx * s, y - 4, z - fz * 26 + rz * s);
-      const vel = new THREE.Vector3(-fx * 90 + rx * s * 3.5, -24, -fz * 90 + rz * s * 3.5);
+      const vel = new THREE.Vector3(-fx * 76 + rx * s * 4.0, -6, -fz * 76 + rz * s * 4.0);
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLR_TEX, transparent: true, depthWrite: false, fog: true }));
       sp.scale.set(22, 22, 1); sp.position.copy(pos);
       scene.add(sp);
@@ -1899,8 +1899,12 @@ export function createPvpArena(p2p, opts){
     for (let i = flares.length - 1; i >= 0; i--){
       const f = flares[i];
       f.life -= dt;
-      f.vel.multiplyScalar(Math.max(0, 1 - dt * 1.4));
+      /* horizontal drag only; gravity pulls the flare down like a real countermeasure */
+      f.vel.x *= Math.max(0, 1 - dt * 1.7);
+      f.vel.z *= Math.max(0, 1 - dt * 1.7);
+      f.vel.y = Math.max(-85, f.vel.y - 60 * dt);
       f.pos.addScaledVector(f.vel, dt);
+      if (f.pos.y < 2.5) f.pos.y = 2.5;
       f.sprite.position.copy(f.pos);
       if (Math.random() < 0.4) combat.puff(f.pos.x, f.pos.y, f.pos.z, 8, 0.4);
       if (f.life <= 0){

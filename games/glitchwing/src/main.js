@@ -16,9 +16,9 @@ import {
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261213a';
+} from './flight.js?v=20261214a';
 import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261208b';
-import { createPvpArena } from './pvp.js?v=20261212a';
+import { createPvpArena } from './pvp.js?v=20261214a';
 import { getPvpMap } from './pvp_maps.js?v=20261210a';
 import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261210b';
 import { esc, safeTeam } from './escape.js?v=20261208b';

@@ -255,7 +255,7 @@ function init(){
   scene.add(rim);
   preloadPvpModels();
 
-  camera = new THREE.PerspectiveCamera(36, VW/VH, 6, 9000);
+  camera = new THREE.PerspectiveCamera(36, VW/VH, 6, 12000);
 
   skirtMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(WORLD * 2, WORLD * 2),
@@ -538,9 +538,9 @@ export function triggerFlares(){
     const side = (i % 2 === 0 ? -1 : 1) * (18 + i * 7);
     const pos = new THREE.Vector3(S.x - fwd.x * 26 + rx * side, S.y - 4, S.z - fwd.z * 26 + rz * side);
     const vel = new THREE.Vector3(
-      -fwd.x * 95 + rx * side * 3.8,
-      -26 - Math.random() * 14,
-      -fwd.z * 95 + rz * side * 3.8
+      -fwd.x * 78 + rx * side * 4.2,
+      -6 - Math.random() * 6,
+      -fwd.z * 78 + rz * side * 4.2
     );
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex(), transparent: true, depthWrite: false, fog: true }));
     sp.scale.set(22, 22, 1);
@@ -567,14 +567,35 @@ export function triggerFlares(){
   return true;
 }
 
+/* Distance LOD: far chunks keep their ground tile but drop their decor sprites/mesas.
+   This is what lets the terrain stream much further without exploding draw calls. */
+let chunkLodT = 0;
+function updateChunkLod(dt){
+  chunkLodT -= dt;
+  if (chunkLodT > 0) return;
+  chunkLodT = 0.2;
+  const CULL = 3300, CULL2 = CULL * CULL;
+  for (const rec of chunks.values()){
+    if (!rec.decor || !rec.decor.length) continue;
+    const dx = (rec.cx + 0.5) * CHUNK - S.x;
+    const dz = (rec.cz + 0.5) * CHUNK - S.z;
+    const hide = (dx * dx + dz * dz) > CULL2;
+    if (rec.decorHidden === hide) continue;
+    rec.decorHidden = hide;
+    for (let i = 0; i < rec.decor.length; i++) rec.decor[i].visible = !hide;
+  }
+}
+
 function updateFlares(dt){
   for (let i = flareObjs.length - 1; i >= 0; i--){
     const f = flareObjs[i];
     f.life -= dt;
-    f.vel.multiplyScalar(Math.max(0, 1 - dt * 1.4));
-    f.vel.y -= 18 * dt;
+    /* horizontal air drag only — vertical keeps accelerating so flares actually drop */
+    f.vel.x *= Math.max(0, 1 - dt * 1.7);
+    f.vel.z *= Math.max(0, 1 - dt * 1.7);
+    f.vel.y = Math.max(-85, f.vel.y - 60 * dt);
     f.pos.addScaledVector(f.vel, dt);
-    if (f.pos.y < 3) f.pos.y = 3;
+    if (f.pos.y < 2.5) f.pos.y = 2.5;
     f.sprite.position.copy(f.pos);
     const sc = 12 + Math.max(0, f.life) * 6;
     f.sprite.scale.set(sc, sc, 1);
@@ -817,8 +838,9 @@ function ensureChunk(_k, dx, dz){
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI/2;
   mesh.position.set(cx*CHUNK + CHUNK/2, 0, cz*CHUNK + CHUNK/2);
+  mesh.matrixAutoUpdate = false; mesh.updateMatrix();
   scene.add(mesh);
-  const rec = { mesh, cx, cz, baked: false, mat, props: [], targets: [] };
+  const rec = { mesh, cx, cz, baked: false, mat, props: [], decor: [], targets: [] };
 
   const props = propsFor(cx, cz);
   for (const p of props){
@@ -827,8 +849,10 @@ function ensureChunk(_k, dx, dz){
     const s = baseS * p.s;
     sp.scale.set(s, s, 1);
     sp.position.set(p.x, s*0.38, p.z);
+    sp.matrixAutoUpdate = false; sp.updateMatrix();
     scene.add(sp);
     rec.props.push(sp);
+    rec.decor.push(sp);
   }
 
   // Real sculpted 3D desert craggy mountain massifs (biome-tinted CC0 GLBs!)
@@ -840,8 +864,10 @@ function ensureChunk(_k, dx, dz){
       ? buildMountainMassif(Math.max(ms.w, ms.d), ms.h, theme, ms.seed)
       : mesaMesh(ms.w, ms.h, ms.d, ms.seed, ms.biome);
     mm.position.set(ms.x, 0, ms.z);
+    mm.matrixAutoUpdate = false; mm.updateMatrix();
     scene.add(mm);
     rec.props.push(mm);
+    rec.decor.push(mm);
   }
 
   // Settlement buildings (towns, cities, refineries, military bases)
@@ -851,6 +877,7 @@ function ensureChunk(_k, dx, dz){
     const seed = Math.abs(Math.round(b.x*7 + b.z*13)) % 97;
     const m = buildStructureMesh(b, seed);
     m.position.set(b.x + b.w/2, 0, b.z + b.d/2);
+    m.matrixAutoUpdate = false; m.updateMatrix();
     scene.add(m);
     rec.props.push(m);
 
@@ -859,6 +886,7 @@ function ensureChunk(_k, dx, dz){
     sh.scale.set(b.w * 1.06, b.d * 1.06, 1);
     sh.position.set(b.x + b.w/2 + 10, 0.5, b.z + b.d/2 + 12);
     sh.userData.sharedGeo = true;
+    sh.matrixAutoUpdate = false; sh.updateMatrix();
     scene.add(sh);
     rec.props.push(sh);
 
@@ -918,10 +946,16 @@ function bakeAll(force){
   }
 }
 
+let streamCx = 1e9, streamCz = 1e9;
 function stream(){
   const cx0 = S.x/CHUNK|0, cz0 = S.z/CHUNK|0;
-  const R = 7;
-  for (let dz=-R; dz<=R; dz++) for (let dx=-R; dx<=R; dx++) ensureChunk(null, dx, dz);
+  const R = 10;
+  /* Only rescan the chunk grid when the aircraft crosses into a new chunk.
+     Running the (2R+1)^2 ensure pass every frame was the main CPU cost at long draw distance. */
+  if (cx0 !== streamCx || cz0 !== streamCz){
+    streamCx = cx0; streamCz = cz0;
+    for (let dz=-R; dz<=R; dz++) for (let dx=-R; dx<=R; dx++) ensureChunk(null, dx, dz);
+  }
   let removed = false;
   for (const [k, rec] of chunks){
     if (Math.abs(rec.cx - cx0) > R+1 || Math.abs(rec.cz - cz0) > R+1){
@@ -1661,7 +1695,13 @@ function spawnBullet(originVec, dirVec, dmgVal, mat){
   });
 }
 
+/* Cached: at long draw distance `targets` holds hundreds of buildings, and rebuilding this
+   array every frame (bullets + lock + HUD) was a large slice of the CPU budget. */
+let liveTargetsCache = null, liveTargetsStamp = 0;
 function getAllLiveTargets(){
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (liveTargetsCache && now - liveTargetsStamp < 120) return liveTargetsCache;
+  liveTargetsStamp = now;
   const out = [];
   for (const t of targets) if (t.alive) out.push(t);
   for (const j of airforce.jets) if (j.alive) out.push(j);
@@ -1669,6 +1709,7 @@ function getAllLiveTargets(){
   for (const sm of samSites) if (sm.alive && Math.hypot(sm.x - S.x, sm.z - S.z) < 2400) out.push(sm);
   for (const v of convoyVehicles) if (v.alive && Math.hypot(v.x - S.x, v.z - S.z) < 2400) out.push(v);
   for (const bk of bunkers) if (bk.alive) out.push(bk);
+  liveTargetsCache = out;
   return out;
 }
 
@@ -2700,8 +2741,8 @@ function update(dt){
   }
   if (scene.fog){
     /* Campaign see-distance: wide clear air, haze only near the far terrain edge. */
-    const wantNear = 2600;
-    const wantFar  = 3700;
+    const wantNear = 3600;
+    const wantFar  = 5400;
     scene.fog.near += (wantNear - scene.fog.near) * Math.min(1, dt * 5);
     scene.fog.far  += (wantFar  - scene.fog.far)  * Math.min(1, dt * 5);
   }
@@ -2734,6 +2775,7 @@ function update(dt){
   updateFlaks(dt);
   updateSams(dt);
   updateConvoys(dt);
+  updateChunkLod(dt);
   updateFlares(dt);
   updateContracts(dt);
   combat.update(dt, { targets: liveTargets, onBlast });
@@ -3710,6 +3752,7 @@ export function flightState(){
            locked: !!S.lock, pad: padState.connected,
            alive: targets.filter(t => t.alive).length, total: targets.length,
            chunks: chunks.size, queued: queue.length,
+           flareY: flareObjs.map(f => +f.pos.y.toFixed(1)),
            calls: renderer ? renderer.info.render.calls : 0,
            tris: renderer ? renderer.info.render.triangles : 0 };
 }
