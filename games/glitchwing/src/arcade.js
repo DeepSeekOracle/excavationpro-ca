@@ -5,7 +5,7 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216b';
 import { ENEMY_TYPES } from './enemy_roster.js?v=20261208b';
 import { sfx } from './sfx.js?v=20261208b';
 import { BOMBERS } from './bombers.js?v=20261208b';
@@ -107,29 +107,41 @@ function makePixelTex(w, h, draw, repeatX, repeatY){
 
 function seaTexture(){
   const S = 128;
+  /* Close steps. A hard threshold between these reads as a seam across the whole sea. */
   const PAL = [
-    [8, 28, 52],
-    [14, 48, 86],
-    [26, 82, 132],
-    [52, 132, 178],
-    [196, 230, 244]
+    [12, 36, 62], [18, 52, 84], [24, 70, 108], [32, 90, 132],
+    [44, 112, 154], [64, 136, 174], [96, 164, 196]
   ];
+  const B4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  const TAU = Math.PI * 2;
   return makePixelTex(S, S, (g) => {
     const img = g.createImageData(S, S);
     for (let y = 0; y < S; y++){
       for (let x = 0; x < S; x++){
-        const wave = Math.sin(y * 0.196 + Math.sin(x * 0.062) * 1.45);
-        const chop = Math.sin(x * 0.17 + y * 0.05) * 0.22;
-        const h = wave + chop;
-        let idx = h > 0.48 ? 3 : h > 0.02 ? 2 : h > -0.42 ? 1 : 0;
-        if (h > 0.72 && ((x * 3 + y) % 7 === 0)) idx = 4;
+        const u = x / S, v = y / S;
+        /* Integer cycles: the tile's far edge is the same wave as the near edge. */
+        const wave = Math.sin(v * TAU * 3 + Math.sin(u * TAU * 2) * 0.85);
+        const chop = Math.sin(u * TAU * 4 - v * TAU) * 0.16;
+        const h = wave * 0.84 + chop;
+        const scaled = Math.max(0, Math.min(5.999, (h + 1) * 3));
+        const base = Math.floor(scaled);
+        const frac = scaled - base;
+        const dith = (B4[y & 3][x & 3] + 0.5) / 16;
+        let idx = Math.max(0, Math.min(6, base + (frac > dith ? 1 : 0)));
+        if (h > 0.78 && ((x * 3 + y * 5) & 31) === 0){
+          img.data[(y * S + x) * 4] = 210;
+          img.data[(y * S + x) * 4 + 1] = 232;
+          img.data[(y * S + x) * 4 + 2] = 244;
+          img.data[(y * S + x) * 4 + 3] = 255;
+          continue;
+        }
         const col = PAL[idx];
         const o = (y * S + x) * 4;
         img.data[o] = col[0]; img.data[o+1] = col[1]; img.data[o+2] = col[2]; img.data[o+3] = 255;
       }
     }
     g.putImageData(img, 0, 0);
-  }, 7, 5);
+  }, 6, 4);
 }
 
 function propIslandTex(variant){

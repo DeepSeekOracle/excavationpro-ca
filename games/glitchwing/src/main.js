@@ -3,12 +3,12 @@ import { createMenuScene } from './menuscene.js?v=20261216a';
 import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261208b';
 import * as save from './save.js?v=20261208b';
 import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261208b';
-import { getPlane } from './planes.js?v=20261216a';
+import { getPlane } from './planes.js?v=20261216b';
 import { sfx } from './sfx.js?v=20261208b';
-import { createArcade } from './arcade.js?v=20261216a';
+import { createArcade } from './arcade.js?v=20261216b';
 import * as audio from './audio.js?v=20261208b';
 import { music } from './music.js?v=20261208b';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261216a';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261216b';
 import { initOptions, applySettings, voiceState } from './options.js?v=20261215a';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
@@ -16,11 +16,11 @@ import {
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261216a';
+} from './flight.js?v=20261216b';
 import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261208b';
-import { createPvpArena } from './pvp.js?v=20261216a';
+import { createPvpArena } from './pvp.js?v=20261216b';
 import { getPvpMap } from './pvp_maps.js?v=20261216a';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261216a';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261216b';
 import { esc, safeTeam } from './escape.js?v=20261208b';
 import { createLeague } from './tactics_league.js?v=20261212a';
 import { fx } from './fx.js?v=20261208b';
@@ -982,7 +982,7 @@ function startTacticsMatch(cfg){
   };
   const runVs = function(){ showTacticsVs(c, boot); };
   if (tacticsEngine){ runVs(); return; }
-  import('./tactics.js?v=20261216a').then(function(mod){
+  import('./tactics.js?v=20261216b').then(function(mod){
     tacticsEngine = mod.createTacticsEngine(p2p, {
       onExit: function(){ closeTactics(); },
       onMatchEnd: function(res){ onTacticsEnd(res); }

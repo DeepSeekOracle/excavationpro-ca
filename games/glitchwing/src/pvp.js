@@ -5,7 +5,7 @@
    Flexible 1v1..8v8 Match Sizing, Zero-GC pooled bullet & wingtip contrail renderers & 1st/3rd Person Cams. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216b';
 import { createCombat } from './combat.js?v=20261208b';
 import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261208b';
 import { sfx } from './sfx.js?v=20261208b';
@@ -13,7 +13,7 @@ import { announcer } from './announcer.js?v=20261208b';
 import { getPvpMap } from './pvp_maps.js?v=20261216a';
 import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261208b';
 import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216a';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216b';
 import { guardContext } from './gpu.js?v=20261208b';
 import { fx } from './fx.js?v=20261208b';
 import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';

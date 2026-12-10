@@ -1263,8 +1263,8 @@ export function createHangarTurntable(canvas){
   scene.background = new THREE.Color(0x080E16);
 
   const camera = new THREE.PerspectiveCamera(32, W / H, 1, 500);
-  camera.position.set(0, 20, 76);
-  camera.lookAt(0, 4, 0);
+  camera.position.set(0, 30, 82);
+  camera.lookAt(0, 1, 0);
 
   // Studio 3-point aviation lighting tuned for 3-step Arcade Cel contrast
   scene.add(new THREE.HemisphereLight(0xDCEEFF, 0x1E2A3A, 1.45));
@@ -1278,49 +1278,16 @@ export function createHangarTurntable(canvas){
   warmFill.position.set(-30, -18, 50);
   scene.add(warmFill);
 
-  // Dusk bay behind the airframe so the turntable is a hangar, not a black box
-  const bayCv = document.createElement('canvas');
-  bayCv.width = 64; bayCv.height = 64;
-  const bg = bayCv.getContext('2d');
-  bg.imageSmoothingEnabled = false;
-  for (let y = 0; y < 64; y++){
-    const t = y / 63;
-    const r = Math.round(18 + (1 - t) * 28);
-    const gc = Math.round(32 + (1 - t) * 48);
-    const b = Math.round(48 + (1 - t) * 36);
-    bg.fillStyle = 'rgb(' + r + ',' + gc + ',' + b + ')';
-    bg.fillRect(0, y, 64, 1);
-  }
-  bg.fillStyle = '#E8C48A';
-  bg.fillRect(18, 22, 6, 6);
-  const bayTex = new THREE.CanvasTexture(bayCv);
-  bayTex.magFilter = THREE.NearestFilter;
-  bayTex.minFilter = THREE.NearestFilter;
-  bayTex.generateMipmaps = false;
-  const bay = new THREE.Mesh(
-    new THREE.PlaneGeometry(160, 78),
-    new THREE.MeshBasicMaterial({ map: bayTex })
-  );
-  bay.position.set(0, 16, -46);
-  scene.add(bay);
-  const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(70, 28),
-    new THREE.MeshBasicMaterial({ color: 0x0A1018 })
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -12.7;
-  scene.add(floor);
-
   // Detailed radar hangar deck turntable pedestal
   const deck = new THREE.Mesh(
-    new THREE.CylinderGeometry(42, 46, 2.4, 32),
+    new THREE.CylinderGeometry(35, 38, 2.4, 32),
     new THREE.MeshStandardMaterial({ color: 0x101924, roughness: 0.82, metalness: 0.28 })
   );
   deck.position.y = -11.5;
   scene.add(deck);
 
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xFFB347, side: THREE.DoubleSide, transparent: true, opacity: 0.78 });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(40.2, 42.2, 40), ringMat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(33.2, 34.8, 40), ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = -10.2;
   scene.add(ring);

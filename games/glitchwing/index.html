@@ -183,9 +183,9 @@ button{font:inherit;color:inherit}
 .pchip.sel,.pchip:hover{border-color:var(--amber);background:rgba(255,179,71,.1)}
 .pchip.eq.sel{border-color:var(--cyan);background:rgba(99,224,255,.1)}
 
-.turn-wrap{position:relative;flex:1 1 auto;min-height:200px;display:flex}
-#turn{width:100%;max-width:none;height:100%;min-height:200px;aspect-ratio:16/10;image-rendering:pixelated;cursor:grab;display:block;
-  border:2px solid var(--line2);box-shadow:inset 0 0 60px rgba(0,0,0,.45), 0 0 0 1px rgba(255,179,71,.22)}
+.turn-wrap{position:relative}
+#turn{width:100%;max-width:520px;aspect-ratio:16/9.6;image-rendering:pixelated;cursor:grab;display:block;
+  border:2px solid var(--line2);box-shadow:inset 0 0 60px rgba(0,0,0,.62), 0 0 0 1px rgba(255,179,71,.16)}
 #turn:active{cursor:grabbing}
 .turn-hint{position:absolute;right:8px;bottom:6px;font:700 7.5px/1 var(--ui);letter-spacing:.18em;color:rgba(159,179,200,.55);pointer-events:none}
 #turnLockBadge{position:absolute;top:7px;right:7px;display:none;padding:4px 7px;background:rgba(44,12,14,.92);
@@ -287,7 +287,7 @@ button{font:inherit;color:inherit}
   border-top:1px solid rgba(30,42,53,.75);background:#06090e;z-index:5}
 @media (max-height:760px){
   #loadout{padding-bottom:48px}
-  #turn{min-height:160px;aspect-ratio:16/8.8}
+  #turn{max-width:440px;aspect-ratio:16/8.8}
   .mapbox{margin-top:6px;padding:6px}
   #minimap{max-height:136px;object-fit:contain}
 }
@@ -1125,7 +1125,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.7.9</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.7.10</b></span>
     </div>
   </section>
 </main>
@@ -1824,7 +1824,7 @@ window.addEventListener('error', function(ev){
 <script src="./rtc-config.js?v=20261208b"></script>
 <script src="./vendor/peerjs.min.js?v=20261208b"></script>
 <script src="./assets/radio.js?v=20261208b"></script>
-<script type="module" src="./src/main.js?v=20261216a"></script>
+<script type="module" src="./src/main.js?v=20261216b"></script>
 
 <div class="tac-preview" id="tacPreview" aria-hidden="true"></div>
 

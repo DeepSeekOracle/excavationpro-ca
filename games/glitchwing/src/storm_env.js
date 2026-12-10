@@ -166,20 +166,28 @@ export function createSparklingOcean(size){
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
 
-  /* Long crest bands, not a static-noise field. Glints sit only on the peaks. */
+  /* Periodic crests. Bayer dither feathers each step so a tile edge is not a line. */
+  const PAL = [
+    [12, 42, 96], [18, 58, 122], [26, 78, 150],
+    [36, 100, 172], [52, 124, 188], [78, 150, 204]
+  ];
+  const B4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  const TAU = Math.PI * 2;
   const img = g.createImageData(S, S);
   const px = img.data;
   for (let y = 0; y < S; y++){
     for (let x = 0; x < S; x++){
-      const crest = Math.sin(y * 0.086 + Math.sin(x * 0.045) * 1.35);
-      const chop = Math.sin(x * 0.11 + y * 0.04) * 0.28;
+      const u = x / S, v = y / S;
+      const crest = Math.sin(v * TAU * 4 + Math.sin(u * TAU * 2) * 0.9);
+      const chop = Math.sin(u * TAU * 3 - v * TAU) * 0.2;
       const h = crest + chop;
-      let r, gc, b;
-      if (h > 0.82 && ((x * 5 + y * 3) & 15) === 0){ r = 255; gc = 255; b = 255; }
-      else if (h > 0.62){ r = 186; gc = 228; b = 248; }
-      else if (h > 0.12){ r = 42; gc = 118; b = 196; }
-      else if (h > -0.38){ r = 22; gc = 74; b = 150; }
-      else { r = 12; gc = 42; b = 96; }
+      const scaled = Math.max(0, Math.min(4.999, (h + 1.15) * 2.15));
+      const base = Math.floor(scaled);
+      const frac = scaled - base;
+      const dith = (B4[y & 3][x & 3] + 0.5) / 16;
+      const idx = Math.max(0, Math.min(5, base + (frac > dith ? 1 : 0)));
+      let r = PAL[idx][0], gc = PAL[idx][1], b = PAL[idx][2];
+      if (h > 0.9 && ((x * 5 + y * 3) & 31) === 0){ r = 236; gc = 246; b = 255; }
       const o = (y * S + x) * 4;
       px[o] = r; px[o + 1] = gc; px[o + 2] = b; px[o + 3] = 255;
     }
