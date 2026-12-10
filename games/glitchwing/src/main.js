@@ -9,7 +9,7 @@ import { createArcade } from './arcade.js?v=20261208b';
 import * as audio from './audio.js?v=20261208b';
 import { music } from './music.js?v=20261208b';
 import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261208b';
-import { initOptions, applySettings } from './options.js?v=20261208b';
+import { initOptions, applySettings, voiceState } from './options.js?v=20261215a';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
@@ -427,6 +427,7 @@ function boot(){
     tacticsEngine: function(){ return tacticsEngine; },
     tacticsOpen: function(){ openTactics(); },
     tacticsPractice: function(){ startTacticsMatch({ mode: 'ai' }); },
+    audioState: function(){ return voiceState(); },
     league: function(){ return league ? { champion: league.champion(), rounds: league.rounds.map(r => ({ round: r.round, matches: r.matches.length })), pending: league.pending() } : null; },
     leagueOpen: function(){ leagueOpen(); },
     leaguePost: function(name, ach){ return leaguePostWin(name, ach); },

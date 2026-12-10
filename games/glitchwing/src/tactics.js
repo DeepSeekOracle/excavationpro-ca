@@ -2314,7 +2314,8 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     try {
       comms.clear();
       if (c && c.audio) announcer.setVolume((c.audio.master != null ? c.audio.master : 0.75) * (c.audio.comms != null ? c.audio.comms : 0.85));
-      if (c && c.audio) announcer.setMuted(c.audio.commsMode === 'mute');
+      if (c && c.audio) announcer.setMuted(c.audio.commsMode === 'mute' || c.audio.commsMode === 'off' ||
+      (c.audio.master != null && c.audio.announcer != null && c.audio.master * c.audio.announcer <= 0.01));
       announcer.preload();
       announcer.reset();
       comms.say('launch', { prio: 3, force: true });

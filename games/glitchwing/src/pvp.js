@@ -3056,7 +3056,8 @@ export function createPvpArena(p2p, opts){
     announcer.preload();
     if (cfg && cfg.audio){
       announcer.setVolume((cfg.audio.master ?? 0.75) * (cfg.audio.comms ?? 0.85));
-      announcer.setMuted(cfg.audio.commsMode === 'mute');
+      announcer.setMuted(cfg.audio.commsMode === 'mute' || cfg.audio.commsMode === 'off' ||
+      (cfg.audio.master != null && cfg.audio.announcer != null && cfg.audio.master * cfg.audio.announcer <= 0.01));
     }
     announcer.say('start', { priority: 3 });
 

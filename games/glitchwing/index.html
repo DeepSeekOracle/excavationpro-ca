@@ -1125,7 +1125,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.7.7</b></span>
+      <span>BUILD <b style="color:var(--green)">v2.7.8</b></span>
     </div>
   </section>
 </main>
@@ -1412,7 +1412,9 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <div class="ctrl"><input id="optMaster" type="range" min="0" max="100" value="75" /><output id="optMasterV">75</output></div></div>
     <div class="row"><label for="optSfx">WEAPONS &amp; SFX</label>
       <div class="ctrl"><input id="optSfx" type="range" min="0" max="100" value="85" /><output id="optSfxV">85</output><button class="mini-btn" id="btnTestSfx" type="button">TEST</button></div></div>
-    <div class="row"><label for="optComms">PILOT RADIO COMMS</label>
+    <div class="row"><label for="optAnnouncer">ANNOUNCER VOICE</label>
+      <div class="ctrl"><input id="optAnnouncer" type="range" min="0" max="100" value="70" /><output id="optAnnouncerV">70</output><button class="mini-btn" id="btnTestAnnouncer" type="button">TEST</button></div></div>
+      <div class="row"><label for="optComms">PILOT RADIO COMMS</label>
       <div class="ctrl"><input id="optComms" type="range" min="0" max="100" value="85" /><output id="optCommsV">85</output><button class="mini-btn" id="btnTestComms" type="button">TEST</button></div></div>
     <div class="row"><label for="optWind">AMBIENT WHOOSH / WIND</label>
       <div class="ctrl"><input id="optWind" type="range" min="0" max="100" value="18" /><output id="optWindV">18</output></div></div>
@@ -1822,7 +1824,7 @@ window.addEventListener('error', function(ev){
 <script src="./rtc-config.js?v=20261208b"></script>
 <script src="./vendor/peerjs.min.js?v=20261208b"></script>
 <script src="./assets/radio.js?v=20261208b"></script>
-<script type="module" src="./src/main.js?v=20261214a"></script>
+<script type="module" src="./src/main.js?v=20261215a"></script>
 
 <div class="tac-preview" id="tacPreview" aria-hidden="true"></div>
 

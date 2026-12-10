@@ -2,6 +2,7 @@ import * as audio from './audio.js?v=20261208b';
 import { sfx, setVolume as setSfxVolume } from './sfx.js?v=20261208b';
 import { comms } from './comms.js?v=20261208b';
 import { music } from './music.js?v=20261208b';
+import { announcer } from './announcer.js?v=20261208b';
 import { applyFxSettings } from './fx.js?v=20261208b';
 
 let save = null;
@@ -28,26 +29,35 @@ export function applySettings(s){
     const r = window.HavenRadio;
     if (r && r.playing && r.playing()) r.pause();
   }
+  const annVol = s.announcer == null ? 0.7 : s.announcer;
+  const voiceOff = (s.commsMode === 'off') || (s.commsMode === 'mute') || (master * annVol) <= 0.01;
   comms.configure({
     mode: s.commsMode || 'voice',
     volume: master * commsVol,
     subtitles: s.subtitles !== false
   });
+  // the announcer ("pilot") had no path to the master/comms sliders before this
+  announcer.setVolume(master * annVol);
+  announcer.setMuted(voiceOff);
   applyFxSettings(s);
   const grain = document.getElementById('grain');
   if (grain) grain.style.display = s.scanlines === false ? 'none' : '';
 }
+
+export function voiceState(){ try { return announcer.state(); } catch (_) { return null; } }
 
 export function initOptions(current, onChange){
   save = current;
   const master = document.getElementById('optMaster');
   const sfxIn  = document.getElementById('optSfx');
   const comIn  = document.getElementById('optComms');
+  const annIn  = document.getElementById('optAnnouncer');
   const wind   = document.getElementById('optWind');
   const ostIn  = document.getElementById('optOstVol');
   const outM   = document.getElementById('optMasterV');
   const outS   = document.getElementById('optSfxV');
   const outC   = document.getElementById('optCommsV');
+  const outA   = document.getElementById('optAnnouncerV');
   const outW   = document.getElementById('optWindV');
   const outO   = document.getElementById('optOstVolV');
   const callIn = document.getElementById('optCallsign');
@@ -57,6 +67,7 @@ export function initOptions(current, onChange){
     master.value = Math.round((st.master ?? 0.75) * 100); outM.textContent = master.value;
     sfxIn.value  = Math.round((st.sfx ?? 0.85) * 100);    outS.textContent = sfxIn.value;
     if (comIn){ comIn.value = Math.round((st.comms ?? 0.85) * 100); outC.textContent = comIn.value; }
+    if (annIn){ annIn.value = Math.round((st.announcer ?? 0.7) * 100); if (outA) outA.textContent = annIn.value; }
     wind.value   = Math.round((st.wind ?? 0.18) * 100);   outW.textContent = wind.value;
     if (ostIn){ ostIn.value = Math.round((st.musicVol ?? 0.55) * 100); if (outO) outO.textContent = ostIn.value + '%'; }
     setSeg(document.getElementById('segMusicSource'), st.musicSource || 'game');
@@ -77,16 +88,18 @@ export function initOptions(current, onChange){
     save.settings.master = Number(master.value) / 100;
     save.settings.sfx    = Number(sfxIn.value) / 100;
     if (comIn) save.settings.comms = Number(comIn.value) / 100;
+    if (annIn) save.settings.announcer = Number(annIn.value) / 100;
     save.settings.wind   = Number(wind.value) / 100;
     if (ostIn){ save.settings.musicVol = Number(ostIn.value) / 100; if (outO) outO.textContent = ostIn.value + '%'; }
     outM.textContent = master.value;
     outS.textContent = sfxIn.value;
     if (outC && comIn) outC.textContent = comIn.value;
+    if (outA && annIn) outA.textContent = annIn.value;
     outW.textContent = wind.value;
     applySettings(save.settings);
     onChange(save);
   };
-  [master, sfxIn, comIn, wind, ostIn].forEach(function(n){ if (n) n.addEventListener('input', apply); });
+  [master, sfxIn, comIn, annIn, wind, ostIn].forEach(function(n){ if (n) n.addEventListener('input', apply); });
 
   const bindSeg = function(id, fn){
     const el = document.getElementById(id);
@@ -143,6 +156,13 @@ export function initOptions(current, onChange){
     applySettings(save.settings);
     sfx.lock();
     setTimeout(() => sfx.boom(125), 110);
+  });
+
+  const btnTestAnnouncer = document.getElementById('btnTestAnnouncer');
+  if (btnTestAnnouncer) btnTestAnnouncer.addEventListener('click', function(){
+    sfx.unlock();
+    applySettings(save.settings);
+    try { announcer.say('start', { priority: 3 }); } catch (_) {}
   });
 
   const btnTestComms = document.getElementById('btnTestComms');

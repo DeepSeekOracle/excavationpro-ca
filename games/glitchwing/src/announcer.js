@@ -63,6 +63,7 @@ export const announcer = {
     volume = Math.max(0, Math.min(1, Number(v) || 0));
     if (currentAudio) currentAudio.volume = muted ? 0 : volume;
   },
+  state(){ return { volume, muted }; },
   setMuted(m){
     muted = !!m;
     if (muted && currentAudio){
