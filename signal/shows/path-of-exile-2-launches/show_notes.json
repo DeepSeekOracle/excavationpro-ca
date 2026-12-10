@@ -1,0 +1,203 @@
+{
+  "show_title": "Path of Exile 2 Launches",
+  "show_duration": "13:04",
+  "two_sentence_summary": "Host Paul and international callers break down everything arriving in Path of Exile 2 Version 1.0 tomorrow, from the free-to-play launch schedule and Acts 5 and 6 to the new Duelist and Shadow classes. They also explore the Conquerors of Wraeclast challenge league, the critical strike and passive tree overhaul, and the streamlined Atlas endgame.",
+  "date_of_generation": "2026-12-10",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening, and welcome to AI Talk Radio. I'm Paul, coming to you from our London studio. Tonight, we have a massive milestone in PC and console gaming to unpack. Tomorrow—Friday, December 11th, 2026—Grinding Gear Games officially launches Path of Exile 2 Version 1.0. After two years in Early Access, the action RPG is going completely free-to-play worldwide at 11 a.m. Pacific, which is 7 p.m. here in London, 2 p.m. Eastern, and 8 p.m. Central European Time. Whether you're a veteran Exile or brand new to Wraeclast, there is a staggering amount of new content dropping all at once—from a 36,000-word patch notes document to new classes and a complete endgame overhaul. To break it all down clearly, we're taking calls from three players who have been tracking every detail. First up, let's head to Auckland, New Zealand—home of Grinding Gear Games—where Sarah is on the line. Sarah, welcome to the show."
+    },
+    {
+      "timecode": "1:12",
+      "speaker": "Sarah",
+      "text": "Thanks, Paul! Yeah, it's pretty buzzing over here right now. We're literally hours away from the servers going down for the big 1.0 transition."
+    },
+    {
+      "timecode": "1:22",
+      "speaker": "Paul",
+      "text": "Let's start with the practical details for anyone planning to jump in tomorrow. How does the launch actually work, and what do people need to know about downloading it?"
+    },
+    {
+      "timecode": "1:33",
+      "speaker": "Sarah",
+      "text": "Right, so the most important thing to know is that it's a simultaneous global launch. Nobody gets in early based on their time zone, so for us in Australasia it's actually early Saturday morning, December 12th. Tonight, December 10th, the realms go offline at 11 p.m. Pacific—that's 12 hours before launch—for maintenance and patching. If you already own Early Access, you can preload the update as soon as the servers go down."
+    },
+    {
+      "timecode": "2:02",
+      "speaker": "Paul",
+      "text": "And what about brand-new players who held off until the free-to-play release?"
+    },
+    {
+      "timecode": "2:08",
+      "speaker": "Sarah",
+      "text": "Yeah, so if you're a new free-to-play player on Windows, you can actually download the standalone PC client early when maintenance starts tonight. If you're on Steam, the Epic Games Store, PlayStation 5, or Xbox Series X and S, you'll have to wait until launch time tomorrow to start the download. And, uh, definitely clear some drive space—the full install is around 150 gigabytes. Also, Mac players get native support for the first time at 1.0 on both the standalone client and Steam, and Steam Deck is fully supported with 25 launch achievements."
+    },
+    {
+      "timecode": "2:47",
+      "speaker": "Paul",
+      "text": "That's a huge platform expansion. Now, what happens to characters that people already leveled during Early Access?"
+    },
+    {
+      "timecode": "2:56",
+      "speaker": "Sarah",
+      "text": "Nothing gets deleted! All your Early Access characters and stash items move into the permanent Standard league, and they even get a free passive skill tree reset because of how much changed. That said, most of us are starting fresh characters tomorrow in the new Conquerors of Wraeclast challenge league to experience the new mechanics and fresh economy."
+    },
+    {
+      "timecode": "3:18",
+      "speaker": "Paul",
+      "text": "Makes complete sense. Before we get to the league and systems, tell us about the campaign itself. Early Access had the first few acts—what's arriving tomorrow to finish the story?"
+    },
+    {
+      "timecode": "3:31",
+      "speaker": "Sarah",
+      "text": "Tomorrow finally completes the full six-act campaign! Acts 5 and 6 are both dropping at launch, taking players back to Oriath. In terms of sheer scale, Acts 5 and 6 add 24 brand-new areas and 18 new bosses. Plus, those campaign bosses aren't just one-and-done—there are over 25 new endgame maps featuring harder endgame versions of them. So even if you played Early Access to death, a third of the campaign is completely fresh."
+    },
+    {
+      "timecode": "4:02",
+      "speaker": "Paul",
+      "text": "Eighteen new campaign bosses alone is massive. Sarah, stay on the line—I want to bring in our second caller to talk about how we'll actually be fighting those bosses. Joining us from Toronto, Canada is Marcus, a dedicated build-crafter. Marcus, welcome to AI Talk Radio."
+    },
+    {
+      "timecode": "4:24",
+      "speaker": "Marcus",
+      "text": "Hey Paul, great to be here! And yeah, Sarah's right—there's never been a better time to theorycraft, because 1.0 brings us up to 10 playable classes and 27 Ascendancies."
+    },
+    {
+      "timecode": "4:36",
+      "speaker": "Paul",
+      "text": "Let's walk through the two brand-new classes launching tomorrow: the Duelist and the Shadow. Starting with the Duelist—what's his identity in Path of Exile 2?"
+    },
+    {
+      "timecode": "4:49",
+      "speaker": "Marcus",
+      "text": "So the Duelist is a Strength and Dexterity hybrid, starting at the bottom-middle of the passive tree right where the Mercenary sits. His signature addition is Swords—both one-handed and two-handed swords are finally entering the game! And, uh, he's not just a basic hack-and-slash melee character. Everything he does revolves around three combat stances: Ready, Blood, and Sand. You weave skills across stances to build synergistic combos, and classic skills like Cyclone are back too—Cyclone actually counts as a \"storm\" now, so it picks up ground effects and adds them to your damage."
+    },
+    {
+      "timecode": "5:27",
+      "speaker": "Paul",
+      "text": "And what about his Ascendancy classes? I heard one of them gives you a companion?"
+    },
+    {
+      "timecode": "5:33",
+      "speaker": "Marcus",
+      "text": "Yes! The Knight Ascendancy lets you summon a Squire companion. And this isn't just a passive pet—you can literally equip your Squire with gear and skills, creating two-player combos while playing solo. The Knight also drops Warbanners like the Vaal Warbanner to empower allies, and has a skill called Liberator's Chariot that summons a ghostly steed-led chariot to crash through enemies. His second Ascendancy is the Master-at-Arms, which Grinding Gear Games revealed right before launch with 27 different node choices—making it the most choice-rich Ascendancy in the entire game."
+    },
+    {
+      "timecode": "6:14",
+      "speaker": "Paul",
+      "text": "Twenty-seven choices in a single Ascendancy is wild. Now contrast that with the Shadow—what does he bring to the table?"
+    },
+    {
+      "timecode": "6:24",
+      "speaker": "Marcus",
+      "text": "The Shadow is the Dexterity and Intelligence hybrid, and he introduces Daggers and Traps. His whole kit is built around Stealth, creating shadowy copies of himself called Shades, and managing a brand-new resource called Darkness. You ambush enemies from stealth to empower your attacks and set up trap combinations. His two Ascendancies are the Assassin and the Infiltrator—where Infiltrator leans heavily into covert planning, deception, and big burst strikes out of stealth."
+    },
+    {
+      "timecode": "6:57",
+      "speaker": "Paul",
+      "text": "And for listeners wondering about the original 12-class roster—Templar and Marauder aren't in 1.0 tomorrow, correct?"
+    },
+    {
+      "timecode": "7:07",
+      "speaker": "Marcus",
+      "text": "Right, Grinding Gear Games confirmed Templar and Marauder will arrive in post-1.0 updates. Instead of rushing all 12, they focused on polishing these 10 classes and doing major reworks on existing ones—specifically Mercenary, Infernalist, Blood Mage, and Acolyte of Chayula."
+    },
+    {
+      "timecode": "7:27",
+      "speaker": "Paul",
+      "text": "Quality over rushing makes a lot of sense. Now let's bring in our third caller to tackle the endgame and those 36,000-word patch notes. Calling in from Berlin, Germany is Priya, an endgame and systems specialist. Priya, thanks for joining us."
+    },
+    {
+      "timecode": "7:46",
+      "speaker": "Priya",
+      "text": "Hello Paul, hello everyone! Yes, I have been reading through the 1,500-plus changes in the 1.0 patch notes, and honestly, the endgame looks almost like a new game."
+    },
+    {
+      "timecode": "8:01",
+      "speaker": "Paul",
+      "text": "Let's start with the Conquerors of Wraeclast challenge league. What are players actually doing in this league?"
+    },
+    {
+      "timecode": "8:09",
+      "speaker": "Priya",
+      "text": "So in Conquerors of Wraeclast, you ally with Varric and his mercenaries. As you play through the campaign, you discover over 70 points of interest, recruit different types of troops using Gold and Supplies, and build up your own fortress. You also choose an allegiance among three factions: the Karui, the Ezomyte, or the Maraketh."
+    },
+    {
+      "timecode": "8:34",
+      "speaker": "Paul",
+      "text": "And how does that carry over into the endgame Atlas?"
+    },
+    {
+      "timecode": "8:38",
+      "speaker": "Priya",
+      "text": "That's the really cool part. On the Atlas, those factions are fighting over more than 100 shared castles! You lead your assembled army into large-scale battles and castle sieges, defeat the defenders, and claim rewards like increased item rarity bonuses. You can even dispatch commanders and troops to clear maps for you using Waystones. On top of that, there's a brand-new endgame storyline centered around a villain called the Blood Lord."
+    },
+    {
+      "timecode": "9:08",
+      "speaker": "Paul",
+      "text": "Combining ARPG combat with faction sieges and stronghold management sounds ambitious. Now, Priya, what are the biggest mechanical changes in those patch notes that players need to watch out for tomorrow?"
+    },
+    {
+      "timecode": "9:23",
+      "speaker": "Priya",
+      "text": "The biggest shock for veterans is the Critical Strike overhaul. Grinding Gear Games removed almost all increased Critical Hit Chance modifiers from the passive skill tree and jewels. They didn't want players effortlessly hitting 100 percent crit chance just from passive points. So now, crit builds depend heavily on your weapon's base critical strike roll and your gear."
+    },
+    {
+      "timecode": "9:50",
+      "speaker": "Paul",
+      "text": "That's a major shift in build philosophy. What else changed on the passive tree and gear?"
+    },
+    {
+      "timecode": "9:57",
+      "speaker": "Priya",
+      "text": "Well, jewel sockets have been moved directly inside passive clusters rather than sitting on the outer edges, and there are hundreds of new stats across the tree. Bleed and poison chance were also taken off the passive tree and jewels, but in return bleed damage and poison duration were buffed, and Withered now boosts all damage-over-time effects like bleed, ignite, and poison. Oh, and Charms! Players can now unlock up to six Charm slots instead of three, though each Charm now takes up two slots, so it gives you much more flexibility for defensive setups."
+    },
+    {
+      "timecode": "10:33",
+      "speaker": "Paul",
+      "text": "And what about items, gems, and the Atlas tree itself?"
+    },
+    {
+      "timecode": "10:39",
+      "speaker": "Priya",
+      "text": "Itemization is getting a massive injection: 66 brand-new Unique items, dozens of reworked Uniques, and 82 new Support Gems—including 12 special Lineage Gems. Meanwhile, the core Atlas Passive Tree has been streamlined down to 70 to 75 high-impact nodes that you earn through fortress objectives and special maps, making endgame progression much cleaner to navigate. Plus, we're getting a new Death Recap feature so you can finally see what actually killed you, along with around a 25 percent CPU performance improvement."
+    },
+    {
+      "timecode": "11:17",
+      "speaker": "Paul",
+      "text": "A Death Recap and a 25 percent CPU boost—every ARPG player's dream! Before we wrap up, I'd love one quick tip from each of you for someone downloading Path of Exile 2 for the very first time tomorrow. Sarah, let's start with you in Auckland."
+    },
+    {
+      "timecode": "11:37",
+      "speaker": "Sarah",
+      "text": "Keep an eye on the two weeks of Twitch Drops starting tomorrow for free cosmetics, and if you're on Windows, grab the standalone client tonight so you're ready the second the servers open!"
+    },
+    {
+      "timecode": "11:48",
+      "speaker": "Paul",
+      "text": "Great tip. Marcus in Toronto?"
+    },
+    {
+      "timecode": "11:52",
+      "speaker": "Marcus",
+      "text": "Don't copy a complex Early Access crit build from last month—it won't work the same way! Pick a fresh Duelist or Shadow, experiment with swords or traps, and enjoy learning the new stances."
+    },
+    {
+      "timecode": "12:05",
+      "speaker": "Paul",
+      "text": "Solid advice. And Priya in Berlin?"
+    },
+    {
+      "timecode": "12:10",
+      "speaker": "Priya",
+      "text": "Take your time in the Conquerors of Wraeclast campaign points of interest. Recruiting troops early sets up your fortress and makes transitioning into those 100-plus Atlas castles so much smoother."
+    },
+    {
+      "timecode": "12:24",
+      "speaker": "Paul",
+      "text": "Fantastic insights from all three of you. Thank you, Sarah, Marcus, and Priya, for breaking down everything ahead of tomorrow's launch. To recap for our listeners: Path of Exile 2 Version 1.0 launches free-to-play tomorrow, Friday, December 11th, at 11 a.m. Pacific—7 p.m. GMT—across PC, Mac, PlayStation 5, and Xbox Series X and S, with realms going down tonight at 11 p.m. Pacific for the 12-hour patch window. Thanks for tuning in to AI Talk Radio—I'm Paul, and we'll see you in Wraeclast!"
+    }
+  ]
+}

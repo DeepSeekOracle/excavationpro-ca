@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Path of Exile 2 Launches</title>
+    <link>https://excavationpro.ca/signal/path-of-exile-2-launches/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-launches/</guid>
+    <pubDate>Thu, 10 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and international callers break down everything arriving in Path of Exile 2 Version 1.0 tomorrow, from the free-to-play launch schedule and Acts 5 and 6 to the new Duelist and Shadow classes. They also explore the Conquerors of Wraeclast challenge league, the critical strike and passive tree overhaul, and the streamlined Atlas endgame.</description>
+    <itunes:duration>13:04</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/path-of-exile-2-launches/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-launches/ai_radio.mp3" length="15690765" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>GTA 6: So Now What?</title>
     <link>https://excavationpro.ca/signal/gta-6-so-now-what/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/gta-6-so-now-what/</guid>
