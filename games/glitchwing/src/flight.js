@@ -14,7 +14,7 @@ import {
 import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
 import { createCombat } from './combat.js?v=20261210d';
 import { createHomeBase } from './homebase.js?v=20261208b';
-import { createAirForce } from './enemies.js?v=20261215a';
+import { createAirForce } from './enemies.js?v=20261217a';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
@@ -2857,7 +2857,18 @@ function update(dt){
         }
       }
     },
-    tracer: (j) => combat.tracer(j.x, j.y, j.z, S.x, S.y, S.z, 'red')
+    tracer: (j) => {
+      if (j.isBoss){
+        // Heavy gun turrets: fire a fore + side spread, never rearward.
+        const dx = S.x - j.x, dz = S.z - j.z;
+        for (const a of [-0.24, 0, 0.24]){
+          const ca = Math.cos(a), sa = Math.sin(a);
+          combat.tracer(j.x, j.y, j.z, j.x + dx * ca - dz * sa, S.y, j.z + dx * sa + dz * ca, 'red');
+        }
+      } else {
+        combat.tracer(j.x, j.y, j.z, S.x, S.y, S.z, 'red');
+      }
+    }
   });
   updateEnemyMissiles(dt);
 }

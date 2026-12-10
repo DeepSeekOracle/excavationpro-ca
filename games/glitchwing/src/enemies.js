@@ -438,7 +438,7 @@ export function createAirForce(scene, opts){
 
         // guns
         j.fireCd -= dt;
-        const aim = Math.abs(d) < (j.isBoss ? 0.34 : 0.22) && distP < j.cfg.fire && !inBase;
+        const aim = Math.abs(d) < (j.isBoss ? 0.55 : 0.22) && distP < j.cfg.fire && !inBase;
         if (aim && j.fireCd <= 0){
           j.fireCd = j.isBoss ? 0.22 : 0.15;
           if (ctx.tracer) ctx.tracer(j);
