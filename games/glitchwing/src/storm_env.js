@@ -1,8 +1,8 @@
 /* STORM HORIZON ENVIRONMENT & RETRO PIXEL COCKPIT ENGINE (v2.4.0)
    Provides:
    1. Procedural retro pixel-art Sky Dome with layered cumulus clouds (4 biome themes)
-   2. Animated sparkling cobalt-cerulean Ocean Water with shimmering wave glints
-   3. Terraced Tropical Cliff Islands (turquoise reef shelf, foaming surf, sheer rock walls, lush green canopies)
+   2. Animated cobalt-cerulean Ocean Water. Crests stay in the blue palette. No white glint pixels.
+   3. Terraced Tropical Cliff Islands (turquoise reef shelf, sand beach, sheer rock walls, lush green canopies)
    4. High-altitude 3D pixel cloud puffs for 3rd/1st-person dogfighting depth
    5. Full retro pixel-art 1st-Person Fighter Cockpit Dashboard (curved canopy arch, live rotating
       attitude indicator ball, CRT radar MFD, airframe hull MFD, analog dials, holographic green HUD) */
@@ -186,8 +186,7 @@ export function createSparklingOcean(size){
       const frac = scaled - base;
       const dith = (B4[y & 3][x & 3] + 0.5) / 16;
       const idx = Math.max(0, Math.min(5, base + (frac > dith ? 1 : 0)));
-      let r = PAL[idx][0], gc = PAL[idx][1], b = PAL[idx][2];
-      if (h > 0.9 && ((x * 5 + y * 3) & 31) === 0){ r = 236; gc = 246; b = 255; }
+      const r = PAL[idx][0], gc = PAL[idx][1], b = PAL[idx][2];
       const o = (y * S + x) * 4;
       px[o] = r; px[o + 1] = gc; px[o + 2] = b; px[o + 3] = 255;
     }
@@ -236,7 +235,8 @@ function makePolygonPrismGeo(pts, yBot, yTop, topCol, wallCols, rng){
   cx /= n; cz /= n;
   for (let i = 0; i < n; i++){
     const a = pts[i], b = pts[(i + 1) % n];
-    pos.push(cx, yTop, cz, b[0], yTop, b[1], a[0], yTop, a[1]);
+    // center -> a -> b faces +Y. The old center -> b -> a cap pointed down and was culled from the air.
+    pos.push(cx, yTop, cz, a[0], yTop, a[1], b[0], yTop, b[1]);
     const shade = 0.94 + (rng() - 0.5) * 0.10;
     for (let k = 0; k < 3; k++) col.push(cTop.r * shade, cTop.g * shade, cTop.b * shade);
   }
@@ -255,12 +255,13 @@ function makePolygonPrismGeo(pts, yBot, yTop, topCol, wallCols, rng){
     // Two triangles per cliff face (slight batter: bottom wider than top)
     const ax0 = a[0] * 1.07, az0 = a[1] * 1.07;
     const bx0 = b[0] * 1.07, bz0 = b[1] * 1.07;
+    // Outward winding. The old order faced the hollow inside, so the cliff was invisible from outside.
     pos.push(
-      ax0, yBot, az0,  bx0, yBot, bz0,  b[0], yTop, b[1],
-      ax0, yBot, az0,  b[0], yTop, b[1], a[0], yTop, a[1]
+      ax0, yBot, az0,  b[0], yTop, b[1],  bx0, yBot, bz0,
+      ax0, yBot, az0,  a[0], yTop, a[1],  b[0], yTop, b[1]
     );
     for (let k = 0; k < 6; k++){
-      const vShade = (k === 2 || k === 4 || k === 5) ? 1.06 : 0.84;
+      const vShade = (k === 1 || k === 4 || k === 5) ? 1.06 : 0.84;
       col.push(Math.min(1, r * vShade), Math.min(1, g2 * vShade), Math.min(1, bl * vShade));
     }
   }
@@ -289,33 +290,25 @@ export function buildTropicalIsland(radius, height, seed){
     pts.push([Math.cos(a) * r * wobble * stretchX, Math.sin(a) * r * wobble * stretchZ]);
   }
 
+  // ShapeGeometry lives in XY and is rotated -90 deg on X. A CCW XZ outline mirrored
+  // into shape-Y points down after that turn, which culled the beach from above.
+  // Reverse the ring so the disc faces the sky. No white surf sheet: that cap read as glare.
+  const skyDisc = (ring) => new THREE.Shape(ring.slice().reverse().map(p => new THREE.Vector2(p[0], -p[1])));
+
   // 1. Turquoise shallow-water coral shelf
   const reefPts = pts.map(p => [p[0] * 1.36, p[1] * 1.36]);
-  const reefShape = new THREE.Shape(reefPts.map(p => new THREE.Vector2(p[0], -p[1])));
   const reefMesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(reefShape),
+    new THREE.ShapeGeometry(skyDisc(reefPts)),
     new THREE.MeshBasicMaterial({ color: 0x38C6D8, transparent: true, opacity: 0.52, fog: true, depthWrite: false })
   );
   reefMesh.rotation.x = -Math.PI / 2;
   reefMesh.position.y = 0.9;
   g.add(reefMesh);
 
-  // 2. Foaming white surf ring
-  const foamPts = pts.map(p => [p[0] * 1.16, p[1] * 1.16]);
-  const foamShape = new THREE.Shape(foamPts.map(p => new THREE.Vector2(p[0], -p[1])));
-  const foamMesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(foamShape),
-    new THREE.MeshBasicMaterial({ color: 0xE6F8FF, transparent: true, opacity: 0.78, fog: true, depthWrite: false })
-  );
-  foamMesh.rotation.x = -Math.PI / 2;
-  foamMesh.position.y = 1.6;
-  g.add(foamMesh);
-
-  // 3. Golden sandy beach skirt
+  // 2. Golden sandy beach skirt
   const sandPts = pts.map(p => [p[0] * 1.09, p[1] * 1.09]);
-  const sandShape = new THREE.Shape(sandPts.map(p => new THREE.Vector2(p[0], -p[1])));
   const sandMesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(sandShape),
+    new THREE.ShapeGeometry(skyDisc(sandPts)),
     new THREE.MeshBasicMaterial({ color: 0xE2CC8C, fog: true })
   );
   sandMesh.rotation.x = -Math.PI / 2;
@@ -323,7 +316,7 @@ export function buildTropicalIsland(radius, height, seed){
   g.add(sandMesh);
 
   // 4. Lower sheer limestone cliff tier (68% height)
-  const cliffMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
+  const cliffMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
   const tier1H = h * 0.72;
   const cliff1 = new THREE.Mesh(
     makePolygonPrismGeo(pts, 2, tier1H, 0x4CA63E, [0xB4A986, 0x9C9274, 0xC2B694, 0x8A8066], rng),

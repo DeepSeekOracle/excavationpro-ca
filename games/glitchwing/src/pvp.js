@@ -6,14 +6,14 @@
 
 import * as THREE from '../vendor/three.module.js';
 import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216b';
-import { createCombat } from './combat.js?v=20261208b';
+import { createCombat } from './combat.js?v=20261216d';
 import { mesa as mesaMesh, radarTower, warehouse, fuelDepot, powerPlant } from './structures.js?v=20261208b';
 import { sfx } from './sfx.js?v=20261208b';
 import { announcer } from './announcer.js?v=20261208b';
 import { getPvpMap } from './pvp_maps.js?v=20261216a';
 import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, buildSkyscraperObstacle, buildCenterCitadel } from './pvp_assets.js?v=20261208b';
 import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
-import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216b';
+import { createSkyDome, createSparklingOcean, buildTropicalIsland, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216c';
 import { guardContext } from './gpu.js?v=20261208b';
 import { fx } from './fx.js?v=20261208b';
 import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
@@ -22,6 +22,8 @@ import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?
 preloadPvpModels();
 
 const VW = 640, VH = 360;
+/* Picture is 1280×720. The HUD canvas stays 640×360 so the pixel font does not shrink. */
+const FRAME_W = 1280, FRAME_H = 720;
 const ALT = [64, 122, 188];
 const ALT_NAMES = ['LOW', 'MID', 'HIGH'];
 const BANDS = [
@@ -64,6 +66,28 @@ function mountainRadiusAt(m, y){
   if (y < mh * 0.40) return mw * 0.52;
   if (y < mh * 0.72) return mw * 0.38;
   return mw * 0.24;
+}
+
+/* Missile-only hull. The visible cliff is wider than the jet cylinder, so a seeker
+   could fly into the rock, bleed its speed to zero, and sit there puffing. */
+function missileIslandHull(x, y, z){
+  for (let i = 0; i < MESAS.length; i++){
+    const m = MESAS[i];
+    const kind = m[4] || '';
+    if (kind !== 'island' && kind !== 'island_citadel') continue;
+    const mh = m[3];
+    if (y > mh + 8) continue;
+    const scale = kind === 'island_citadel' ? 0.62 : 0.54;
+    const foot = m[2] * scale * (y < mh * 0.72 ? 1.30 : 0.70);
+    const dx = x - m[0], dz = z - m[1];
+    const dm = Math.hypot(dx, dz);
+    if (dm < foot){
+      const nx = dm > 0.5 ? dx / dm : 1;
+      const nz = dm > 0.5 ? dz / dm : 0;
+      return { x: m[0] + nx * foot, y: Math.max(6, y), z: m[1] + nz * foot };
+    }
+  }
+  return null;
 }
 
 /* Swept 3D segment vs solid mountain test — prevents fast bullets/missiles from ever tunneling through cliffs! */
@@ -469,14 +493,14 @@ export function createPvpArena(p2p, opts){
     renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: false, alpha: false, powerPreference: 'high-performance' });
   guardContext(renderer);
     renderer.setPixelRatio(1);
-    renderer.setSize(VW, VH, false);
+    renderer.setSize(FRAME_W, FRAME_H, false);
     THREE.ColorManagement.enabled = false;
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(curMap.fogColor);
     scene.fog = new THREE.Fog(curMap.fogColor, curMap.fogNear, curMap.fogFar);
-    camera = new THREE.PerspectiveCamera(38, VW / VH, 6, 12800);
+    camera = new THREE.PerspectiveCamera(38, FRAME_W / FRAME_H, 6, 12800);
 
     // Studio 3-point aviation lighting for real PBR CC0 skyscrapers, mountains, hangars & refineries!
     scene.add(new THREE.HemisphereLight(0xFFF3E2, 0x3A2E2A, 1.38));
@@ -1787,24 +1811,45 @@ export function createPvpArena(p2p, opts){
         if (tp && tp.alive){ tx = tp.x; ty = tp.y; tz = tp.z; }
       }
       if (tx != null){
-        const want = new THREE.Vector3(tx - m.pos.x, ty - m.pos.y, tz - m.pos.z).normalize().multiplyScalar(650);
-        m.vel.lerp(want, Math.min(1, dt * (m.decoy ? 4.5 : 2.35)));
+        const dx = tx - m.pos.x, dy = ty - m.pos.y, dz = tz - m.pos.z;
+        const dist = Math.hypot(dx, dy, dz);
+        // Keep cruise speed. A plain lerp toward a new heading shortens the
+        // vector, and a zero offset normalizes to (0,0,0), so the round parks
+        // and its smoke trail refreshes in one spot until life runs out.
+        if (dist > 1){
+          const inv = 650 / dist;
+          const want = new THREE.Vector3(dx * inv, dy * inv, dz * inv);
+          m.vel.lerp(want, Math.min(1, dt * (m.decoy ? 4.5 : 2.35)));
+          const sp = m.vel.length();
+          if (sp > 1) m.vel.multiplyScalar(650 / sp);
+        }
       }
       const mx0 = m.pos.x, my0 = m.pos.y, mz0 = m.pos.z;
       m.pos.addScaledVector(m.vel, dt);
       m.sprite.position.copy(m.pos);
-      if (Math.random() < 0.65) combat.puff(m.pos.x, m.pos.y, m.pos.z, 12, 0.5);
 
       let boom = m.life <= 0;
+      if (!boom && m.pos.y <= 3.2){
+        boom = true;
+        m.pos.y = 5;
+        m.sprite.position.y = 5;
+      }
       // Swept-segment solid mountain interception!
       if (!boom){
         const mHit = segmentHitsMountain(mx0, my0, mz0, m.pos.x, m.pos.y, m.pos.z, 8);
         if (mHit){
           boom = true;
-          m.pos.set(mHit.x, mHit.y, mHit.z);
+          m.pos.set(mHit.x, Math.max(5, mHit.y), mHit.z);
           if (m.targetId === myId && !m.decoy){
             me.msg = 'MISSILE EXPLODED ON MOUNTAIN WALL!'; me.msgT = 1.7;
           }
+        }
+      }
+      if (!boom){
+        const hull = missileIslandHull(m.pos.x, m.pos.y, m.pos.z);
+        if (hull){
+          boom = true;
+          m.pos.set(hull.x, hull.y, hull.z);
         }
       }
       const isBotMsl = typeof m.ownerId === 'string' && m.ownerId.startsWith('bot_');
@@ -1836,8 +1881,13 @@ export function createPvpArena(p2p, opts){
           boom = true;
         }
       }
+      // Arrived on the aim point without an owner damage branch (a remote replica,
+      // or a seeker that reached a flare/jet between the tighter fuses).
+      if (!boom && tx != null && Math.hypot(m.pos.x - tx, m.pos.y - ty, m.pos.z - tz) < 42) boom = true;
+      if (!boom && m.vel.lengthSq() < 6400) boom = true;
+      if (!boom && Math.random() < 0.65) combat.puff(m.pos.x, m.pos.y, m.pos.z, 12, 0.5);
       if (boom){
-        combat.blast(m.pos.x, m.pos.y, m.pos.z, 88);
+        combat.blast(m.pos.x, Math.max(5, m.pos.y), m.pos.z, 88);
         scene.remove(m.sprite); m.sprite.material.dispose();
         missiles.splice(i, 1);
       }
@@ -3076,6 +3126,13 @@ export function createPvpArena(p2p, opts){
   function stop(){
     running = false;
     if (raf){ cancelAnimationFrame(raf); raf = 0; }
+    if (scene){
+      for (const m of missiles){ scene.remove(m.sprite); m.sprite.material.dispose(); }
+      for (const f of flares){ scene.remove(f.sprite); f.sprite.material.dispose(); }
+    }
+    missiles = [];
+    flares = [];
+    if (combat) combat.reset();
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);
@@ -3182,6 +3239,44 @@ export function createPvpArena(p2p, opts){
     },
     debugTestCover(ax, ay, az, bx, by, bz){
       return !!segmentHitsMountain(ax, ay, az, bx, by, bz, 4);
+    },
+    debugSpawnMissile(spec){
+      const s = spec || {};
+      const pos = new THREE.Vector3(s.x != null ? s.x : me.x, s.y != null ? s.y : me.y, s.z != null ? s.z : me.z);
+      const dir = new THREE.Vector3(s.dx != null ? s.dx : 1, s.dy || 0, s.dz || 0);
+      if (dir.lengthSq() < 1e-8) dir.set(1, 0, 0);
+      spawnMissileObj(s.ownerId || myId, s.team || myTeam, pos, dir, s.targetId || null);
+      const m = missiles[missiles.length - 1];
+      if (s.life != null) m.life = s.life;
+      if (s.vx != null) m.vel.set(s.vx, s.vy || 0, s.vz || 0);
+      return missiles.length;
+    },
+    debugBlast(x, y, z, size){
+      combat.blast(x, y == null ? 2 : y, z, size || 120);
+      return true;
+    },
+    debugFx(){
+      let sprites = 0, bright = 0, groundSprites = 0, rings = 0;
+      scene.traverse(o => {
+        if (o.isSprite){
+          sprites++;
+          const op = o.material && o.material.opacity != null ? o.material.opacity : 1;
+          if (op > 0.25) bright++;
+          if (o.position.y < 20) groundSprites++;
+        } else if (o.isMesh && o.material && o.material.transparent && o.geometry && o.geometry.type === 'PlaneGeometry'){
+          if (Math.abs(o.rotation.x + Math.PI / 2) < 0.2 && o.scale.x > 8) rings++;
+        }
+      });
+      return {
+        running, matchOver, paused,
+        missiles: missiles.map(m => ({
+          x: +m.pos.x.toFixed(1), y: +m.pos.y.toFixed(1), z: +m.pos.z.toFixed(1),
+          spd: +m.vel.length().toFixed(1), life: +m.life.toFixed(2),
+          owner: m.ownerId, target: m.targetId
+        })),
+        bullets: bullets.length, flares: flares.length,
+        sprites, bright, groundSprites, rings
+      };
     }
   };
 }

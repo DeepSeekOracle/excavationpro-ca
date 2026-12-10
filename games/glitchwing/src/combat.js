@@ -300,8 +300,17 @@ export function createCombat(scene){
         if (m.target && !m.target.alive) m.target = null;
         if (m.target){
           const tp = m.target.center;
-          const want = new THREE.Vector3(tp.x - m.pos.x, tp.y - m.pos.y, tp.z - m.pos.z).normalize().multiplyScalar(720);
-          m.vel.lerp(want, Math.min(1, 4.4 * dt));
+          const dx = tp.x - m.pos.x, dy = tp.y - m.pos.y, dz = tp.z - m.pos.z;
+          const dist = Math.hypot(dx, dy, dz);
+          // Restore cruise speed after the turn. Lerping onto a zero offset
+          // parks the missile and its smoke sits on one spot until life ends.
+          if (dist > 1){
+            const inv = 720 / dist;
+            const want = new THREE.Vector3(dx * inv, dy * inv, dz * inv);
+            m.vel.lerp(want, Math.min(1, 4.4 * dt));
+            const sp = m.vel.length();
+            if (sp > 1) m.vel.multiplyScalar(720 / sp);
+          }
         }
         m.pos.addScaledVector(m.vel, dt);
         m.sprite.position.copy(m.pos);
@@ -323,7 +332,7 @@ export function createCombat(scene){
           if (m.pos.x > t.box.x0 && m.pos.x < t.box.x1 && m.pos.z > t.box.z0 && m.pos.z < t.box.z1 &&
               m.pos.y > 0 && m.pos.y < t.box.y1){ hitT = t; break; }
         }
-        if (hitT || m.pos.y <= 2 || m.life <= 0){
+        if (hitT || m.pos.y <= 2 || m.life <= 0 || m.vel.lengthSq() < 6400){
           scene.remove(m.sprite); m.sprite.material.dispose();
           if (m.flame){ scene.remove(m.flame); m.flame.material.dispose(); }
           boom(m.pos.x, Math.max(2, m.pos.y), m.pos.z, m.boomSize || 105);
@@ -353,7 +362,7 @@ export function createCombat(scene){
           b.sprite.scale.set(sc, sc, 1);
           b.sprite.material.opacity = 1 - k;
         }
-        if (k >= 1){ scene.remove(b.sprite); b.sprite.material.dispose(); booms.splice(i, 1); }
+        if (!(k < 1)){ scene.remove(b.sprite); b.sprite.material.dispose(); booms.splice(i, 1); }
       }
 
       // expanding shockwave rings
@@ -363,33 +372,36 @@ export function createCombat(scene){
         const k = Math.min(1, r.t / r.life);
         r.mesh.scale.setScalar(r.maxSize * (0.22 + k * 0.92));
         r.mesh.material.opacity = (1 - k) * 0.9;
-        if (k >= 1){ scene.remove(r.mesh); r.mesh.geometry.dispose(); r.mesh.material.dispose(); rings.splice(i, 1); }
+        if (!(k < 1)){ scene.remove(r.mesh); r.mesh.geometry.dispose(); r.mesh.material.dispose(); rings.splice(i, 1); }
       }
 
-      // flying flaming debris sparks
+      // flying flaming debris. Landed chunks used to bounce and rest on the
+      // ground as bright embers. They now vanish on contact.
       for (let i = sparks.length - 1; i >= 0; i--){
         const sp = sparks[i];
         sp.t += dt;
         sp.vel.y -= 320 * dt;
         sp.pos.addScaledVector(sp.vel, dt);
-        if (sp.pos.y < 1){ sp.pos.y = 1; sp.vel.y *= -0.35; sp.vel.x *= 0.6; sp.vel.z *= 0.6; }
+        const landed = sp.pos.y < 1.2;
+        if (landed) sp.pos.y = 1.2;
         sp.sprite.position.copy(sp.pos);
         const k = Math.min(1, sp.t / sp.life);
-        sp.sprite.material.opacity = 1 - k;
+        sp.sprite.material.opacity = landed ? 0 : (1 - k);
         sp.sprite.scale.setScalar(sp.size * (1 - k * 0.5));
-        if (k >= 1){ scene.remove(sp.sprite); sp.sprite.material.dispose(); sparks.splice(i, 1); }
+        if (landed || !(k < 1)){ scene.remove(sp.sprite); sp.sprite.material.dispose(); sparks.splice(i, 1); }
       }
 
       for (let i = smokes.length - 1; i >= 0; i--){
         const s = smokes[i];
         s.t += dt;
-        if (s.t < 0) continue;
+        if (s.t < 0){ s.sprite.visible = false; continue; }
+        s.sprite.visible = true;
         s.sprite.position.y += s.vy * dt;
         const k = s.t / s.life;
         s.sprite.material.opacity = Math.max(0, 0.74 * (1 - k));
-        const sc = (s.size || 30) * (0.7 + k * 1.7);
+        const sc = (s.size || 30) * (0.7 + Math.max(0, k) * 1.7);
         s.sprite.scale.set(sc, sc, 1);
-        if (k >= 1){ scene.remove(s.sprite); s.sprite.material.dispose(); smokes.splice(i, 1); }
+        if (!(k < 1)){ scene.remove(s.sprite); s.sprite.material.dispose(); smokes.splice(i, 1); }
       }
     },
 

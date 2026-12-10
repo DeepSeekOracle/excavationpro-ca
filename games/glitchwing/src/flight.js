@@ -12,7 +12,7 @@ import {
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
 } from './worldgen.js?v=20261216a';
 import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216b';
-import { createCombat } from './combat.js?v=20261208b';
+import { createCombat } from './combat.js?v=20261216d';
 import { createHomeBase } from './homebase.js?v=20261208b';
 import { createAirForce } from './enemies.js?v=20261208b';
 import {
@@ -23,7 +23,7 @@ import { sfx } from './sfx.js?v=20261208b';
 import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
 import { comms, drawCommsHUD } from './comms.js?v=20261208b';
 import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261208b';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216b';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261216c';
 import { guardContext } from './gpu.js?v=20261208b';
 import { fx } from './fx.js?v=20261208b';
 import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
@@ -236,7 +236,8 @@ function init(){
   renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: false, alpha: false, powerPreference: 'high-performance' });
   guardContext(renderer);
   renderer.setPixelRatio(1);
-  renderer.setSize(VW, VH, false);
+  /* HUD stays 640×360 (VW/VH). The picture buffer is twice that, same 16:9. */
+  renderer.setSize(1280, 720, false);
   THREE.ColorManagement.enabled = false;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
@@ -1559,6 +1560,7 @@ function destroyBuilding(t){
   scene.add(rub);
   if (t.chunkRec) t.chunkRec.props.push(rub);
   t.rubble = rub;
+  t.smokeUntil = S.t + 7.5;
 
   const isBig = t.kind === 'skyscraper' || t.kind === 'powerPlant' || t.volatile;
   combat.blast(t.center.x, Math.min(36, t.h * 0.45), t.center.z, isBig ? 185 : 135);
@@ -2481,14 +2483,26 @@ function updateEnemyMissiles(dt){
     const ty = m.decoy ? m.decoy.y : S.y;
     const tz = m.decoy ? m.decoy.z : S.z;
     const spd = m.isSam ? 490 : 520;
-    const want = new THREE.Vector3(tx - m.pos.x, ty - m.pos.y, tz - m.pos.z).normalize().multiplyScalar(spd);
-    m.vel.lerp(want, Math.min(1, dt * (m.decoy ? 4.2 : 1.7)));
+    const dx = tx - m.pos.x, dy = ty - m.pos.y, dz = tz - m.pos.z;
+    const ad = Math.hypot(dx, dy, dz);
+    if (ad > 1){
+      const inv = spd / ad;
+      const want = new THREE.Vector3(dx * inv, dy * inv, dz * inv);
+      m.vel.lerp(want, Math.min(1, dt * (m.decoy ? 4.2 : 1.7)));
+      const spn = m.vel.length();
+      if (spn > 1) m.vel.multiplyScalar(spd / spn);
+    }
     m.pos.addScaledVector(m.vel, dt);
+    let hitGround = false;
+    if (m.pos.y <= 3){ m.pos.y = 4.5; hitGround = true; }
     m.sprite.position.copy(m.pos);
-    if (Math.random() < 0.65) combat.puff(m.pos.x, m.pos.y, m.pos.z, m.isSam ? 14 : 12, 0.6);
     const dPlayer = Math.hypot(S.x - m.pos.x, S.y - m.pos.y, S.z - m.pos.z);
     const dDecoy = m.decoy ? Math.hypot(tx - m.pos.x, ty - m.pos.y, tz - m.pos.z) : 1e9;
-    if ((!m.decoy && dPlayer < 36) || (m.decoy && dDecoy < 32) || m.life <= 0){
+    const stuck = m.vel.lengthSq() < 6400;
+    if (!hitGround && !stuck && dPlayer >= 36 && m.life > 0 && Math.random() < 0.65){
+      combat.puff(m.pos.x, m.pos.y, m.pos.z, m.isSam ? 14 : 12, 0.6);
+    }
+    if ((!m.decoy && dPlayer < 36) || (m.decoy && dDecoy < 32) || m.life <= 0 || hitGround || stuck){
       if (!m.decoy && dPlayer < 36) playerHit(m.isSam ? 18 : 16);
       combat.blast(m.pos.x, m.pos.y, m.pos.z, 60);
       scene.remove(m.sprite); m.sprite.material.dispose();
@@ -2741,7 +2755,7 @@ function update(dt){
     rubbleSmokeT = 0.28;
     const deadNear = [];
     for (const t of targets){
-      if (!t.alive && t.rubble && Math.hypot(t.center.x - S.x, t.center.z - S.z) < 1600) deadNear.push(t);
+      if (!t.alive && t.rubble && S.t < (t.smokeUntil || 0) && Math.hypot(t.center.x - S.x, t.center.z - S.z) < 1600) deadNear.push(t);
     }
     if (deadNear.length){
       const pick = deadNear[Math.floor(Math.random() * deadNear.length)];

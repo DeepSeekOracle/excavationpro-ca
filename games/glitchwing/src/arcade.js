@@ -419,7 +419,8 @@ export function createArcade(canvas, hud, opts){
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 guardContext(renderer);
   renderer.setPixelRatio(1);
-  renderer.setSize(W, H, false);
+  /* Playfield and HUD stay 640×360. This buffer is the finer picture. */
+  renderer.setSize(1280, 720, false);
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
   const scene = new THREE.Scene();
