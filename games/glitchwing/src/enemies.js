@@ -179,6 +179,7 @@ const KIND = {
 export function createAirForce(scene, opts){
   const jets = [];
   const worldSize = (opts && opts.worldSize) || 65536;
+  const onWave = (opts && opts.onWave) || null;
   const squads = (opts.squads || []).map((s, i) => ({
     x: s.x, z: s.z, r: s.r, name: s.name,
     baseWanted: s.wanted != null ? s.wanted : (i < 3 ? 1 : 1),
@@ -188,6 +189,7 @@ export function createAirForce(scene, opts){
     spawnAt: 0
   }));
   let t = 0, escalate = 0, stealthAlive = 0, difficulty = 1, bonus = 0;
+  let wavesOn = false, waveT = 0, waveIdx = 0, hunterSquad = null;
 
   function makeJet(kind, squad){
     const mesh = kind === 'stealth' ? stealthMesh() : ((kind === 'gunship' || kind === 'overlord') ? gunshipMesh() : hornetMesh());
@@ -236,6 +238,8 @@ export function createAirForce(scene, opts){
   return {
     jets, squads,
     get t(){ return t; },
+
+    setWaves(on){ wavesOn = !!on; if (wavesOn && waveT <= 0) waveT = 18; },
 
     setBonus(b){
       bonus = Math.max(0, b | 0);
@@ -295,7 +299,7 @@ export function createAirForce(scene, opts){
       for (const j of jets){
         if (!j.alive) continue;
         const dP = Math.hypot(P.x - j.x, P.z - j.z);
-        if (dP > 19000 && j.state !== 'pursue'){
+        if ((dP > 19000 && j.state !== 'pursue') || (j.isHunter && dP > 13000)){
           despawn(j);
         } else {
           totalAlive++;
@@ -326,6 +330,43 @@ export function createAirForce(scene, opts){
         }
       }
 
+      // ---- Escalating hunter waves: spawn off the player's shoulder and chase ----
+      if (wavesOn && P.mode !== 'landed' && P.mode !== 'land' && P.mode !== 'takeoff'){
+        if (!hunterSquad){
+          hunterSquad = { x: P.x, z: P.z, r: 6000, name: 'HUNTERS', baseWanted: 0, wanted: 0,
+            boss: null, bossDeadAt: -999, spawnAt: 1e9 };
+        }
+        hunterSquad.x = P.x; hunterSquad.z = P.z;
+        waveT -= dt;
+        if (waveT <= 0){
+          const lvl = 1 + Math.floor(t / 75);           // difficulty climbs every 75 s of sortie
+          const aliveHunters = jets.filter(j => j.alive && j.isHunter).length;
+          if (aliveHunters < 8){
+            const n = Math.min(7, 3 + Math.floor(lvl / 2));
+            const ang0 = Math.random() * Math.PI * 2;
+            for (let i = 0; i < n; i++){
+              const ang = ang0 + (i / n) * Math.PI * 2 * 0.8;
+              hunterSquad.x = P.x + Math.cos(ang) * 2600;
+              hunterSquad.z = P.z + Math.sin(ang) * 2600;
+              let kind = 'hornet';
+              if (lvl >= 6 && i === 0 && Math.random() < 0.4) kind = 'gunship';
+              else if (lvl >= 4 && Math.random() < 0.35) kind = 'stealth';
+              const j = makeJet(kind, hunterSquad);
+              j.isHunter = true;
+              j.state = 'pursue';
+              j.speedMul = 1.35;
+              j.hp = Math.round(j.hp * (1 + (lvl - 1) * 0.16));
+              j.maxHp = j.hp;
+            }
+            waveIdx++;
+            if (onWave) onWave({ n, level: lvl, index: waveIdx });
+            waveT = Math.max(18, 38 - lvl * 2);
+          } else {
+            waveT = 6;
+          }
+        }
+      }
+
       // Safe-zone check across all friendly airfields
       let inBase = false;
       if (ctx.bases && ctx.bases.length){
@@ -350,9 +391,10 @@ export function createAirForce(scene, opts){
         else if (distP < (j.kind === 'stealth' ? 3200 : 2400)) j.state = 'pursue';
         else if (j.state === 'pursue' && distP > 2800) j.state = 'return';
         else if (j.state === 'return' && homeDist < 160) j.state = 'patrol';
+        if (j.isHunter && !inBase) j.state = 'pursue';
 
         let want = j.heading;
-        let speed = j.cfg.speed;
+        let speed = j.cfg.speed * (j.speedMul || 1);
 
         if (j.state === 'pursue'){
           want = Math.atan2(dx, dz);

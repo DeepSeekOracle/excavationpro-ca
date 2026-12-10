@@ -14,7 +14,7 @@ import {
 import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261210b';
 import { createCombat } from './combat.js?v=20261210d';
 import { createHomeBase } from './homebase.js?v=20261208b';
-import { createAirForce } from './enemies.js?v=20261208b';
+import { createAirForce } from './enemies.js?v=20261215a';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
@@ -314,7 +314,12 @@ function init(){
       boss: bk.id === 'citadel' ? 'overlord' : 'gunship'
     });
   }
-  airforce = createAirForce(scene, { worldSize: WORLD, squads });
+  airforce = createAirForce(scene, { worldSize: WORLD, squads, onWave: (w) => {
+    S.msg = 'HOSTILE WAVE ' + w.index + ' — ' + w.n + ' BANDITS INBOUND';
+    S.msgT = 2.6;
+    sfx.lock();
+  } });
+  airforce.setWaves(true);
   if (GW_DEBUG) window.__airforce = airforce;
   spawnFlaks();
   spawnSams();
@@ -2816,7 +2821,7 @@ function update(dt){
   }
 
   airforce.update(dt, {
-    player: { x: S.x, y: S.y, z: S.z },
+    player: { x: S.x, y: S.y, z: S.z, mode: S.mode },
     bases: AIRFIELDS.map(af => ({ x: af.x, z: af.z, r: 1900 })),
     onPlayerHit: playerHit,
     spawnMissile: spawnEnemyMissile,
