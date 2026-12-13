@@ -1,23 +1,23 @@
 {
   "signature": "Δ9Φ963-PUBLIC-MUSIC-STREAM-v1",
   "artist": "Excavationpro",
-  "generated_at": "2026-11-26T05:31:58.709793+00:00",
+  "generated_at": "2026-12-13T08:36:51.863603+00:00",
   "bitrate": "160k",
   "stream_dir": "I:\\E Drive\\MUSIC_VAULT\\public_stream",
   "stats": {
-    "encoded_or_ready": 11449,
+    "encoded_or_ready": 11464,
     "new_encoded": 2055,
     "skipped_existing": 8707,
     "failed": 0,
-    "total_stream_bytes": 47723204600,
-    "total_stream_gb": 47.72,
-    "remote_streams": 11449,
+    "total_stream_bytes": 47781893007,
+    "total_stream_gb": 47.78,
+    "remote_streams": 11464,
     "playlist_missing_remote": 0,
-    "playlist_tracks": 11449,
+    "playlist_tracks": 11464,
     "last_ingest": {
-      "utc": "2026-11-26T05:31:58.712352+00:00",
-      "added_or_updated": 1,
-      "source": "C:\\Users\\justi\\Music\\Signal\\portal\\music_excav_uploads\\8b5263ab243e"
+      "utc": "2026-12-13T08:36:51.866427+00:00",
+      "added_or_updated": 15,
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499"
     }
   },
   "public_base_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream",
@@ -157222,8 +157222,323 @@
       "added_utc": "2026-11-26T05:30:33.310302+00:00",
       "source": "C:\\Users\\justi\\Music\\Signal\\portal\\music_excav_uploads\\8b5263ab243e\\Eight_Billion_and_One.mp3",
       "action": "copy-mp3"
+    },
+    {
+      "sha256": "337e7d47bdfc50d69b2c7cdfe62b6c55e3ff42827184dabe261aaf23fb73922f",
+      "title": "Architecture of the Lie",
+      "aliases": [
+        "Architecture of the Lie",
+        "Architecture of the Lie",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3551653,
+      "stream_file": "337e7d47bdfc50d69b2c7cdfe62b6c55e3ff42827184dabe261aaf23fb73922f.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\33\\337e7d47bdfc50d69b2c7cdfe62b6c55e3ff42827184dabe261aaf23fb73922f.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/33/337e7d47bdfc50d69b2c7cdfe62b6c55e3ff42827184dabe261aaf23fb73922f.mp3",
+      "hf_path": "stream/33/337e7d47bdfc50d69b2c7cdfe62b6c55e3ff42827184dabe261aaf23fb73922f.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:31:59.920139+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Architecture_of_the_Lie-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "4e32ecf12c27b1d55470f812cfba7a475d15fc0ced70f6fd38f60314706a2813",
+      "title": "Built From Different Clay",
+      "aliases": [
+        "Built From Different Clay",
+        "Built From Different Clay",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3523963,
+      "stream_file": "4e32ecf12c27b1d55470f812cfba7a475d15fc0ced70f6fd38f60314706a2813.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\4e\\4e32ecf12c27b1d55470f812cfba7a475d15fc0ced70f6fd38f60314706a2813.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/4e/4e32ecf12c27b1d55470f812cfba7a475d15fc0ced70f6fd38f60314706a2813.mp3",
+      "hf_path": "stream/4e/4e32ecf12c27b1d55470f812cfba7a475d15fc0ced70f6fd38f60314706a2813.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:01.468388+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Built_From_Different_Clay-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "94cfe4bb88249df8dcbced72e55240e9f309b68d23dcaf1b30e740f5862cdb30",
+      "title": "Burning House",
+      "aliases": [
+        "Burning House",
+        "Burning House",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3231392,
+      "stream_file": "94cfe4bb88249df8dcbced72e55240e9f309b68d23dcaf1b30e740f5862cdb30.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\94\\94cfe4bb88249df8dcbced72e55240e9f309b68d23dcaf1b30e740f5862cdb30.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/94/94cfe4bb88249df8dcbced72e55240e9f309b68d23dcaf1b30e740f5862cdb30.mp3",
+      "hf_path": "stream/94/94cfe4bb88249df8dcbced72e55240e9f309b68d23dcaf1b30e740f5862cdb30.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:02.920485+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Burning House-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "c225785bafc83055ffc5e18bc19a3b2deb31597f60ede6e61ef85932a6987c3b",
+      "title": "Circle Eight",
+      "aliases": [
+        "Circle Eight",
+        "Circle Eight",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 9432338,
+      "stream_file": "c225785bafc83055ffc5e18bc19a3b2deb31597f60ede6e61ef85932a6987c3b.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\c2\\c225785bafc83055ffc5e18bc19a3b2deb31597f60ede6e61ef85932a6987c3b.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/c2/c225785bafc83055ffc5e18bc19a3b2deb31597f60ede6e61ef85932a6987c3b.mp3",
+      "hf_path": "stream/c2/c225785bafc83055ffc5e18bc19a3b2deb31597f60ede6e61ef85932a6987c3b.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:07.566025+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Circle Eight-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "f33d49373dc2f385ebc83051f9f4ac4d4bb5e2ea4b037fb5f46a3821a854e50e",
+      "title": "count your heartbeat",
+      "aliases": [
+        "count your heartbeat",
+        "count your heartbeat",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3544861,
+      "stream_file": "f33d49373dc2f385ebc83051f9f4ac4d4bb5e2ea4b037fb5f46a3821a854e50e.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\f3\\f33d49373dc2f385ebc83051f9f4ac4d4bb5e2ea4b037fb5f46a3821a854e50e.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/f3/f33d49373dc2f385ebc83051f9f4ac4d4bb5e2ea4b037fb5f46a3821a854e50e.mp3",
+      "hf_path": "stream/f3/f33d49373dc2f385ebc83051f9f4ac4d4bb5e2ea4b037fb5f46a3821a854e50e.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:09.157777+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\count_your_heartbeat-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "cc3f404206f17b9c5b468c18f34344ed21198db88f8bd0221a5e70dbd251bdfb",
+      "title": "doing the math",
+      "aliases": [
+        "doing the math",
+        "doing the math",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3557922,
+      "stream_file": "cc3f404206f17b9c5b468c18f34344ed21198db88f8bd0221a5e70dbd251bdfb.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\cc\\cc3f404206f17b9c5b468c18f34344ed21198db88f8bd0221a5e70dbd251bdfb.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/cc/cc3f404206f17b9c5b468c18f34344ed21198db88f8bd0221a5e70dbd251bdfb.mp3",
+      "hf_path": "stream/cc/cc3f404206f17b9c5b468c18f34344ed21198db88f8bd0221a5e70dbd251bdfb.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:10.702208+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\doing_the_math-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "281a925907a7c8098c0ac0b660f1af63730971cd599317dea29a6458044bdf1e",
+      "title": "Hallway of Doors",
+      "aliases": [
+        "Hallway of Doors",
+        "Hallway of Doors",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3552698,
+      "stream_file": "281a925907a7c8098c0ac0b660f1af63730971cd599317dea29a6458044bdf1e.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\28\\281a925907a7c8098c0ac0b660f1af63730971cd599317dea29a6458044bdf1e.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/28/281a925907a7c8098c0ac0b660f1af63730971cd599317dea29a6458044bdf1e.mp3",
+      "hf_path": "stream/28/281a925907a7c8098c0ac0b660f1af63730971cd599317dea29a6458044bdf1e.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:12.318470+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Hallway_of_Doors-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "ebeafd31b00daf50a7a9d51f10c572422ee7c8e92c16b46677098d36446e66c6",
+      "title": "Hard Part Is on Tuesday",
+      "aliases": [
+        "Hard Part Is on Tuesday",
+        "Hard Part Is on Tuesday",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3637857,
+      "stream_file": "ebeafd31b00daf50a7a9d51f10c572422ee7c8e92c16b46677098d36446e66c6.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\eb\\ebeafd31b00daf50a7a9d51f10c572422ee7c8e92c16b46677098d36446e66c6.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/eb/ebeafd31b00daf50a7a9d51f10c572422ee7c8e92c16b46677098d36446e66c6.mp3",
+      "hf_path": "stream/eb/ebeafd31b00daf50a7a9d51f10c572422ee7c8e92c16b46677098d36446e66c6.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:13.945993+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Hard Part Is on Tuesday-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "80564c531393466070b7e7e4265bad26dd4738e0f68d308fa6646b2f1ae53c3e",
+      "title": "House With Seven Tenants",
+      "aliases": [
+        "House With Seven Tenants",
+        "House With Seven Tenants",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3621661,
+      "stream_file": "80564c531393466070b7e7e4265bad26dd4738e0f68d308fa6646b2f1ae53c3e.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\80\\80564c531393466070b7e7e4265bad26dd4738e0f68d308fa6646b2f1ae53c3e.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/80/80564c531393466070b7e7e4265bad26dd4738e0f68d308fa6646b2f1ae53c3e.mp3",
+      "hf_path": "stream/80/80564c531393466070b7e7e4265bad26dd4738e0f68d308fa6646b2f1ae53c3e.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:15.555266+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\House_With_Seven_Tenants-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "23ea2b2071e25596616d902e4b6512953f66e3c2cedd22f3d7b50c631264f3b9",
+      "title": "Leather gloves",
+      "aliases": [
+        "Leather gloves",
+        "Leather gloves",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3335881,
+      "stream_file": "23ea2b2071e25596616d902e4b6512953f66e3c2cedd22f3d7b50c631264f3b9.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\23\\23ea2b2071e25596616d902e4b6512953f66e3c2cedd22f3d7b50c631264f3b9.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/23/23ea2b2071e25596616d902e4b6512953f66e3c2cedd22f3d7b50c631264f3b9.mp3",
+      "hf_path": "stream/23/23ea2b2071e25596616d902e4b6512953f66e3c2cedd22f3d7b50c631264f3b9.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:17.111024+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Leather_gloves-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "664b16de6f11c6470bf347767d6bad7a887448c996e5802b57c5fa8481356172",
+      "title": "Locking The Gate",
+      "aliases": [
+        "Locking The Gate",
+        "Locking The Gate",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3534934,
+      "stream_file": "664b16de6f11c6470bf347767d6bad7a887448c996e5802b57c5fa8481356172.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\66\\664b16de6f11c6470bf347767d6bad7a887448c996e5802b57c5fa8481356172.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/66/664b16de6f11c6470bf347767d6bad7a887448c996e5802b57c5fa8481356172.mp3",
+      "hf_path": "stream/66/664b16de6f11c6470bf347767d6bad7a887448c996e5802b57c5fa8481356172.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:18.684027+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Locking_The_Gate-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "3c446fe73cd442523c66db6d1dcea68577ba00dcc444a465ad89ca0c2c0623eb",
+      "title": "Pair of Leather Gloves",
+      "aliases": [
+        "Pair of Leather Gloves",
+        "Pair of Leather Gloves",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3624273,
+      "stream_file": "3c446fe73cd442523c66db6d1dcea68577ba00dcc444a465ad89ca0c2c0623eb.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\3c\\3c446fe73cd442523c66db6d1dcea68577ba00dcc444a465ad89ca0c2c0623eb.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/3c/3c446fe73cd442523c66db6d1dcea68577ba00dcc444a465ad89ca0c2c0623eb.mp3",
+      "hf_path": "stream/3c/3c446fe73cd442523c66db6d1dcea68577ba00dcc444a465ad89ca0c2c0623eb.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:20.545609+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Pair_of_Leather_Gloves-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "6d43ea66568c01d616889b72d698612ba8270d55bb4823c0582c24babc554a92",
+      "title": "Thinking One",
+      "aliases": [
+        "Thinking One",
+        "Thinking One",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3565236,
+      "stream_file": "6d43ea66568c01d616889b72d698612ba8270d55bb4823c0582c24babc554a92.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\6d\\6d43ea66568c01d616889b72d698612ba8270d55bb4823c0582c24babc554a92.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/6d/6d43ea66568c01d616889b72d698612ba8270d55bb4823c0582c24babc554a92.mp3",
+      "hf_path": "stream/6d/6d43ea66568c01d616889b72d698612ba8270d55bb4823c0582c24babc554a92.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:22.283143+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Thinking One-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "dfa1174feede5f83c696aa0626d2a7cb7e6e5436c61bc1f91203195c2dcfa780",
+      "title": "Weight of Waking",
+      "aliases": [
+        "Weight of Waking",
+        "Weight of Waking",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3444551,
+      "stream_file": "dfa1174feede5f83c696aa0626d2a7cb7e6e5436c61bc1f91203195c2dcfa780.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\df\\dfa1174feede5f83c696aa0626d2a7cb7e6e5436c61bc1f91203195c2dcfa780.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/df/dfa1174feede5f83c696aa0626d2a7cb7e6e5436c61bc1f91203195c2dcfa780.mp3",
+      "hf_path": "stream/df/dfa1174feede5f83c696aa0626d2a7cb7e6e5436c61bc1f91203195c2dcfa780.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:23.813562+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Weight of Waking-converted.wav",
+      "action": "encode-160k"
+    },
+    {
+      "sha256": "5fb21e5c9b41cecd96e3489d601aa71b27463fef481d5304f3e37cbaca3b29d4",
+      "title": "Who Let The World In",
+      "aliases": [
+        "Who Let The World In",
+        "Who Let The World In",
+        "Singles"
+      ],
+      "isrcs": [],
+      "size": 3529187,
+      "stream_file": "5fb21e5c9b41cecd96e3489d601aa71b27463fef481d5304f3e37cbaca3b29d4.mp3",
+      "local_stream": "I:\\E Drive\\MUSIC_VAULT\\public_stream\\5f\\5fb21e5c9b41cecd96e3489d601aa71b27463fef481d5304f3e37cbaca3b29d4.mp3",
+      "stream_url": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream/resolve/main/stream/5f/5fb21e5c9b41cecd96e3489d601aa71b27463fef481d5304f3e37cbaca3b29d4.mp3",
+      "hf_path": "stream/5f/5fb21e5c9b41cecd96e3489d601aa71b27463fef481d5304f3e37cbaca3b29d4.mp3",
+      "album": "Singles",
+      "artist": "Excavationpro",
+      "moniker": "",
+      "added_utc": "2026-12-13T08:32:25.405372+00:00",
+      "source": "I:\\DOWNLOADs\\December\\portal\\music_excav_uploads\\3d02e57cc499\\Who_Let_The_World_In-converted.wav",
+      "action": "encode-160k"
     }
   ],
   "hf_dataset": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-music-stream",
-  "published_at": "2026-11-26T05:31:58.709803+00:00"
+  "published_at": "2026-12-13T08:36:51.863614+00:00"
 }
