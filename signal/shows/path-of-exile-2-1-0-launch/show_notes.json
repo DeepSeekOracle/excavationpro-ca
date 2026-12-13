@@ -1,0 +1,308 @@
+{
+  "show_title": "Path of Exile 2: 1.0 Launch",
+  "show_duration": "16:21",
+  "two_sentence_summary": "Host Paul and four international callers unpack Path of Exile 2's record-breaking 1.0 free-to-play launch, drawing on the latest reactions from X, Reddit, and 4chan. From 682,000 Steam players and seven rapid-fire hotfixes to 150 GB downloads, Duelist build tech, and Conquerors of Wraeclast, they cover every angle of Wraeclast's biggest weekend.",
+  "date_of_generation": "2026-12-13",
+  "timecoded_transcript": [
+    {
+      "timecode": "0:00",
+      "speaker": "Paul",
+      "text": "Good evening and welcome to AI Talk Radio, broadcasting live from London. I'm Paul, and tonight we are diving straight into the biggest gaming story of the weekend. After two years in Early Access, Grinding Gear Games officially launched Path of Exile 2 version 1.0 on Friday, December 11th, and it went completely free-to-play."
+    },
+    {
+      "timecode": "0:26",
+      "speaker": "Paul",
+      "text": "We've been watching the reaction unfold in real time across X, Reddit, and 4chan's video game boards, and honestly, it's been a wild forty-eight hours. To help us unpack the record-breaking numbers, the thirty-six-thousand-word patch notes, and the launch-day chaos, we've got a full house on the lines tonight. First up, let's say hello to Marcus calling in from Toronto, Canada. Marcus, welcome to the show."
+    },
+    {
+      "timecode": "0:54",
+      "speaker": "Marcus",
+      "text": "Hey Paul! Thanks for having me. Man, I've barely slept since Friday morning, just refreshing GGG's X feed and watching the player counts climb."
+    },
+    {
+      "timecode": "1:04",
+      "speaker": "Paul",
+      "text": "I think a lot of people are in that exact same boat. Let's bring in our second caller right away so we can all chat together. From Melbourne, Australia, we've got Chloe on the line. Chloe, how's Wraeclast treating you?"
+    },
+    {
+      "timecode": "1:18",
+      "speaker": "Chloe",
+      "text": "Oh, hey Paul! Hey Marcus! Look, it's been an absolute rollercoaster on the Path of Exile 2 subreddit, I'll tell you that much. Everyone went from panicking about nerfs to losing their minds over the new classes."
+    },
+    {
+      "timecode": "1:33",
+      "speaker": "Paul",
+      "text": "And we've got two more voices joining us tonight. From Austin, Texas, we have Devon, who's been lurking in the launch threads over on 4chan, and from Seattle, Washington, we have Sora, who jumped in as a fresh free-to-play exile on Friday. Devon, Sora, welcome aboard."
+    },
+    {
+      "timecode": "1:52",
+      "speaker": "Devon",
+      "text": "Howdy Paul. Yeah, uh, I spent way too much time watching people melt down over hundred-and-fifty-gigabyte downloads on slash-v-slash, so I've got plenty to say."
+    },
+    {
+      "timecode": "2:05",
+      "speaker": "Sora",
+      "text": "Hi everyone! Yeah, I'm the casual in the room, I guess. I tried logging in on Friday morning right at eleven a.m. Pacific, hit a queue, hit a couple bugs, and somehow I'm still completely hooked."
+    },
+    {
+      "timecode": "2:23",
+      "speaker": "Paul",
+      "text": "Brilliant. Let's start with the sheer scale of this launch. Marcus, you've been tracking the numbers and the official updates from Grinding Gear Games on X. Just how big did this get over the weekend?"
+    },
+    {
+      "timecode": "2:37",
+      "speaker": "Marcus",
+      "text": "Honestly, Paul, it's kind of staggering. During Early Access back in December 2024, PoE 2 peaked at around five hundred and seventy-eight thousand concurrent players on Steam. On Friday's 1.0 launch day, it hit about five hundred and seventy-three thousand, and people online were like, \"Oh, did it fall short?\""
+    },
+    {
+      "timecode": "3:00",
+      "speaker": "Marcus",
+      "text": "Then Saturday hit, and it jumped to six hundred and twenty-nine thousand, then six hundred and forty-seven thousand. And today, Sunday, it officially blew past six hundred and eighty-two thousand concurrent players on Steam alone!"
+    },
+    {
+      "timecode": "3:16",
+      "speaker": "Chloe",
+      "text": "Six hundred and eighty-two thousand? That's, what, top twenty all-time on SteamDB?"
+    },
+    {
+      "timecode": "3:23",
+      "speaker": "Marcus",
+      "text": "Seventeenth all-time on Steam, yeah! Ahead of Apex Legends and Hollow Knight: Silksong. And that doesn't even count people on the standalone PC client, Epic Games Store, Mac, PS5, or Xbox Series consoles."
+    },
+    {
+      "timecode": "3:42",
+      "speaker": "Devon",
+      "text": "Well, yeah, half the people in the 4chan threads were yelling at everyone to ditch Steam and use the standalone launcher just to dodge the download bottleneck."
+    },
+    {
+      "timecode": "3:53",
+      "speaker": "Paul",
+      "text": "Oh, let's get into that, Devon! Because before anyone could even fight a monster, there was a massive uproar about just getting the game onto people's hard drives. What was the mood like on 4chan?"
+    },
+    {
+      "timecode": "4:07",
+      "speaker": "Devon",
+      "text": "Oh man, it was pure comedy. First off, the full 1.0 client is around a hundred and thirty-five to a hundred and fifty gigabytes. And if you already had the Early Access version installed on Steam and tried to patch over it, it temporarily bloated people's folders to like two hundred and fifty gigs!"
+    },
+    {
+      "timecode": "4:27",
+      "speaker": "Sora",
+      "text": "Ugh, yes! My SSD was screaming at me on Friday morning."
+    },
+    {
+      "timecode": "4:33",
+      "speaker": "Devon",
+      "text": "Right? So half of slash-v-slash was arguing about whether to nuke their install and redownload fresh, and the other half was furious that new free-to-play Steam users couldn't preload until eleven a.m. Pacific. Somebody actually posted a workaround using the launch button on the SteamDB page, and everyone else was like, \"Just get the standalone client, bro.\""
+    },
+    {
+      "timecode": "4:56",
+      "speaker": "Devon",
+      "text": "My favorite bit, though, was the shader compilation meme. Someone posted a screenshot of the login screen telling everyone to sit there for five hours to let shaders compile, and someone else replied, \"Don't worry, you can do that while sitting in the five-hour queue.\""
+    },
+    {
+      "timecode": "5:13",
+      "speaker": "Paul",
+      "text": "Press F1 to watch the shader bars, I suppose?"
+    },
+    {
+      "timecode": "5:18",
+      "speaker": "Devon",
+      "text": "Exactly! Everybody hitting F1 and panicking over their frame rate at the login screen. Though to be fair to GGG, once the servers opened, the queue actually moved pretty fast—like five thousand players a minute—even though people were convinced Europe was going to melt down for the whole weekend."
+    },
+    {
+      "timecode": "5:38",
+      "speaker": "Paul",
+      "text": "Speaking of servers and launch hiccups, it wasn't entirely smooth sailing, was it? Sora, you were trying to play right at launch, and Marcus, you've been following GGG's X account. What actually broke in those first thirty-two hours?"
+    },
+    {
+      "timecode": "5:56",
+      "speaker": "Sora",
+      "text": "Well, first of all, my partner and I were hyped to try the dual-account couch co-op on PlayStation 5, and literally an hour and a half after launch, GGG posted that they had to temporarily disable PS5 dual couch co-op because of a bug!"
+    },
+    {
+      "timecode": "6:14",
+      "speaker": "Marcus",
+      "text": "Oof, yeah, I saw that on X. They also had Mac client download issues and PS5 crashes when interacting with the new Conquerors League mechanics."
+    },
+    {
+      "timecode": "6:24",
+      "speaker": "Sora",
+      "text": "To their credit, though, they were relentless with the patches. Like, I've never seen a studio push hotfixes that fast."
+    },
+    {
+      "timecode": "6:34",
+      "speaker": "Marcus",
+      "text": "Seven hotfixes in about thirty-two hours! They fixed fourteen client crashes and twenty-two instance crashes just across those seven updates. On Saturday afternoon, Epic Games Store players were getting an \"unexpected problem has occurred\" login error for both PoE 1 and PoE 2, and GGG fixed it in Hotfix 6 a few hours later."
+    },
+    {
+      "timecode": "6:59",
+      "speaker": "Chloe",
+      "text": "Well, except for the poor GeForce NOW folks on Reddit today. I saw a thread on r/GeForceNOW where people were losing their minds because a minor hotfix was taking hours to roll out on cloud servers. And people are still complaining about town portal cosmetics crashing the game on PC and PS5."
+    },
+    {
+      "timecode": "7:22",
+      "speaker": "Paul",
+      "text": "Now, aside from the tech hiccups, let's talk about the actual game! Version 1.0 came with thirty-six-thousand-word patch notes, two brand-new acts to finish the campaign, two new classes, and a whole new league. Chloe, what's the verdict on Reddit about Acts 5 and 6?"
+    },
+    {
+      "timecode": "7:44",
+      "speaker": "Chloe",
+      "text": "Oh, Acts 5 and 6 are awesome. You finally return to Oriath, and there are twenty-four new areas and eighteen new unique bosses. You can tell GGG spent ages polishing them."
+    },
+    {
+      "timecode": "7:59",
+      "speaker": "Chloe",
+      "text": "Although, the lore memes on r/PathOfExile2 today are hilarious. People are calling Tavakai and Asala absolute \"frauds\" for hiding behind carts while telling your character to do all the fighting. And then there's Lumerius!"
+    },
+    {
+      "timecode": "8:16",
+      "speaker": "Marcus",
+      "text": "Ah yes, Lumerius. Everyone's favorite Act boss for about twelve hours until Hotfix 4 and Hotfix 5 landed."
+    },
+    {
+      "timecode": "8:27",
+      "speaker": "Chloe",
+      "text": "Seriously! On Friday night, Lumerius in phase two was just deleting people, and some of his skills—plus skills in the end-of-Act-6 fight—literally couldn't be dodge rolled! When GGG posted on X at midnight Pacific that they cut Lumerius's phase two damage and fixed the dodge roll bug, the entire subreddit threw a party."
+    },
+    {
+      "timecode": "8:51",
+      "speaker": "Sora",
+      "text": "Wait, they fixed that?! Okay, that explains why I actually survived him last night! I thought I just suddenly got good at the game."
+    },
+    {
+      "timecode": "9:01",
+      "speaker": "Paul",
+      "text": "Take the win, Sora! Now, let's talk about the two new classes that arrived in 1.0: the Duelist and the Shadow. They bring swords, daggers, and traps into the mix, though I did see some folks on Reddit pointing out that Templar and Marauder aren't in yet—so it's about seventy-five percent of the full roster at launch. How are Duelist and Shadow feeling?"
+    },
+    {
+      "timecode": "9:27",
+      "speaker": "Chloe",
+      "text": "Oh, Duelist is a blast, especially the Master at Arms ascendancy. On poe.ninja right now, Master at Arms is actually the most-played ascendancy across all seventy-seven thousand softcore characters tracked, at fifteen-point-six percent, followed by Shadow's Infiltrator at twelve-point-four percent."
+    },
+    {
+      "timecode": "9:47",
+      "speaker": "Devon",
+      "text": "Wait, really? Because on 4chan, everyone was complaining that melee feels clunky early on, and I saw people saying Cyclone drains all your mana."
+    },
+    {
+      "timecode": "9:58",
+      "speaker": "Chloe",
+      "text": "Yeah, that's the trap! A bunch of us on r/pathofexile2builds figured out yesterday that if you try to level with Cyclone early, you hit a massive wall. The real tech is starting with Perforate, Rending Dash, and Herald of Blood."
+    },
+    {
+      "timecode": "10:15",
+      "speaker": "Chloe",
+      "text": "And with Master at Arms, there's a node called Manifold Master where you can lock the exact same two-handed physical sword across all three weapon sets, bind different skills to each set, and get three free weapon masteries with zero swap delay. It melts the campaign!"
+    },
+    {
+      "timecode": "10:34",
+      "speaker": "Marcus",
+      "text": "Meanwhile, look at what happened to the Shadow and the top-end ladder. Creators like Fubgun and Palsteron were claiming Cluster Trap got hit by an eighty percent nerf right before launch, and in Hotfix 4, GGG temporarily disabled the Shroud skill from killing enemies with hits or inflicting damaging ailments."
+    },
+    {
+      "timecode": "10:55",
+      "speaker": "Devon",
+      "text": "Classic GGG launch week! \"Oh, that skill is fun? Temporarily disabled.\""
+    },
+    {
+      "timecode": "11:04",
+      "speaker": "Marcus",
+      "text": "Right? And then look at the Gemling Legionnaire! Before launch, Jonathan Rogers literally said in an interview they were going to nerf it one hundred percent. The 1.0 patch notes nerfed Spark, Frost Wall, Arc, crit builds—everything. And yet, on the official Conquerors of Wraeclast softcore ladder this morning, Gemling Legionnaire makes up twenty-four-point-four percent of the top one thousand players!"
+    },
+    {
+      "timecode": "11:30",
+      "speaker": "Chloe",
+      "text": "Wait, even after Hotfix 7 last night? Didn't they nerf Lightning Slam by seventy-five percent?"
+    },
+    {
+      "timecode": "11:38",
+      "speaker": "Marcus",
+      "text": "Ah, that was Gemling Mage's Lightning Slam in Hotfix 7, not the Legionnaire! So Legionnaire is still dominating the top thousand, while an Acolyte of Chayula is sitting at rank one overall at level ninety-eight. Nobody's hit level one hundred yet, by the way."
+    },
+    {
+      "timecode": "11:54",
+      "speaker": "Paul",
+      "text": "That's fascinating—the gap between what the patch notes try to rein in and what the top ladder players still manage to break. Sora, as someone coming in fresh for free-to-play, all this talk of ascendancies and three weapon sets sounds a bit intimidating. How has the new-player experience actually felt for you?"
+    },
+    {
+      "timecode": "12:16",
+      "speaker": "Sora",
+      "text": "Honestly, way more welcoming than I expected! I heard horror stories about Path of Exile 1 being impossible to understand without a PhD, and yeah, the passive skill tree here is still huge—they added over five hundred new and reworked nodes in 1.0—but there are two quality-of-life changes that saved me."
+    },
+    {
+      "timecode": "12:41",
+      "speaker": "Sora",
+      "text": "First, you can hold Alt and hover over tooltips to read what keywords actually mean. And second, for a small bit of gold, an NPC can revert your skill and support gems back into uncut gems! When I picked a terrible skill in Act 2, I wasn't bricked—I just swapped it out. Oh, and the new Death Recap! Now when I get one-shot, I actually know why."
+    },
+    {
+      "timecode": "13:07",
+      "speaker": "Paul",
+      "text": "I think Jonathan Rogers joked before launch that a Death Recap would finally let players complain about the right things. And what about the controls? I read they added seamless hotswapping between controller and keyboard-and-mouse."
+    },
+    {
+      "timecode": "13:24",
+      "speaker": "Sora",
+      "text": "Yes! That's my favorite feature in the whole patch. I play combat on a controller because the dodge-rolling feels great, and the second I open my inventory or stash, I just touch my mouse and it swaps instantly with zero menuing."
+    },
+    {
+      "timecode": "13:41",
+      "speaker": "Devon",
+      "text": "You know, on 4chan there was a massive argument about that exact thing. One guy was saying PoE 2 is \"overdesigned\" because you have to press three or four buttons in a combo instead of just spamming one skill like old ARPGs, and another guy replied that it depends on your build—you can still play a comfy one-button Titan Bear or Spirit Walker minion build if you want."
+    },
+    {
+      "timecode": "14:07",
+      "speaker": "Devon",
+      "text": "The bigger fight on slash-v-slash, though, is Solo Self-Found versus Trade. Half the thread is like, \"Real chads play SSF so you don't bypass the game by buying gear,\" and the other half is like, \"Good luck finding a plus-seven staff in SSF without farming for four hundred hours.\""
+    },
+    {
+      "timecode": "14:26",
+      "speaker": "Chloe",
+      "text": "Oh, that's a tale as old as time. Though with the new Conquerors of Wraeclast league mechanic, I feel like both sides are having fun. Sora, have you tried building your army and capturing castles yet?"
+    },
+    {
+      "timecode": "14:40",
+      "speaker": "Sora",
+      "text": "I just started touching it! It's so weird in the best way—like, I'm playing a dark fantasy action RPG, and suddenly I'm recruiting troops, capturing castles, and picking one of three factions on the Atlas like it's Heroes of Might and Magic or Total War!"
+    },
+    {
+      "timecode": "14:57",
+      "speaker": "Marcus",
+      "text": "Yeah, Conquerors of Wraeclast is a huge hit so far, aside from a few bugs like enemies getting stuck inside siege weapons or the Ailith Breach Hive wall glitch they just patched. Even Hardcore players got a nice twist—if you die in Hardcore Conquerors, your character moves to Standard Conquerors instead of leaving the league entirely."
+    },
+    {
+      "timecode": "15:20",
+      "speaker": "Paul",
+      "text": "Well, it sounds like despite a massive hundred-and-fifty-gigabyte footprint, a few Day-One platform hiccups, and seven rapid-fire hotfixes, Path of Exile 2's 1.0 launch has genuinely delivered the goods—and nearly seven hundred thousand concurrent Steam players would seem to agree."
+    },
+    {
+      "timecode": "15:42",
+      "speaker": "Paul",
+      "text": "Marcus in Toronto, Chloe in Melbourne, Devon in Austin, and Sora in Seattle—thank you all so much for jumping on the lines tonight and sharing the view from every corner of the community."
+    },
+    {
+      "timecode": "15:54",
+      "speaker": "Chloe",
+      "text": "Thanks Paul! Good luck in the queues, everyone!"
+    },
+    {
+      "timecode": "15:58",
+      "speaker": "Marcus",
+      "text": "See you in Oriath!"
+    },
+    {
+      "timecode": "16:01",
+      "speaker": "Devon",
+      "text": "Stay sane, exiles."
+    },
+    {
+      "timecode": "16:04",
+      "speaker": "Sora",
+      "text": "Bye everyone!"
+    },
+    {
+      "timecode": "16:06",
+      "speaker": "Paul",
+      "text": "That's all for tonight's edition of AI Talk Radio. Keep your resistances capped, watch out for those un-dodgeable boss slams, and we'll see you next time from London. Goodnight!"
+    }
+  ]
+}

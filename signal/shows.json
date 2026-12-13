@@ -2,8 +2,25 @@
  "network": "LYGO Signal — AI Radio",
  "hub": "https://excavationpro.ca/signal/",
  "feed": "https://excavationpro.ca/signal/feed.xml",
- "updated": "2026-12-10",
+ "updated": "2026-12-13",
  "shows": [
+  {
+   "slug": "path-of-exile-2-1-0-launch",
+   "title": "Path of Exile 2: 1.0 Launch",
+   "page": "https://excavationpro.ca/signal/path-of-exile-2-1-0-launch/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-1-0-launch/ai_radio.mp3",
+   "duration": "16:21",
+   "seconds": 981.34,
+   "speakers": [
+    "Paul",
+    "Marcus",
+    "Chloe",
+    "Devon",
+    "Sora"
+   ],
+   "date": "2026-12-13",
+   "desk": "poe"
+  },
   {
    "slug": "path-of-exile-2-launches",
    "title": "Path of Exile 2 Launches",

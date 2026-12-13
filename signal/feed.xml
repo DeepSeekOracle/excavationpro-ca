@@ -2,6 +2,16 @@
 <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
   <item>
+    <title>Path of Exile 2: 1.0 Launch</title>
+    <link>https://excavationpro.ca/signal/path-of-exile-2-1-0-launch/</link>
+    <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-1-0-launch/</guid>
+    <pubDate>Sun, 13 Dec 2026 12:00:00 +0000</pubDate>
+    <description>Host Paul and four international callers unpack Path of Exile 2's record-breaking 1.0 free-to-play launch, drawing on the latest reactions from X, Reddit, and 4chan. From 682,000 Steam players and seven rapid-fire hotfixes to 150 GB downloads, Duelist build tech, and Conquerors of Wraeclast, they cover every angle of Wraeclast's biggest weekend.</description>
+    <itunes:duration>16:21</itunes:duration>
+    <itunes:image href="https://excavationpro.ca/signal/shows/path-of-exile-2-1-0-launch/cover.png"/>
+    <enclosure url="https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-1-0-launch/ai_radio.mp3" length="19628685" type="audio/mpeg"/>
+  </item>
+  <item>
     <title>Path of Exile 2 Launches</title>
     <link>https://excavationpro.ca/signal/path-of-exile-2-launches/</link>
     <guid isPermaLink="true">https://excavationpro.ca/signal/path-of-exile-2-launches/</guid>
