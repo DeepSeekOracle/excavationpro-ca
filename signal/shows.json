@@ -2,8 +2,24 @@
  "network": "LYGO Signal — AI Radio",
  "hub": "https://excavationpro.ca/signal/",
  "feed": "https://excavationpro.ca/signal/feed.xml",
- "updated": "2026-12-13",
+ "updated": "2026-12-15",
  "shows": [
+  {
+   "slug": "path-of-exile-2-launch-frenzy",
+   "title": "Path of Exile 2: Launch Frenzy",
+   "page": "https://excavationpro.ca/signal/path-of-exile-2-launch-frenzy/",
+   "audio": "https://huggingface.co/datasets/DeepSeekOracle/excavationpro-media/resolve/main/radio/shows/path-of-exile-2-launch-frenzy/ai_radio.mp3",
+   "duration": "5:03",
+   "seconds": 303.18,
+   "speakers": [
+    "Paul",
+    "Marcus",
+    "Elena",
+    "Hiroshi"
+   ],
+   "date": "2026-12-15",
+   "desk": "poe"
+  },
   {
    "slug": "path-of-exile-2-1-0-launch",
    "title": "Path of Exile 2: 1.0 Launch",
