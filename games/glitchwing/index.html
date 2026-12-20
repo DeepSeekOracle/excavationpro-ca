@@ -180,6 +180,9 @@ button{font:inherit;color:inherit}
 .pchip.apex{border-color:rgba(196,107,255,.55);background:rgba(28,14,42,.88)}
 .pchip.apex b{color:#E4B8FF}
 .pchip.apex.sel,.pchip.apex:hover{border-color:#C46BFF;background:rgba(196,107,255,.18)}
+.pchip.boss{border-color:rgba(224,87,76,.62);background:linear-gradient(135deg,rgba(46,14,18,.92),rgba(22,12,18,.92))}
+.pchip.boss b{color:#FF9C90}
+.pchip.boss.sel,.pchip.boss:hover{border-color:#FFD048;background:linear-gradient(135deg,rgba(78,22,26,.92),rgba(42,20,16,.92));box-shadow:inset 0 0 14px -6px rgba(255,208,72,.55)}
 .pchip b{font:800 8px/1 var(--ui);letter-spacing:.08em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchip span{font:700 7.5px/1 var(--ui);letter-spacing:.1em;color:var(--mute)}
 .pchip.eq span{color:var(--green)}
@@ -188,9 +191,9 @@ button{font:inherit;color:inherit}
 .pchip.sel,.pchip:hover{border-color:var(--amber);background:rgba(255,179,71,.1)}
 .pchip.eq.sel{border-color:var(--cyan);background:rgba(99,224,255,.1)}
 
-.turn-wrap{position:relative}
-#turn{width:100%;max-width:520px;aspect-ratio:16/9.6;image-rendering:pixelated;cursor:grab;display:block;
-  border:2px solid var(--line2);box-shadow:inset 0 0 60px rgba(0,0,0,.62), 0 0 0 1px rgba(255,179,71,.16)}
+.turn-wrap{position:relative;width:100%}
+#turn{width:100%;max-height:42vh;aspect-ratio:16/8.6;image-rendering:auto;cursor:grab;display:block;background:#080E16;
+  border:2px solid var(--line2);box-shadow:inset 0 0 60px rgba(0,0,0,.62), 0 0 0 1px rgba(255,179,71,.18)}
 #turn:active{cursor:grabbing}
 .turn-hint{position:absolute;right:8px;bottom:6px;font:700 7.5px/1 var(--ui);letter-spacing:.18em;color:rgba(159,179,200,.55);pointer-events:none}
 #turnLockBadge{position:absolute;top:7px;right:7px;display:none;padding:4px 7px;background:rgba(44,12,14,.92);
@@ -292,7 +295,7 @@ button{font:inherit;color:inherit}
   border-top:1px solid rgba(30,42,53,.75);background:#06090e;z-index:5}
 @media (max-height:760px){
   #loadout{padding-bottom:48px}
-  #turn{max-width:440px;aspect-ratio:16/8.8}
+  #turn{max-height:36vh;aspect-ratio:16/8.4}
   .mapbox{margin-top:6px;padding:6px}
   #minimap{max-height:136px;object-fit:contain}
 }
@@ -347,7 +350,7 @@ button{font:inherit;color:inherit}
 
 .mapbox{margin-top:10px;border:2px solid var(--line2);background:#080c11;padding:8px;max-width:420px;
   box-shadow:inset 0 0 24px rgba(0,0,0,.5)}
-#minimap{display:block;width:100%;height:auto;image-rendering:pixelated}
+#minimap{display:block;width:100%;height:auto;image-rendering:auto}
 .mapkey{display:flex;gap:14px;margin-top:8px;font:600 8px/1 var(--ui);letter-spacing:.15em;color:var(--mute)}
 .mapkey span{display:flex;align-items:center;gap:5px}
 .mapkey i{width:6px;height:6px;display:inline-block;transform:rotate(45deg);background:var(--amber)}
@@ -780,10 +783,11 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 .tac-card.merge{box-shadow:inset 0 0 0 2px #FFD048,0 0 22px -6px #FFD048}
 .tc-up{position:absolute;top:0;left:0;right:0;text-align:center;padding:4px 0;
   font:800 8px/1 var(--ui);letter-spacing:.14em;color:#0A0D11;background:#FFD048}
-.tc-art{position:relative;flex:1;min-height:0;padding:0;overflow:hidden}
-.tc-art img{position:absolute;left:6px;right:6px;top:18px;bottom:2px;margin:auto;width:auto;height:auto;
-  max-width:calc(100% - 12px);max-height:calc(100% - 20px);object-fit:contain;image-rendering:pixelated;
-  filter:drop-shadow(0 4px 6px rgba(0,0,0,.7))}
+.tc-art{position:relative;flex:1;min-height:0;padding:0;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 56%,rgba(34,58,84,.48),rgba(7,12,20,.92) 74%)}
+.tc-art img{position:absolute;left:4px;right:4px;top:16px;bottom:2px;margin:auto;width:auto;height:auto;
+  max-width:calc(100% - 8px);max-height:calc(100% - 18px);object-fit:contain;image-rendering:auto;
+  filter:drop-shadow(0 6px 8px rgba(0,0,0,.78))}
 .tc-traits{display:flex;flex-direction:column;gap:1px;padding:0 6px 4px}
 .tc-traits span{font:700 7.5px/1.3 var(--ui);letter-spacing:.06em;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tc-traits i{font-style:normal;font-size:8px}
@@ -941,7 +945,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
     font-family: 'Rajdhani','Segoe UI',sans-serif; }
   .tac-preview.on { display: block; }
   .tac-preview .tp-head { display:flex; align-items:center; gap:12px; }
-  .tac-preview .tp-head img { width: 168px; height: 168px; object-fit: contain; image-rendering: pixelated;
+  .tac-preview .tp-head img { width: 168px; height: 168px; object-fit: contain; image-rendering: auto;
     background: radial-gradient(circle at 50% 45%, #16283A, #070D14 70%); border:1px solid #2C3E52; }
   .tac-preview h3 { margin:0; font-size: 26px; letter-spacing:.06em; }
   .tac-preview .tp-sub { color:#8FA6BA; font-size:14px; letter-spacing:.08em; }
@@ -1034,37 +1038,159 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
   /* keep the pill in the header strip: the hangar tab row lives at y=55 on the right */
   #lygoDiscordBtn{top:8px !important;right:14px !important;bottom:auto !important;height:30px;padding:0 12px;font-size:11.5px}
   @media (max-width:1100px){ #lygoDiscordBtn{right:12px !important;top:auto !important;bottom:76px !important} }
-  /* hide while a full-screen game screen is open so it never blocks hangar/tactics controls */
-  body:has(#loadout.is-on) #lygoDiscordBtn, body:has(#tactics.is-on) #lygoDiscordBtn, body:has(#screen-tactics.is-on) #lygoDiscordBtn{display:none !important}
+  /* hide while any active game screen / hangar / tactics is open so it never blocks HUD or controls */
+  body:has(#loadout.is-on) #lygoDiscordBtn, body:has(#tactics.is-on) #lygoDiscordBtn, body:has(#screen-tactics.is-on) #lygoDiscordBtn,
+  body:has(#arcade.is-on) #lygoDiscordBtn, body:has(#flight.is-on) #lygoDiscordBtn, body:has(#pvp.is-on) #lygoDiscordBtn{display:none !important}
   #btnTacDiscord{white-space:nowrap;font-size:12px}
   @media (max-width:760px){ #lygoDiscordBtn{top:auto !important;bottom:76px !important;right:10px !important} }
 
-  /* ---- Squadron Tactics lobby: studio-size panel (overrides the old 560px compact card) ---- */
-  .tac-lobbybox{width:min(1020px,94vw);max-height:92vh;overflow:auto;padding:34px 40px 26px;border-width:2px;
-    box-shadow:0 30px 90px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.04)}
-  .tac-lobbyhd{font-size:32px;letter-spacing:.34em}
-  .tac-lobbysub{margin:10px 0 26px;font-size:11px;letter-spacing:.4em}
-  .tac-lobbyrow{gap:10px;margin-bottom:12px}
-  .tac-lobbyrow .tac-btn,.tac-lobbyrow .tac-fight,.tac-lobbyrow a{font-size:13.5px;padding:16px 12px;letter-spacing:.18em;min-height:54px;
+  /* ---- Squadron Tactics Arcade Command-Deck UI Overhaul (Steam Release Polish) ---- */
+  .tac-top{background:linear-gradient(180deg,#101D2C,#080F18);border-bottom:2px solid #223548;
+    box-shadow:0 4px 20px rgba(0,0,0,.55), inset 0 1px 0 rgba(99,224,255,.12)}
+  .tac-title b{color:#F2F7FC;text-shadow:0 0 18px rgba(99,224,255,.22)}
+  .tac-title i{color:#FFB347;letter-spacing:.34em}
+  .tac-stageinfo .tac-timer{min-width:40px;height:28px;border:1px solid rgba(99,224,255,.55);
+    background:linear-gradient(180deg,#0D1A28,#070D15);box-shadow:inset 0 0 12px rgba(99,224,255,.18);font-size:14px}
+  .tac-phase{font-weight:800;letter-spacing:.24em;padding:6px 10px}
+  .tac-side{background:linear-gradient(180deg,rgba(12,22,34,.98),rgba(6,11,18,.98))}
+  .tac-side-hd{color:#B8CEE4;display:flex;align-items:center;gap:6px;padding:6px 4px 7px;
+    border-bottom:1px solid rgba(99,224,255,.22);letter-spacing:.26em}
+  .tac-side-hd::before{content:"";width:4px;height:10px;background:var(--amber);flex:none;box-shadow:0 0 8px rgba(255,179,71,.6)}
+  .tac-dock{background:linear-gradient(180deg,#0D1824,#060B12);border-top:2px solid #263B50;
+    box-shadow:0 -8px 26px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,179,71,.16)}
+  .tac-card{border-width:2px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 4px 14px rgba(0,0,0,.45)}
+  .tac-card:hover:not(.empty){transform:translateY(-3px);box-shadow:0 8px 22px -6px rgba(255,179,71,.65), inset 0 0 0 1px rgba(255,255,255,.22)}
+  .tac-card.merge{animation:tacMergeGlow 1.3s ease-in-out infinite}
+  @keyframes tacMergeGlow{0%,100%{box-shadow:inset 0 0 0 2px #FFD048,0 0 18px -4px #FFD048}50%{box-shadow:inset 0 0 0 2px #FFF0A8,0 0 28px -2px #FFD048}}
+  .tc-foot{background:linear-gradient(180deg,rgba(12,20,30,.96),rgba(7,12,18,.98));border-top:1px solid rgba(255,255,255,.08)}
+  .tc-name{font-size:10px;letter-spacing:.12em}
+  .tc-cost{font-size:11px;padding:2px 5px;background:rgba(255,179,71,.14);border:1px solid rgba(255,179,71,.38)}
+
+  /* ---- Squadron Tactics Lobby: Arcade Command Bridge ---- */
+  .tac-lobby{background:
+    radial-gradient(circle at 50% 24%, rgba(30,72,110,.32), transparent 56%),
+    radial-gradient(circle at 50% 84%, rgba(255,179,71,.12), transparent 52%),
+    repeating-linear-gradient(0deg, rgba(99,224,255,.025) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(99,224,255,.025) 0 1px, transparent 1px 28px),
+    rgba(3,6,11,.94);backdrop-filter:blur(6px)}
+  .tac-lobbybox{position:relative;width:min(1040px,95vw);max-height:93vh;overflow:auto;padding:26px 32px 22px;
+    background:linear-gradient(180deg,#0E1B2A 0%,#08101A 55%,#060B13 100%);
+    border:2px solid #2D4966;
+    box-shadow:0 32px 96px rgba(0,0,0,.82), 0 0 0 1px rgba(99,224,255,.16), inset 0 2px 0 rgba(99,224,255,.2)}
+  .tac-lobbybox::before,.tac-lobbybox::after{content:"";position:absolute;width:22px;height:22px;pointer-events:none}
+  .tac-lobbybox::before{top:8px;left:8px;border-top:3px solid var(--amber);border-left:3px solid var(--amber)}
+  .tac-lobbybox::after{bottom:8px;right:8px;border-bottom:3px solid var(--cyan);border-right:3px solid var(--cyan)}
+
+  .tac-lhead{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:16px;
+    margin-bottom:18px;border-bottom:1px solid rgba(99,224,255,.2)}
+  .tac-lbadge{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;background:rgba(99,224,255,.08);
+    border:1px solid rgba(99,224,255,.35);font:800 9px/1 var(--ui);letter-spacing:.22em;color:var(--cyan);white-space:nowrap}
+  .tac-lbadge i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);display:inline-block}
+  .tac-ltitlewrap{text-align:center;flex:1}
+  .tac-lobbyhd{font:800 30px/1 var(--ui);letter-spacing:.34em;color:#F4F9FF;
+    text-shadow:0 2px 0 #08121E, 0 0 26px rgba(99,224,255,.28)}
+  .tac-lobbysub{margin:8px 0 0;font:700 10px/1 var(--ui);letter-spacing:.34em;color:var(--amber)}
+  .tac-discord-pill{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;background:rgba(88,101,242,.18);
+    border:1px solid rgba(114,137,218,.65);color:#C8D4FF;font:800 10px/1 var(--ui);letter-spacing:.2em;
+    text-decoration:none;white-space:nowrap;transition:border-color .14s,background .14s,transform .12s}
+  .tac-discord-pill:hover{border-color:#9EB0FF;background:rgba(88,101,242,.34);color:#FFF;transform:translateY(-1px)}
+
+  .tac-sec-lbl{display:flex;align-items:center;gap:8px;margin:0 0 9px;font:800 9.5px/1 var(--ui);
+    letter-spacing:.28em;color:#8EA8C2}
+  .tac-sec-lbl::before{content:"";width:12px;height:2px;background:var(--amber)}
+  .tac-sec-lbl::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(47,66,84,.7),transparent)}
+
+  .tac-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+  .tac-modecard{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:5px;
+    padding:28px 16px 14px;min-height:86px;text-align:left;cursor:pointer;overflow:hidden;
+    transition:transform .12s,filter .12s,box-shadow .14s,border-color .14s}
+  .tac-modecard:hover{transform:translateY(-2px)}
+  .tac-modecard b{font:800 13.5px/1.1 var(--ui);letter-spacing:.15em;display:flex;align-items:center;gap:7px}
+  .tac-modecard small{font:700 9.5px/1.3 var(--ui);letter-spacing:.14em;opacity:.86}
+  .tac-modecard .tm-tag{position:absolute;top:8px;right:10px;font:800 8px/1 var(--ui);letter-spacing:.2em;
+    padding:3px 6px;border:1px solid currentColor;opacity:.85}
+  .tac-modecard.m-ai{background:linear-gradient(135deg,#FFCA62 0%,#E48F2A 100%);border:2px solid #FFE4A6;color:#0A0D12;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.45), 0 4px 0 #75420C, 0 12px 28px -12px rgba(255,179,71,.85)}
+  .tac-modecard.m-ai small{color:#2A1804;opacity:.92}
+  .tac-modecard.m-ai:hover{filter:brightness(1.06)}
+  .tac-modecard.m-pub{background:linear-gradient(135deg,#122B42 0%,#0B1928 100%);border:2px solid #49B8E8;color:#EAF8FF;
+    box-shadow:inset 0 1px 0 rgba(99,224,255,.35), 0 4px 0 #071320, 0 12px 28px -12px rgba(99,224,255,.55)}
+  .tac-modecard.m-pub small{color:#7CE4FF}
+  .tac-modecard.m-pub:hover{border-color:#82EEFF;box-shadow:inset 0 1px 0 rgba(130,238,255,.5), 0 4px 0 #071320, 0 14px 32px -10px rgba(99,224,255,.8)}
+  .tac-modecard.m-lg{background:linear-gradient(135deg,#3A1C16 0%,#1E1016 100%);border:2px solid #FFB347;color:#FFF2D2;
+    box-shadow:inset 0 1px 0 rgba(255,208,72,.35), 0 4px 0 #1B0A08, 0 12px 28px -12px rgba(255,140,66,.65)}
+  .tac-modecard.m-lg small{color:#FFD074}
+  .tac-modecard.m-lg:hover{border-color:#FFE08A;filter:brightness(1.08)}
+
+  .tac-stance-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px !important}
+  #tacStances .stance-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    padding:11px 10px;min-height:54px;background:linear-gradient(180deg,#0E1A26,#09121B);
+    border:1px solid #2A3F54;color:#A6BBD0;cursor:pointer;transition:all .13s}
+  #tacStances .stance-btn b{font:800 11.5px/1 var(--ui);letter-spacing:.2em}
+  #tacStances .stance-btn small{font:700 8.5px/1 var(--ui);letter-spacing:.14em;color:#6E869E}
+  #tacStances .stance-btn:hover{border-color:var(--cyan);color:#E8F4FF}
+  #tacStances .stance-btn.is-on{background:linear-gradient(180deg,#FFD070,#E6932C);border:2px solid #FFE6AA;color:#0A0D12;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 0 20px -8px rgba(255,179,71,.9)}
+  #tacStances .stance-btn.is-on small{color:#3A2206;font-weight:800}
+
+  .tac-room{margin:0 0 16px;padding:16px 18px 14px;background:linear-gradient(180deg,rgba(8,15,24,.96),rgba(5,10,16,.96));
+    border:1px solid #273D52;box-shadow:inset 0 0 32px rgba(0,0,0,.45)}
+  .tac-lobbyrow{display:flex;gap:10px;margin-bottom:12px}
+  .tac-lobbyrow .tac-btn,.tac-lobbyrow .tac-fight,.tac-lobbyrow a{font-size:12.5px;padding:12px 12px;letter-spacing:.18em;min-height:46px;
     display:flex;align-items:center;justify-content:center}
-  .tac-fight{font-size:16px;letter-spacing:.26em}
-  .tac-btn{font-size:12.5px;letter-spacing:.16em;padding:13px 10px}
-  .tac-mini{font-size:11px;padding:9px 13px;letter-spacing:.16em}
-  .tac-room{margin:20px 0 16px;padding:18px 20px 12px}
-  .tac-roomhd{font-size:11px;letter-spacing:.28em}
-  .tac-roomhd b{font-size:22px;letter-spacing:.34em}
-  .tac-roster{gap:6px;margin:12px 0}
-  .tac-roster:empty:before{font-size:11.5px}
-  .tac-roster-row{font-size:13px;padding:9px 11px;letter-spacing:.12em}
-  .tac-roster-row i{font-size:10px}
-  .tac-roomstatus{font-size:11.5px;line-height:1.6}
-  .tac-lobby .tac-fight{min-height:60px}
+  .tac-code{flex:0 0 128px;font-size:16px;letter-spacing:.34em;border:2px solid #2B4258;background:#050A10;color:var(--amber)}
+  .tac-code:focus{border-color:var(--cyan);box-shadow:0 0 16px -6px var(--cyan)}
+  .tac-roomhd{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:8px;
+    background:rgba(14,24,36,.8);border:1px solid #1E3144;font:700 10px/1 var(--ui);letter-spacing:.26em;color:#7F98B0}
+  .tac-roomhd b{font:800 19px/1 var(--ui);letter-spacing:.34em;color:var(--amber)}
+  .tac-roster{gap:6px;margin:10px 0}
+  .tac-roster:empty:before{font-size:10.5px;color:#6E859C}
+  .tac-roster-row{font-size:12px;padding:9px 12px;letter-spacing:.14em}
+  .tac-roomstatus{font-size:11px;line-height:1.55;margin:4px 0 12px;color:#8DA6BE}
+  .tac-lobby .tac-fight{min-height:52px;font-size:14px;letter-spacing:.24em}
+  .tac-btn{font-size:11.5px;letter-spacing:.16em;padding:11px 10px;background:linear-gradient(180deg,#122030,#0B141E);border:1px solid #2D445A}
+  .tac-btn:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan);background:linear-gradient(180deg,#172B40,#0E1A28)}
+  .tac-mini{font-size:10.5px;padding:8px 12px;letter-spacing:.16em}
+
+  .tac-lfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding-top:12px;border-top:1px solid rgba(47,66,84,.55)}
+  .tac-specs{display:flex;gap:8px;flex-wrap:wrap}
+  .tac-specs span{font:700 8.5px/1 var(--ui);letter-spacing:.16em;color:#7F98B2;padding:5px 8px;
+    background:rgba(12,21,32,.85);border:1px solid #1E3042}
+  #btnTacLobbyBack{width:auto;margin-top:0;padding:9px 14px;background:rgba(14,22,32,.9);border:1px solid #2A3F54;
+    color:#A9BFD4;font:800 10px/1 var(--ui);letter-spacing:.22em}
+  #btnTacLobbyBack:hover{border-color:var(--amber);color:var(--amber)}
+
+  /* ---- League Bracket & VS Clash Arcade Polish ---- */
+  .lg-box{border:2px solid #FFB347;background:linear-gradient(180deg,#0E1C2C,#070E17);
+    box-shadow:0 28px 90px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,208,72,.25);padding:20px 24px}
+  .lg-hd{border-bottom:1px solid rgba(255,179,71,.28);padding-bottom:12px;margin-bottom:14px}
+  .lg-m{border:1px solid #2A4259;background:linear-gradient(180deg,#101D2B,#0A131D);padding:6px 8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.35)}
+  .lg-m.now{border:2px solid #FFD048;box-shadow:0 0 22px -6px rgba(255,208,72,.75)}
+  .lg-m .lg-p{padding:4px 6px}
+  .lg-m .lg-p.human{background:rgba(255,208,72,.1);outline:1px solid #FFD048;color:#FFF4D2;font-weight:800}
+
+  .tac-vs{background:radial-gradient(ellipse at center,rgba(14,28,46,.96),rgba(3,6,11,.98))}
+  .tac-vsside{padding:20px 16px;background:linear-gradient(180deg,#112032,#09121C)}
+  .tac-vsvs{font-size:34px;text-shadow:0 0 24px rgba(255,179,71,.65)}
+  .tac-vscount{text-shadow:0 4px 0 #5C3408, 0 0 36px rgba(255,179,71,.6)}
+
+  .tac-squadcap{right:12px;top:10px;padding:6px 12px;border:1px solid rgba(255,208,72,.75);
+    background:linear-gradient(180deg,rgba(12,24,38,.92),rgba(6,12,20,.92));
+    box-shadow:0 0 0 1px #060B11, 0 6px 16px rgba(0,0,0,.6)}
+
   @media (max-width:900px){
-    .tac-lobbybox{width:min(720px,96vw);padding:24px 20px 18px}
-    .tac-lobbyhd{font-size:22px}
-    .tac-lobbysub{font-size:9.5px;margin-bottom:18px}
-    .tac-lobbyrow .tac-btn,.tac-lobbyrow .tac-fight,.tac-lobbyrow a{font-size:11px;min-height:46px;padding:12px 8px}
-    .tac-roomhd b{font-size:17px}
+    .tac-lobbybox{width:min(740px,96vw);padding:20px 18px 16px}
+    .tac-lhead{flex-direction:column;text-align:center;gap:10px}
+    .tac-lobbyhd{font-size:21px;letter-spacing:.24em}
+    .tac-lobbysub{font-size:9px}
+    .tac-modes{grid-template-columns:1fr;gap:8px}
+    .tac-modecard{min-height:62px;padding:12px 14px}
+    .tac-stance-bar{gap:6px}
+    .tac-lobbyrow .tac-btn,.tac-lobbyrow .tac-fight,.tac-lobbyrow a{font-size:11px;min-height:42px;padding:10px 8px}
+    .tac-roomhd b{font-size:16px}
+    .tac-specs{display:none}
   }
 </style>
 
@@ -1129,7 +1255,7 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
       <span>BEST <b id="pBest">000000</b></span>
       <span>MISSIONS <b id="pMissions">0</b></span>
       <span>AIRFRAME <b id="pAirframe">KESTREL PX-01</b></span>
-      <span>BUILD <b style="color:var(--green)">v2.8.0</b></span>
+      <span>BUILD <b style="color:var(--green)">v3.0.0</b></span>
     </div>
   </section>
 </main>
@@ -1642,37 +1768,69 @@ body.is-touch .screen.is-on .touch-hud{display:flex}
 
   <div class="tac-lobby" id="tacLobby">
     <div class="tac-lobbybox">
-      <div class="tac-lobbyhd">SQUADRON TACTICS</div>
-      <div class="tac-lobbysub">AUTO-BATTLER · 1v1 COMMANDER DUEL</div>
-      <div class="tac-lobbyrow">
-        <div class="tac-stances" id="tacStances" style="display:flex;gap:6px;margin:8px 0">
-          <button class="tac-btn stance-btn is-on" data-stance="balanced" type="button">BALANCED</button>
-          <button class="tac-btn stance-btn" data-stance="aggressive" type="button">AGGRESSIVE</button>
-          <button class="tac-btn stance-btn" data-stance="evasive" type="button">EVASIVE</button>
+      <div class="tac-lhead">
+        <span class="tac-lbadge"><i></i>LIVE · 5 ARENAS</span>
+        <div class="tac-ltitlewrap">
+          <div class="tac-lobbyhd">SQUADRON TACTICS</div>
+          <div class="tac-lobbysub">AUTO-BATTLER · 1v1 COMMANDER DUEL</div>
         </div>
-        <button id="btnTacPractice" type="button" class="tac-fight">PRACTICE VS AI</button>
-        <button id="btnTacPublic" type="button" class="tac-btn">QUICK PUBLIC ARENA</button>
-        <button id="btnTacLeague" type="button" class="tac-fight" style="flex:1">LEAGUE · 8</button>
-        <a id="btnTacDiscord" class="tac-btn" style="flex:1;text-align:center;text-decoration:none" href="https://discord.com/channels/346781530246610944/1580292750417600594" target="_blank" rel="noopener">DISCORD</a>
+        <a id="btnTacDiscord" class="tac-discord-pill" href="https://discord.com/channels/346781530246610944/1580292750417600594" target="_blank" rel="noopener">DISCORD ↗</a>
       </div>
-      <div class="tac-lobbyrow">
-        <button id="btnTacHost" type="button" class="tac-btn">HOST PRIVATE</button>
-        <input id="inpTacCode" class="tac-code" maxlength="4" placeholder="CODE" aria-label="Room code" autocomplete="off" />
-        <button id="btnTacJoin" type="button" class="tac-btn">JOIN</button>
+
+      <div class="tac-sec-lbl">SELECT DEPLOYMENT MODE</div>
+      <div class="tac-modes">
+        <button id="btnTacPractice" type="button" class="tac-modecard m-ai">
+          <span class="tm-tag">SOLO</span>
+          <b>▸ PRACTICE VS AI</b>
+          <small>INSTANT COMMANDER DUEL · FULL SYNERGY AI</small>
+        </button>
+        <button id="btnTacPublic" type="button" class="tac-modecard m-pub">
+          <span class="tm-tag">ONLINE</span>
+          <b>◈ QUICK PUBLIC ARENA</b>
+          <small>ZERO-SERVER P2P · LIVE 1v1 MATCHMAKING</small>
+        </button>
+        <button id="btnTacLeague" type="button" class="tac-modecard m-lg">
+          <span class="tm-tag">BRACKET</span>
+          <b>★ LEAGUE · 8</b>
+          <small>8-FIGHTER TOURNAMENT · CHAMPION CARD</small>
+        </button>
       </div>
+
+      <div class="tac-sec-lbl">SQUADRON BATTLE STANCE</div>
+      <div class="tac-stances tac-stance-bar" id="tacStances">
+        <button class="stance-btn is-on" data-stance="balanced" type="button"><b>◆ BALANCED</b><small>STANDARD ALL-ROUND FORMATION</small></button>
+        <button class="stance-btn" data-stance="aggressive" type="button"><b>⚡ AGGRESSIVE</b><small>HIGH OUTPUT · FOCUS STRIKE</small></button>
+        <button class="stance-btn" data-stance="evasive" type="button"><b>✦ EVASIVE</b><small>DEFENSIVE SHELL · SURVIVABILITY</small></button>
+      </div>
+
+      <div class="tac-sec-lbl">PRIVATE COMMANDER ROOM</div>
       <div class="tac-room" id="tacRoom">
+        <div class="tac-lobbyrow">
+          <button id="btnTacHost" type="button" class="tac-btn">HOST PRIVATE</button>
+          <input id="inpTacCode" class="tac-code" maxlength="4" placeholder="CODE" aria-label="Room code" autocomplete="off" />
+          <button id="btnTacJoin" type="button" class="tac-btn">JOIN ROOM</button>
+        </div>
         <div class="tac-roomhd">
           <span>ROOM</span><b id="tacRoomCode">—</b>
           <button id="btnTacCopy" type="button" class="tac-mini" disabled>COPY LINK</button>
         </div>
         <div class="tac-roster" id="tacRoster"></div>
-        <div class="tac-roomstatus" id="tacRoomStatus">SOLO PRACTICE — NO ROOM</div>
-        <div class="tac-lobbyrow">
-          <button id="btnTacLaunch" type="button" class="tac-fight" disabled>LAUNCH MATCH</button>
+        <div class="tac-roomstatus" id="tacRoomStatus">SOLO PRACTICE — SELECT A MODE OR HOST A PRIVATE ROOM</div>
+        <div class="tac-lobbyrow" style="margin-bottom:0">
+          <button id="btnTacLaunch" type="button" class="tac-fight" disabled>LAUNCH MATCH ▸</button>
           <button id="btnTacLeave" type="button" class="tac-btn" disabled>LEAVE ROOM</button>
         </div>
       </div>
-      <button id="btnTacLobbyBack" type="button" class="tac-mini">◀ BACK TO HUB</button>
+
+      <div class="tac-lfoot">
+        <div class="tac-specs">
+          <span>20 AIRCRAFT &amp; BOSSES</span>
+          <span>10 SYNERGIES</span>
+          <span>3★ MERGES</span>
+          <span>STAGE 2-1 &amp; 4-1 DOCTRINES</span>
+        </div>
+        <button id="btnTacLobbyBack" type="button" class="tac-mini">◀ BACK TO HUB</button>
+      </div>
     </div>
   </div>
 
@@ -1826,10 +1984,10 @@ window.addEventListener('error', function(ev){
   if (!d.parentNode) document.body.appendChild(d);
 });
 </script>
-<script src="./rtc-config.js?v=20261208b"></script>
-<script src="./vendor/peerjs.min.js?v=20261208b"></script>
-<script src="./assets/radio.js?v=20261208b"></script>
-<script type="module" src="./src/main.js?v=20261217a"></script>
+<script src="./rtc-config.js?v=20261220a"></script>
+<script src="./vendor/peerjs.min.js?v=20261220a"></script>
+<script src="./assets/radio.js?v=20261220a"></script>
+<script type="module" src="./src/main.js?v=20261220a"></script>
 
 <div class="tac-preview" id="tacPreview" aria-hidden="true"></div>
 

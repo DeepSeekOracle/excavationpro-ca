@@ -10,23 +10,23 @@ import {
   WORLD, CHUNK, TEX, SEED, bakeChunk, sampleMacroTerrain, propsFor, propTexture,
   buildingsIn, mesasIn, ROADS, TOWNS, OASES, AIRFIELDS, BASE, START, BUNKERS, BUNKER,
   biomeAt, townBuildingKeys, townTotalBuildings, totalWorldBuildings
-} from './worldgen.js?v=20261210a';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
-import { createCombat } from './combat.js?v=20261210d';
-import { createHomeBase } from './homebase.js?v=20261208b';
-import { createAirForce } from './enemies.js?v=20261217a';
+} from './worldgen.js?v=20261220a';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261220a';
+import { createCombat } from './combat.js?v=20261220a';
+import { createHomeBase } from './homebase.js?v=20261220a';
+import { createAirForce } from './enemies.js?v=20261220a';
 import {
   house, apartment, warehouse, shop, skyscraper, officeTower, fuelDepot, powerPlant, radarTower,
   flakGun, bunker as bunkerMesh, mesa as mesaMesh, monument as monumentMesh, convoyTruck, samLauncher
-} from './structures.js?v=20261208b';
-import { sfx } from './sfx.js?v=20261208b';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
-import { comms, drawCommsHUD } from './comms.js?v=20261208b';
-import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261208b';
-import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261210c';
-import { guardContext } from './gpu.js?v=20261208b';
-import { fx } from './fx.js?v=20261208b';
-import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
+} from './structures.js?v=20261220a';
+import { sfx } from './sfx.js?v=20261220a';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261220a';
+import { comms, drawCommsHUD } from './comms.js?v=20261220a';
+import { preloadPvpModels, loadedModelCount, instantiateAsset, buildMountainMassif, SKYSCRAPER_KEYS } from './pvp_assets.js?v=20261220a';
+import { createSkyDome, createCloudDeck, drawPixelCockpitArch, drawPixelCockpitHUD } from './storm_env.js?v=20261220a';
+import { guardContext } from './gpu.js?v=20261220a';
+import { fx } from './fx.js?v=20261220a';
+import { createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261220a';
 
 /* Flight exposes deep scene handles for QA; a shipped build keeps them out of reach. */
 const GW_DEBUG = new URLSearchParams(location.search).has('debug');
@@ -2236,8 +2236,8 @@ function showRearm(){
     if (tag) tag.textContent = (activeBase ? activeBase.name : 'HOME BASE') + ' · CAMPAIGN #' + (S.campaign || 1) + ' · ' + S.pts + ' PTS READY';
     const sn = document.getElementById('reSpecName');
     const sv = document.getElementById('reSpecVal');
-    if (sn) sn.textContent = loadout.noBombs ? 'STEALTH CLOAK [R]' : 'CLUSTER / FLARES';
-    if (sv) sv.textContent = loadout.noBombs ? (Math.round(8 + (loadout.clusterLv >= 2 ? 2 : 0) + (loadout.clusterLv >= 3 ? 2 : 0)) + 'S') : (S.clusters + ' / ' + S.flares);
+    if (sn) sn.textContent = loadout.heavy ? '2X FLARES / STALL [Q]' : (loadout.noBombs ? 'STEALTH CLOAK [R]' : 'CLUSTER / FLARES');
+    if (sv) sv.textContent = loadout.heavy ? (S.flares + ' FLARES') : (loadout.noBombs ? (Math.round(8 + (loadout.clusterLv >= 2 ? 2 : 0) + (loadout.clusterLv >= 3 ? 2 : 0)) + 'S') : (S.clusters + ' / ' + S.flares));
     document.querySelectorAll('[data-redeploy]').forEach(btn => {
       const id = btn.dataset.redeploy;
       const cur = activeBase && activeBase.id === id;
@@ -2314,7 +2314,7 @@ function stepLanded(dt){
       const sv = document.getElementById('reSpecVal');
       if (bc) bc.textContent = S.bombs;
       if (mc) mc.textContent = S.missiles;
-      if (sv) sv.textContent = loadout.noBombs ? (Math.round(8 + (loadout.clusterLv >= 2 ? 2 : 0) + (loadout.clusterLv >= 3 ? 2 : 0)) + 'S') : (S.clusters + ' / ' + S.flares);
+      if (sv) sv.textContent = loadout.heavy ? (S.flares + ' FLARES') : (loadout.noBombs ? (Math.round(8 + (loadout.clusterLv >= 2 ? 2 : 0) + (loadout.clusterLv >= 3 ? 2 : 0)) + 'S') : (S.clusters + ' / ' + S.flares));
     }
   }
 }
@@ -3323,7 +3323,9 @@ function drawHUD(){
   drawPixelText(g, gunTag, bxL, byL+39, 1, (loadout.gunLv >= 2 || loadout.builtInSpread) ? '#FFD666' : '#CFE0F0', SH);
   if (loadout.noBombs){
     const rdy = S.rollCharges > 0;
-    const rLbl = rdy ? (S.rollChargesMax > 1 ? ('R' + S.rollCharges + ' [Q]') : 'ROLL [Q]') : ('ROLL ' + Math.ceil(S.rollCd) + 'S');
+    const rLbl = loadout.stallRoll
+      ? (rdy ? 'STALL[Q]' : ('STL ' + Math.ceil(S.rollCd) + 'S'))
+      : (rdy ? (S.rollChargesMax > 1 ? ('R' + S.rollCharges + ' [Q]') : 'ROLL [Q]') : ('ROLL ' + Math.ceil(S.rollCd) + 'S'));
     drawPixelText(g, rLbl, bxL+66, byL+39, 1, rdy ? '#63E0FF' : '#8FA3B8', SH);
   } else {
     drawPixelText(g, 'BMB ' + S.bombs + '[Q]', bxL+48, byL+39, 1, S.bombs ? '#FFB347' : '#FF5244', SH);

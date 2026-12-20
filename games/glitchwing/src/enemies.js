@@ -3,7 +3,7 @@
    gun, missiles and bomb blast all work on them without special cases. */
 
 import * as THREE from '../vendor/three.module.js';
-import { mountUpgradedAirframe } from './aircraft_assets.js?v=20261208b';
+import { mountUpgradedAirframe } from './aircraft_assets.js?v=20261220a';
 
 function wrapEnemyGlb(glbId, fallbackMesh){
   const g = new THREE.Group();
@@ -169,6 +169,15 @@ export function gunshipMesh(){
   return wrapEnemyGlb('enemy_gunship', b.mesh());
 }
 
+/* ---- Citadel Overlord: quad-engine imperial flagship airfortress ---- */
+export function overlordMesh(){
+  const b = new Build();
+  b.box(22, 11, 46, 0, 1, 2, '#383E4C');
+  b.box(64, 3, 24, 0, 0, -2, '#C82A2E');
+  b.box(10, 5, 16, 0, 7, 6, '#F07A24');
+  return wrapEnemyGlb('enemy_overlord', b.mesh());
+}
+
 const KIND = {
   hornet:   { hp: 60,  speed: 240, turn: 38, fire: 560, gunDmg: 1.6, missile: false, scale: 1.25, pts: 55,  rad: 26, isBoss: false, label: 'HORNET' },
   stealth:  { hp: 80,  speed: 285, turn: 42, fire: 600, gunDmg: 1.8, missile: true,  scale: 1.32, pts: 85,  rad: 28, isBoss: false, label: 'STEALTH' },
@@ -192,7 +201,9 @@ export function createAirForce(scene, opts){
   let wavesOn = false, waveT = 0, waveIdx = 0, hunterSquad = null;
 
   function makeJet(kind, squad){
-    const mesh = kind === 'stealth' ? stealthMesh() : ((kind === 'gunship' || kind === 'overlord') ? gunshipMesh() : hornetMesh());
+    const mesh = kind === 'stealth'
+      ? stealthMesh()
+      : (kind === 'overlord' ? overlordMesh() : (kind === 'gunship' ? gunshipMesh() : hornetMesh()));
     const cfg = KIND[kind] || KIND.hornet;
     mesh.scale.setScalar(cfg.scale);
     scene.add(mesh);

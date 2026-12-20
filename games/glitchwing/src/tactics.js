@@ -8,24 +8,24 @@
    - Smart Synergy-Building AI Commander (Cadet / Veteran / Ace) AND 1v1 P2P WebRTC Sync! */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
-import { BOMBERS } from './bombers.js?v=20261208c';
-import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208c';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261208c';
-import { sfx } from './sfx.js?v=20261208c';
-import { comms, drawCommsHUD } from './comms.js?v=20261208c';
-import { announcer } from './announcer.js?v=20261208c';
-import { esc } from './escape.js?v=20261208c';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261220a';
+import { BOMBERS } from './bombers.js?v=20261220a';
+import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261220a';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261220a';
+import { sfx } from './sfx.js?v=20261220a';
+import { comms, drawCommsHUD } from './comms.js?v=20261220a';
+import { announcer } from './announcer.js?v=20261220a';
+import { esc } from './escape.js?v=20261220a';
 import {
   BOARD_COLS, BOARD_ROWS, PLAYER_ROW_MIN, BENCH_SLOTS, SHOP_SLOTS,
   BAG_SIZES, SHOP_ODDS, XP_TO_NEXT, TIER_COLORS, TRAITS, AUGMENTS,
   TACTICS_UNITS, UNIT_MAP, getTacticsUnit, scaledStats, evaluateTraits,
   stageBaseDamage, unitSellValue
-} from './tactics_roster.js?v=20261209t';
+} from './tactics_roster.js?v=20261220a';
 import {
   buildTacticsArena, hexToWorld, benchToWorld, hexDist, hexNeighbors, getTacticsMap, TACTICS_MAPS, gridDims
-} from './tactics_arena.js?v=20261210a';
-import { bakeAllUnitPortraits, getUnitPortrait } from './tactics_portraits.js?v=20261210b';
+} from './tactics_arena.js?v=20261220a';
+import { bakeAllUnitPortraits, getUnitPortrait } from './tactics_portraits.js?v=20261220a';
 
 /* Deterministic Mulberry32 PRNG so 1v1 P2P combat runs identically on both peers */
 function makeRng(seed){
@@ -1565,16 +1565,19 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
       hctx.restore();
     }
 
-    // Center Tactical Status Banner
+    // Center Tactical Status Banner (clean mid-board arcade ribbon — never collides with comms or enemy bench)
     if (statusBannerT > 0 && statusBanner){
       const tw = textWidth(statusBanner, 2);
-      const pw = tw + 28, px = Math.round(W * 0.5 - pw * 0.5), py = 74;
-      hctx.fillStyle = 'rgba(7,12,20,0.90)';
-      hctx.fillRect(px, py, pw, 26);
+      const pw = tw + 36, px = Math.round(W * 0.5 - pw * 0.5), py = Math.round(H * 0.43);
+      hctx.fillStyle = 'rgba(6,11,18,0.92)';
+      hctx.fillRect(px, py, pw, 30);
+      hctx.fillStyle = statusBannerCol;
+      hctx.fillRect(px, py, 4, 30);
+      hctx.fillRect(px + pw - 4, py, 4, 30);
       hctx.strokeStyle = statusBannerCol;
       hctx.lineWidth = 2;
-      hctx.strokeRect(px + 1, py + 1, pw - 2, 24);
-      drawPixelText(hctx, statusBanner, Math.round(W * 0.5 - tw * 0.5), py + 7, 2, statusBannerCol, '#05080D');
+      hctx.strokeRect(px + 1, py + 1, pw - 2, 28);
+      drawPixelText(hctx, statusBanner, Math.round(W * 0.5 - tw * 0.5), py + 9, 2, statusBannerCol, '#05080D');
     }
 
     // Radio crew: the same animated pilot portrait + typewriter callout the arcade HUD uses.
@@ -2091,10 +2094,10 @@ let combatLog = [];         // live fight log: hits, crits, misses, mitigation, 
     const stageEl = $('tacStage');
     const w = Math.max(320, (stageEl ? stageEl.clientWidth : window.innerWidth) | 0);
     const h = Math.max(240, (stageEl ? stageEl.clientHeight : window.innerHeight) | 0);
-    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.setSize(w, h, false);
-    hud.width = Math.max(640, Math.min(1280, Math.round(w)));
-    hud.height = Math.max(360, Math.min(720, Math.round(h)));
+    hud.width = Math.max(640, Math.min(1600, Math.round(w)));
+    hud.height = Math.max(360, Math.min(900, Math.round(h)));
     camera.aspect = w / h;
     // Frame entire 7x8 hex board + 9-slot bench + flanking gold silos cleanly above bottom shop dock!
     applyCamera();

@@ -3,10 +3,10 @@
    card portraits on demand (cached once per session). */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane } from './planes.js?v=20261216a';
-import { BOMBERS } from './bombers.js?v=20261208c';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261208c';
-import { TACTICS_UNITS, TIER_COLORS } from './tactics_roster.js?v=20261208c';
+import { getPlane } from './planes.js?v=20261220a';
+import { BOMBERS } from './bombers.js?v=20261220a';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261220a';
+import { TACTICS_UNITS, TIER_COLORS } from './tactics_roster.js?v=20261220a';
 
 const PORTRAIT_CACHE = new Map();
 let baking = false;
@@ -23,7 +23,7 @@ export function bakeAllUnitPortraits(onReady){
   if (baking) return;
   baking = true;
 
-  const W = 144, H = 92;
+  const W = 288, H = 184;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
 
@@ -81,7 +81,7 @@ export function bakeAllUnitPortraits(onReady){
     if (!root) continue;
 
     applyArcadeCelMaterial(root, { fog: false });
-    attachHullOutline(root, { px: 1.0 });
+    attachHullOutline(root, { px: 1.25 });
 
     // Normalize bounding box cleanly to fill portrait frame
     root.updateMatrixWorld(true);

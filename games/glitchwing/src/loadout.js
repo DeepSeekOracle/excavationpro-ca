@@ -3,10 +3,10 @@
    attribute bars, tabbed Sea Assault (10 Bosses) / Desert Sortie / Top Scores intel,
    and interactive weapon loadout slots. */
 
-import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261216a';
-import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261208b';
-import * as audio from './audio.js?v=20261208b';
-import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261210a';
+import { PLANES, REQUIRED_JET_IDS, isPredatorUnlocked, getPlane, createHangarTurntable } from './planes.js?v=20261220a';
+import { UPGRADES, TIER_MAX, tierLabel, pad6 } from './save.js?v=20261220a';
+import * as audio from './audio.js?v=20261220a';
+import { WORLD, ROADS, TOWNS, OASES, AIRFIELDS, BUNKERS, sampleMacroTerrain } from './worldgen.js?v=20261220a';
 
 let turntable = null, inited = false;
 let currentStore = null;
@@ -53,14 +53,21 @@ function icon(canvas, kind){
 function drawMap(){
   const c = document.getElementById('minimap');
   if (!c) return;
+  const LW = 320, LH = 180;
+  if (c.width !== LW * 2 || c.height !== LH * 2){
+    c.width = LW * 2; c.height = LH * 2;
+  }
   const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.imageSmoothingEnabled = false;
-  const W = c.width, H = c.height;
-  g.fillStyle = '#080D13'; g.fillRect(0, 0, W, H);
-  // Render real 64 KM x 64 KM 5-biome terrain into the left square + crisp intel column on the right
-  const pad = 6, ms = H - pad * 2;
+  g.fillStyle = '#080D13'; g.fillRect(0, 0, LW * 2, LH * 2);
+  // Render real 64 KM x 64 KM 5-biome terrain into the left square + crisp 2x intel column on the right
+  const pad = 6, ms = LH - pad * 2;
   const ox = 8, oy = pad;
-  const img = g.createImageData(ms, ms);
+  const off = document.createElement('canvas');
+  off.width = ms; off.height = ms;
+  const og = off.getContext('2d');
+  const img = og.createImageData(ms, ms);
   for (let y = 0; y < ms; y++){
     const wz = (y / ms) * WORLD;
     for (let x = 0; x < ms; x++){
@@ -73,7 +80,10 @@ function drawMap(){
       img.data[o+3] = 255;
     }
   }
-  g.putImageData(img, ox, oy);
+  og.putImageData(img, 0, 0);
+  g.setTransform(2, 0, 0, 2, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(off, ox, oy, ms, ms);
   g.strokeStyle = '#2A3F54'; g.lineWidth = 1;
   g.strokeRect(ox - 0.5, oy - 0.5, ms + 1, ms + 1);
 
@@ -239,7 +249,7 @@ function renderHangar(){
       const isSel = previewId === p.id;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pchip' + (isSel ? ' sel' : '') + (isEq ? ' eq' : '') + (!isOwned ? ' lock' : '') + (p.isChopper ? ' apex' : '');
+      b.className = 'pchip' + (isSel ? ' sel' : '') + (isEq ? ' eq' : '') + (!isOwned ? ' lock' : '') + (p.isChopper ? ' apex' : '') + (p.heavy ? ' boss' : '');
       const tag = isEq ? 'ACTIVE' : (isOwned ? 'READY' : (p.unlockRequiresAllJets ? (ownedJetCount + '/6 JETS') : (p.cost + ' PTS')));
       b.innerHTML = '<b>' + String(idx + 1).padStart(2, '0') + ' ' + p.name.split(' ')[0] + '</b><span>' + tag + '</span>';
       b.addEventListener('click', () => {
@@ -375,22 +385,22 @@ function renderHangar(){
   // Bottom weapon loadout slots (live upgraded specs!)
   const gunTier = UPGRADES.gun.tiers[gunLv] || 'TWIN NOSE';
   const mslTier = UPGRADES.missiles.tiers[mslLv] || '26U IMPACT';
-  const mslStart = spec.isChopper ? (24 + mslLv * 2 + bombLv * 2) : (spec.startMissiles + mslLv);
-  const mslCap = spec.isChopper ? mslStart : (6 + mslLv);
+  const mslStart = spec.heavy ? (spec.startMissiles + mslLv) : (spec.isChopper ? (24 + mslLv * 2 + bombLv * 2) : (spec.startMissiles + mslLv));
+  const mslCap = spec.heavy ? (12 + mslLv) : (spec.isChopper ? mslStart : (6 + mslLv));
   const bombsTotal = spec.noBombs ? 0 : (8 + bombLv * 2);
 
   const gName = document.getElementById('slotGunName');
   const gSub  = document.getElementById('slotGunSub');
   const gCnt  = document.getElementById('slotGunCnt');
-  if (gName) gName.textContent = (spec.isChopper ? 'GATLING LV ' : 'VULCAN LV ') + gunLv + '/3 · ' + rpmPct + '%';
-  if (gSub)  gSub.textContent = spec.isChopper ? 'WIDE-CONE BELLY ROTARY' : ((spec.builtInSpread && gunLv < 2) ? '45° BUILT-IN SPREAD' : gunTier);
+  if (gName) gName.textContent = (spec.heavy ? 'TURRETS LV ' : (spec.isChopper ? 'GATLING LV ' : 'VULCAN LV ')) + gunLv + '/3 · ' + rpmPct + '%';
+  if (gSub)  gSub.textContent = spec.heavy ? 'FORE + SIDE TURRET ARC' : (spec.isChopper ? 'WIDE-CONE BELLY ROTARY' : ((spec.builtInSpread && gunLv < 2) ? '45° BUILT-IN SPREAD' : gunTier));
   if (gCnt)  gCnt.textContent = rpmPct + '%';
 
   const bName = document.getElementById('slotBombName');
   const bCnt  = document.getElementById('slotBombCnt');
   const bSub  = document.querySelector('#slotBomb .s-sub');
-  if (bName) bName.textContent = spec.noBombs ? 'NO BOMBS (CHOPPER)' : ('MK-82 ×' + bombsTotal);
-  if (bSub)  bSub.textContent  = spec.noBombs ? 'UPGRADE ADDS +2 WING MSL' : 'BELLY · DESERT';
+  if (bName) bName.textContent = spec.heavy ? 'NO BOMBS (GUNSHIP)' : (spec.noBombs ? 'NO BOMBS (CHOPPER)' : ('MK-82 ×' + bombsTotal));
+  if (bSub)  bSub.textContent  = spec.heavy ? '12 SIDEWINDERS · 2X FLARES' : (spec.noBombs ? 'UPGRADE ADDS +2 WING MSL' : 'BELLY · DESERT');
   if (bCnt)  bCnt.textContent  = spec.noBombs ? '—' : String(bombsTotal);
 
   const mName = document.getElementById('slotMslName');

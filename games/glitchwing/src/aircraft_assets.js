@@ -6,15 +6,15 @@
 
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261208b';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=20261220a';
 
-const TAG = '?v=20261208b';
+const TAG = '?v=20261220a';
 const BASE = './assets/models/aircraft/';
 
 export const AIRCRAFT_GLB_IDS = [
   'kestrel', 'falcon', 'warthog', 'spectre', 'viper', 'valkyrie', 'nightstar',
   'predator', 'harpy', 'wasp',
-  'enemy_hornet', 'enemy_stealth', 'enemy_gunship'
+  'enemy_hornet', 'enemy_stealth', 'enemy_gunship', 'enemy_overlord'
 ];
 
 const loader = new GLTFLoader();

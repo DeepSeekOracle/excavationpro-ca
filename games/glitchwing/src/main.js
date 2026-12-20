@@ -1,30 +1,30 @@
-import { createBackdrop } from './backdrop.js?v=20261208b';
-import { createMenuScene } from './menuscene.js?v=20261210a';
-import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261208b';
-import * as save from './save.js?v=20261208b';
-import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261208b';
-import { getPlane } from './planes.js?v=20261216a';
-import { sfx } from './sfx.js?v=20261208b';
-import { createArcade } from './arcade.js?v=20261210f';
-import * as audio from './audio.js?v=20261208b';
-import { music } from './music.js?v=20261208b';
-import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261210b';
-import { initOptions, applySettings, voiceState } from './options.js?v=20261215a';
+import { createBackdrop } from './backdrop.js?v=20261220a';
+import { createMenuScene } from './menuscene.js?v=20261220a';
+import { drawWordmark, glitchWordmark } from './wordmark.js?v=20261220a';
+import * as save from './save.js?v=20261220a';
+import { UPGRADES, TIER_MAX, tierLabel, recordArcadeScore, recordDesertScore, resetDesertCampaign } from './save.js?v=20261220a';
+import { getPlane } from './planes.js?v=20261220a';
+import { sfx } from './sfx.js?v=20261220a';
+import { createArcade } from './arcade.js?v=20261220a';
+import * as audio from './audio.js?v=20261220a';
+import { music } from './music.js?v=20261220a';
+import { showLoadout, hideLoadout, bindLoadout, setLoadoutTab } from './loadout.js?v=20261220a';
+import { initOptions, applySettings, voiceState } from './options.js?v=20261220a';
 import {
   startFlight, stopFlight, flightState, setPaused, setTouchInput, triggerTouch, teleport,
   wingCheck, freeze, setZoom, land, airState, spawnJet, setLoadout, setRunEndHandler,
   setProgressHandler, saveProgressNow, resetCampaignState, clearTown, killPlayer, hurtPlayer,
   listBuildings, listTowns, listConvoys, listBosses, listSams, getContract, spawnContractNow,
   toggleTheaterMap, setWaypoint, dropClusterBomb, triggerFlares, redeployBase
-} from './flight.js?v=20261217a';
-import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261208b';
-import { createPvpArena } from './pvp.js?v=20261216a';
-import { getPvpMap } from './pvp_maps.js?v=20261210a';
-import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261210b';
-import { esc, safeTeam } from './escape.js?v=20261208b';
-import { createLeague } from './tactics_league.js?v=20261212a';
-import { fx } from './fx.js?v=20261208b';
-import { preloadAircraftModels, loadedAircraftCount } from './aircraft_assets.js?v=20261208b';
+} from './flight.js?v=20261220a';
+import { createP2PClient, randomRoomCode, cleanRoomCode } from './net_p2p.js?v=20261220a';
+import { createPvpArena } from './pvp.js?v=20261220a';
+import { getPvpMap } from './pvp_maps.js?v=20261220a';
+import { buildTrophyCard, shareTrophyCard, copyTrophyImage, downloadTrophyCard } from './trophy_card.js?v=20261220a';
+import { esc, safeTeam } from './escape.js?v=20261220a';
+import { createLeague } from './tactics_league.js?v=20261220a';
+import { fx } from './fx.js?v=20261220a';
+import { preloadAircraftModels, loadedAircraftCount } from './aircraft_assets.js?v=20261220a';
 
 // Begin non-blocking preload of all 7 sculpted pixel-art aircraft GLBs immediately at boot!
 preloadAircraftModels();
@@ -821,7 +821,10 @@ function leagueOpen(){
   $('lgSub').textContent = '8-FIGHTER BRACKET · ' + humans.length + ' PLAYER' + (humans.length > 1 ? 'S' : '') + ' + AI';
   leagueEl.classList.add('is-on'); leagueRender(); leagueAdvance();
 }
-function leagueClose(){ if (leagueEl) leagueEl.classList.remove('is-on'); }
+function leagueClose(){
+  if (leagueEl) leagueEl.classList.remove('is-on');
+  if (tacticsOpen && (!tacticsEngine || !tacticsEngine.isRunning())) showTacticsLobby(true);
+}
 function leagueRender(){
   if (!league || !leagueBracket) return;
   const me = leagueHumanName();
@@ -982,7 +985,7 @@ function startTacticsMatch(cfg){
   };
   const runVs = function(){ showTacticsVs(c, boot); };
   if (tacticsEngine){ runVs(); return; }
-  import('./tactics.js?v=20261210b').then(function(mod){
+  import('./tactics.js?v=20261220a').then(function(mod){
     tacticsEngine = mod.createTacticsEngine(p2p, {
       onExit: function(){ closeTactics(); },
       onMatchEnd: function(res){ onTacticsEnd(res); }
@@ -1236,11 +1239,9 @@ function sizeStage(){
   if (stage){
     const availH = window.innerHeight - 44;
     const fit = Math.min(window.innerWidth / 640, availH / 360);
-    let s = scalePref === '2' ? 2 : (scalePref === '3' ? 3 : Math.floor(fit));
-    if (s > fit) s = Math.max(1, Math.floor(fit * 2) / 2);
-    if (s < 2 && scalePref === 'auto') s = Math.max(1, Math.floor(fit * 2) / 2);
-    stage.style.width = (640 * s) + 'px';
-    stage.style.height = (360 * s) + 'px';
+    let s = scalePref === '2' ? Math.min(2, fit) : (scalePref === '3' ? Math.min(3, fit) : fit);
+    stage.style.width = Math.round(640 * s) + 'px';
+    stage.style.height = Math.round(360 * s) + 'px';
   }
   const arcStage = $('arcStage');
   if (arcStage){

@@ -5,16 +5,16 @@
    and a crisp 640x360 retro pixel arcade HUD. */
 
 import * as THREE from '../vendor/three.module.js';
-import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261216a';
-import { ENEMY_TYPES } from './enemy_roster.js?v=20261208b';
-import { sfx } from './sfx.js?v=20261208b';
-import { BOMBERS } from './bombers.js?v=20261208b';
-import { drawPixelText, textWidth } from './wordmark.js?v=20261208b';
-import { guardContext } from './gpu.js?v=20261208b';
-import { fx } from './fx.js?v=20261208b';
-import { comms, drawCommsHUD } from './comms.js?v=20261208b';
-import { music } from './music.js?v=20261208b';
-import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
+import { getPlane, animateRotorcraft, setStealthVisual } from './planes.js?v=20261220a';
+import { ENEMY_TYPES } from './enemy_roster.js?v=20261220a';
+import { sfx } from './sfx.js?v=20261220a';
+import { BOMBERS } from './bombers.js?v=20261220a';
+import { drawPixelText, textWidth } from './wordmark.js?v=20261220a';
+import { guardContext } from './gpu.js?v=20261220a';
+import { fx } from './fx.js?v=20261220a';
+import { comms, drawCommsHUD } from './comms.js?v=20261220a';
+import { music } from './music.js?v=20261220a';
+import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261220a';
 
 const W = 640, H = 360;
 const VIEW_H = 360;
@@ -532,7 +532,7 @@ guardContext(renderer);
     player = activePlane.build();
     applyArcadeCelMaterial(player.group, { fog: false });
     attachHullOutline(player.group, { px: 1.05 });
-    player.group.scale.setScalar(0.58);
+    player.group.scale.setScalar(activePlane.heavy ? 0.48 : 0.58);
     player.group.rotation.y = Math.PI;
     scene.add(player.group);
     flames = [];
@@ -2017,8 +2017,8 @@ guardContext(renderer);
     const specId = activePlane.special ? activePlane.special.id : 'overdrive';
     const stealthBoost = S.stealthT > 0 ? (specId === 'aegis' ? 1.45 : 1.25) : 1.0;
     const dmg = activePlane.gunDmg * (lv >= 3 ? 1.15 : 1.0) * stealthBoost;
-    const heavy = lv >= 3 || activePlane.id === 'warthog' || S.stealthT > 0;
-    const hasSplit = lv >= 2 || activePlane.builtInSpread;
+    const heavy = lv >= 3 || activePlane.id === 'warthog' || !!activePlane.heavy || S.stealthT > 0;
+    const hasSplit = lv >= 2 || activePlane.builtInSpread || !!activePlane.sideGuns;
 
     if (activePlane.wideCone){
       // PREDATOR: Single center rotating belly Gatling firing a WIDER cone than jets!
@@ -3336,14 +3336,15 @@ guardContext(renderer);
     drawPixelText(g, (S.isChopper ? 'PODS LV' : 'MSL LV') + S.mslLv + ' [E]', brX + 6, brY + 5, 1, '#7FD0FF', SH);
     const cntStr = S.missiles + '/' + S.mslCap;
     drawPixelText(g, cntStr, brX + brW - 6 - textWidth(cntStr, 1), brY + 5, 1, S.missiles > 0 ? '#FFE08A' : '#FF5244', SH);
-    if (S.isChopper){
-      // Compact 2-row 12+12 Left/Right Wing-Pod Missile indicators
+    if (S.isChopper || S.mslCap > 9){
+      // Compact 2-row Left/Right Wing-Pod / Heavy Rack Missile indicators (fits cleanly beside SCAN [F])
       const halfCap = Math.ceil(S.mslCap / 2);
       const showCols = Math.min(12, halfCap);
       const leftMsl = Math.ceil(S.missiles / 2), rightMsl = Math.floor(S.missiles / 2);
+      const topCol = S.isChopper ? '#C46BFF' : '#FFB347';
       for (let i = 0; i < showCols; i++){
         const px = brX + 6 + i * 7;
-        g.fillStyle = i < leftMsl ? '#C46BFF' : '#1E2A35';
+        g.fillStyle = i < leftMsl ? topCol : '#1E2A35';
         g.fillRect(px, brY + 16, 4, 5);
         g.fillStyle = i < leftMsl ? '#FFE08A' : '#1E2A35';
         g.fillRect(px + 1, brY + 15, 2, 1);
@@ -3471,10 +3472,12 @@ guardContext(renderer);
       S.mslLv = Math.min(3, activeUpgrades.missiles || 0);
       S.hpMax = activePlane.maxHp + Math.min(3, activeUpgrades.armour || 0) * 15;
       S.hp = S.hpMax;
-      S.mslCap = S.isChopper
-        ? (24 + S.mslLv * 2 + Math.min(3, activeUpgrades.bombs || 0) * 2)
-        : (6 + S.mslLv);
-      S.missiles = S.isChopper ? S.mslCap : Math.min(S.mslCap, activePlane.startMissiles + S.mslLv);
+      S.mslCap = activePlane.heavy
+        ? (12 + S.mslLv)
+        : (S.isChopper
+          ? (24 + S.mslLv * 2 + Math.min(3, activeUpgrades.bombs || 0) * 2)
+          : (6 + S.mslLv));
+      S.missiles = (S.isChopper || activePlane.heavy) ? S.mslCap : Math.min(S.mslCap, activePlane.startMissiles + S.mslLv);
       S.stealthT = 0; S.stealthCd = 0; S.mslSide = 1; S.gunYaw = 0;
       if (player && player.group) setStealthVisual(player.group, false, 0);
       S.rollChargesMax = activePlane.rollCharges;

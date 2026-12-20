@@ -7,10 +7,10 @@
    ambient occlusion + 5-step directional shading ramps. */
 
 import * as THREE from '../vendor/three.module.js';
-import { createJetMesh } from './jetmesh.js?v=20261208b';
-import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261208b';
-import { mountUpgradedAirframe, onAircraftModelsReady } from './aircraft_assets.js?v=20261208b';
-import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261208b';
+import { createJetMesh } from './jetmesh.js?v=20261220a';
+import { VoxelAirframe, getCachedVoxelGeo } from './voxel.js?v=20261220a';
+import { mountUpgradedAirframe, onAircraftModelsReady } from './aircraft_assets.js?v=20261220a';
+import { applyArcadeCelMaterial, attachHullOutline, createMachAfterburner, updateMachAfterburner } from './pixel_shader.js?v=20261220a';
 
 function wrapCached(id, builderFn){
   const fallback = new THREE.Mesh(
@@ -24,11 +24,12 @@ function wrapCached(id, builderFn){
   return { group, bank, mesh: mounted.mesh };
 }
 
-/* Boss airframes (JACKAL-38 / CITADEL OVERLORD) reuse the sculpted enemy_gunship GLB. */
+/* Boss airframes: JACKAL-38 (enemy_gunship.glb) & CITADEL OVERLORD (enemy_overlord.glb). */
 function bossBuild(glbId){
+  const col = glbId === 'enemy_overlord' ? 0x383E4C : 0x5A646E;
   const fallback = new THREE.Mesh(
     new THREE.BoxGeometry(46, 11, 34),
-    new THREE.MeshBasicMaterial({ color: 0x5A646E, fog: true })
+    new THREE.MeshBasicMaterial({ color: col, fog: true })
   );
   const group = new THREE.Group();
   const bank = new THREE.Group();
@@ -890,14 +891,14 @@ export const PLANES = [
     speed: 34, armour: 94, handling: 52, firepower: 80,
     moveSpd: 108, maxHp: 260, rollCd: 9.0, rollCharges: 1, rollDur: 1.7,
     gunRate: 0.13, gunDmg: 1.15, startMissiles: 12,
-    quirk: 'NO BOOST · FORE+SIDE TURRETS · 2X FLARES · [Q] STALL OVERSHOOT',
+    quirk: 'NO BOOST · FORE+SIDE TURRETS · 2X FLARES · [Q] STALL DIVE',
     special: {
-      id: 'stall', name: 'STALL DIVE', dur: 1.7, cd: 9.0, col: '#C83B28', hex: 0xC83B28,
-      short: 'SLOW 50% · FORCE OVERSHOOT',
-      desc: 'No barrel roll: [Q] slams speed to half for a beat so a pursuer overshoots into your turret arc.'
+      id: 'flak', name: 'FLAK BARRAGE', dur: 5.0, cd: 16, col: '#F4A261', hex: 0xF4A261,
+      short: '360° MISSILE CLEAR · +55 SHD · SHRAPNEL',
+      desc: 'Detonates a defensive flak ring shredding nearby missiles & rockets + grants shield.'
     },
     accent: '#C83B28',
-    nozzles: [[-17, 0, -30], [17, 0, -30]],
+    nozzles: [[-17.0, 0.0, -31.8], [17.0, 0.0, -31.8]],
     build: () => bossBuild('enemy_gunship')
   },
   {
@@ -909,15 +910,15 @@ export const PLANES = [
     speed: 24, armour: 100, handling: 44, firepower: 90,
     moveSpd: 98, maxHp: 460, rollCd: 11.0, rollCharges: 1, rollDur: 2.0,
     gunRate: 0.15, gunDmg: 1.35, startMissiles: 12,
-    quirk: 'FLAGSHIP HULL · FORE+SIDE TURRETS · 2X FLARES · [Q] STALL OVERSHOOT',
+    quirk: 'FLAGSHIP HULL · QUAD ENGINES · FORE+SIDE TURRETS · [Q] STALL DIVE',
     special: {
-      id: 'stall', name: 'STALL DIVE', dur: 2.0, cd: 11.0, col: '#E0574C', hex: 0xE0574C,
-      short: 'SLOW 50% · FORCE OVERSHOOT',
-      desc: 'No barrel roll: [Q] slams speed to half for a beat so a pursuer overshoots into your turret arc.'
+      id: 'salvo', name: 'CITADEL SALVO', dur: 4.0, cd: 18, col: '#E0574C', hex: 0xE0574C,
+      short: 'TWIN SEEKER SALVO · +2 RACK RELOAD',
+      desc: 'Unleashes an instant flagship seeker volley + reloads 2 Sidewinders.'
     },
     accent: '#E0574C',
-    nozzles: [[-17, 0, -30], [17, 0, -30]],
-    build: () => bossBuild('enemy_gunship')
+    nozzles: [[-8.2, -0.4, -31.8], [8.2, -0.4, -31.8], [-20.5, 0.0, -26.5], [20.5, 0.0, -26.5]],
+    build: () => bossBuild('enemy_overlord')
   }
 ];
 
@@ -1403,7 +1404,7 @@ export function createHangarTurntable(canvas){
       built.bank.add(pl);
       activeFlames.push(pl);
     }
-    built.group.scale.setScalar(spec.isChopper ? 0.88 : 0.94);
+    built.group.scale.setScalar(spec.heavy ? 0.80 : (spec.isChopper ? 0.88 : 0.94));
     holder.add(built.group);
     activeBuilt = built.group;
     ringMat.color.set(spec.accent || '#FFB347');
@@ -1437,7 +1438,7 @@ export function createHangarTurntable(canvas){
   setPlane('kestrel');
   return {
     setPlane,
-    start(){ if (running) return; running = true; loop(); },
+    start(){ if (running) return; running = true; fitTurntable(); loop(); },
     stop(){ running = false; cancelAnimationFrame(raf); }
   };
 }
@@ -1487,7 +1488,7 @@ export function renderPlaneSnapshot(planeId){
     updateMachAfterburner(pl, 1.25, 1.0, 0.85, 0.96);
     built.bank.add(pl);
   }
-  built.group.scale.setScalar(spec.isChopper ? 0.94 : 1.02);
+  built.group.scale.setScalar(spec.heavy ? 0.86 : (spec.isChopper ? 0.94 : 1.02));
   built.group.rotation.y = 0.62;
   built.group.rotation.z = -0.10;
   built.group.rotation.x = 0.05;

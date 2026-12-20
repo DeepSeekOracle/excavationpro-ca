@@ -90,6 +90,13 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    // Steam build must never load web ad networks (AdSense stays web-only on excavationpro.ca).
+    const { session } = require('electron');
+    session.defaultSession.webRequest.onBeforeRequest(
+      { urls: ['*://*.googlesyndication.com/*', '*://*.doubleclick.net/*', '*://*.googleadservices.com/*'] },
+      (_details, cb) => cb({ cancel: true }),
+    );
+
     protocol.handle(SCHEME, async (request) => {
       const url = new URL(request.url);
       const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';

@@ -6,7 +6,7 @@
 
 const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PEER_PREFIX = 'ep-gw-pvp-';
-import { ICE_SERVERS, hasRelay } from './rtc.js?v=20261208b';
+import { ICE_SERVERS, hasRelay } from './rtc.js?v=20261220a';
 
 const MAX_PLAYERS = 16;
 
