@@ -44,7 +44,7 @@ await page.waitForTimeout(6000);   // let the airfield, sun and jets settle
 
 // Hide every DOM overlay; keep only the 3D layer.
 await page.addStyleTag({ content: `
-  #menu, footer, .foot, #grain, #bootErr, #radioBar, .support { display: none !important; }
+  #menu, #dock, #nowPlaying, #lygoDiscordBtn, footer, .foot, #grain, #bootErr, #radioBar, .support { display: none !important; }
   html, body { background: #05080d !important; }
 ` });
 await page.waitForTimeout(600);

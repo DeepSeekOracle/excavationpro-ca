@@ -51,11 +51,11 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', String(e)));
 
 await page.addInitScript(() => localStorage.setItem('glitchwing.save.v1', JSON.stringify({
-  v: 1, callsign: 'LIGHTFATHER', points: 18000, level: 1, unlockedTier: 2, selectedTier: 1,
-  tierStage: 5, selectedStage: 1, selectedPlane: 'warthog',
+  v: 1, callsign: 'LIGHTFATHER', points: 25000, level: 1, unlockedTier: 2, selectedTier: 1,
+  tierStage: 5, selectedStage: 1, selectedPlane: 'overlord',
   upgrades: { armour: 3, bombs: 3, clusters: 3, missiles: 3, gun: 3, firerate: 5, burn: 3 },
   unlocks: { jets: ['kestrel', 'falcon', 'warthog', 'spectre', 'viper', 'valkyrie', 'predator',
-                    'harpy', 'nightstar', 'wasp'], bombs: ['mk82'], missiles: ['sidewinder'] },
+                    'harpy', 'nightstar', 'wasp', 'gunship', 'overlord'], bombs: ['mk82'], missiles: ['sidewinder'] },
 })));
 
 const shot = async (name) => {
@@ -82,13 +82,15 @@ const fresh = async () => {
   await page.waitForTimeout(400);
 };
 
-// fighter hangar = the loadout screen with the 3D turntable
+// fighter hangar = the loadout screen with the 3D turntable showcasing CITADEL OVERLORD
 await page.evaluate(() => window.__gw.go('loadout'));
 await page.waitForTimeout(2600);
 await shot('02-hangar');
 
-// arcade combat
+// arcade combat (switch to Kestrel for classic arcade action)
 await fresh();
+await page.locator('#planeGrid .pchip').nth(0).click();
+await page.waitForTimeout(300);
 await page.click('#btnArcade');
 await page.waitForFunction(() => window.__gw.screen() === 'arcade', undefined, { timeout: 20000 });
 await page.waitForTimeout(1500);
@@ -141,6 +143,17 @@ await page.waitForTimeout(1200);
 await page.keyboard.press('KeyV');
 await page.waitForTimeout(8000);
 await shot('06-desert-sortie');
+
+// Squadron Tactics Arcade Command Bridge & Live 3D Hex Carrier Battle
+await page.goto(base, { waitUntil: 'networkidle', timeout: 120000 });
+await page.waitForFunction(() => !!window.__gw, undefined, { timeout: 30000 });
+await page.waitForTimeout(1400);
+await page.click('#btnTactics');
+await page.waitForTimeout(900);
+await shot('08-tactics-lobby');
+await page.click('#btnTacPractice');
+await page.waitForTimeout(4800);
+await shot('09-tactics-battle');
 
 if (WANT_VIDEO) {
   // keep rolling a few more seconds, then close so the video is flushed

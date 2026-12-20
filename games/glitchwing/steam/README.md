@@ -17,14 +17,16 @@ committed — regenerate it, or replace it with a hand-edited cut.
 
 | file | what it proves |
 |---|---|
-| `01-hub` | sunset airbase key art, MATCH SIZE strip, live build badge |
-| `02-hangar` | 3D fighter hangar with the turntable |
+| `01-hub` | sunset airbase key art, MATCH SIZE strip, live v3.0.0 build badge |
+| `02-hangar` | full-width 3D fighter hangar turntable showcasing 12-plane roster + CITADEL OVERLORD |
 | `03a-arcade-stage-banner` | stage banner + tracer fire, arcade identity |
 | `03b-arcade-combat` | missile in flight, comms subtitles, HUD |
 | `04-pvp-3v3` | wingmen on the wingtips (`WING · ESCORT`), PVP radar, shield bar |
 | `05-pvp-tactical-map` | 14.4 KM archipelago tactical map |
-| `06-desert-sortie` | Desert Sortie in 3rd person, airborne |
+| `06-desert-sortie` | Desert Sortie full 16:9 viewport in 3rd person, airborne |
 | `07-pvp-8v8` | 16 pilots live, 7 wingmen escorts — the biggest lobby |
+| `08-tactics-lobby` | Squadron Tactics arcade command bridge (AI / Public / League · 8 / Stances) |
+| `09-tactics-battle` | Squadron Tactics live 3D Carrier CVN-79 hex board + HD 3D unit shop cards |
 
 ## Capsules (Steam slot → file)
 

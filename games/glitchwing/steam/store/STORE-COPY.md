@@ -8,55 +8,49 @@ GLITCHWING JET FIGHTER
 
 ## Short description (max 300 characters)
 
-> A retro-3D pixel dogfighter. Ten jets and choppers, signature specials, 1v1–8v8 PvP with smart
-> wingmen, 2-player co-op, and a 64×64 km desert campaign. One jet. One desert. No second chance.
+> A retro-3D pixel dogfighter & tactical auto-battler. Twelve jets, choppers & boss airfortresses, 1v1–8v8 PvP + Wave Survival, 2P co-op, Squadron Tactics auto-battler & 8-fighter League, and a 64×64 km desert campaign.
 
 ## Long description
 
-> **Retro-3D pixel combat, built for quick sorties and long rivalries.**
+> **Retro-3D pixel combat, built for quick sorties, tactical command, and long rivalries.**
 >
-> GLITCHWING is a fast arcade dogfighter rendered in a chunky pixel style over real 3D terrain — sunset
-> carrier strips, island archipelagos, canyon canyons and salt flats, with the sea rolling underneath.
+> GLITCHWING JET FIGHTER is a razor-sharp 60 FPS retro-3D pixel dogfighter and tactical auto-battler over real 3D worlds — sunset carrier strips, island archipelagos, red-rock canyons, arctic expanses, and desert salt flats.
 >
-> ### Ten airframes, ten specials
-> Kestrel, Falcon-X, Warthog, Spectre, Viper-V, Valkyrie, Predator, Harpy VT-88, Nightstar SR-X and
-> Wasp-4. Every one has its own handling, gun configuration and an `[R]` signature special — Aegis
-> barrier, Overdrive core, Flak pulse, EMP burst, stealth cloak, swarm salvo and more.
+> ### Twelve airframes, twelve specials (including playable Bosses)
+> Kestrel PX-01, Falcon-X, Warthog A-70, Spectre F-99, Viper-V, Valkyrie X-09, Predator stealth chopper, Harpy VT-88 tiltrotor, Nightstar SR-X, Wasp-4, plus two unlockable heavy boss airframes: the twin-boom **JACKAL-38** gunship and the quad-engine **CITADEL OVERLORD** flagship airfortress. Every craft features sculpted 3D pixel-art geometry with 1px ink silhouettes, Mach shock-diamond afterburners, and a signature `[R]` special — Overdrive Core, Mach Blink, Aegis Fortress, ECM Ghost Jam, Flak Barrage, Citadel Salvo, Optical Stealth, and more.
 >
-> ### PvP that actually dogfights
-> 1v1 to 8v8 in four arenas, from the 6.4 km Iron Anvil to the 14.4 km Storm Archipelago. Hangar
-> upgrades feed straight into PvP, every fighter carries a regenerating energy shield, and bots use
-> real air-combat manoeuvres — escorts fly your wingtips, peel for you when someone gets on your six,
-> and bracket your target when you lock.
+> ### Squadron Tactics Auto-Battler & 8-Fighter League
+> Command a squadron from the carrier deck in a full TFT-style military auto-battler: 20 aircraft and boss flagships across 5 rarity tiers, 10 military trait synergies, 3-star merges, tactical doctrines, 5 arenas, solo AI duels, direct 1v1 P2P rooms, and 8-fighter knockout League brackets with shareable champion cards.
+>
+> ### PvP that actually dogfights + Wave Survival
+> 1v1 to 8v8 in four arenas, from the 6.4 km Iron Anvil to the 14.4 km Storm Archipelago, plus escalating Human-vs-AI Wave Survival. Hangar upgrades feed straight into PvP, every fighter carries a regenerating energy shield, and bots use real air-combat manoeuvres — escorts fly your wingtips, peel when someone gets on your six, and bracket your locked target.
 >
 > ### Play with a friend, no server
-> Two-player co-op Sea Assault over a direct peer-to-peer link: one invite code, no account, no
-> matchmaking queue.
+> Two-player co-op Sea Assault, PvP arenas, and Squadron Tactics 1v1 run over direct peer-to-peer WebRTC links: one 4-letter invite code, no account, no matchmaking queue.
 >
 > ### The desert is the boss
-> A persistent 64×64 km campaign with towns, bunkers, SAM sites, convoys and named bosses that
-> telegraph their attacks. Clear it in 3rd person or the pixel 1st-person cockpit.
+> A persistent 64×64 km open-world campaign with 5 cities, 13 towns & refineries, 3 command bunkers, SAM sites, highway convoys, hunter waves, and named air bosses that telegraph their attacks. Fly it in Tactical, 3rd-person, or pixel 1st-person cockpit view.
 >
 > ### Built to be replayed
-> 20 arcade stages, 10 bosses, upgrade paths per weapon, trophy cards you can share, and a hangar that
-> remembers everything locally.
+> 10 Sea Assault stages with 20 escalating Stage Level tiers (up to LVL 20 INSANE), weapon & airframe upgrade trees, shareable trophy cards, and local offline progression.
 >
-> **No accounts. No always-online requirement for single-player. No microtransactions.**
+> **No accounts. No ads. No always-online requirement for single-player. No microtransactions.**
 
 ## Feature bullets (for the "About" section)
 
-- 10 unique jets, tiltrotors and attack choppers, each with a signature `[R]` special
-- 1v1 · 2v2 · 3v3 · 4v4 · 6v6 · 8v8 PvP across four arenas (6.4 → 14.4 km)
+- 12 playable jets, tiltrotors, attack choppers & heavy boss airfortresses (14 sculpted 3D pixel-art GLBs), each with a signature `[R]` special
+- **Squadron Tactics** auto-battler: 20 units, 10 synergies, 3★ merges, doctrines, 5 arenas, solo AI, 1v1 P2P & 8-fighter League brackets
+- 1v1 · 2v2 · 3v3 · 4v4 · 6v6 · 8v8 PvP + Human-vs-AI Wave Survival across four arenas (6.4 → 14.4 km)
 - Smart wingman AI: escort, peel, flank, evade with flares, break off to repair
-- 2-player online co-op over WebRTC — direct, no server, no account
-- Persistent Desert Sortie campaign: towns, bunkers, SAMs, convoys, named bosses
-- 3rd person and pixel 1st-person cockpit views
-- Gamepad and touch controls, remappable difficulty tiers up to Insane Mode
-- Reduced-flash setting and full subtitles
+- 2-player online Sea Assault co-op & 1v1 duels over direct WebRTC — no server, no account
+- Persistent 64×64 km Desert Sortie campaign: cities, bunkers, SAMs, convoys, hunter waves & named bosses
+- Tactical, 3rd-person, and pixel 1st-person cockpit views
+- Gamepad and keyboard/mouse controls, 20 Stage Level difficulty tiers up to Insane Mode
+- Reduced-flash accessibility setting and full radio comms subtitles
 
 ## Tags
 
-Action, Arcade, Shooter, Flight, PvP, Co-op, Multiplayer, Pixel Graphics, Retro, 3D, Jet, Combat
+Action, Arcade, Shooter, Flight, Auto Battler, PvP, Co-op, Multiplayer, Pixel Graphics, Retro, 3D, Jet, Combat
 
 ## System requirements
 
