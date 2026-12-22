@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en" data-cookie-key="excavationpro_cookies">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excavationpro Studio — Free Browser Music Editor</title>
+<meta name="description" content="Free browser music studio for arranging, recording, and mixing. No login, local audio processing, Beat Lab, Synth Lab, effects, and WAV export.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, web audio, Excavationpro, Justin Helmer, Music Architect, Beat Lab, Synth Lab, WAV export">
+<meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#05080c">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="google-adsense-account" content="ca-pub-0646320966060599">
+<link rel="canonical" href="https://excavationpro.ca/music/">
+<link rel="alternate" href="https://excavationpro.ca/music/" hreflang="en">
+<link rel="sitemap" href="https://excavationpro.ca/sitemap.xml">
+<link rel="me" href="https://x.com/Excavationpro">
+<link rel="me" href="https://bsky.app/profile/excavationpro.bsky.social">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
+<meta property="og:locale" content="en_US">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://excavationpro.ca/music/">
+<meta property="og:title" content="Excavationpro Studio — Music Architect">
+<meta property="og:description" content="A free, no-login browser studio: arrange audio, generate beats and synth parts, record, mix, and export WAV. Your audio stays local.">
+<meta property="og:site_name" content="Excavationpro">
+<meta property="og:image" content="https://excavationpro.ca/assets/og-studio.jpg">
+<meta property="og:image:url" content="https://excavationpro.ca/assets/og-studio.jpg">
+<meta property="og:image:secure_url" content="https://excavationpro.ca/assets/og-studio.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Excavationpro Studio — Music Architect">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@Excavationpro">
+<meta name="twitter:creator" content="@Excavationpro">
+<meta name="twitter:url" content="https://excavationpro.ca/music/">
+<meta name="twitter:title" content="Excavationpro Studio — Music Architect">
+<meta name="twitter:description" content="Free browser music studio with arrangement, recording, mixing, and WAV export. No account. Local audio processing.">
+<meta name="twitter:image" content="https://excavationpro.ca/assets/og-studio.jpg">
+<meta name="twitter:image:alt" content="Excavationpro Studio — Music Architect">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/music/studio.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://excavationpro.ca/#website",
+      "name": "Excavationpro",
+      "url": "https://excavationpro.ca/",
+      "inLanguage": "en",
+      "publisher": { "@id": "https://excavationpro.ca/#person" }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://excavationpro.ca/#person",
+      "name": "Justin Helmer",
+      "alternateName": ["Excavationpro", "Lightfather"],
+      "url": "https://excavationpro.ca/",
+      "image": "https://excavationpro.ca/assets/og-studio.jpg"
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://excavationpro.ca/music/#studio",
+      "name": "Excavationpro Studio",
+      "alternateName": "Music Architect",
+      "url": "https://excavationpro.ca/music/",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Web browser",
+      "browserRequirements": "Requires JavaScript and the Web Audio API",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CAD" },
+      "description": "A free browser music editor for arranging audio, generating beats and synth parts, recording, mixing, and exporting WAV files.",
+      "featureList": [
+        "Multi-track audio arrangement",
+        "Trim, drag, split, and duplicate clips",
+        "Microphone recording",
+        "Per-track tone, compressor, reverb send, and delay send",
+        "Beat Lab step sequencer",
+        "Synth Lab note grid",
+        "Master limiter and output meter",
+        "16-bit and 24-bit WAV mixdown",
+        "Local autosave and project archive",
+        "No account and no audio upload"
+      ],
+      "author": { "@id": "https://excavationpro.ca/#person" },
+      "publisher": { "@id": "https://excavationpro.ca/#person" }
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://excavationpro.ca/music/#webpage",
+      "url": "https://excavationpro.ca/music/",
+      "name": "Excavationpro Studio — Free Browser Music Editor",
+      "description": "Free browser studio for arranging, recording, and mixing. Local audio processing, effects, and WAV export from Excavationpro.",
+      "isPartOf": { "@id": "https://excavationpro.ca/#website" },
+      "about": { "@id": "https://excavationpro.ca/music/#studio" },
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://excavationpro.ca/assets/og-studio.jpg",
+        "width": 1200,
+        "height": 630
+      },
+      "inLanguage": "en",
+      "breadcrumb": { "@id": "https://excavationpro.ca/music/#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://excavationpro.ca/music/#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://excavationpro.ca/" },
+        { "@type": "ListItem", "position": 2, "name": "Music", "item": "https://excavationpro.ca/music.html" },
+        { "@type": "ListItem", "position": 3, "name": "Studio", "item": "https://excavationpro.ca/music/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://excavationpro.ca/music/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Excavationpro Studio free?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no account, paywall, or upload. Audio is decoded, processed, and rendered in the browser." }
+        },
+        {
+          "@type": "Question",
+          "name": "Where are my recordings stored?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The session autosaves in this browser with IndexedDB. Clearing site data clears that copy. Use Save project to download a portable .epstudio archive." }
+        },
+        {
+          "@type": "Question",
+          "name": "What can I export?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A full-song or loop-region WAV mixdown in 16-bit or 24-bit PCM. The project archive also contains the source audio and session data." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I record vocals or an instrument?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Arm a track, press Record, and allow microphone access. Headphones are recommended so the microphone does not pick up the backing mix." }
+        },
+        {
+          "@type": "Question",
+          "name": "Do the effects appear in the exported mix?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Track tone, compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV render." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it work on a phone?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The layout is responsive and touch interaction works for the core editor. A desktop browser with a keyboard and mouse remains the better place for detailed arrangement and mixing." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body class="studio-page">
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
+<symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3" /></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="4" width="4" height="16" rx="1" />
+  <rect x="6" y="4" width="4" height="16" rx="1" /></symbol>
+<symbol id="i-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol>
+<symbol id="i-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /></symbol>
+<symbol id="i-skip-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20" />
+  <line x1="5" x2="5" y1="19" y2="5" /></symbol>
+<symbol id="i-repeat-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 3-3 3 3" />
+  <path d="M13 18H7a2 2 0 0 1-2-2V6" />
+  <path d="m22 15-3 3-3-3" />
+  <path d="M11 6h6a2 2 0 0 1 2 2v10" /></symbol>
+<symbol id="i-audio-lines" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3" />
+  <path d="M6 6v11" />
+  <path d="M10 3v18" />
+  <path d="M14 8v7" />
+  <path d="M18 5v13" />
+  <path d="M22 10v3" /></symbol>
+<symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="10" x2="14" y1="2" y2="2" />
+  <line x1="12" x2="15" y1="14" y2="11" />
+  <circle cx="12" cy="14" r="8" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" />
+  <path d="M12 5v14" /></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  <polyline points="17 8 12 3 7 8" />
+  <line x1="12" x2="12" y1="3" y2="15" /></symbol>
+<symbol id="i-music-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="18" r="4" />
+  <path d="M12 18V2l7 4" /></symbol>
+<symbol id="i-drum" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 8 8" />
+  <path d="m22 2-8 8" />
+  <ellipse cx="12" cy="9" rx="10" ry="5" />
+  <path d="M7 13.4v7.9" />
+  <path d="M12 14v8" />
+  <path d="M17 13.4v7.9" />
+  <path d="M2 9v8a10 5 0 0 0 20 0V9" /></symbol>
+<symbol id="i-piano" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 8c-1.4 0-2.6-.8-3.2-2A6.87 6.87 0 0 0 2 9v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-8.5C22 9.6 20.4 8 18.5 8" />
+  <path d="M2 14h20" />
+  <path d="M6 14v4" />
+  <path d="M10 14v4" />
+  <path d="M14 14v4" />
+  <path d="M18 14v4" /></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+  <line x1="12" x2="12" y1="19" y2="22" /></symbol>
+<symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+  <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
+  <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol>
+<symbol id="i-folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  <polyline points="7 10 12 15 17 10" />
+  <line x1="12" x2="12" y1="15" y2="3" /></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5" />
+  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></symbol>
+<symbol id="i-redo-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5" />
+  <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" /></symbol>
+<symbol id="i-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3" />
+  <path d="M8.12 8.12 12 12" />
+  <path d="M20 4 8.12 15.88" />
+  <circle cx="6" cy="18" r="3" />
+  <path d="M14.8 14.8 20 20" /></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18" />
+  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+  <line x1="10" x2="10" y1="11" y2="17" />
+  <line x1="14" x2="14" y1="11" y2="17" /></symbol>
+<symbol id="i-settings-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9" />
+  <path d="M14 17H5" />
+  <circle cx="17" cy="17" r="3" />
+  <circle cx="7" cy="7" r="3" /></symbol>
+<symbol id="i-circle-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+  <path d="M12 17h.01" /></symbol>
+<symbol id="i-zoom-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" />
+  <line x1="21" x2="16.65" y1="21" y2="16.65" />
+  <line x1="11" x2="11" y1="8" y2="14" />
+  <line x1="8" x2="14" y1="11" y2="11" /></symbol>
+<symbol id="i-zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" />
+  <line x1="21" x2="16.65" y1="21" y2="16.65" />
+  <line x1="8" x2="14" y1="11" y2="11" /></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" />
+  <path d="m12 5 7 7-7 7" /></symbol>
+<symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10" />
+  <path d="M7 17 17 7" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" />
+  <path d="m6 6 12 12" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="i-volume-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+  <path d="M16 9a5 5 0 0 1 0 6" />
+  <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4" />
+  <line x1="10" x2="3" y1="4" y2="4" />
+  <line x1="21" x2="12" y1="12" y2="12" />
+  <line x1="8" x2="3" y1="12" y2="12" />
+  <line x1="21" x2="16" y1="20" y2="20" />
+  <line x1="12" x2="3" y1="20" y2="20" />
+  <line x1="14" x2="14" y1="2" y2="6" />
+  <line x1="8" x2="8" y1="10" y2="14" />
+  <line x1="16" x2="16" y1="18" y2="22" /></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol>
+<symbol id="i-hard-drive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12" />
+  <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+  <line x1="6" x2="6.01" y1="16" y2="16" />
+  <line x1="10" x2="10.01" y1="16" y2="16" /></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="M12 16v-4" />
+  <path d="M12 8h.01" /></symbol>
+<symbol id="i-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></symbol>
+<symbol id="i-panel-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M15 3v18" /></symbol>
+<symbol id="i-list-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15V6" />
+  <path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+  <path d="M12 12H3" />
+  <path d="M16 6H3" />
+  <path d="M12 18H3" /></symbol>
+<symbol id="i-disc-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="M6 12c0-1.7.7-3.2 1.8-4.2" />
+  <circle cx="12" cy="12" r="2" />
+  <path d="M18 12c0 1.7-.7 3.2-1.8 4.2" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <polyline points="12 6 12 12 16 14" /></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" /></symbol>
+<symbol id="i-grip-vertical" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1" />
+  <circle cx="9" cy="5" r="1" />
+  <circle cx="9" cy="19" r="1" />
+  <circle cx="15" cy="12" r="1" />
+  <circle cx="15" cy="5" r="1" />
+  <circle cx="15" cy="19" r="1" /></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2" />
+  <line x1="8" x2="16" y1="21" y2="21" />
+  <line x1="12" x2="12" y1="17" y2="21" /></symbol>
+</svg>
+<a class="skip-link" href="#studio">Skip to the studio</a>
+
+<header class="site-head">
+  <div class="site-head-inner">
+    <a class="brand-mark" href="/" aria-label="Excavationpro home">
+      <svg class="brand-glyph" viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="1" y="1" width="38" height="38" rx="10" fill="#0b1118" stroke="rgba(228,174,97,.42)"></rect>
+        <path d="M11.5 11.5v17M11.5 11.5h9.5M11.5 20h8M11.5 28.5h9.5" fill="none" stroke="#ffd18f" stroke-width="2" stroke-linecap="round"></path>
+        <path d="M27.5 13.5v13M31.5 16v8" fill="none" stroke="#61d5ce" stroke-width="2" stroke-linecap="round"></path>
+        <circle cx="30" cy="29" r="1.5" fill="#e4ae61"></circle>
+      </svg>
+      <span class="brand-words"><b>EXCAVATIONPRO</b><small>STUDIO</small></span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/music.html">Listen</a>
+      <a href="/music/" aria-current="page">Studio</a>
+      <a href="https://bpmfinder.ca/app.html">BPM Finder</a>
+      <a href="https://bpmfinder.ca/tools.html">Tools</a>
+    </nav>
+    <details class="mobile-nav">
+      <summary aria-label="Open navigation"><svg class="icon" aria-hidden="true"><use href="#i-list-music"></use></svg></summary>
+      <nav aria-label="Mobile navigation">
+        <a href="/">Home</a>
+        <a href="/music.html">Listen</a>
+        <a href="/music/">Studio</a>
+        <a href="https://bpmfinder.ca/app.html">BPM Finder</a>
+        <a href="https://bpmfinder.ca/tools.html">Tools</a>
+      </nav>
+    </details>
+    <a class="head-open" href="#studio">Open studio <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+  </div>
+</header>
+
+<main>
+  <section class="studio-hero" aria-labelledby="studioTitle">
+    <div class="studio-hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span>EXCAVATIONPRO · BROWSER STUDIO</p>
+        <h1 id="studioTitle">Music <em>Architect</em></h1>
+        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: shape the clips, wire the tone, and export the mix. Your audio never leaves this browser.</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="#studio">Enter the studio <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+          <a class="btn quiet" href="#how">How it works</a>
+        </div>
+        <ul class="hero-specs" aria-label="Studio facts">
+          <li><span>01</span> Local processing</li>
+          <li><span>02</span> No account</li>
+          <li><span>03</span> WAV mixdown</li>
+        </ul>
+      </div>
+      <aside class="hero-plate" aria-label="Studio specification plate">
+        <div class="plate-head"><span>PLATE 001</span><span>SESSION / WORKBENCH</span></div>
+        <div class="plate-grid">
+          <div class="plate-note"><span>INPUT</span><strong>audio file · mic</strong></div>
+          <div class="plate-note"><span>TIMELINE</span><strong>tracks + loop</strong></div>
+          <div class="plate-note"><span>ROUTING</span><strong>EQ · comp · sends</strong></div>
+          <div class="plate-note"><span>OUTPUT</span><strong>16 / 24-bit WAV</strong></div>
+        </div>
+        <p class="plate-foot">Signal flow drawn in the browser. No project files sent to a server.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="studio-app" id="studio" aria-label="Excavationpro Studio editor">
+    <div class="app-frame">
+      <div class="app-loading" id="appLoading" role="status" aria-live="polite">
+        <span class="backdrop-spinner" aria-hidden="true"></span>
+        <span>Preparing the workbench…</span>
+      </div>
+
+      <div class="transport" role="region" aria-label="Transport and session">
+        <div class="transport-id">
+          <span class="app-glyph" aria-hidden="true"><svg class="icon" style="width:21px;height:21px"><use href="#i-layers"></use></svg></span>
+          <div class="project-id">
+            <label class="project-label" for="projectName">SESSION</label>
+            <input class="project-name" id="projectName" type="text" value="Blueprint — demo session" maxlength="64" spellcheck="false" autocomplete="off" aria-label="Session name">
+            <span class="save-status" id="saveStatus">Preparing session…</span>
+          </div>
+        </div>
+        <div class="transport-center">
+          <div class="transport-buttons" role="group" aria-label="Playback controls">
+            <button class="tp-btn" id="returnStartBtn" type="button" title="Return to start" aria-label="Return to start"><svg class="icon" aria-hidden="true"><use href="#i-skip-back"></use></svg></button>
+            <button class="tp-btn tp-play" id="playBtn" type="button" title="Play / pause (Space)" aria-label="Play"><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span class="tp-label">Play</span></button>
+            <button class="tp-btn tp-record" id="recordBtn" type="button" title="Record on the armed track (R)" aria-label="Record"><svg class="icon" aria-hidden="true"><use href="#i-circle"></use></svg><span class="tp-label">Record</span></button>
+            <button class="tp-btn toggle-btn" id="loopToggle" type="button" title="Toggle loop (L)" aria-label="Loop" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat-2"></use></svg><span class="tp-label">Loop</span></button>
+            <button class="tp-btn toggle-btn" id="metroToggle" type="button" title="Toggle metronome (M)" aria-label="Metronome" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-timer"></use></svg><span class="tp-label">Click</span></button>
+          </div>
+          <div class="readout" aria-label="Position readout">
+            <span class="bar-beat" id="barBeat">001 | 01</span>
+            <span class="time-now" id="timeNow">0:00.0</span>
+            <span class="time-total">/ <span id="timeTotal">0:00.0</span></span>
+            <span class="tempo-readout" id="tempoReadout">96 BPM · 4/4</span>
+          </div>
+        </div>
+        <div class="transport-right">
+          <div class="out-meter-mini" aria-label="Master output level"><span>OUT</span><i><b id="masterMeterMini"></b></i></div>
+          <button class="btn primary compact" id="exportBtn" type="button" title="Export the mix as WAV"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Export WAV</span></button>
+          <button class="icon-btn" id="helpBtn" type="button" title="Help and shortcuts" aria-label="Help and shortcuts"><svg class="icon" aria-hidden="true"><use href="#i-circle-help"></use></svg></button>
+        </div>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="Session tools">
+        <div class="tool-group">
+          <button class="tool-btn" id="addTrackBtn" type="button" title="Add an empty audio track"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Add track</button>
+          <button class="tool-btn accent" id="importAudioBtn" type="button" title="Import audio files"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Import audio</button>
+          <input id="audioInput" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.wma" multiple hidden>
+        </div>
+        <div class="tool-group">
+          <button class="tool-btn accent" id="beatLabBtn" type="button" title="Build a drum loop from scratch"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Beat Lab</button>
+          <button class="tool-btn accent" id="synthLabBtn" type="button" title="Build a bass, pad, pluck, or lead pattern"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>Synth Lab</button>
+        </div>
+        <div class="tool-group">
+          <button class="tool-btn" id="splitBtn" type="button" title="Split the selected clip at the playhead (S)" disabled><svg class="icon" aria-hidden="true"><use href="#i-scissors"></use></svg>Split</button>
+          <button class="tool-btn" id="duplicateClipBtn" type="button" title="Duplicate the selected clip (D)" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>Duplicate</button>
+          <button class="tool-btn danger" id="deleteClipBtn" type="button" title="Delete the selected clip (Delete)" disabled><svg class="icon" aria-hidden="true"><use href="#i-trash-2"></use></svg>Delete</button>
+        </div>
+        <div class="tool-group">
+          <label class="field-inline" for="snapSelect"><span>Snap</span><select id="snapSelect"><option value="bar">Bar</option><option value="beat" selected>Beat</option><option value="off">Off</option></select></label>
+          <label class="field-inline" for="bpmInput"><span>BPM</span><input id="bpmInput" type="number" min="40" max="240" step="1" value="96"></label>
+          <label class="field-inline" for="meterSelect"><span>Meter</span><select id="meterSelect"><option value="4" selected>4/4</option><option value="3">3/4</option><option value="5">5/4</option><option value="6">6/4</option></select></label>
+        </div>
+        <div class="tool-group">
+          <button class="tool-btn" id="undoBtn" type="button" title="Undo (Ctrl+Z)" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo-2"></use></svg>Undo</button>
+          <button class="tool-btn" id="redoBtn" type="button" title="Redo (Ctrl+Y)" disabled><svg class="icon" aria-hidden="true"><use href="#i-redo-2"></use></svg>Redo</button>
+        </div>
+        <div class="tool-group">
+          <label class="zoom-wrap" for="zoomRange">Zoom <input id="zoomRange" type="range" min="32" max="160" step="1" value="60"><span id="zoomLabel">60</span></label>
+        </div>
+        <div class="tool-group push">
+          <button class="tool-btn" id="newBtn" type="button" title="Start a blank session or reload the demo"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>New</button>
+          <button class="tool-btn" id="saveProjectBtn" type="button" title="Download a portable project archive"><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save</button>
+          <button class="tool-btn" id="openProjectBtn" type="button" title="Open an .epstudio project archive"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>Open</button>
+          <input id="projectInput" type="file" accept=".epstudio,.zip,application/zip" hidden>
+        </div>
+      </div>
+
+      <div class="app-body">
+        <section class="arranger-col" aria-label="Arrangement">
+          <div class="empty-banner" id="emptyBanner" hidden>
+            <p><strong>The bench is clear.</strong> Import a song, add a track, or generate a loop to start.</p>
+            <div class="empty-actions">
+              <button id="emptyImportBtn" type="button">Import audio</button>
+              <button id="emptyBeatBtn" type="button">Beat Lab</button>
+              <button id="emptySynthBtn" type="button">Synth Lab</button>
+            </div>
+          </div>
+          <div class="arranger" id="arranger" tabindex="0" aria-label="Arrangement timeline">
+            <div class="arranger-inner" id="arrangerInner">
+              <div class="ruler-row">
+                <div class="ruler-corner"><span>SESSION MAP</span><span>BARS / BEATS</span></div>
+                <div class="ruler" id="ruler" aria-hidden="true">
+                  <div class="loop-overlay" id="loopOverlay" hidden></div>
+                  <div class="ruler-playhead" id="rulerPlayhead"></div>
+                  <div class="ruler-labels" id="rulerLabels"></div>
+                </div>
+              </div>
+              <div class="tracks" id="tracks"></div>
+              <div class="playhead" id="playhead"></div>
+              <div class="arranger-empty" id="arrangerEmpty" hidden><p>No clips yet — drop audio here, or use Beat Lab / Synth Lab.</p></div>
+            </div>
+          </div>
+          <div class="arranger-foot">
+            <span id="sessionStats">0 tracks · 0 clips</span>
+            <span>Drag to move · edge-drag to trim · drop audio anywhere</span>
+          </div>
+        </section>
+
+        <aside class="inspector" id="inspector" aria-label="Channel and master controls">
+          <div class="inspector-tabs" role="tablist" aria-label="Inspector panels">
+            <button id="channelTab" type="button" class="active" role="tab" aria-selected="true" aria-controls="channelPanel">Channel</button>
+            <button id="masterTab" type="button" role="tab" aria-selected="false" aria-controls="masterPanel">Master</button>
+          </div>
+          <div class="inspector-body">
+            <section id="channelPanel" class="inspector-panel" role="tabpanel" aria-labelledby="channelTab">
+              <div class="channel-head">
+                <span class="channel-chip" id="channelColor" aria-hidden="true"></span>
+                <div class="channel-head-main">
+                  <p class="panel-kicker">SELECTED TRACK</p>
+                  <h2 id="channelName">No track selected</h2>
+                </div>
+                <div class="channel-meter" aria-label="Selected track level"><span>LEVEL</span><i><b id="channelMeterBar"></b></i></div>
+              </div>
+              <div class="panel-empty" id="channelEmpty">
+                <strong>No channel in focus.</strong>
+                Select a track in the arrangement to edit its level, tone, dynamics, and sends. A clip must be selected to change clip gain or fades.
+              </div>
+              <div id="channelControls">
+                <section class="control-group">
+                  <h3>Level &amp; position</h3>
+                  <div class="control-row">
+                    <label for="trackVolume">Volume</label><output id="trackVolumeVal">-2.0 dB</output>
+                    <input id="trackVolume" type="range" min="0" max="1.2" step="0.01" value="0.8">
+                  </div>
+                  <div class="control-row">
+                    <label for="trackPan">Pan</label><output id="trackPanVal">C</output>
+                    <input id="trackPan" type="range" min="-1" max="1" step="0.01" value="0">
+                  </div>
+                  <div class="toggle-row">
+                    <button class="chip-toggle" id="trackMuteBtn" type="button" aria-pressed="false">Mute</button>
+                    <button class="chip-toggle" id="trackSoloBtn" type="button" aria-pressed="false">Solo</button>
+                    <button class="chip-toggle arm" id="trackArmBtn" type="button" aria-pressed="false">Record arm</button>
+                  </div>
+                </section>
+                <section class="control-group">
+                  <h3>Tone · 3-band</h3>
+                  <div class="control-row">
+                    <label for="trackLow">Low shelf</label><output id="trackLowVal">0.0 dB</output>
+                    <input id="trackLow" type="range" min="-12" max="12" step="0.5" value="0">
+                  </div>
+                  <div class="control-row">
+                    <label for="trackMid">Mid presence</label><output id="trackMidVal">0.0 dB</output>
+                    <input id="trackMid" type="range" min="-12" max="12" step="0.5" value="0">
+                  </div>
+                  <div class="control-row">
+                    <label for="trackHigh">High shelf</label><output id="trackHighVal">0.0 dB</output>
+                    <input id="trackHigh" type="range" min="-12" max="12" step="0.5" value="0">
+                  </div>
+                </section>
+                <section class="control-group">
+                  <h3>Dynamics</h3>
+                  <div class="control-row">
+                    <label for="trackThreshold">Threshold</label><output id="trackThresholdVal">-18 dB</output>
+                    <input id="trackThreshold" type="range" min="-48" max="0" step="1" value="-18">
+                  </div>
+                  <div class="control-row">
+                    <label for="trackRatio">Ratio</label><output id="trackRatioVal">3.0 : 1</output>
+                    <input id="trackRatio" type="range" min="1" max="20" step="0.5" value="3">
+                  </div>
+                  <div class="control-row">
+                    <label for="trackAttack">Attack</label><output id="trackAttackVal">20 ms</output>
+                    <input id="trackAttack" type="range" min="0.001" max="0.1" step="0.001" value="0.02">
+                  </div>
+                  <div class="control-row">
+                    <label for="trackRelease">Release</label><output id="trackReleaseVal">200 ms</output>
+                    <input id="trackRelease" type="range" min="0.05" max="1" step="0.01" value="0.2">
+                  </div>
+                </section>
+                <section class="control-group">
+                  <h3>Space · sends</h3>
+                  <div class="control-row">
+                    <label for="trackReverb">Reverb send</label><output id="trackReverbVal">12%</output>
+                    <input id="trackReverb" type="range" min="0" max="1" step="0.01" value="0.12">
+                  </div>
+                  <div class="control-row">
+                    <label for="trackDelay">Delay send</label><output id="trackDelayVal">6%</output>
+                    <input id="trackDelay" type="range" min="0" max="1" step="0.01" value="0.06">
+                  </div>
+                </section>
+                <section class="control-group">
+                  <h3>Selected clip</h3>
+                  <div class="clip-box">
+                    <p id="clipSummary">No clip selected. Click a clip in the arrangement.</p>
+                    <div id="clipControls" hidden>
+                      <div class="control-row">
+                        <label for="clipGain">Clip gain</label><output id="clipGainVal">0.0 dB</output>
+                        <input id="clipGain" type="range" min="0" max="1.5" step="0.01" value="1">
+                      </div>
+                      <div class="control-row">
+                        <label for="clipFadeIn">Fade in</label><output id="clipFadeInVal">5 ms</output>
+                        <input id="clipFadeIn" type="range" min="0" max="0.5" step="0.005" value="0.005">
+                      </div>
+                      <div class="control-row">
+                        <label for="clipFadeOut">Fade out</label><output id="clipFadeOutVal">20 ms</output>
+                        <input id="clipFadeOut" type="range" min="0" max="0.5" step="0.005" value="0.02">
+                      </div>
+                      <div class="clip-actions">
+                        <button id="clipSplitBtn" type="button" title="Split at the playhead">Split</button>
+                        <button id="clipDuplicateBtn" type="button" title="Duplicate the clip">Duplicate</button>
+                        <button id="clipDeleteBtn" type="button" title="Delete the clip">Delete</button>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="info-note">Edits apply on the next transport pass when a clip is playing. Level, tone, dynamics, and send sliders update the live graph immediately.</p>
+                </section>
+              </div>
+            </section>
+
+            <section id="masterPanel" class="inspector-panel" role="tabpanel" aria-labelledby="masterTab" hidden>
+              <div class="channel-head">
+                <span class="channel-chip" style="background:var(--teal);box-shadow:0 0 0 3px rgba(97,213,206,.11)"></span>
+                <div class="channel-head-main">
+                  <p class="panel-kicker">OUTPUT BUS</p>
+                  <h2>Master</h2>
+                </div>
+              </div>
+              <div class="master-readout">
+                <div class="master-stat"><span>Tracks</span><b id="masterTracksStat">0</b></div>
+                <div class="master-stat"><span>Clips</span><b id="masterClipsStat">0</b></div>
+              </div>
+              <section class="control-group">
+                <h3>Level</h3>
+                <div class="control-row">
+                  <label for="masterGain">Master gain</label><output id="masterGainVal">-1.7 dB</output>
+                  <input id="masterGain" type="range" min="0" max="1.2" step="0.01" value="0.82">
+                </div>
+                <div class="toggle-row">
+                  <button class="chip-toggle on" id="masterLimiterBtn" type="button" aria-pressed="true">Limiter on</button>
+                </div>
+                <div class="master-meter" aria-hidden="true"><b id="masterMeterBar"></b></div>
+                <div class="meter-scale"><span>-60</span><span>-24</span><span>-12</span><span>-6</span><span>0 dB</span></div>
+              </section>
+              <section class="control-group">
+                <h3>Space</h3>
+                <div class="control-row">
+                  <label for="masterReverb">Reverb decay</label><output id="masterReverbVal">2.6 s</output>
+                  <input id="masterReverb" type="range" min="0.4" max="6" step="0.1" value="2.6">
+                </div>
+                <div class="control-row">
+                  <label for="masterDelayFeedback">Delay feedback</label><output id="masterDelayFeedbackVal">32%</output>
+                  <input id="masterDelayFeedback" type="range" min="0" max="0.85" step="0.01" value="0.32">
+                </div>
+              </section>
+              <section class="control-group">
+                <h3>Loop region</h3>
+                <div class="control-row">
+                  <label for="loopStartBar">Start bar</label><output id="loopStartBarVal">1</output>
+                  <input id="loopStartBar" type="number" min="1" max="2048" step="1" value="1">
+                </div>
+                <div class="control-row">
+                  <label for="loopEndBar">End bar</label><output id="loopEndBarVal">8</output>
+                  <input id="loopEndBar" type="number" min="2" max="2048" step="1" value="8">
+                </div>
+                <p class="info-note">The end bar is inclusive. The loop region is stored in seconds, so it keeps enclosing the same audio when tempo changes. Bar labels follow the current session tempo.</p>
+              </section>
+              <section class="control-group">
+                <h3>Storage</h3>
+                <p class="info-note">This session autosaves to IndexedDB in this browser only. Save downloads an <code>.epstudio</code> archive containing the session and its audio. No audio is uploaded.</p>
+              </section>
+            </section>
+          </div>
+        </aside>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="studio-notes" id="how" aria-labelledby="howTitle">
+    <div class="notes-lead">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span>FIELD NOTES / 01</p>
+        <h2 id="howTitle">A studio built like a <em>workbench.</em></h2>
+      </div>
+      <div class="lead-copy">
+        <p>The best music tool is the one already open when the idea arrives. Excavationpro Studio runs in this tab, takes audio from your device, and gives you the same first principles a desktop workstation is built on: a timeline, tracks, gain, tone, dynamics, time-based sends, and a clean output.</p>
+        <p>It is not a toy waveform trimmer and it is not a social network with a play button. It is a focused arrangement and mixing room for the early shape of a song: lay down a loop, import a rough take, build a bass or pad around it, shape the signal, and bounce a WAV you can carry to the next stage.</p>
+      </div>
+    </div>
+
+    <div class="feature-grid" aria-label="Studio capabilities">
+      <article class="feature">
+        <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
+        <h3>Arrange</h3>
+        <p>Multi-track timeline with drag, trim, split, duplicate, clip gain, fades, and bar/beat snapping. Tracks stay out of the way until you need them.</p>
+      </article>
+      <article class="feature">
+        <svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>
+        <h3>Generate</h3>
+        <p>Beat Lab builds a drum pattern from synthesized kick, snare, clap, and hats. Synth Lab turns a note grid into a bass, pad, pluck, or lead loop.</p>
+      </article>
+      <article class="feature">
+        <svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>
+        <h3>Record</h3>
+        <p>Arm a track, press Record, and capture a microphone take against the session. Clips land on the timeline where the take started.</p>
+      </article>
+      <article class="feature">
+        <svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>
+        <h3>Mix &amp; bounce</h3>
+        <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, and 16-bit or 24-bit WAV render of the song or loop region.</p>
+      </article>
+    </div>
+
+    <div class="notes-body">
+      <h2>From first clip to final mix</h2>
+      <p>The studio is arranged around four moves. Start by importing audio or opening one of the labs while the demo session plays. Select a track in the timeline or click a clip; the Channel inspector follows your focus. The transport keeps its position when you pause, so you can stop on a bar, make an edit, and resume without hunting for the spot again.</p>
+
+      <div class="workflow" aria-label="Suggested workflow">
+        <div class="workflow-step"><b>01 / SOURCE</b><h3>Bring the material</h3><p>Drop a rough mix, a vocal, a loop, or a full song. Each file can become a track, or land as a clip at the playhead.</p></div>
+        <div class="workflow-step"><b>02 / SHAPE</b><h3>Cut the structure</h3><p>Trim the edges, move sections, split at the playhead, duplicate a passage, and let snap keep the architecture honest.</p></div>
+        <div class="workflow-step"><b>03 / BUILD</b><h3>Add rhythm and tone</h3><p>Use Beat Lab for the pulse and Synth Lab for bass, pad, or lead material. Each generator renders locally and becomes an ordinary clip.</p></div>
+        <div class="workflow-step"><b>04 / MIX</b><h3>Set the signal flow</h3><p>Balance levels and pan, shape the tone, compress what needs control, then use the sends to place the track in a room.</p></div>
+      </div>
+      <p>Every generator has an ordinary destination: the buffer. A Beat Lab pattern renders at the project tempo and appears as a clip you can move, trim, duplicate, or delete. Nothing is stored as an uneditable magic object, and nothing leaves the browser. That makes the studio a good place to sketch even if you plan to finish elsewhere.</p>
+
+      <h3>Why the interface looks like this</h3>
+      <p>A music architect works with constraints. The dark drafting-board surface, gridded lanes, numbered plates, and single amber focus color are there to separate structure from decoration. The timeline is the largest thing on the page because arrangement is the primary decision. The inspector is a column, not a maze, because signal flow should read top-to-bottom: level, tone, dynamics, space. The transport stays above everything because time is the one resource you should never have to look for.</p>
+      <p>The demo session is also a working example. It starts on four tracks — drums, sub bass, warm pad, and lead — built from the same synthesis and mixing primitives available in the labs. Press play, adjust a fader, open the Master tab, try the loop, or export it. If you want to start clean, use New and choose a blank session.</p>
+
+      <div class="note-aside">
+        <h3>Field note: keep the architecture visible</h3>
+        <p>Before adding an effect, decide what the part is doing in the arrangement. A pad usually needs space, not presence. A bass usually needs weight, not treble. A drum bus usually needs control, not more level. The studio gives you one compressor, one three-band tone stage, and two shared sends per track so the decision stays legible. If the mix stops making sense, mute everything and bring the parts back in order of importance.</p>
+      </div>
+
+      <h2>Local-first is a feature, not a limitation</h2>
+      <p>The audio engine is the browser's Web Audio API. Files are decoded into memory, the transport schedules them against the audio clock, and the export path rebuilds the whole signal graph inside an offline audio context. There is no server render queue, no account, and no upload step. The page can be used offline after it has loaded, apart from optional site assets such as fonts.</p>
+      <p>Your session autosaves to IndexedDB on this device, including the audio buffers. That is convenient, but it is not a cloud backup. Clearing site data, using a different browser, or switching devices will not carry the session with it. Use Save to download a portable <code>.epstudio</code> archive — a zip containing the session state and each referenced audio clip as WAV — and use Open to load it again. Export WAV for a finished stereo mixdown. Both the 16-bit and 24-bit linear PCM files are generated in the browser.</p>
+      <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The tone stage is a low shelf, a mid presence filter, and a high shelf. Dynamics use a compressor with threshold, ratio, attack, and release. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
+
+      <h2>What the studio does not pretend to be</h2>
+      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input, plugin formats, time-stretching, automatic stem separation, or MP3 encoding. The only mix export is WAV. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
+      <p>Those limits are deliberate. A smaller surface means fewer hidden behaviours. If the tool says a clip is split or a fader moved, you can see the change in the session state and hear it in the next pass. The goal is not to replace a full studio; it is to make the first honest version of an idea possible, free, in a browser, with the structural tools intact.</p>
+
+      <h2>Questions from the bench</h2>
+      <div class="faq-list">
+        <details class="faq" open>
+          <summary>Is Excavationpro Studio free?</summary>
+          <p>Yes. There is no account, paywall, or upload. Audio is decoded, processed, and rendered in the browser. The site carries standard Google Fonts request and, only if you accept cookies, an optional AdSense script; neither is needed for the studio's audio work.</p>
+        </details>
+        <details class="faq">
+          <summary>Where are my recordings stored?</summary>
+          <p>The session autosaves in this browser with IndexedDB, including audio buffers. That copy is tied to this browser profile and device. Use Save to download a portable <code>.epstudio</code> archive before clearing site data or moving machines.</p>
+        </details>
+        <details class="faq">
+          <summary>What can I export?</summary>
+          <p>A full-song or loop-region WAV mixdown in 16-bit or 24-bit PCM, with an optional two-second tail for reverb and delay. The project archive is separate and contains the session plus each referenced clip as WAV.</p>
+        </details>
+        <details class="faq">
+          <summary>Can I record vocals or an instrument?</summary>
+          <p>Yes. Arm a track, press Record, and allow microphone access. Headphones are recommended so the microphone does not pick up the backing mix. Recording captures the live input; the backing tracks are not baked into the recorded clip.</p>
+        </details>
+        <details class="faq">
+          <summary>Do the effects appear in the exported mix?</summary>
+          <p>Yes. Track tone, compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure.</p>
+        </details>
+        <details class="faq">
+          <summary>Does it work on a phone?</summary>
+          <p>The layout is responsive and the core editor works with touch. A desktop browser with a keyboard and mouse is still the better place for detailed arrangement, recording, and mixing. Use landscape orientation for the timeline.</p>
+        </details>
+        <details class="faq">
+          <summary>Why start with a demo session?</summary>
+          <p>A blank timeline is a hard first impression. The demo is generated in the browser from the same synthesized instruments and audio graph as the labs, so it demonstrates playback, arrangement, effects, and export without shipping copyrighted samples or loading audio from a server. New clears it for a blank session at any time.</p>
+        </details>
+      </div>
+
+      <div class="notes-cta">
+        <div>
+          <h2>Open the workbench.</h2>
+          <p>Press play on the demo, or start with an empty session and import your first take.</p>
+        </div>
+        <a class="btn primary" href="#studio">Back to the studio <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+      </div>
+
+      <div class="related-links" aria-label="Related workshop pages">
+        <a href="/music.html"><svg class="icon" aria-hidden="true"><use href="#i-music-2"></use></svg>Listen to the catalog</a>
+        <a href="/music-catalog.html"><svg class="icon" aria-hidden="true"><use href="#i-disc-3"></use></svg>Catalog guide</a>
+        <a href="/lyrics/"><svg class="icon" aria-hidden="true"><use href="#i-list-music"></use></svg>Lyric vault</a>
+        <a href="https://bpmfinder.ca/app.html"><svg class="icon" aria-hidden="true"><use href="#i-audio-lines"></use></svg>Find the tempo</a>
+        <a href="https://bpmfinder.ca/tools.html"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>All tools</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-inner">
+    <div class="foot-brand">
+      <a class="brand-mark" href="/" aria-label="Excavationpro home">
+        <svg class="brand-glyph" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="10" fill="#0b1118" stroke="rgba(228,174,97,.42)"></rect>
+          <path d="M11.5 11.5v17M11.5 20h9M20.5 11.5v17" fill="none" stroke="#ffd18f" stroke-width="2" stroke-linecap="round"></path>
+          <path d="M27 13.5v13M31.5 16v8" fill="none" stroke="#61d5ce" stroke-width="2" stroke-linecap="round"></path>
+          <circle cx="30" cy="29" r="1.5" fill="#e4ae61"></circle>
+        </svg>
+        <span class="brand-words"><b>EXCAVATIONPRO</b><small>STUDIO</small></span>
+      </a>
+      <p>Music Architect is the browser workbench of Justin Helmer / Excavationpro: free to use, local-first, and built for the structure of the song.</p>
+      <p class="foot-note">Audio processing stays on this device.<br>Icons: Lucide (ISC) · Archive: JSZip (MIT).</p>
+    </div>
+    <nav class="foot-col" aria-label="Studio">
+      <h2>Studio</h2>
+      <a href="/music/">Music Architect</a>
+      <a href="/music.html">Free music player</a>
+      <a href="/lyrics/">Lyric vault</a>
+      <a href="/music-catalog.html">Catalog guide</a>
+      <a href="/music/#how">How it works</a>
+    </nav>
+    <nav class="foot-col" aria-label="Workshop">
+      <h2>Workshop</h2>
+      <a href="/about.html">About</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="/sitemap.xml">Sitemap</a>
+      <a href="https://bpmfinder.ca/app.html">BPM Finder</a>
+    </nav>
+    <nav class="foot-col" aria-label="More">
+      <h2>More</h2>
+      <a href="/articles/">Writing</a>
+      <a href="/signal/">LYGO Signal</a>
+      <a href="/games/">Games</a>
+      <a href="https://excavationpro.ca/contact.html">Contact</a>
+      <a href="https://github.com/DeepSeekOracle/excavationpro-ca">GitHub</a>
+    </nav>
+  </div>
+  <div class="foot-domains" aria-label="Workshop network">
+    <a href="https://asiancoastline.com/">asiancoastline.com</a>
+    <a href="https://bpmfinder.ca/">bpmfinder.ca</a>
+    <a href="https://justinhelmer.ca/">justinhelmer.ca</a>
+    <a href="https://deepseekoracle.com/">deepseekoracle.com</a>
+    <a href="https://eternalhaven.ca/">eternalhaven.ca</a>
+    <a href="https://chatagent.ca/">chatagent.ca</a>
+  </div>
+  <div class="foot-bottom">
+    <p>© 2026 Justin Helmer / Excavationpro. Free to use, no account.</p>
+    <p><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <a href="/support.html">Support the workshop</a></p>
+  </div>
+</footer>
+
+<dialog class="studio-dialog" id="beatDialog" aria-labelledby="beatTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">GENERATOR / RHYTHM</p>
+      <h2 id="beatTitle">Beat Lab</h2>
+      <p>Program one bar of synthesized drums. The pattern renders at the session tempo and lands as an editable clip — no samples, no upload.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close Beat Lab"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <div class="lab-controls">
+        <div class="form-field">
+          <label for="beatPreset">Pattern</label>
+          <select id="beatPreset"></select>
+        </div>
+        <div class="form-field mid">
+          <label for="beatSwing">Swing</label>
+          <input id="beatSwing" type="range" min="0" max="50" step="1" value="0">
+          <output id="beatSwingVal">0%</output>
+        </div>
+        <div class="form-field">
+          <label for="beatTarget">Place on</label>
+          <select id="beatTarget"></select>
+        </div>
+      </div>
+      <div class="step-scroll"><div class="step-grid" id="beatGrid"></div></div>
+      <div class="lab-legend">
+        <span><i style="background:var(--amber)"></i>Kick / low</span>
+        <span><i style="background:var(--coral)"></i>Snare / clap</span>
+        <span><i style="background:var(--teal)"></i>Hats / air</span>
+        <span>16th-note steps · one bar</span>
+      </div>
+      <div class="dialog-callout"><strong>How it lands:</strong> the loop starts on the nearest bar boundary to the playhead. A new track is created by default so the loop can be manipulated without disturbing other clips.</div>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note" id="beatTempoNote">96 BPM · 4/4</span>
+      <div class="dialog-actions">
+        <button class="btn compact" type="button" data-close-dialog>Cancel</button>
+        <button class="btn primary compact" id="beatAddBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Add beat loop</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog" id="synthDialog" aria-labelledby="synthTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">GENERATOR / PITCH</p>
+      <h2 id="synthTitle">Synth Lab</h2>
+      <p>Toggle notes in a one-bar grid. Stack rows for chords, choose a gate length, and render a synth part from pure oscillators.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close Synth Lab"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <div class="lab-controls">
+        <div class="form-field">
+          <label for="synthPreset">Voice</label>
+          <select id="synthPreset"></select>
+        </div>
+        <div class="form-field mid">
+          <label for="synthOctave">Octave</label>
+          <select id="synthOctave">
+            <option value="-2">-2</option>
+            <option value="-1">-1</option>
+            <option value="0" selected>0</option>
+            <option value="1">+1</option>
+          </select>
+        </div>
+        <div class="form-field mid">
+          <label for="synthGate">Gate</label>
+          <select id="synthGate">
+            <option value="1">1 step</option>
+            <option value="2">2 steps</option>
+            <option value="4" selected>4 steps</option>
+            <option value="8">8 steps</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="synthTarget">Place on</label>
+          <select id="synthTarget"></select>
+        </div>
+      </div>
+      <div class="step-scroll"><div class="step-grid" id="synthGrid"></div></div>
+      <div class="lab-legend">
+        <span>Rows: C to B</span>
+        <span>16th-note trigger grid</span>
+        <span>Stack rows for chords</span>
+      </div>
+      <div class="dialog-callout"><strong>Gate length:</strong> each lit square starts a note for the chosen number of steps. Four steps is a quarter note at 4/4. The clip starts on the nearest bar boundary and renders at the session tempo.</div>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note" id="synthTempoNote">96 BPM · 4/4</span>
+      <div class="dialog-actions">
+        <button class="btn compact" type="button" data-close-dialog>Cancel</button>
+        <button class="btn primary compact" id="synthAddBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Add synth loop</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog small" id="exportDialog" aria-labelledby="exportTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">BOUNCE / OUTPUT</p>
+      <h2 id="exportTitle">Export the mix</h2>
+      <p>Render the current session offline, with tone, compression, sends, clip fades, and the master limiter included.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close export dialog"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <p class="form-label" style="margin:0 0 6px">Range</p>
+      <div class="radio-row">
+        <label class="radio-card">
+          <input type="radio" name="exportRange" id="exportFull" value="full" checked>
+          <span><strong>Full session</strong><small id="exportFullLabel">0:00.0 to 0:00.0</small></span>
+        </label>
+        <label class="radio-card">
+          <input type="radio" name="exportRange" id="exportLoop" value="loop">
+          <span><strong>Loop region</strong><small id="exportLoopLabel">Set a loop first</small></span>
+        </label>
+      </div>
+      <div class="form-grid" style="margin-top:14px">
+        <div class="form-field">
+          <label for="exportBitDepth">PCM word length</label>
+          <select id="exportBitDepth">
+            <option value="24" selected>24-bit WAV</option>
+            <option value="16">16-bit WAV</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="exportTailLabel">Tail</label>
+          <label style="display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid var(--edge);border-radius:8px;color:var(--text);font-size:12px;text-transform:none;letter-spacing:0;cursor:pointer">
+            <input id="exportTail" type="checkbox" checked style="accent-color:var(--amber)"> Include 2 s effect tail
+          </label>
+        </div>
+      </div>
+      <div class="export-summary">
+        <div class="export-stat"><span>File</span><b id="exportFileName">excavationpro-mix.wav</b></div>
+        <div class="export-stat"><span>Duration</span><b id="exportDuration">0:00.0</b></div>
+        <div class="export-stat"><span>Sample rate</span><b id="exportSampleRate">48 kHz</b></div>
+        <div class="export-stat"><span>Peak</span><b id="exportPeak">—</b></div>
+      </div>
+      <div class="export-progress" aria-hidden="true"><b id="exportProgressBar"></b></div>
+      <p class="export-status" id="exportStatus">Ready to render locally.</p>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note">WAV only · no upload</span>
+      <div class="dialog-actions">
+        <button class="btn compact" type="button" data-close-dialog>Cancel</button>
+        <button class="btn primary compact" id="exportRenderBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render WAV</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog small" id="newDialog" aria-labelledby="newTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">SESSION / RESET</p>
+      <h2 id="newTitle">Start a new session?</h2>
+      <p>The current session lives in this browser's local storage. If you want to keep it, download a project archive before replacing it.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close new session dialog"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <p class="dialog-callout" style="margin-top:0"><strong>Tip:</strong> Save downloads an <code>.epstudio</code> archive you can keep. Autosave is local only.</p>
+    </div>
+    <footer class="dialog-foot">
+      <div class="dialog-actions" style="margin-left:0;width:100%;justify-content:flex-start">
+        <button class="btn compact" type="button" id="blankSessionBtn"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Blank session</button>
+        <button class="btn compact" type="button" id="demoSessionBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo session</button>
+        <button class="btn compact" type="button" data-close-dialog style="margin-left:auto">Cancel</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog" id="helpDialog" aria-labelledby="helpTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">MANUAL / QUICK START</p>
+      <h2 id="helpTitle">The short manual</h2>
+      <p>The studio is local, keyboard-friendly, and built to be used without a login. Here is the minimum you need to make a first pass.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close help"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <div class="help-grid">
+        <div>
+          <h3>First pass</h3>
+          <ol>
+            <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>.</li>
+            <li>Drop an audio file into the timeline or use <strong>Import audio</strong>. Each file gets a track (the selected empty track is used first) and a clip at the import point.</li>
+            <li>Drag a clip to move it; drag its left or right edge to trim. <strong>Split</strong> cuts the selected clip at the playhead.</li>
+            <li>Use <strong>Beat Lab</strong> and <strong>Synth Lab</strong> for generated parts, then mix the tracks in the Channel tab.</li>
+            <li>Use <strong>Export WAV</strong> for the stereo mix. Use <strong>Save</strong> for a portable project archive.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Keyboard</h3>
+          <dl class="shortcut-list">
+            <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+            <dt><kbd>S</kbd></dt><dd>Split selected clip</dd>
+            <dt><kbd>D</kbd></dt><dd>Duplicate selected clip</dd>
+            <dt><kbd>Delete</kbd></dt><dd>Delete selected clip</dd>
+            <dt><kbd>L</kbd></dt><dd>Toggle loop</dd>
+            <dt><kbd>M</kbd></dt><dd>Toggle metronome</dd>
+            <dt><kbd>R</kbd></dt><dd>Start / stop recording</dd>
+            <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
+            <dt><kbd>Ctrl</kbd> <kbd>Y</kbd></dt><dd>Redo</dd>
+            <dt><kbd>?</kbd></dt><dd>Open this manual</dd>
+          </dl>
+        </div>
+        <div>
+          <h3>Recording</h3>
+          <p>Click the red arm button on a track, press Record, and allow microphone access. The transport runs so you can record against the session. Use headphones: speakers will bleed into the microphone. Stop recording from the red pill at the bottom of the page. If the loop is enabled, recording ignores it and the take runs until you stop it.</p>
+        </div>
+        <div>
+          <h3>Storage &amp; honesty</h3>
+          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV export contains the mix. The editor does not upload audio, does not include cloud collaboration, and does not export MP3. Browser support for imported codecs varies.</p>
+        </div>
+      </div>
+      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), and Lucide icons (ISC). No analytics on the editor itself. The site's optional consent-gated AdSense script can load on the page; there are no ad units inside the studio.</p>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note">Version 1.0 · Music Architect</span>
+      <div class="dialog-actions">
+        <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
+        <button class="btn primary compact" type="button" data-close-dialog>Close</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<div class="record-pill" id="recordPill" hidden>
+  <span class="rec-dot" aria-hidden="true"></span>
+  <span>Recording</span>
+  <b id="recordTime">0:00</b>
+  <button id="recordStopBtn" type="button">Stop</button>
+</div>
+<div class="drop-overlay" id="dropOverlay" hidden>
+  <div>
+    <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+    <strong>Drop audio into the session</strong>
+    <span>WAV, MP3, FLAC, M4A, OGG, Opus</span>
+  </div>
+</div>
+<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
+  <p style="margin:0"><strong>Cookies &amp; ads.</strong> The studio's audio processing is local. Optional Google AdSense cookies load only after you accept. <a href="/privacy.html">Privacy</a></p>
+  <div class="cookie-actions">
+    <button class="accept" id="cookieAccept" type="button">Accept cookies</button>
+    <button class="decline" id="cookieDecline" type="button">Essential only</button>
+  </div>
+</div>
+
+<script src="/music/vendor/jszip.min.js"></script>
+<script src="/music/studio.js"></script>
+<script>
+(function () {
+  var ADSENSE_SRC = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0646320966060599';
+  function loadAdSense() {
+    if (document.querySelector('script[data-adsense-loader]')) return;
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = ADSENSE_SRC;
+    s.crossOrigin = 'anonymous';
+    s.dataset.adsenseLoader = '1';
+    document.head.appendChild(s);
+  }
+  function wireConsent() {
+    var banner = document.getElementById('cookieBanner');
+    var consent = null;
+    try { consent = localStorage.getItem('cookiesAccepted'); } catch (e) {}
+    if (consent === 'true') { if (banner) banner.classList.remove('show'); loadAdSense(); return; }
+    if (consent === 'false') { if (banner) banner.classList.remove('show'); return; }
+    if (banner) banner.classList.add('show');
+    var accept = document.getElementById('cookieAccept');
+    var decline = document.getElementById('cookieDecline');
+    if (accept) accept.addEventListener('click', function () {
+      try { localStorage.setItem('cookiesAccepted', 'true'); } catch (e) {}
+      if (banner) banner.classList.remove('show');
+      loadAdSense();
+    });
+    if (decline) decline.addEventListener('click', function () {
+      try { localStorage.setItem('cookiesAccepted', 'false'); } catch (e) {}
+      if (banner) banner.classList.remove('show');
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireConsent);
+  else wireConsent();
+})();
+</script>
+</body>
+</html>
