@@ -1,0 +1,1132 @@
+// terrain.js — Lattice City v4.2 Expandable 96x96 Archipelago Terrain (Captain of Industry x SimCity)
+// Core Loop: Excavate Dirt/Ore/OilSands/Rock with terraced auto-carved Mine Ramp Roads,
+// haul excavated Dirt to ANY island shoreline border you choose, and physically expand your
+// island outward into buildable land to reach distant Oil Sands, Timber Forest, Rock Mountain,
+// and Deep Iron/Coal prospecting islands!
+import * as THREE from '../vendor/three.module.js';
+
+export const GRID = 96;
+export const TILE = 4.0;
+export const WORLD_SIZE = GRID * TILE;
+export const HALF_WORLD = WORLD_SIZE * 0.5;
+export const SEA_LEVEL = 0.0;
+
+export const MAT = {
+  SAND: 0,
+  GRASS: 1,
+  DIRT: 2,
+  ROCK: 3,
+  IRON: 4,
+  COAL: 5,
+  LANDFILL: 6,
+  ROAD: 7,
+  MINE_ROAD: 8,
+  DEEP_ROCK: 9,
+  CLAY: 10,
+  OIL_SANDS: 11,
+};
+
+export const ZONE = {
+  NONE: 0,
+  DIG: 1,
+  DUMP: 2,
+};
+
+const MAT_COLORS = {
+  [MAT.SAND]:      new THREE.Color(0xdcc686),
+  [MAT.GRASS]:     new THREE.Color(0x528842),
+  [MAT.DIRT]:      new THREE.Color(0x8d6239),
+  [MAT.CLAY]:      new THREE.Color(0xa67342),
+  [MAT.ROCK]:      new THREE.Color(0x7c8490),
+  [MAT.DEEP_ROCK]: new THREE.Color(0x4c5462),
+  [MAT.IRON]:      new THREE.Color(0xb85232),
+  [MAT.COAL]:      new THREE.Color(0x282d36),
+  [MAT.LANDFILL]:  new THREE.Color(0xb4a07c),
+  [MAT.ROAD]:      new THREE.Color(0x363b44),
+  [MAT.MINE_ROAD]: new THREE.Color(0xba9662),
+  [MAT.OIL_SANDS]: new THREE.Color(0x423124),
+};
+
+function mulberry32(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function valueNoise2D(size, scale, seed) {
+  const rng = mulberry32(seed);
+  const gw = Math.ceil(size / scale) + 2;
+  const grid = new Float32Array(gw * gw);
+  for (let i = 0; i < grid.length; i++) grid[i] = rng();
+  const out = new Float32Array(size * size);
+  const sm = (t) => t * t * (3 - 2 * t);
+  for (let z = 0; z < size; z++) {
+    for (let x = 0; x < size; x++) {
+      const gx = x / scale, gz = z / scale;
+      const x0 = Math.floor(gx), z0 = Math.floor(gz);
+      const fx = sm(gx - x0), fz = sm(gz - z0);
+      const a = grid[z0 * gw + x0], b = grid[z0 * gw + x0 + 1];
+      const c = grid[(z0 + 1) * gw + x0], d = grid[(z0 + 1) * gw + x0 + 1];
+      out[z * size + x] = (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+    }
+  }
+  return out;
+}
+
+export class IslandTerrain {
+  constructor(seed = 12345) {
+    this.seed = seed;
+    const n = GRID * GRID;
+    this.height = new Float32Array(n);
+    this.origH = new Float32Array(n);
+    this.mat = new Uint8Array(n);
+    this.ore = new Uint8Array(n);          // 0=dirt, 3=ROCK, 4=IRON, 5=COAL, 11=OIL_SANDS
+    this.forest = new Uint8Array(n);       // 1 = rich timber forest tile
+    this.zone = new Uint8Array(n);         // ZONE.NONE | DIG | DUMP
+    this.targetH = new Float32Array(n);
+    this.road = new Uint8Array(n);
+    this.mineRoad = new Uint8Array(n);     // auto-carved 1-tile-wide gravel haul ramp winding down into pits!
+    this.mineRoadAxis = new Uint8Array(n); // 1=EW, 2=NS, 3=corner
+    this.pitId = new Uint16Array(n);
+    this.pitSeq = 1;
+    this.pits = new Map();
+    this.bldg = new Uint16Array(n);
+    this.oceanMask = new Uint8Array(n);
+    this.modified = new Uint8Array(n); // Sparse dirty-tile bitset for <10KB delta-compressed browser saves!
+    this.dirty = true;
+    this.overlayDirty = true;
+    this.starterDryTiles = 0;
+    this.stats = {
+      excavatedVolume: 0,
+      dumpedVolume: 0,
+      landReclaimed: 0,
+      ironMined: 0,
+      coalMined: 0,
+      dirtMined: 0,
+      rockMined: 0,
+      oilSandsMined: 0,
+      mineRoadTiles: 0,
+    };
+
+    this.group = new THREE.Group();
+    this.mesh = null;
+    this.waterMesh = null;
+    this.waterOuterMesh = null;
+    this.overlayMesh = null;
+    this.roadStripeMesh = null;
+    this.mineTrackMesh = null;
+    this.treeGroup = new THREE.Group();
+    this.group.add(this.treeGroup);
+
+    this.generate(seed);
+    this._initMeshes();
+    this.rebuildMesh();
+    this.rebuildOverlay();
+  }
+
+  idx(x, z) { return z * GRID + x; }
+  inBounds(x, z) { return x >= 0 && z >= 0 && x < GRID && z < GRID; }
+
+  tileToWorld(tx, tz) {
+    return {
+      x: (tx + 0.5) * TILE - HALF_WORLD,
+      z: (tz + 0.5) * TILE - HALF_WORLD,
+    };
+  }
+
+  worldToTile(wx, wz) {
+    return {
+      x: Math.floor((wx + HALF_WORLD) / TILE),
+      z: Math.floor((wz + HALF_WORLD) / TILE),
+    };
+  }
+
+  heightAtWorld(wx, wz) {
+    const gx = (wx + HALF_WORLD) / TILE - 0.5;
+    const gz = (wz + HALF_WORLD) / TILE - 0.5;
+    const x0 = Math.max(0, Math.min(GRID - 1, Math.floor(gx)));
+    const z0 = Math.max(0, Math.min(GRID - 1, Math.floor(gz)));
+    const x1 = Math.min(GRID - 1, x0 + 1);
+    const z1 = Math.min(GRID - 1, z0 + 1);
+    const fx = Math.max(0, Math.min(1, gx - x0));
+    const fz = Math.max(0, Math.min(1, gz - z0));
+    const h00 = this.height[z0 * GRID + x0];
+    const h10 = this.height[z0 * GRID + x1];
+    const h01 = this.height[z1 * GRID + x0];
+    const h11 = this.height[z1 * GRID + x1];
+    return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
+  }
+
+  generate(seed) {
+    this.seed = seed;
+    this.zone.fill(0);
+    this.road.fill(0);
+    this.mineRoad.fill(0);
+    this.mineRoadAxis.fill(0);
+    this.pitId.fill(0);
+    this.pits.clear();
+    this.pitSeq = 1;
+    this.bldg.fill(0);
+    this.ore.fill(0);
+    this.forest.fill(0);
+    this.modified.fill(0);
+    this.stats = {
+      excavatedVolume: 0, dumpedVolume: 0, landReclaimed: 0,
+      ironMined: 0, coalMined: 0, dirtMined: 0, rockMined: 0,
+      oilSandsMined: 0, mineRoadTiles: 0,
+    };
+
+    const n1 = valueNoise2D(GRID, 14, seed);
+    const n2 = valueNoise2D(GRID, 6, seed + 777);
+    const n3 = valueNoise2D(GRID, 9, seed + 1999);
+    const cx = GRID * 0.5, cz = GRID * 0.5; // (48, 48)
+
+    // Helper: smooth island mound profile
+    const islandElev = (x, z, ix, iz, rx, rz, peak) => {
+      const d = Math.hypot((x - ix) / rx, (z - iz) / rz);
+      if (d >= 1.25) return -2.2;
+      const t = Math.max(0, 1.0 - d);
+      return -1.4 + Math.pow(t, 0.72) * (peak + 1.4);
+    };
+
+    this.starterDryTiles = 0;
+
+    for (let z = 0; z < GRID; z++) {
+      for (let x = 0; x < GRID; x++) {
+        const i = z * GRID + x;
+        const noise = (n1[i] - 0.5) * 0.85 + (n2[i] - 0.5) * 0.35;
+
+        // Wide shallow reclaimable ocean shelf (-0.85m..-1.35m near islands) so players can expand HUGE!
+        let h = -1.25 + noise * 0.35;
+
+        // 1. STARTER COLONY ISLAND (center 48,48 — ~15 tile radius, compact so expanding outward feels epic!)
+        const dMain = Math.hypot((x - cx) / 16.5, (z - cz) / 15.5) + (n1[i] - 0.5) * 0.16;
+        if (dMain < 1.0) {
+          h = Math.max(h, 0.4 + Math.pow(1.0 - dMain, 0.55) * 1.45);
+        }
+
+        // Starter Iron Hill (North edge of starter island)
+        const dStartIron = Math.hypot((x - (cx - 5)) / 7.5, (z - (cz - 9)) / 6.5);
+        if (dStartIron < 1.0) {
+          h += Math.pow(1.0 - dStartIron, 1.25) * 5.2;
+          if (dStartIron < 0.72) this.ore[i] = MAT.IRON;
+        }
+        // Starter Coal + Oil Sands pocket (NE edge of starter island so early fuel/smelting starts cleanly)
+        const dStartCoal = Math.hypot((x - (cx + 8)) / 5.5, (z - (cz - 7)) / 5.5);
+        if (dStartCoal < 1.0) {
+          h += Math.pow(1.0 - dStartCoal, 1.3) * 3.8;
+          if (dStartCoal < 0.65) this.ore[i] = (x > cx + 9) ? MAT.OIL_SANDS : MAT.COAL;
+        }
+
+        // Flatten starter colony valley around (cx - 1, cz + 1)
+        const dVal = Math.hypot((x - (cx - 1)) / 9.5, (z - (cz + 1)) / 8.5);
+        if (dVal < 1.0 && h > 0.45) {
+          const b = Math.pow(1.0 - dVal, 1.4);
+          h = h * (1 - b) + 1.5 * b;
+        }
+
+        // 2. DISTANT PROSPECTING ISLAND #1 (NE: OIL SANDS & FUEL ISLAND, ~8 tiles across shallow channel!)
+        const hOil = islandElev(x, z, cx + 26, cz - 22, 12.5, 11.5, 3.8) + noise * 0.45;
+        if (hOil > h) {
+          h = hOil;
+          if (h > 0.85) this.ore[i] = (n3[i] > 0.28) ? MAT.OIL_SANDS : MAT.COAL;
+        }
+
+        // 3. DISTANT PROSPECTING ISLAND #2 (SW: TIMBER FOREST ISLAND, lush flat plateau full of tall pines!)
+        const hTim = islandElev(x, z, cx - 25, cz + 23, 13.0, 11.5, 2.8) + noise * 0.4;
+        if (hTim > h) {
+          h = hTim;
+          if (h > 0.75) this.forest[i] = 1;
+        }
+
+        // 4. DISTANT PROSPECTING ISLAND #3 (SE: GRANITE ROCK MOUNTAIN ISLAND — mine rock for roads & foundations!)
+        const hRock = islandElev(x, z, cx + 25, cz + 24, 12.5, 12.0, 7.6) + noise * 0.5;
+        if (hRock > h) {
+          h = hRock;
+          if (h > 1.2) this.ore[i] = MAT.ROCK;
+        }
+
+        // 5. DISTANT PROSPECTING ISLAND #4 (NW: DEEP IRON & COAL MEGAPEAK ISLAND!)
+        const hPeak = islandElev(x, z, cx - 26, cz - 23, 13.0, 12.0, 8.4) + noise * 0.5;
+        if (hPeak > h) {
+          h = hPeak;
+          if (h > 1.2) this.ore[i] = n3[i] > 0.56 ? MAT.COAL : MAT.IRON;
+        }
+
+        // Starter timber grove on SW rim of the starter island
+        if (dMain < 0.92 && x < cx - 5 && z > cz + 4 && h > 0.8) {
+          this.forest[i] = 1;
+        }
+
+        // Shallow turquoise shelf between starter island & outer islands so players can dump dirt ANYWHERE!
+        const dArch = Math.hypot((x - cx) / 38, (z - cz) / 38);
+        if (h < 0.0 && dArch < 1.0) {
+          h = Math.max(-1.05, Math.min(-0.45, h));
+        } else if (dArch >= 1.05) {
+          h = Math.min(h, -2.1);
+        }
+
+        this.height[i] = Math.round(h * 4) / 4;
+        this.origH[i] = this.height[i];
+        if (this.height[i] >= 0.25) this.starterDryTiles++;
+
+        if (this.height[i] <= 0.42) {
+          this.mat[i] = MAT.SAND;
+        } else if (this.ore[i] === MAT.OIL_SANDS && this.height[i] > 1.0) {
+          this.mat[i] = MAT.OIL_SANDS;
+        } else if (this.ore[i] === MAT.IRON && this.height[i] > 2.4 && n3[i] > 0.26) {
+          this.mat[i] = MAT.IRON;
+        } else if (this.ore[i] === MAT.COAL && this.height[i] > 2.0 && n3[i] > 0.30) {
+          this.mat[i] = MAT.COAL;
+        } else if (this.ore[i] === MAT.ROCK || this.height[i] > 4.6) {
+          this.mat[i] = MAT.ROCK;
+        } else {
+          this.mat[i] = MAT.GRASS;
+        }
+      }
+    }
+
+    this._recomputeOceanMask();
+    this.dirty = true;
+    this.overlayDirty = true;
+  }
+
+  _recomputeOceanMask() {
+    this.oceanMask.fill(0);
+    const q = [];
+    const push = (x, z) => {
+      const i = z * GRID + x;
+      if (this.oceanMask[i] || this.height[i] >= 0.15) return;
+      this.oceanMask[i] = 1;
+      q.push(i);
+    };
+    for (let x = 0; x < GRID; x++) { push(x, 0); push(x, GRID - 1); }
+    for (let z = 0; z < GRID; z++) { push(0, z); push(GRID - 1, z); }
+    let head = 0;
+    while (head < q.length) {
+      const cur = q[head++];
+      const cx = cur % GRID, cz = (cur / GRID) | 0;
+      if (cx > 0) push(cx - 1, cz);
+      if (cx + 1 < GRID) push(cx + 1, cz);
+      if (cz > 0) push(cx, cz - 1);
+      if (cz + 1 < GRID) push(cx, cz + 1);
+    }
+  }
+
+  _initMeshes() {
+    const geo = new THREE.BufferGeometry();
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.88,
+      metalness: 0.04,
+      flatShading: true,
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.receiveShadow = true;
+    this.mesh.castShadow = true;
+    this.group.add(this.mesh);
+
+    const wMat = new THREE.MeshStandardMaterial({
+      color: 0x1a729e,
+      roughness: 0.26,
+      metalness: 0.12,
+      transparent: true,
+      opacity: 0.85,
+      flatShading: true,
+    });
+    this.waterMesh = new THREE.Mesh(new THREE.BufferGeometry(), wMat);
+    this.waterMesh.receiveShadow = true;
+    this.group.add(this.waterMesh);
+
+    const skirtPos = [];
+    const M = HALF_WORLD;
+    const O = WORLD_SIZE * 1.4;
+    const addQuad = (x0, z0, x1, z1) => {
+      skirtPos.push(x0, SEA_LEVEL, z0, x0, SEA_LEVEL, z1, x1, SEA_LEVEL, z0, x1, SEA_LEVEL, z0, x0, SEA_LEVEL, z1, x1, SEA_LEVEL, z1);
+    };
+    addQuad(-O, -O, O, -M);
+    addQuad(-O, M, O, O);
+    addQuad(-O, -M, -M, M);
+    addQuad(M, -M, O, M);
+    const skGeo = new THREE.BufferGeometry();
+    skGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(skirtPos), 3));
+    skGeo.computeVertexNormals();
+    this.waterOuterMesh = new THREE.Mesh(skGeo, wMat);
+    this.waterOuterMesh.receiveShadow = true;
+    this.group.add(this.waterOuterMesh);
+
+    const ovGeo = new THREE.BufferGeometry();
+    const ovMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.44,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.overlayMesh = new THREE.Mesh(ovGeo, ovMat);
+    this.overlayMesh.renderOrder = 2;
+    this.group.add(this.overlayMesh);
+
+    const rsGeo = new THREE.BufferGeometry();
+    const rsMat = new THREE.MeshBasicMaterial({
+      color: 0xf0be48,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.roadStripeMesh = new THREE.Mesh(rsGeo, rsMat);
+    this.roadStripeMesh.renderOrder = 3;
+    this.group.add(this.roadStripeMesh);
+
+    const mtGeo = new THREE.BufferGeometry();
+    const mtMat = new THREE.MeshBasicMaterial({
+      color: 0x5c4226,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    this.mineTrackMesh = new THREE.Mesh(mtGeo, mtMat);
+    this.mineTrackMesh.renderOrder = 3;
+    this.group.add(this.mineTrackMesh);
+  }
+
+  rebuildMesh() {
+    if (!this.mesh) return;
+    this._recomputeOceanMask();
+
+    const tileCount = GRID * GRID;
+    const positions = new Float32Array(tileCount * 6 * 3);
+    const colors = new Float32Array(tileCount * 6 * 3);
+    const stripePos = [];
+    const mineTrackPos = [];
+    const waterPos = [];
+
+    const cornerH = (vx, vz) => {
+      let sum = 0, cnt = 0;
+      for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+        const tx = vx + dx, tz = vz + dz;
+        if (tx >= 0 && tz >= 0 && tx < GRID && tz < GRID) {
+          sum += this.height[tz * GRID + tx];
+          cnt++;
+        }
+      }
+      return cnt ? sum / cnt : -2.0;
+    };
+
+    const vw = GRID + 1;
+    const vH = new Float32Array(vw * vw);
+    for (let vz = 0; vz < vw; vz++) {
+      for (let vx = 0; vx < vw; vx++) {
+        vH[vz * vw + vx] = cornerH(vx, vz);
+      }
+    }
+
+    let pi = 0, ci = 0;
+    const tmpCol = new THREE.Color();
+
+    for (let z = 0; z < GRID; z++) {
+      for (let x = 0; x < GRID; x++) {
+        const i = z * GRID + x;
+        const x0 = x * TILE - HALF_WORLD;
+        const x1 = x0 + TILE;
+        const z0 = z * TILE - HALF_WORLD;
+        const z1 = z0 + TILE;
+
+        const y00 = vH[z * vw + x];
+        const y10 = vH[z * vw + (x + 1)];
+        const y01 = vH[(z + 1) * vw + x];
+        const y11 = vH[(z + 1) * vw + (x + 1)];
+
+        const isRoad = this.road[i] === 1;
+        const isMineRoad = !isRoad && this.mineRoad[i] === 1;
+        const m = isRoad ? MAT.ROAD : (isMineRoad ? MAT.MINE_ROAD : this.mat[i]);
+        tmpCol.copy(MAT_COLORS[m] || MAT_COLORS[MAT.GRASS]);
+        const h = this.height[i];
+        const carvedDepth = Math.max(0, this.origH[i] - h);
+
+        if (!isRoad) {
+          if (this.oceanMask[i] && h < -0.15) {
+            tmpCol.lerp(new THREE.Color(0x1b4c6b), Math.min(0.72, -h * 0.32));
+          } else if (isMineRoad) {
+            const layerStep = Math.floor(carvedDepth) * -0.025;
+            tmpCol.offsetHSL(0, 0, Math.max(-0.14, layerStep));
+          } else if (m === MAT.GRASS) {
+            const tint = (((x * 37 + z * 73) & 15) / 15 - 0.5) * 0.05;
+            const forestTint = this.forest[i] ? -0.05 : 0;
+            tmpCol.offsetHSL(0, this.forest[i] ? 0.05 : 0, tint + forestTint + Math.min(0.06, Math.max(-0.04, (h - 1.5) * 0.015)));
+          } else if (m === MAT.OIL_SANDS) {
+            const sheen = (((x * 19 + z * 41) & 7) / 7 - 0.5) * 0.05;
+            tmpCol.offsetHSL(0.02, 0.06, sheen);
+          } else if (carvedDepth >= 0.35) {
+            const layerBand = Math.floor(carvedDepth * 1.15) % 2 === 0 ? 0.03 : -0.05;
+            const depthDark = Math.min(0.18, carvedDepth * 0.038);
+            tmpCol.offsetHSL(0, 0, layerBand - depthDark);
+          } else if (m === MAT.ROCK || m === MAT.IRON || m === MAT.COAL) {
+            const slope = Math.max(Math.abs(y10 - y00), Math.abs(y01 - y00));
+            if (slope > 0.6) tmpCol.offsetHSL(0, 0, -0.06);
+          }
+        }
+
+        const verts = [
+          x0, y00, z0,  x0, y01, z1,  x1, y10, z0,
+          x1, y10, z0,  x0, y01, z1,  x1, y11, z1,
+        ];
+        for (let k = 0; k < 18; k++) positions[pi++] = verts[k];
+        for (let k = 0; k < 6; k++) {
+          colors[ci++] = tmpCol.r;
+          colors[ci++] = tmpCol.g;
+          colors[ci++] = tmpCol.b;
+        }
+
+        const touchesOcean = this.oceanMask[i]
+          || (x > 0 && this.oceanMask[i - 1])
+          || (x + 1 < GRID && this.oceanMask[i + 1])
+          || (z > 0 && this.oceanMask[i - GRID])
+          || (z + 1 < GRID && this.oceanMask[i + GRID]);
+        if (touchesOcean) {
+          waterPos.push(
+            x0, SEA_LEVEL, z0,  x0, SEA_LEVEL, z1,  x1, SEA_LEVEL, z0,
+            x1, SEA_LEVEL, z0,  x0, SEA_LEVEL, z1,  x1, SEA_LEVEL, z1,
+          );
+        }
+
+        const ym = (y00 + y10 + y01 + y11) * 0.25 + 0.08;
+        const cx = (x0 + x1) * 0.5;
+        const cz = (z0 + z1) * 0.5;
+
+        if (isRoad) {
+          const hasE = x + 1 < GRID && (this.road[i + 1] || this.mineRoad[i + 1]);
+          const hasW = x - 1 >= 0 && (this.road[i - 1] || this.mineRoad[i - 1]);
+          const hasS = z + 1 < GRID && (this.road[i + GRID] || this.mineRoad[i + GRID]);
+          const hasN = z - 1 >= 0 && (this.road[i - GRID] || this.mineRoad[i - GRID]);
+          const w = 0.16;
+          if (hasE || hasW || (!hasN && !hasS)) {
+            const lx0 = cx - 0.9, lx1 = cx + 0.9;
+            stripePos.push(lx0, ym, cz - w, lx0, ym, cz + w, lx1, ym, cz - w, lx1, ym, cz - w, lx0, ym, cz + w, lx1, ym, cz + w);
+          }
+          if (hasN || hasS) {
+            const lz0 = cz - 0.9, lz1 = cz + 0.9;
+            stripePos.push(cx - w, ym, lz0, cx - w, ym, lz1, cx + w, ym, lz0, cx + w, ym, lz0, cx - w, ym, lz1, cx + w, ym, lz1);
+          }
+        }
+
+        if (isMineRoad) {
+          const axis = this.mineRoadAxis[i];
+          const hasE = x + 1 < GRID && (this.mineRoad[i + 1] || this.road[i + 1]);
+          const hasW = x - 1 >= 0 && (this.mineRoad[i - 1] || this.road[i - 1]);
+          const hasS = z + 1 < GRID && (this.mineRoad[i + GRID] || this.road[i + GRID]);
+          const hasN = z - 1 >= 0 && (this.mineRoad[i - GRID] || this.road[i - GRID]);
+          const rw = 0.16;
+          const off = 0.68;
+          const pushRut = (ax0, az0, ax1, az1) => {
+            const hAt = (wx, wz) => {
+              const fx = Math.max(0, Math.min(1, (wx - x0) / TILE));
+              const fz = Math.max(0, Math.min(1, (wz - z0) / TILE));
+              return (y00 * (1 - fx) + y10 * fx) * (1 - fz) + (y01 * (1 - fx) + y11 * fx) * fz + 0.08;
+            };
+            const ha = hAt(ax0, az0), hb = hAt(ax0, az1), hc = hAt(ax1, az0), hd = hAt(ax1, az1);
+            mineTrackPos.push(ax0, ha, az0, ax0, hb, az1, ax1, hc, az0, ax1, hc, az0, ax0, hb, az1, ax1, hd, az1);
+          };
+          const drawEW = axis === 1 || axis === 3 || (axis === 0 && (hasE || hasW || (!hasN && !hasS)));
+          const drawNS = axis === 2 || axis === 3 || (axis === 0 && (hasN || hasS));
+          if (drawEW) {
+            pushRut(x0 + 0.12, cz - off - rw, x1 - 0.12, cz - off + rw);
+            pushRut(x0 + 0.12, cz + off - rw, x1 - 0.12, cz + off + rw);
+          }
+          if (drawNS) {
+            pushRut(cx - off - rw, z0 + 0.12, cx - off + rw, z1 - 0.12);
+            pushRut(cx + off - rw, z0 + 0.12, cx + off + rw, z1 - 0.12);
+          }
+        }
+      }
+    }
+
+    const geo = this.mesh.geometry;
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+
+    const wGeo = this.waterMesh.geometry;
+    wGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(waterPos), 3));
+    wGeo.computeVertexNormals();
+    wGeo.computeBoundingSphere();
+
+    const rsGeo = this.roadStripeMesh.geometry;
+    rsGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(stripePos), 3));
+    rsGeo.computeBoundingSphere();
+
+    const mtGeo = this.mineTrackMesh.geometry;
+    mtGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(mineTrackPos), 3));
+    mtGeo.computeBoundingSphere();
+
+    this.dirty = false;
+    this.overlayDirty = true;
+    this._rebuildTrees();
+  }
+
+  _rebuildTrees() {
+    while (this.treeGroup.children.length) {
+      const c = this.treeGroup.children.pop();
+      if (c.geometry) c.geometry.dispose();
+      if (c.material) c.material.dispose();
+    }
+    const spots = [];
+    for (let z = 3; z < GRID - 3; z++) {
+      for (let x = 3; x < GRID - 3; x++) {
+        const i = z * GRID + x;
+        if (this.mat[i] !== MAT.GRASS || this.road[i] || this.mineRoad[i] || this.bldg[i] || this.zone[i]) continue;
+        if (this.height[i] < 0.7 || this.height[i] > 4.6) continue;
+        const h = ((x * 374761393 + z * 668265263) ^ ((x * 17) << 13)) >>> 0;
+        const density = this.forest[i] ? 52 : 11; // Dense timber forests on Timber Island & groves!
+        if ((h % 100) < density) {
+          const w = this.tileToWorld(x, z);
+          spots.push({
+            x: w.x, y: this.height[i], z: w.z,
+            sc: (this.forest[i] ? 0.92 : 0.76) + ((h >>> 8) % 45) / 100,
+          });
+        }
+      }
+    }
+    if (!spots.length) return;
+
+    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 1.3, 5);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.9, flatShading: true });
+    const crownGeo = new THREE.ConeGeometry(1.18, 2.9, 6);
+    const crownMat = new THREE.MeshStandardMaterial({ color: 0x2a662e, roughness: 0.85, flatShading: true });
+
+    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length);
+    const crowns = new THREE.InstancedMesh(crownGeo, crownMat, spots.length);
+    trunks.castShadow = true;
+    crowns.castShadow = true;
+    crowns.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    spots.forEach((s, idx) => {
+      dummy.position.set(s.x, s.y + 0.65 * s.sc, s.z);
+      dummy.scale.set(s.sc, s.sc, s.sc);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(s.x, s.y + 2.25 * s.sc, s.z);
+      dummy.scale.set(s.sc, s.sc, s.sc);
+      dummy.updateMatrix();
+      crowns.setMatrixAt(idx, dummy.matrix);
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    crowns.instanceMatrix.needsUpdate = true;
+    this.treeGroup.add(trunks, crowns);
+  }
+
+  rebuildOverlay(mode = 'zones', crimeField = null) {
+    if (!this.overlayMesh) return;
+    const pos = [];
+    const col = [];
+    const digLayerCols = [
+      new THREE.Color(0xfbbf24),
+      new THREE.Color(0xf59e0b),
+      new THREE.Color(0xea580c),
+      new THREE.Color(0xdc2626),
+    ];
+    const cDump = new THREE.Color(0x38bdf8);
+    const cCrime = new THREE.Color(0xef4444);
+    const cIron = new THREE.Color(0xe05834);
+    const cCoal = new THREE.Color(0x94a3b8);
+    const cOil = new THREE.Color(0xd97706);
+    const cRock = new THREE.Color(0xcbd5e1);
+    const cForest = new THREE.Color(0x4ade80);
+
+    const pushTile = (wx, wz, y, r, color) => {
+      const x0 = wx - r, x1 = wx + r, z0 = wz - r, z1 = wz + r;
+      pos.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+      for (let k = 0; k < 6; k++) col.push(color.r, color.g, color.b);
+    };
+
+    for (let z = 0; z < GRID; z++) {
+      for (let x = 0; x < GRID; x++) {
+        const i = z * GRID + x;
+        const w = this.tileToWorld(x, z);
+        if (mode === 'crime' && crimeField && crimeField[i] > 10) {
+          pushTile(w.x, w.z, Math.max(SEA_LEVEL + 0.08, this.height[i] + 0.16), TILE * 0.45, cCrime);
+        } else if (mode === 'resources') {
+          let rc = null;
+          if (this.ore[i] === MAT.IRON) rc = cIron;
+          else if (this.ore[i] === MAT.COAL) rc = cCoal;
+          else if (this.ore[i] === MAT.OIL_SANDS) rc = cOil;
+          else if (this.ore[i] === MAT.ROCK) rc = cRock;
+          else if (this.forest[i]) rc = cForest;
+          if (rc) pushTile(w.x, w.z, Math.max(SEA_LEVEL + 0.08, this.height[i] + 0.18), TILE * 0.44, rc);
+        } else if (this.zone[i] === ZONE.DIG) {
+          const rem = Math.max(1, Math.min(4, Math.ceil((this.height[i] - this.targetH[i]) / 1.0)));
+          pushTile(w.x, w.z, this.height[i] + 0.16, TILE * 0.44, digLayerCols[rem - 1]);
+          if (rem >= 2) {
+            pushTile(w.x, w.z, this.height[i] + 0.24, TILE * (0.44 - rem * 0.05), digLayerCols[Math.min(3, rem)]);
+          }
+        } else if (this.zone[i] === ZONE.DUMP) {
+          pushTile(w.x, w.z, Math.max(SEA_LEVEL + 0.08, this.height[i] + 0.16), TILE * 0.45, cDump);
+        }
+      }
+    }
+    const geo = this.overlayMesh.geometry;
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+    geo.computeBoundingSphere();
+    this.overlayDirty = false;
+  }
+
+  setDigZone(x, z, depthLayers = 2, pitId = 0) {
+    if (!this.inBounds(x, z)) return false;
+    const i = this.idx(x, z);
+    if (this.bldg[i] || this.oceanMask[i]) return false;
+    let adjOcean = false;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz;
+      if (this.inBounds(nx, nz) && this.oceanMask[this.idx(nx, nz)]) adjOcean = true;
+    }
+    const minFloor = adjOcean ? 0.5 : -3.5;
+    const tgt = Math.max(minFloor, Math.round((this.height[i] - Math.max(1, Math.min(4, depthLayers))) * 4) / 4);
+    if (tgt >= this.height[i] - 0.15) return false;
+    this.zone[i] = ZONE.DIG;
+    this.targetH[i] = tgt;
+    if (pitId) this.pitId[i] = pitId;
+    this.modified[i] = 1;
+    this.overlayDirty = true;
+    return true;
+  }
+
+  setDigRect(ax, az, bx, bz, depthLayers = 3) {
+    const x0 = Math.max(1, Math.min(ax, bx));
+    const x1 = Math.min(GRID - 2, Math.max(ax, bx));
+    const z0 = Math.max(1, Math.min(az, bz));
+    const z1 = Math.min(GRID - 2, Math.max(az, bz));
+
+    const pid = this.pitSeq++;
+    let count = 0;
+    let sumH = 0;
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        if (this.setDigZone(x, z, depthLayers, pid)) {
+          count++;
+          sumH += this.height[this.idx(x, z)];
+        }
+      }
+    }
+    if (!count) return { ok: false, count: 0 };
+
+    let entryX = x0, entryZ = z1, bestScore = 1e9;
+    const cx = (GRID >> 1) - 1, cz = (GRID >> 1) + 1;
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        if (x !== x0 && x !== x1 && z !== z0 && z !== z1) continue;
+        if (this.zone[this.idx(x, z)] !== ZONE.DIG) continue;
+        let dRoad = Math.hypot(x - cx, z - cz);
+        for (let r = 1; r <= 4; r++) {
+          for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+            const nx = x + dx, nz = z + dz;
+            if (this.inBounds(nx, nz) && (this.road[this.idx(nx, nz)] || this.mineRoad[this.idx(nx, nz)])) {
+              dRoad = Math.min(dRoad, r * 0.5);
+            }
+          }
+        }
+        if (dRoad < bestScore) { bestScore = dRoad; entryX = x; entryZ = z; }
+      }
+    }
+
+    const rampPath = [];
+    const rampSet = new Set();
+    const pushRamp = (rx, rz) => {
+      const k = `${rx},${rz}`;
+      if (!rampSet.has(k) && this.inBounds(rx, rz) && this.zone[this.idx(rx, rz)] === ZONE.DIG) {
+        rampSet.add(k);
+        rampPath.push({ x: rx, z: rz });
+      }
+    };
+    const wSpan = x1 - x0 + 1;
+    const hSpan = z1 - z0 + 1;
+    pushRamp(entryX, entryZ);
+    if (entryZ === z0 || entryZ === z1) {
+      const xDir = (entryX - x0) <= (x1 - entryX) ? 1 : -1;
+      const farX = xDir > 0 ? x1 : x0;
+      const zDir = entryZ === z0 ? 1 : -1;
+      const farZ = zDir > 0 ? z1 : z0;
+      for (let x = entryX; x !== farX + xDir; x += xDir) pushRamp(x, entryZ);
+      for (let z = entryZ + zDir; z !== farZ + zDir; z += zDir) pushRamp(farX, z);
+      if (wSpan >= 3 && hSpan >= 3) {
+        const midZ = Math.round((z0 + z1) * 0.5);
+        for (let x = farX - xDir; x !== Math.round((x0 + x1) * 0.5) - xDir; x -= xDir) pushRamp(x, farZ);
+        pushRamp(Math.round((x0 + x1) * 0.5), midZ);
+      }
+    } else {
+      const zDir = (entryZ - z0) <= (z1 - entryZ) ? 1 : -1;
+      const farZ = zDir > 0 ? z1 : z0;
+      const xDir = entryX === x0 ? 1 : -1;
+      const farX = xDir > 0 ? x1 : x0;
+      for (let z = entryZ; z !== farZ + zDir; z += zDir) pushRamp(entryX, z);
+      for (let x = entryX + xDir; x !== farX + xDir; x += xDir) pushRamp(x, farZ);
+      if (wSpan >= 3 && hSpan >= 3) {
+        const midX = Math.round((x0 + x1) * 0.5);
+        for (let z = farZ - zDir; z !== Math.round((z0 + z1) * 0.5) - zDir; z -= zDir) pushRamp(farX, z);
+        pushRamp(midX, Math.round((z0 + z1) * 0.5));
+      }
+    }
+
+    const rampAxis = new Map();
+    for (let k = 0; k < rampPath.length; k++) {
+      const p = rampPath[k];
+      const prev = rampPath[k - 1];
+      const next = rampPath[k + 1];
+      const ew = (prev && prev.z === p.z) || (next && next.z === p.z);
+      const ns = (prev && prev.x === p.x) || (next && next.x === p.x);
+      rampAxis.set(`${p.x},${p.z}`, ew && ns ? 3 : (ns ? 2 : 1));
+    }
+
+    this.markMineRoad(entryX, entryZ, rampAxis.get(`${entryX},${entryZ}`) || 1);
+    const outDirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+    let bestOut = null, bestOutD = 1e9;
+    for (const [dx, dz] of outDirs) {
+      const nx = entryX + dx, nz = entryZ + dz;
+      if (!this.inBounds(nx, nz)) continue;
+      if (nx >= x0 && nx <= x1 && nz >= z0 && nz <= z1) continue;
+      const ni = this.idx(nx, nz);
+      if (this.bldg[ni] || this.oceanMask[ni]) continue;
+      const d = Math.hypot(nx - cx, nz - cz);
+      if (d < bestOutD) { bestOutD = d; bestOut = { x: nx, z: nz, axis: dx !== 0 ? 1 : 2 }; }
+    }
+    if (bestOut && !this.road[this.idx(bestOut.x, bestOut.z)]) {
+      this.markMineRoad(bestOut.x, bestOut.z, bestOut.axis);
+    }
+
+    const pit = {
+      id: pid, x0, z0, x1, z1,
+      entryX, entryZ, depthLayers,
+      baseH: sumH / count,
+      rampOrder: rampPath, rampSet, rampAxis,
+    };
+    this.pits.set(pid, pit);
+    this.dirty = true;
+    return { ok: true, count, pitId: pid, w: x1 - x0 + 1, h: z1 - z0 + 1, depthLayers };
+  }
+
+  setDumpRect(ax, az, bx, bz) {
+    const x0 = Math.max(1, Math.min(ax, bx));
+    const x1 = Math.min(GRID - 2, Math.max(ax, bx));
+    const z0 = Math.max(1, Math.min(az, bz));
+    const z1 = Math.min(GRID - 2, Math.max(az, bz));
+    let count = 0;
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        if (this.setDumpZone(x, z)) count++;
+      }
+    }
+    return { ok: count > 0, count, w: x1 - x0 + 1, h: z1 - z0 + 1 };
+  }
+
+  clearRect(ax, az, bx, bz) {
+    const x0 = Math.max(0, Math.min(ax, bx));
+    const x1 = Math.min(GRID - 1, Math.max(ax, bx));
+    const z0 = Math.max(0, Math.min(az, bz));
+    const z1 = Math.min(GRID - 1, Math.max(az, bz));
+    let count = 0;
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        if (this.clearZone(x, z)) count++;
+      }
+    }
+    return { ok: count > 0, count };
+  }
+
+  markMineRoad(x, z, axis = 0) {
+    if (!this.inBounds(x, z)) return false;
+    const i = this.idx(x, z);
+    if (this.bldg[i] || this.road[i] || this.oceanMask[i]) return false;
+    if (!this.mineRoad[i]) {
+      this.mineRoad[i] = 1;
+      this.stats.mineRoadTiles++;
+    }
+    if (axis) this.mineRoadAxis[i] = axis;
+    let sum = this.height[i], cnt = 1;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz;
+      if (this.inBounds(nx, nz)) {
+        const ni = this.idx(nx, nz);
+        if (this.road[ni] || this.mineRoad[ni]) { sum += this.height[ni]; cnt++; }
+      }
+    }
+    if (cnt > 1) {
+      const target = this.height[i] * 0.78 + (sum / cnt) * 0.22;
+      this.height[i] = Math.round(target * 8) / 8;
+    }
+    this.modified[i] = 1;
+    this.dirty = true;
+    return true;
+  }
+
+  // Allow player to assign Ocean Expansion Dump Zones ANYWHERE in the ocean or low pits (to backfill or build land bridges!)
+  setDumpZone(x, z) {
+    if (!this.inBounds(x, z)) return false;
+    const i = this.idx(x, z);
+    if (this.bldg[i] || this.height[i] >= 1.25) return false;
+    this.zone[i] = ZONE.DUMP;
+    this.targetH[i] = 1.35;
+    this.modified[i] = 1;
+    this.overlayDirty = true;
+    return true;
+  }
+
+  clearZone(x, z) {
+    if (!this.inBounds(x, z)) return false;
+    const i = this.idx(x, z);
+    if (this.zone[i] === ZONE.NONE) return false;
+    this.zone[i] = ZONE.NONE;
+    this.overlayDirty = true;
+    return true;
+  }
+
+  // Pick shoreline-adjacent Dump Tile first so island borders & land bridges grow continuously outward from dry land!
+  pickShorelineDumpTile(dumpTiles, refX, refZ) {
+    if (!dumpTiles.length) return null;
+    const border = [];
+    for (const p of dumpTiles) {
+      let touchesDry = false;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = p.x + dx, nz = p.z + dz;
+        if (this.inBounds(nx, nz) && !this.oceanMask[this.idx(nx, nz)] && this.height[this.idx(nx, nz)] >= 0.25) {
+          touchesDry = true;
+          break;
+        }
+      }
+      if (touchesDry) border.push(p);
+    }
+    const list = border.length ? border : dumpTiles;
+    let best = list[0], bestD = 1e9;
+    for (const p of list) {
+      const w = this.tileToWorld(p.x, p.z);
+      const d = Math.hypot(w.x - refX, w.z - refZ);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+  }
+
+  excavateTile(x, z, amount = 0.34) {
+    if (!this.inBounds(x, z)) return null;
+    const i = this.idx(x, z);
+    if (this.oceanMask[i]) {
+      this.zone[i] = ZONE.NONE;
+      this.overlayDirty = true;
+      return null;
+    }
+    const prevH = this.height[i];
+    const tgt = this.targetH[i];
+    if (prevH <= tgt + 0.04) {
+      this.zone[i] = ZONE.NONE;
+      this.overlayDirty = true;
+      return null;
+    }
+    const cut = Math.min(amount, Math.max(0.12, prevH - tgt));
+    this.height[i] = Math.max(-3.6, prevH - cut);
+    this.stats.excavatedVolume += cut;
+
+    const carvedDepth = Math.max(0, this.origH[i] - this.height[i]);
+    let yieldType = 'dirt';
+    if (this.ore[i] === MAT.OIL_SANDS) {
+      yieldType = 'oilSands';
+      this.mat[i] = MAT.OIL_SANDS;
+      this.stats.oilSandsMined += Math.round(cut * 16);
+    } else if (this.ore[i] === MAT.IRON) {
+      yieldType = 'iron';
+      this.mat[i] = MAT.IRON;
+      this.stats.ironMined += Math.round(cut * 16);
+    } else if (this.ore[i] === MAT.COAL) {
+      yieldType = 'coal';
+      this.mat[i] = MAT.COAL;
+      this.stats.coalMined += Math.round(cut * 16);
+    } else if (this.ore[i] === MAT.ROCK || carvedDepth >= 2.3) {
+      yieldType = 'rock';
+      this.mat[i] = carvedDepth >= 2.3 ? MAT.DEEP_ROCK : MAT.ROCK;
+      this.stats.rockMined += Math.round(cut * 15);
+    } else if (carvedDepth >= 1.35 || prevH > 3.8) {
+      yieldType = 'rock';
+      this.mat[i] = MAT.ROCK;
+      this.stats.rockMined += Math.round(cut * 14);
+      this.stats.dirtMined += Math.round(cut * 8);
+    } else if (carvedDepth >= 0.45) {
+      yieldType = 'dirt';
+      this.mat[i] = MAT.CLAY;
+      this.stats.dirtMined += Math.round(cut * 18);
+    } else {
+      yieldType = 'dirt';
+      this.mat[i] = MAT.DIRT;
+      this.stats.dirtMined += Math.round(cut * 18);
+    }
+
+    // Clear forest if excavated
+    this.forest[i] = 0;
+
+    // Single-lane auto-carved Mine Ramp Road along planned pit spiral!
+    const pid = this.pitId[i];
+    if (carvedDepth >= 0.30 && pid) {
+      const pit = this.pits.get(pid);
+      const key = `${x},${z}`;
+      if (pit && pit.rampSet && pit.rampSet.has(key)) {
+        this.markMineRoad(x, z, pit.rampAxis.get(key) || 1);
+      }
+    }
+
+    if (this.height[i] <= tgt + 0.08) {
+      this.zone[i] = ZONE.NONE;
+    }
+    this.modified[i] = 1;
+    this.dirty = true;
+    return { type: yieldType, units: Math.max(4, Math.round(cut * 16)), cut, depth: carvedDepth };
+  }
+
+  dumpTile(x, z, amount = 0.72) {
+    if (!this.inBounds(x, z)) return null;
+    const i = this.idx(x, z);
+    const wasOcean = this.height[i] < 0.25;
+    const tgt = this.targetH[i] || 1.35;
+    const rise = Math.min(amount, Math.max(0.25, tgt - this.height[i]));
+    this.height[i] = Math.min(tgt, this.height[i] + rise);
+    this.stats.dumpedVolume += rise;
+
+    if (this.height[i] >= 0.25) {
+      this.mat[i] = MAT.LANDFILL;
+      if (wasOcean) this.stats.landReclaimed++;
+    }
+    if (this.height[i] >= tgt - 0.08) {
+      this.zone[i] = ZONE.NONE;
+    }
+    this.modified[i] = 1;
+    this.dirty = true;
+    return { raised: rise, reclaimed: wasOcean && this.height[i] >= 0.25, newH: this.height[i] };
+  }
+
+  layRoad(x, z) {
+    if (!this.inBounds(x, z)) return false;
+    const i = this.idx(x, z);
+    if (this.bldg[i] || this.oceanMask[i] || this.height[i] < 0.2) return false;
+    this.road[i] = 1;
+    this.mineRoad[i] = 0;
+    this.forest[i] = 0;
+    let sum = this.height[i], cnt = 1;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz;
+      if (this.inBounds(nx, nz) && (this.road[this.idx(nx, nz)] || this.mineRoad[this.idx(nx, nz)])) {
+        sum += this.height[this.idx(nx, nz)];
+        cnt++;
+      }
+    }
+    if (cnt > 1) this.height[i] = this.height[i] * 0.65 + (sum / cnt) * 0.35;
+    this.modified[i] = 1;
+    this.dirty = true;
+    return true;
+  }
+
+  canBuildFootprint(x, z, size, allowCoast = false) {
+    let minH = 99, maxH = -99, touchesWater = false;
+    for (let dz = 0; dz < size; dz++) {
+      for (let dx = 0; dx < size; dx++) {
+        const tx = x + dx, tz = z + dz;
+        if (!this.inBounds(tx, tz)) return false;
+        const i = this.idx(tx, tz);
+        if (this.bldg[i] || this.road[i]) return false;
+        const h = this.height[i];
+        if (!allowCoast && (this.oceanMask[i] || h < 0.25)) return false;
+        if (allowCoast && h < -1.4) return false;
+        minH = Math.min(minH, h);
+        maxH = Math.max(maxH, h);
+      }
+    }
+    if (allowCoast) {
+      for (let dz = -1; dz <= size; dz++) {
+        for (let dx = -1; dx <= size; dx++) {
+          const tx = x + dx, tz = z + dz;
+          if (this.inBounds(tx, tz) && this.oceanMask[this.idx(tx, tz)]) touchesWater = true;
+        }
+      }
+      if (!touchesWater) return false;
+    }
+    return (maxH - minH) <= 2.6;
+  }
+
+  occupyFootprint(x, z, size, bldgId) {
+    let sum = 0, cnt = 0;
+    for (let dz = 0; dz < size; dz++) {
+      for (let dx = 0; dx < size; dx++) {
+        const i = this.idx(x + dx, z + dz);
+        sum += Math.max(0.55, this.height[i]);
+        cnt++;
+      }
+    }
+    const padH = Math.max(0.6, Math.round((sum / cnt) * 4) / 4);
+    for (let dz = 0; dz < size; dz++) {
+      for (let dx = 0; dx < size; dx++) {
+        const i = this.idx(x + dx, z + dz);
+        this.height[i] = padH;
+        this.bldg[i] = bldgId;
+        this.zone[i] = ZONE.NONE;
+        this.mineRoad[i] = 0;
+        this.forest[i] = 0;
+        this.mat[i] = MAT.LANDFILL;
+        this.modified[i] = 1;
+      }
+    }
+    this.dirty = true;
+    return padH;
+  }
+
+  // Export ONLY modified tiles as a super-compact sparse delta array (~97% smaller than full 96x96 dump!)
+  exportDelta() {
+    const out = [];
+    for (let i = 0; i < this.modified.length; i++) {
+      if (!this.modified[i]) continue;
+      // Pack flags: bit 0=road, bit 1=mineRoad, bits 2-3=zone, bits 4-5=mineRoadAxis
+      const flags = (this.road[i] ? 1 : 0)
+        | (this.mineRoad[i] ? 2 : 0)
+        | ((this.zone[i] & 3) << 2)
+        | ((this.mineRoadAxis[i] & 3) << 4);
+      out.push([i, Math.round(this.height[i] * 4), this.mat[i], flags, Math.round(this.targetH[i] * 4)]);
+    }
+    return out;
+  }
+
+  applyDelta(deltas) {
+    if (!Array.isArray(deltas)) return;
+    for (const d of deltas) {
+      const [i, h4, m, flags, th4] = d;
+      if (i < 0 || i >= this.height.length) continue;
+      this.height[i] = h4 / 4;
+      this.mat[i] = m;
+      this.road[i] = (flags & 1) ? 1 : 0;
+      this.mineRoad[i] = (flags & 2) ? 1 : 0;
+      this.zone[i] = (flags >> 2) & 3;
+      this.mineRoadAxis[i] = (flags >> 4) & 3;
+      this.targetH[i] = (th4 || 0) / 4;
+      this.forest[i] = 0;
+      this.modified[i] = 1;
+    }
+    this.dirty = true;
+    this.overlayDirty = true;
+  }
+
+  clearFootprint(x, z, size) {
+    for (let dz = 0; dz < size; dz++) {
+      for (let dx = 0; dx < size; dx++) {
+        if (this.inBounds(x + dx, z + dz)) {
+          this.bldg[this.idx(x + dx, z + dz)] = 0;
+        }
+      }
+    }
+    this.dirty = true;
+  }
+
+  animateWater(tSec) {
+    const wy = SEA_LEVEL + Math.sin(tSec * 1.1) * 0.04;
+    if (this.waterMesh) this.waterMesh.position.y = wy;
+    if (this.waterOuterMesh) this.waterOuterMesh.position.y = wy;
+  }
+}

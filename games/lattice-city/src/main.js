@@ -1,0 +1,1621 @@
+// main.js — Lattice City 3D v1.0 (ExcavationPro Industrial Archipelago Builder)
+// Animated 3D Main Menu + Day/Night Cycle & Coastal Weather + Procedural WebAudio SFX +
+// Delta-Compressed Browser Save (<10KB) + Share Codes + Global Live Leaderboard.
+import * as THREE from '../vendor/three.module.js';
+import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js';
+import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js';
+import { LatticeCitySim, BUILDINGS } from './sim.js';
+import {
+  SoundEngine, EnvironmentController, loadOptions, saveOptions,
+} from './audio_env.js';
+
+export const GAME_VERSION = 'v1.0';
+const SAVE_KEY = 'lc-v10-delta-save';
+const LEGACY_KEYS = [
+  'lygo-lattice-city-v4-save',
+  'lygo-lattice-city-v42-save',
+  'lattice_city_save_v1',
+  'lattice_city_save_v2',
+  'lattice_city_save_v3',
+];
+const HALL_KEY = 'lygo-lattice-city-hall';
+const LEDGER_SUBMIT = 'https://deepseekoracle-lattice-marines-ledger.hf.space/arcade/submit';
+const LEDGER_READ = 'https://huggingface.co/datasets/DeepSeekOracle/lattice-marines-wins/resolve/main/arcade.json';
+
+const MODEL_FILES = [
+  'excavator_tracks', 'excavator_house', 'excavator_boom',
+  'dumptruck_chassis', 'dumptruck_bed', 'bulldozer_hd',
+  'mine_tower', 'smelter', 'diesel_gen', 'depot',
+  'settlement', 'market_rec', 'police_hq', 'export_dock',
+  'farm', 'timber_mill',
+];
+
+const CARGO_COLORS = {
+  iron: 0xb85232,
+  coal: 0x262a32,
+  rock: 0x7c828a,
+  dirt: 0x8e643c,
+  oilSands: 0x3b2a1e,
+};
+
+const FX_COLORS = {
+  iron: 0xc95a34,
+  coal: 0x2b303a,
+  rock: 0x8c929c,
+  dirt: 0x9c6e42,
+  oilSands: 0x4a3424,
+  splash: 0x7dd3fc,
+  smoke: 0xcbd5e1,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function fmtNum(n) {
+  return Math.round(Number(n) || 0).toLocaleString('en-US');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ============================================================================
+// MEMORY-BOUNDED PARTICLE FX SYSTEM
+// ============================================================================
+class ParticleSystem {
+  constructor(scene) {
+    this.pool = [];
+    this.maxParticles = 220;
+    this.enabled = true;
+    this.group = new THREE.Group();
+    this.geo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+    this.mats = {};
+    for (const [k, hex] of Object.entries(FX_COLORS)) {
+      this.mats[k] = new THREE.MeshStandardMaterial({
+        color: hex,
+        roughness: 0.85,
+        flatShading: true,
+        transparent: k === 'smoke' || k === 'splash',
+        opacity: k === 'smoke' ? 0.65 : k === 'splash' ? 0.85 : 1.0,
+      });
+    }
+    scene.add(this.group);
+  }
+
+  burst(x, y, z, kind = 'dirt', count = 8) {
+    if (!this.enabled) return;
+    const mat = this.mats[kind] || this.mats.dirt;
+    const isSmoke = kind === 'smoke';
+    for (let i = 0; i < count; i++) {
+      if (this.pool.length >= this.maxParticles) {
+        const old = this.pool.shift();
+        this.group.remove(old.mesh);
+      }
+      const mesh = new THREE.Mesh(this.geo, mat);
+      const sc = isSmoke ? (0.85 + Math.random() * 0.9) : (0.45 + Math.random() * 0.72);
+      mesh.scale.setScalar(sc);
+      mesh.position.set(
+        x + (Math.random() - 0.5) * (isSmoke ? 0.8 : 1.4),
+        y + (Math.random() * 0.5),
+        z + (Math.random() - 0.5) * (isSmoke ? 0.8 : 1.4),
+      );
+      this.group.add(mesh);
+      this.pool.push({
+        mesh,
+        vx: (Math.random() - 0.5) * (isSmoke ? 1.4 : 4.2),
+        vy: isSmoke ? (2.2 + Math.random() * 1.6) : (3.2 + Math.random() * 4.2),
+        vz: (Math.random() - 0.5) * (isSmoke ? 1.4 : 4.2),
+        gravity: isSmoke ? -0.4 : 12.5,
+        life: 0,
+        maxLife: isSmoke ? (1.8 + Math.random() * 1.1) : (0.65 + Math.random() * 0.42),
+        isSmoke,
+      });
+    }
+  }
+
+  update(dt) {
+    for (let i = this.pool.length - 1; i >= 0; i--) {
+      const p = this.pool[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        this.group.remove(p.mesh);
+        this.pool.splice(i, 1);
+        continue;
+      }
+      p.vy -= p.gravity * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.mesh.rotation.x += dt * 2.4;
+      p.mesh.rotation.y += dt * 1.9;
+      const t = p.life / p.maxLife;
+      p.mesh.scale.setScalar(p.isSmoke ? (0.8 + t * 2.0) : Math.max(0.05, (1 - t) * 0.95));
+    }
+  }
+}
+
+// ============================================================================
+// MAIN 3D ENGINE, ANIMATED MAIN MENU & STUDIO HUD CONTROLLER (v1.0)
+// ============================================================================
+class LatticeCityApp {
+  constructor() {
+    this.canvas = $('glCanvas');
+    this.models = {};
+    this.modelsLoaded = 0;
+    this.modelsReady = false;
+
+    this._purgeLegacyCache();
+    this.options = loadOptions();
+    this.sound = new SoundEngine(this.options);
+
+    // Start on the live animated Main Menu screen!
+    this.inMainMenu = true;
+    this.menuOrbitAngle = 0.42;
+
+    this.tool = 'dig';
+    this.digDepth = 3;
+    this.overlayMode = 'zones';
+    this.cityName = 'ExcavationPro Haven';
+    this.mayorName = 'Lightfather';
+
+    // Smooth orbital camera rig
+    this.camTarget = new THREE.Vector3(-4, 1.5, 4);
+    this.camYaw = Math.PI * 0.24;
+    this.camPitch = 0.62;
+    this.camDist = 152;
+    this.goalTarget = this.camTarget.clone();
+    this.goalYaw = this.camYaw;
+    this.goalPitch = this.camPitch;
+    this.goalDist = this.camDist;
+
+    this.keys = new Set();
+    this.pointer = new THREE.Vector2(-99, -99);
+    this.raycaster = new THREE.Raycaster();
+    this.hoverTile = null;
+    this.dragStartTile = null;
+    this.draggingCam = false;
+    this.panningCam = false;
+    this.painting = false;
+    this.lastPtr = { x: 0, y: 0 };
+
+    this.bldgMeshes = new Map();
+    this.vehMeshes = new Map();
+    this.smokeTimer = 0;
+    this.uiTimer = 0;
+    this.autosaveTimer = 0;
+    this.clock = new THREE.Clock();
+    this.elapsed = 0;
+
+    this._initRenderer();
+    this._initWorld(12345, false);
+    this._initCursor();
+    this._applyOptions(false);
+    this._bindControls();
+    this._bindUI();
+    this._refreshMainMenuState();
+
+    this._loadModels().then(() => {
+      this.modelsReady = true;
+      this._syncBuildings();
+      this._syncVehicles();
+      this._updateHUD(true);
+    });
+
+    this._exposeQA();
+    this._loop();
+  }
+
+  _purgeLegacyCache() {
+    try {
+      for (const k of LEGACY_KEYS) localStorage.removeItem(k);
+    } catch (_) {}
+  }
+
+  _initRenderer() {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x88c2e0);
+    this.scene.fog = new THREE.FogExp2(0x88c2e0, 0.0014);
+
+    this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.8, 1150);
+
+    const hemi = new THREE.HemisphereLight(0xdff4ff, 0x5c6448, 0.92);
+    this.scene.add(hemi);
+    this.hemiLight = hemi;
+
+    const sun = new THREE.DirectionalLight(0xfff4dc, 1.85);
+    sun.position.set(115, 165, 84);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 25;
+    sun.shadow.camera.far = 520;
+    const d = 215;
+    sun.shadow.camera.left = -d;
+    sun.shadow.camera.right = d;
+    sun.shadow.camera.top = d;
+    sun.shadow.camera.bottom = -d;
+    sun.shadow.bias = -0.0006;
+    this.scene.add(sun);
+    this.sunLight = sun;
+
+    const rim = new THREE.DirectionalLight(0x89c4ff, 0.45);
+    rim.position.set(-90, 52, -75);
+    this.scene.add(rim);
+    this.rimLight = rim;
+
+    this.env = new EnvironmentController(this.scene, this.sunLight, this.hemiLight, this.rimLight);
+
+    this.bldgGroup = new THREE.Group();
+    this.vehGroup = new THREE.Group();
+    this.scene.add(this.bldgGroup, this.vehGroup);
+    this.fx = new ParticleSystem(this.scene);
+
+    this._onResize();
+    window.addEventListener('resize', () => this._onResize());
+  }
+
+  _onResize() {
+    const wrap = $('stageWrap');
+    const w = Math.max(320, wrap ? wrap.clientWidth : window.innerWidth);
+    const h = Math.max(240, wrap ? wrap.clientHeight : window.innerHeight);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  _clearSceneActors() {
+    for (const grp of this.bldgMeshes.values()) this.bldgGroup.remove(grp);
+    this.bldgMeshes.clear();
+    for (const rig of this.vehMeshes.values()) this.vehGroup.remove(rig.root);
+    this.vehMeshes.clear();
+  }
+
+  _initWorld(seed = 12345, loadSave = false) {
+    this._clearSceneActors();
+    if (this.terrain) this.scene.remove(this.terrain.group);
+    this.terrain = new IslandTerrain(seed);
+    this.scene.add(this.terrain.group);
+    this.sim = new LatticeCitySim(this.terrain);
+    if (loadSave) this._tryLoadSave();
+    this.terrain.rebuildMesh();
+    this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+  }
+
+  _initCursor() {
+    this.cursorGroup = new THREE.Group();
+    const boxGeo = new THREE.BoxGeometry(1, 0.28, 1);
+    this.cursorMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    });
+    this.cursorFill = new THREE.Mesh(boxGeo, this.cursorMat);
+    const edgeGeo = new THREE.EdgesGeometry(boxGeo);
+    this.cursorEdgeMat = new THREE.LineBasicMaterial({ color: 0xfef08a });
+    this.cursorEdge = new THREE.LineSegments(edgeGeo, this.cursorEdgeMat);
+    this.cursorGroup.add(this.cursorFill, this.cursorEdge);
+    this.cursorGroup.visible = false;
+    this.scene.add(this.cursorGroup);
+  }
+
+  async _loadModels() {
+    const loader = new GLTFLoader();
+    const jobs = MODEL_FILES.map((name) => new Promise((resolve) => {
+      loader.load(
+        `./assets/models/${name}.glb?v=1.0`,
+        (gltf) => {
+          const root = gltf.scene;
+          applyArcadeCelMaterial(root, { fog: true });
+          root.traverse((n) => {
+            if (n.isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+            }
+          });
+          this.models[name] = root;
+          this.modelsLoaded++;
+          resolve();
+        },
+        undefined,
+        (err) => {
+          console.error(`Failed to load GLB ${name}:`, err);
+          resolve();
+        },
+      );
+    }));
+    await Promise.all(jobs);
+  }
+
+  _instantiateModel(name, outlinePx = 1.15) {
+    const proto = this.models[name];
+    if (!proto) {
+      const fb = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 2.4, 2.4),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b }),
+      );
+      fb.position.y = 1.2;
+      return fb;
+    }
+    const inst = proto.clone(true);
+    attachHullOutline(inst, { color: 0x0b1018, px: outlinePx });
+    return inst;
+  }
+
+  _syncBuildings() {
+    const alive = new Set();
+    for (const b of this.sim.buildings) {
+      alive.add(b.id);
+      let grp = this.bldgMeshes.get(b.id);
+      if (!grp) {
+        grp = new THREE.Group();
+        grp.add(this._instantiateModel(b.type, 1.1));
+        this.bldgGroup.add(grp);
+        this.bldgMeshes.set(b.id, grp);
+      }
+      const wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
+      const wz = (b.tz + b.size * 0.5) * TILE - HALF_WORLD;
+      grp.position.set(wx, b.y, wz);
+    }
+    for (const [id, grp] of this.bldgMeshes.entries()) {
+      if (!alive.has(id)) {
+        this.bldgGroup.remove(grp);
+        this.bldgMeshes.delete(id);
+      }
+    }
+  }
+
+  _buildVehicleRig(v) {
+    const root = new THREE.Group();
+    const refs = { root };
+
+    if (v.kind === 'excavator') {
+      root.add(this._instantiateModel('excavator_tracks', 1.15));
+      const housePivot = new THREE.Group();
+      housePivot.position.set(0, 0.84, 0);
+      housePivot.add(this._instantiateModel('excavator_house', 1.15));
+      root.add(housePivot);
+
+      const boomPivot = new THREE.Group();
+      boomPivot.position.set(0.32, 0.62, 0.82);
+      boomPivot.add(this._instantiateModel('excavator_boom', 1.15));
+      housePivot.add(boomPivot);
+
+      refs.housePivot = housePivot;
+      refs.boomPivot = boomPivot;
+    } else if (v.kind === 'dumptruck') {
+      root.add(this._instantiateModel('dumptruck_chassis', 1.15));
+      const bedPivot = new THREE.Group();
+      bedPivot.position.set(0, 0.95, -1.45);
+      bedPivot.add(this._instantiateModel('dumptruck_bed', 1.15));
+
+      const cargoGeo = new THREE.BoxGeometry(1.72, 0.62, 2.45);
+      const cargoMat = new THREE.MeshStandardMaterial({
+        color: CARGO_COLORS.dirt,
+        roughness: 0.9,
+        flatShading: true,
+      });
+      const cargoMesh = new THREE.Mesh(cargoGeo, cargoMat);
+      cargoMesh.position.set(0, 0.88, 1.38);
+      cargoMesh.castShadow = true;
+      cargoMesh.visible = false;
+      bedPivot.add(cargoMesh);
+      root.add(bedPivot);
+
+      refs.bedPivot = bedPivot;
+      refs.cargoMesh = cargoMesh;
+      refs.cargoMat = cargoMat;
+    } else {
+      root.add(this._instantiateModel('bulldozer_hd', 1.15));
+    }
+
+    this.vehGroup.add(root);
+    return refs;
+  }
+
+  _syncVehicles() {
+    const alive = new Set();
+    for (const v of this.sim.vehicles) {
+      alive.add(v.id);
+      let rig = this.vehMeshes.get(v.id);
+      if (!rig) {
+        rig = this._buildVehicleRig(v);
+        this.vehMeshes.set(v.id, rig);
+      }
+
+      const hC = this.terrain.heightAtWorld(v.x, v.z);
+      const vt = this.terrain.worldToTile(v.x, v.z);
+      const isOc = this.terrain.inBounds(vt.x, vt.z) && this.terrain.oceanMask[this.terrain.idx(vt.x, vt.z)];
+      const y = isOc ? Math.max(SEA_LEVEL + 0.08, hC) : hC;
+      rig.root.position.set(v.x, y, v.z);
+
+      const fwdX = Math.sin(v.yaw), fwdZ = Math.cos(v.yaw);
+      const rightX = Math.cos(v.yaw), rightZ = -Math.sin(v.yaw);
+      const hF = this.terrain.heightAtWorld(v.x + fwdX * 1.4, v.z + fwdZ * 1.4);
+      const hB = this.terrain.heightAtWorld(v.x - fwdX * 1.4, v.z - fwdZ * 1.4);
+      const hR = this.terrain.heightAtWorld(v.x + rightX * 1.1, v.z + rightZ * 1.1);
+      const hL = this.terrain.heightAtWorld(v.x - rightX * 1.1, v.z - rightZ * 1.1);
+      const pitch = Math.max(-0.42, Math.min(0.42, Math.atan2(hB - hF, 2.8)));
+      const roll = Math.max(-0.35, Math.min(0.35, Math.atan2(hL - hR, 2.2)));
+
+      rig.root.rotation.order = 'YXZ';
+      rig.root.rotation.y = v.yaw;
+      rig.root.rotation.x = pitch;
+      rig.root.rotation.z = roll;
+
+      if (rig.housePivot) rig.housePivot.rotation.y = v.houseYaw || 0;
+      if (rig.boomPivot) rig.boomPivot.rotation.x = v.boomPitch || 0;
+      if (rig.bedPivot) {
+        rig.bedPivot.rotation.x = -(v.bedTilt || 0);
+        const hasCargo = v.cargoQty > 0;
+        rig.cargoMesh.visible = hasCargo;
+        if (hasCargo && v.cargoType && CARGO_COLORS[v.cargoType]) {
+          rig.cargoMat.color.setHex(CARGO_COLORS[v.cargoType]);
+        }
+      }
+    }
+    for (const [id, rig] of this.vehMeshes.entries()) {
+      if (!alive.has(id)) {
+        this.vehGroup.remove(rig.root);
+        this.vehMeshes.delete(id);
+      }
+    }
+  }
+
+  // ---- Main Menu & Game Transitions ---------------------------------------
+  _refreshMainMenuState() {
+    const hasSave = !!localStorage.getItem(SAVE_KEY);
+    const btnCont = $('btnMenuContinue');
+    const meta = $('menuSaveMeta');
+    if (btnCont) btnCont.style.display = hasSave ? 'flex' : 'none';
+    if (hasSave && meta) {
+      try {
+        const d = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+        meta.textContent = `DAY ${d.day || 0} · ISLAND +${d.stats?.landReclaimed || 0} · ${(new Blob([localStorage.getItem(SAVE_KEY)]).size / 1024).toFixed(1)} KB`;
+      } catch (_) {}
+    }
+    const seedEl = $('menuProfileSeed');
+    if (seedEl) seedEl.textContent = `#${this.terrain.seed}`;
+  }
+
+  enterGame(mode = 'new', customSeed = null) {
+    this.sound.unlock();
+    this.sound.playChime();
+    if (mode === 'continue') {
+      this._initWorld(12345, true);
+    } else if (mode === 'seed' && customSeed) {
+      this._initWorld(customSeed, false);
+    } else if (mode === 'new') {
+      // Fresh colony on default or current seed if still day <= 2, else new seed
+      if (this.sim.day > 2) this._initWorld(12345, false);
+    }
+    if (this.modelsReady) {
+      this._syncBuildings();
+      this._syncVehicles();
+    }
+    this.inMainMenu = false;
+    $('mainMenuScreen')?.classList.remove('is-on');
+    document.body.classList.remove('menu-active');
+    this.setView('overview');
+    this._updateHUD(true);
+    this._setToast('Lattice City 3D v1.0 Online — Drag Mine Box & Expand Island!');
+  }
+
+  openMainMenu() {
+    this.sound.playClick();
+    this._closeModals();
+    this.inMainMenu = true;
+    this._refreshMainMenuState();
+    $('mainMenuScreen')?.classList.add('is-on');
+    document.body.classList.add('menu-active');
+  }
+
+  // ---- Options & Audio Persistence ----------------------------------------
+  _applyOptions(save = true) {
+    const o = this.options;
+    if (save) saveOptions(o);
+
+    // Graphics quality & browser memory/cache management
+    if (o.quality === 'performance') {
+      this.renderer.setPixelRatio(1);
+      this.renderer.shadowMap.enabled = false;
+      this.fx.maxParticles = 60;
+    } else if (o.quality === 'balanced') {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.shadowMap.enabled = true;
+      this.fx.maxParticles = 140;
+    } else {
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.shadowMap.enabled = true;
+      this.fx.maxParticles = 240;
+    }
+    this.fx.enabled = o.particles !== false;
+
+    // Sync Music Volume to LYGO Radio player kit
+    if (window.LatticeRadio && typeof window.LatticeRadio.setVol === 'function') {
+      window.LatticeRadio.setVol(Math.max(0, Math.min(1, (o.masterVol ?? 0.75) * (o.musicVol ?? 0.55))));
+    }
+
+    this._syncOptionsUI();
+  }
+
+  _syncOptionsUI() {
+    const o = this.options;
+    const setVal = (id, v) => { const el = $(id); if (el) el.value = String(v); };
+    const setTxt = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+    setVal('optMasterVol', Math.round((o.masterVol ?? 0.75) * 100));
+    setTxt('optMasterVal', `${Math.round((o.masterVol ?? 0.75) * 100)}%`);
+    setVal('optSfxVol', Math.round((o.sfxVol ?? 0.65) * 100));
+    setTxt('optSfxVal', `${Math.round((o.sfxVol ?? 0.65) * 100)}%`);
+    setVal('optMusicVol', Math.round((o.musicVol ?? 0.55) * 100));
+    setTxt('optMusicVal', `${Math.round((o.musicVol ?? 0.55) * 100)}%`);
+    setVal('optDayNight', o.dayNightMode || 'dynamic');
+    setVal('optWeather', o.weatherMode || 'dynamic');
+    setVal('optQuality', o.quality || 'high');
+    setVal('optAutosave', String(o.autosaveMin ?? 2));
+    const pChk = $('optParticles');
+    if (pChk) pChk.checked = o.particles !== false;
+
+    const cacheEl = $('optCacheInfo');
+    if (cacheEl) {
+      const sz = this.getSaveSizeBytes();
+      cacheEl.textContent = sz > 0
+        ? `Delta save footprint: ${(sz / 1024).toFixed(2)} KB (97% compressed · safe for browser cache)`
+        : 'No saved island in browser storage yet (delta save uses ~3–12 KB).';
+    }
+  }
+
+  // ---- Controls & Raycast Tile Interaction --------------------------------
+  _bindControls() {
+    const c = this.canvas;
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    c.addEventListener('pointerdown', (e) => {
+      this.sound.unlock();
+      if (this.inMainMenu) return;
+      this.lastPtr = { x: e.clientX, y: e.clientY };
+      this._updatePointerNDC(e);
+      if (e.button === 2 || (e.button === 0 && e.shiftKey)) {
+        this.draggingCam = true;
+      } else if (e.button === 1) {
+        this.panningCam = true;
+      } else if (e.button === 0) {
+        this.painting = true;
+        this._raycastHover();
+        if (this.hoverTile) {
+          if (this.tool === 'dig' || this.tool === 'dump' || this.tool === 'clear') {
+            this.dragStartTile = { x: this.hoverTile.x, z: this.hoverTile.z };
+            this._updateCursorMesh();
+          } else {
+            this._applyToolAt(this.hoverTile.x, this.hoverTile.z, true);
+          }
+        }
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (this.inMainMenu) return;
+      const dx = e.clientX - this.lastPtr.x;
+      const dy = e.clientY - this.lastPtr.y;
+      this.lastPtr = { x: e.clientX, y: e.clientY };
+      this._updatePointerNDC(e);
+
+      if (this.draggingCam) {
+        this.goalYaw -= dx * 0.0065;
+        this.goalPitch = Math.max(0.36, Math.min(1.28, this.goalPitch + dy * 0.0055));
+        return;
+      }
+      if (this.panningCam) {
+        const s = this.camDist * 0.0018;
+        const sinY = Math.sin(this.camYaw), cosY = Math.cos(this.camYaw);
+        this.goalTarget.x -= (dx * cosY + dy * sinY) * s;
+        this.goalTarget.z -= (-dx * sinY + dy * cosY) * s;
+        this._clampCamTarget();
+        return;
+      }
+      this._raycastHover();
+      if (this.painting && this.hoverTile && (this.tool === 'road' || this.tool === 'bulldoze')) {
+        this._applyToolAt(this.hoverTile.x, this.hoverTile.z, false);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!this.inMainMenu && this.dragStartTile && this.hoverTile) {
+        this._commitZoneBox(this.dragStartTile, this.hoverTile);
+      }
+      this.dragStartTile = null;
+      this.draggingCam = false;
+      this.panningCam = false;
+      this.painting = false;
+      this._updateBoxBadge(null);
+      this._updateCursorMesh();
+    });
+
+    c.addEventListener('wheel', (e) => {
+      if (this.inMainMenu) return;
+      e.preventDefault();
+      const f = e.deltaY > 0 ? 1.12 : 0.89;
+      this.goalDist = Math.max(18, Math.min(265, this.goalDist * f));
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      this.sound.unlock();
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+      if (this.inMainMenu) {
+        if (e.code === 'Escape') this._closeModals();
+        return;
+      }
+      this.keys.add(e.code);
+      if (e.code === 'Space') {
+        e.preventDefault();
+        this.setSimSpeed(this.sim.simSpeed === 0 ? 1 : 0);
+      } else if (e.code === 'Digit1') this.setTool('dig');
+      else if (e.code === 'Digit2') this.setTool('dump');
+      else if (e.code === 'Digit3') this.setTool('road');
+      else if (e.code === 'Digit4') this.setTool('bulldoze');
+      else if (e.code === 'BracketLeft') this.setDigDepth(Math.max(1, this.digDepth - 1));
+      else if (e.code === 'BracketRight') this.setDigDepth(Math.min(4, this.digDepth + 1));
+      else if (e.code === 'Escape') this._closeModals();
+    });
+
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+  }
+
+  _updatePointerNDC(e) {
+    const r = this.canvas.getBoundingClientRect();
+    this.pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    this.pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  }
+
+  _clampCamTarget() {
+    const lim = HALF_WORLD - 12;
+    this.goalTarget.x = Math.max(-lim, Math.min(lim, this.goalTarget.x));
+    this.goalTarget.z = Math.max(-lim, Math.min(lim, this.goalTarget.z));
+  }
+
+  _raycastHover() {
+    if (!this.terrain || !this.terrain.mesh || this.inMainMenu) return;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects([this.terrain.mesh, this.terrain.waterMesh], false);
+    if (!hits.length) {
+      this.hoverTile = null;
+      this.cursorGroup.visible = false;
+      return;
+    }
+    const p = hits[0].point;
+    const t = this.terrain.worldToTile(p.x, p.z);
+    if (!this.terrain.inBounds(t.x, t.z)) {
+      this.hoverTile = null;
+      this.cursorGroup.visible = false;
+      return;
+    }
+    this.hoverTile = t;
+    this._updateCursorMesh();
+  }
+
+  _updateBoxBadge(text) {
+    const b = $('boxSelectBadge');
+    if (!b) return;
+    if (!text) b.classList.remove('show');
+    else { b.textContent = text; b.classList.add('show'); }
+  }
+
+  _commitZoneBox(a, b) {
+    if (this.tool === 'dig') {
+      const r = this.terrain.setDigRect(a.x, a.z, b.x, b.z, this.digDepth);
+      if (r.ok) {
+        this.sound.playBuild();
+        this._updateHUD(true);
+        this._setToast(`Assigned ${r.w}×${r.h} Mine Pit (${r.count} tiles · -${r.depthLayers} layers) — Excavators carving ramps!`);
+      } else {
+        this._setToast('Cannot mine ocean or occupied buildings — drag over dry dirt/ore land.', true);
+      }
+    } else if (this.tool === 'dump') {
+      const r = this.terrain.setDumpRect(a.x, a.z, b.x, b.z);
+      if (r.ok) {
+        this.sound.playBuild();
+        this._updateHUD(true);
+        this._setToast(`Assigned ${r.count} Island Expansion shoreline tiles!`);
+      }
+    } else if (this.tool === 'clear') {
+      const r = this.terrain.clearRect(a.x, a.z, b.x, b.z);
+      if (r.ok) { this.sound.playClick(); this._setToast(`Cleared ${r.count} zone tiles.`); }
+    }
+  }
+
+  _updateCursorMesh() {
+    const t = this.hoverTile;
+    if (!t || this.inMainMenu) { this.cursorGroup.visible = false; return; }
+
+    if (this.dragStartTile && (this.tool === 'dig' || this.tool === 'dump' || this.tool === 'clear')) {
+      const x0 = Math.min(this.dragStartTile.x, t.x);
+      const x1 = Math.max(this.dragStartTile.x, t.x);
+      const z0 = Math.min(this.dragStartTile.z, t.z);
+      const z1 = Math.max(this.dragStartTile.z, t.z);
+      const wTiles = x1 - x0 + 1;
+      const hTiles = z1 - z0 + 1;
+      const wx = ((x0 + x1 + 1) * 0.5) * TILE - HALF_WORLD;
+      const wz = ((z0 + z1 + 1) * 0.5) * TILE - HALF_WORLD;
+      let maxH = -10;
+      for (let zz = z0; zz <= z1; zz++) {
+        for (let xx = x0; xx <= x1; xx++) {
+          maxH = Math.max(maxH, this.terrain.height[this.terrain.idx(xx, zz)]);
+        }
+      }
+      const th = Math.max(SEA_LEVEL + 0.2, maxH + 0.25);
+      this.cursorGroup.visible = true;
+      this.cursorGroup.position.set(wx, th, wz);
+      this.cursorGroup.scale.set(wTiles * TILE * 0.99, 1.4, hTiles * TILE * 0.99);
+
+      const col = this.tool === 'dig' ? 0xf59e0b : (this.tool === 'dump' ? 0x38bdf8 : 0xef4444);
+      this.cursorMat.color.setHex(col);
+      this.cursorEdgeMat.color.setHex(0xfef08a);
+      const label = this.tool === 'dig'
+        ? `MINE PIT: ${wTiles}×${hTiles} (${wTiles * hTiles} tiles) · Depth -${this.digDepth}L`
+        : this.tool === 'dump'
+          ? `EXPAND ISLAND: ${wTiles}×${hTiles} (${wTiles * hTiles} tiles)`
+          : `CLEAR ZONE: ${wTiles}×${hTiles}`;
+      this._updateBoxBadge(label);
+      return;
+    }
+
+    const bDef = BUILDINGS[this.tool];
+    const size = bDef ? bDef.size : 1;
+    const wx = (t.x + size * 0.5) * TILE - HALF_WORLD;
+    const wz = (t.z + size * 0.5) * TILE - HALF_WORLD;
+    const th = Math.max(SEA_LEVEL + 0.14, this.terrain.height[this.terrain.idx(t.x, t.z)] + 0.18);
+
+    this.cursorGroup.visible = true;
+    this.cursorGroup.position.set(wx, th, wz);
+    this.cursorGroup.scale.set(size * TILE * 0.96, 1, size * TILE * 0.96);
+
+    let ok = true;
+    let col = 0xf59e0b;
+    if (bDef) {
+      ok = this.terrain.canBuildFootprint(t.x, t.z, bDef.size, !!bDef.coast)
+        && this.sim.cash >= bDef.costCash
+        && this.sim.res.parts >= (bDef.costParts || 0)
+        && this.sim.res.timber >= (bDef.costTimber || 0)
+        && this.sim.res.rock >= (bDef.costRock || 0);
+      col = ok ? 0x22c55e : 0xef4444;
+    } else if (this.tool === 'dump') col = 0x38bdf8;
+    else if (this.tool === 'bulldoze' || this.tool === 'clear') col = 0xef4444;
+    else if (this.tool === 'inspect') col = 0xe2e8f0;
+    this.cursorMat.color.setHex(col);
+    this.cursorEdgeMat.color.setHex(ok ? 0xfef08a : 0xfca5a5);
+  }
+
+  _applyToolAt(tx, tz, isClick) {
+    if (this.tool === 'road') {
+      const hasRock = this.sim.res.rock >= 2;
+      const roadCash = hasRock ? 10 : 18;
+      if (this.sim.cash >= roadCash && this.terrain.layRoad(tx, tz)) {
+        this.sim.cash -= roadCash;
+        if (hasRock) this.sim.res.rock -= 2;
+        this.sound.playClick();
+        this._updateHUD(true);
+      }
+    } else if (this.tool === 'bulldoze') {
+      if (this.sim.demolishAt(tx, tz)) {
+        this.sound.playBuild();
+        this._syncBuildings();
+        this._updateHUD(true);
+      }
+    } else if (this.tool === 'inspect') {
+      this.sound.playClick();
+      this._inspectTile(tx, tz);
+    } else if (BUILDINGS[this.tool] && isClick) {
+      const res = this.sim.placeBuilding(this.tool, tx, tz, false);
+      if (res.ok) {
+        this.sound.playBuild();
+        this._syncBuildings();
+        this._updateHUD(true);
+        this._setToast(`Constructed ${BUILDINGS[this.tool].name}!`);
+      } else {
+        this._setToast(res.reason, true);
+      }
+    }
+    this._updateCursorMesh();
+  }
+
+  _inspectTile(tx, tz) {
+    const i = this.terrain.idx(tx, tz);
+    const matNames = [
+      'Sand', 'Grass', 'Topsoil Dirt', 'Granite Rock', 'Iron Ore', 'Coal Seam',
+      'Expanded Land', 'Haul Road', 'Carved Mine Ramp', 'Deep Bedrock', 'Subsoil Clay', 'Oil Sands',
+    ];
+    const h = this.terrain.height[i].toFixed(2);
+    const carved = Math.max(0, this.terrain.origH[i] - this.terrain.height[i]).toFixed(2);
+    const mName = this.terrain.mineRoad[i] ? 'Carved Mine Ramp' : (matNames[this.terrain.mat[i]] || 'Terrain');
+    const oreName = this.terrain.ore[i] === MAT.OIL_SANDS ? 'Oil Sands (Fuel)'
+      : this.terrain.ore[i] === MAT.IRON ? 'Iron Ore Vein'
+      : this.terrain.ore[i] === MAT.COAL ? 'Coal Seam'
+      : this.terrain.ore[i] === MAT.ROCK ? 'Granite Rock'
+      : this.terrain.forest[i] ? 'Timber Forest' : 'Dirt / Clay';
+    const crime = this.sim.crimeField[i] || 0;
+    const bid = this.terrain.bldg[i];
+    let html = `<strong>Tile (${tx}, ${tz})</strong> · Elev ${h}m (Dug ${carved}m)<br>Surface: ${mName} · Resource: ${oreName} · Crime: ${crime}%`;
+    if (bid) {
+      const b = this.sim.buildings.find((x) => x.id === bid);
+      if (b) {
+        const def = BUILDINGS[b.type];
+        html = `<strong>${def.name}</strong> (${b.status})<br>`;
+        if (def.housing) html += `Residents: ${b.residents.length}/${def.housing} · `;
+        if (def.jobs) html += `Workers: ${b.workers.length}/${def.jobs} · `;
+        if (def.recCap) html += `Visitors: ${b.visitors.length}/${def.recCap} · `;
+        html += `Crime: ${crime}%<br><span class="muted">${def.hint}</span>`;
+      }
+    }
+    const card = $('inspectCard');
+    if (card) card.innerHTML = html;
+  }
+
+  // ---- Camera Presets & Smooth Motion ------------------------------------
+  setView(preset) {
+    const cx = ((GRID >> 1) - 1 + 0.5) * TILE - HALF_WORLD;
+    const cz = ((GRID >> 1) + 1 + 0.5) * TILE - HALF_WORLD;
+    if (preset === 'overview') {
+      this.goalTarget.set(cx + 4, 1.5, cz - 2);
+      this.goalYaw = Math.PI * 0.24;
+      this.goalPitch = 0.62;
+      this.goalDist = 152;
+    } else if (preset === 'mine') {
+      const exc = this.sim.vehicles.find((v) => v.kind === 'excavator' && v.id === 2) || this.sim.vehicles.find((v) => v.kind === 'excavator');
+      this.goalTarget.set(exc ? exc.x : cx - 26, 2.4, exc ? exc.z : cz - 34);
+      this.goalYaw = Math.PI * 0.24;
+      this.goalPitch = 0.44;
+      this.goalDist = 24;
+    } else if (preset === 'harbor') {
+      const dock = this.sim.buildings.find((b) => b.type === 'export_dock');
+      const dx = dock ? (dock.tx + 3.0) * TILE - HALF_WORLD : cx + 44;
+      const dz = dock ? (dock.tz + 1.0) * TILE - HALF_WORLD : cz + 14;
+      this.goalTarget.set(dx, 0.8, dz);
+      this.goalYaw = Math.PI * 0.16;
+      this.goalPitch = 0.48;
+      this.goalDist = 44;
+    } else if (preset === 'pit') {
+      const px = ((GRID >> 1) - 10.5) * TILE - HALF_WORLD;
+      const pz = ((GRID >> 1) + 0.5) * TILE - HALF_WORLD;
+      this.goalTarget.set(px, 0.2, pz);
+      this.goalYaw = Math.PI * 0.28;
+      this.goalPitch = 0.54;
+      this.goalDist = 34;
+    } else if (preset === 'colony') {
+      this.goalTarget.set(cx - 2, 1.5, cz + 4);
+      this.goalYaw = Math.PI * 0.28;
+      this.goalPitch = 0.54;
+      this.goalDist = 56;
+    }
+  }
+
+  _updateCamera(dt) {
+    if (this.inMainMenu) {
+      // Animated Cinematic Main Menu Showcase:
+      // Gently orbits the active ExcavationPro Excavator digging the Dirt Pit + Colony on the right 60% of the screen!
+      this.menuOrbitAngle += dt * 0.085;
+      const pitX = ((GRID >> 1) - 9.5) * TILE - HALF_WORLD;
+      const pitZ = ((GRID >> 1) + 0.5) * TILE - HALF_WORLD;
+      // Offset look target slightly left so the pit & excavator frame gorgeously to the right of the menu panel!
+      const yaw = 0.35 + Math.sin(this.menuOrbitAngle) * 0.42;
+      const pitch = 0.48;
+      const dist = 36;
+      this.camTarget.set(pitX - 9, 1.4, pitZ + 3);
+      this.camYaw = yaw;
+      this.camPitch = pitch;
+      this.camDist = dist;
+    } else {
+      const panSpd = this.camDist * 0.92 * dt;
+      const sinY = Math.sin(this.camYaw), cosY = Math.cos(this.camYaw);
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) {
+        this.goalTarget.x -= sinY * panSpd;
+        this.goalTarget.z -= cosY * panSpd;
+      }
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) {
+        this.goalTarget.x += sinY * panSpd;
+        this.goalTarget.z += cosY * panSpd;
+      }
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) {
+        this.goalTarget.x -= cosY * panSpd;
+        this.goalTarget.z += sinY * panSpd;
+      }
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) {
+        this.goalTarget.x += cosY * panSpd;
+        this.goalTarget.z -= sinY * panSpd;
+      }
+      if (this.keys.has('KeyQ')) this.goalYaw -= 1.35 * dt;
+      if (this.keys.has('KeyE')) this.goalYaw += 1.35 * dt;
+      this._clampCamTarget();
+
+      const k = Math.min(1, dt * 10);
+      this.camTarget.lerp(this.goalTarget, k);
+      this.camYaw += (this.goalYaw - this.camYaw) * k;
+      this.camPitch += (this.goalPitch - this.camPitch) * k;
+      this.camDist += (this.goalDist - this.camDist) * k;
+    }
+
+    const horiz = Math.cos(this.camPitch) * this.camDist;
+    const vert = Math.sin(this.camPitch) * this.camDist;
+    this.camera.position.set(
+      this.camTarget.x + Math.sin(this.camYaw) * horiz,
+      this.camTarget.y + vert,
+      this.camTarget.z + Math.cos(this.camYaw) * horiz,
+    );
+    this.camera.lookAt(this.camTarget);
+  }
+
+  // ---- HUD & Modals Wiring ------------------------------------------------
+  setTool(toolId) {
+    this.tool = toolId;
+    this.sound.playClick();
+    document.querySelectorAll('[data-tool]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.tool === toolId);
+    });
+    const tip = $('activeToolLabel');
+    if (tip) {
+      const b = BUILDINGS[toolId];
+      tip.textContent = b ? `${b.name} ($${b.costCash})` : toolId.toUpperCase();
+    }
+  }
+
+  setDigDepth(layers) {
+    this.digDepth = Math.max(1, Math.min(4, Number(layers) || 3));
+    this.sound.playClick();
+    document.querySelectorAll('[data-depth]').forEach((el) => {
+      el.classList.toggle('active', Number(el.dataset.depth) === this.digDepth);
+    });
+  }
+
+  setSimSpeed(spd) {
+    this.sim.simSpeed = spd;
+    this.sound.playClick();
+    document.querySelectorAll('[data-speed]').forEach((el) => {
+      el.classList.toggle('active', Number(el.dataset.speed) === spd);
+    });
+  }
+
+  setOverlay(mode) {
+    this.overlayMode = mode;
+    this.sound.playClick();
+    this.terrain.rebuildOverlay(mode, this.sim.crimeField);
+    document.querySelectorAll('[data-overlay]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.overlay === mode);
+    });
+  }
+
+  _setToast(msg, warn = false) {
+    const el = $('toastBar');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'toast show' + (warn ? ' warn' : '');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+  }
+
+  _bindUI() {
+    const on = (id, fn) => { const n = $(id); if (n) n.addEventListener('click', fn); };
+
+    // Main Menu buttons
+    on('btnMenuPlay', () => this.enterGame('new'));
+    on('btnMenuContinue', () => this.enterGame('continue'));
+    on('btnMenuOptions', () => { this.sound.unlock(); this.openModal('optionsModal'); });
+    on('btnMenuHall', () => { this.sound.unlock(); this.openLeaderboard(); });
+    on('btnMenuShare', () => { this.sound.unlock(); this.openModal('shareModal'); });
+
+    // Share / Seed Code modal
+    on('btnCopyShare', () => {
+      const code = this.exportShareCode();
+      const inp = $('shareCodeOut');
+      if (inp) inp.value = code;
+      try { navigator.clipboard?.writeText(code); } catch (_) {}
+      this._setToast('Copied Island Share Code to clipboard!');
+    });
+    on('btnLoadShare', () => {
+      const raw = ($('shareCodeIn')?.value || '').trim();
+      const parsed = this._parseShareCode(raw);
+      if (!parsed) {
+        this._setToast('Invalid Island Share Code (expected LC10-... or numeric seed).', true);
+        return;
+      }
+      this._closeModals();
+      this.enterGame('seed', parsed.seed);
+      this._setToast(`Loaded Archipelago Seed #${parsed.seed}!`);
+    });
+
+    // Top bar & dock controls
+    document.querySelectorAll('[data-tool]').forEach((btn) => btn.addEventListener('click', () => this.setTool(btn.dataset.tool)));
+    document.querySelectorAll('[data-depth]').forEach((btn) => btn.addEventListener('click', () => this.setDigDepth(Number(btn.dataset.depth))));
+    document.querySelectorAll('[data-speed]').forEach((btn) => btn.addEventListener('click', () => this.setSimSpeed(Number(btn.dataset.speed))));
+    document.querySelectorAll('[data-overlay]').forEach((btn) => btn.addEventListener('click', () => this.setOverlay(btn.dataset.overlay)));
+    document.querySelectorAll('[data-view]').forEach((btn) => btn.addEventListener('click', () => { this.sound.playClick(); this.setView(btn.dataset.view); }));
+    document.querySelectorAll('[data-buy-veh]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const r = this.sim.buyVehicle(btn.dataset.buyVeh);
+        if (r.ok) {
+          this.sound.playChime();
+          this._syncVehicles();
+          this._updateHUD(true);
+          this._setToast(`Commissioned ExcavationPro ${btn.dataset.buyVeh.toUpperCase()}!`);
+        } else {
+          this._setToast(r.reason, true);
+        }
+      });
+    });
+
+    on('btnPop', () => this.openModal('popModal'));
+    on('btnEcon', () => this.openModal('econModal'));
+    on('btnHall', () => this.openLeaderboard());
+    on('btnOptions', () => this.openModal('optionsModal'));
+    on('btnHomeMenu', () => this.openMainMenu());
+    on('btnSave', () => this.saveGame(true));
+    on('btnNew', () => this.newIsland());
+    on('btnSidebarToggle', () => $('leftDock')?.classList.toggle('collapsed'));
+
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => btn.addEventListener('click', () => this._closeModals()));
+
+    // Options Modal live inputs
+    const bindRange = (id, key) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        this.sound.unlock();
+        this.options[key] = Number(el.value) / 100;
+        this._applyOptions(true);
+      });
+    };
+    bindRange('optMasterVol', 'masterVol');
+    bindRange('optSfxVol', 'sfxVol');
+    bindRange('optMusicVol', 'musicVol');
+
+    const bindSel = (id, key, asNum = false) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        this.options[key] = asNum ? Number(el.value) : el.value;
+        this._applyOptions(true);
+      });
+    };
+    bindSel('optDayNight', 'dayNightMode');
+    bindSel('optWeather', 'weatherMode');
+    bindSel('optQuality', 'quality');
+    bindSel('optAutosave', 'autosaveMin', true);
+
+    const pChk = $('optParticles');
+    if (pChk) pChk.addEventListener('change', () => { this.options.particles = pChk.checked; this._applyOptions(true); });
+
+    on('btnClearCache', () => {
+      try {
+        localStorage.removeItem(SAVE_KEY);
+        this._purgeLegacyCache();
+      } catch (_) {}
+      this._syncOptionsUI();
+      this._refreshMainMenuState();
+      this._setToast('Cleared saved browser cache cleanly.');
+    });
+
+    // Main Menu Music Mirror buttons (drive the single LYGO Radio player cleanly without duplicate audio!)
+    on('npPlay', () => $('radioPlay')?.click());
+    on('npNext', () => $('radioNext')?.click());
+    on('npMute', () => $('radioMute')?.click());
+
+    const taxSlider = $('taxSlider');
+    if (taxSlider) {
+      taxSlider.addEventListener('input', (e) => {
+        this.sim.taxRate = Number(e.target.value);
+        const tv = $('taxVal');
+        if (tv) tv.textContent = `${this.sim.taxRate}%`;
+      });
+    }
+
+    on('btnSubmitScore', () => this._submitLeaderboardScore());
+  }
+
+  _closeModals() {
+    document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.remove('open'));
+  }
+
+  openModal(id) {
+    this._closeModals();
+    const m = $(id);
+    if (!m) return;
+    m.classList.add('open');
+    if (id === 'popModal') this._renderPopModal();
+    if (id === 'econModal') this._renderEconModal();
+    if (id === 'optionsModal') this._syncOptionsUI();
+    if (id === 'shareModal') {
+      const out = $('shareCodeOut');
+      if (out) out.value = this.exportShareCode();
+    }
+  }
+
+  _renderPopModal() {
+    const s = this.sim.summary;
+    const el = $('popModalBody');
+    if (!el) return;
+    const rows = this.sim.citizens.slice(0, 60).map((c) => `
+      <tr>
+        <td>${escapeHtml(c.name)}</td>
+        <td>${c.homeId ? '<span class="ok">Housed</span>' : '<span class="bad">Homeless</span>'}</td>
+        <td>${c.jobId !== null ? (c.jobId === -1 ? '<span class="amber">Operator</span>' : '<span class="ok">Employed</span>') : '<span class="bad">Unemployed</span>'}</td>
+        <td>${c.recId ? '<span class="ok">Active</span>' : '<span class="warn">None</span>'}</td>
+        <td>$${Math.round(c.money)}</td>
+        <td>${Math.round(c.mood)}%</td>
+      </tr>
+    `).join('');
+
+    el.innerHTML = `
+      <div class="stat-grid">
+        <div class="stat-box"><span>Population</span><strong>${s.pop}</strong></div>
+        <div class="stat-box"><span>Homes Mapped</span><strong>${s.housed} / ${s.housingCap}</strong></div>
+        <div class="stat-box"><span>Jobs &amp; Operators</span><strong>${s.employed} / ${s.jobsCap}</strong></div>
+        <div class="stat-box"><span>Recreation Mapped</span><strong>${s.recMapped} / ${s.recCap}</strong></div>
+        <div class="stat-box"><span>Avg Citizen Wallet</span><strong>$${s.avgWallet.toFixed(0)}</strong></div>
+        <div class="stat-box"><span>Food / Crime</span><strong>${Math.round(s.foodSecurity * 100)}% fed · ${s.avgCrime.toFixed(0)}% crime</strong></div>
+      </div>
+      <p class="modal-note">Every citizen is individually mapped to a Home, Job (Heavy Equipment Operator or Facility), Recreation Plaza, Food, and Wallet ($).</p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Citizen</th><th>Home</th><th>Job</th><th>Rec</th><th>Wallet</th><th>Mood</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  _renderEconModal() {
+    const d = this.sim.daily;
+    const r = this.sim.res;
+    const ts = this.terrain.stats;
+    const s = this.sim.summary;
+    const el = $('econModalBody');
+    if (!el) return;
+    const excCnt = this.sim.vehicles.filter((v) => v.kind === 'excavator').length;
+    const trkCnt = this.sim.vehicles.filter((v) => v.kind === 'dumptruck').length;
+    const dozCnt = this.sim.vehicles.filter((v) => v.kind === 'bulldozer').length;
+
+    const tv = $('taxVal'), tsEl = $('taxSlider');
+    if (tv) tv.textContent = `${this.sim.taxRate}%`;
+    if (tsEl) tsEl.value = String(this.sim.taxRate);
+
+    el.innerHTML = `
+      <div class="stat-grid">
+        <div class="stat-box"><span>Daily Tax / Export</span><strong class="ok">+$${fmtNum(d.tax)} / +$${fmtNum(d.exportRev)}</strong></div>
+        <div class="stat-box"><span>Upkeep (Incl. Fleet $${d.fleetUpkeep})</span><strong class="bad">-$${fmtNum(d.upkeep)}</strong></div>
+        <div class="stat-box"><span>Net Daily Cashflow</span><strong class="${d.netCash >= 0 ? 'ok' : 'bad'}">${d.netCash >= 0 ? '+' : ''}$${fmtNum(d.netCash)}</strong></div>
+        <div class="stat-box"><span>Fleet Operator Crew</span><strong>${s.fleetCrew} / ${s.fleetCrewCap} (${Math.round(this.sim.fleetStaffRatio * 100)}%)</strong></div>
+        <div class="stat-box"><span>Food Grown / Eaten</span><strong>+${d.foodMade} / -${d.foodUsed} (Stock ${r.food})</strong></div>
+        <div class="stat-box"><span>Timber / Rock Stock</span><strong>${r.timber} Timber (+${d.timberMade}/d) · ${r.rock} Rock</strong></div>
+        <div class="stat-box"><span>Oil Sands → Diesel</span><strong>${r.oilSands} Oil · +${d.dieselMade}/-${Math.round(d.dieselUsed)} Diesel</strong></div>
+        <div class="stat-box"><span>Island Expansion</span><strong class="sky">+${ts.landReclaimed} tiles · ${Math.round(ts.excavatedVolume)}m³ dug</strong></div>
+      </div>
+      <div class="fleet-bar">
+        <div><strong>Active ExcavationPro Fleet:</strong> ${excCnt} Excavators · ${trkCnt} Dump Trucks · ${dozCnt} Bulldozers (3 operator jobs each)</div>
+        <div class="fleet-actions">
+          <button class="btn-amber" id="modalBuyExc">+ Excavator ($650 · 10 Parts)</button>
+          <button class="btn-amber" id="modalBuyTrk">+ Dump Truck ($480 · 8 Parts)</button>
+          <button class="btn-amber" id="modalBuyDoz">+ Bulldozer ($550 · 9 Parts)</button>
+        </div>
+      </div>
+    `;
+    const wire = (id, kind) => {
+      const b = $(id);
+      if (b) b.onclick = () => {
+        const res = this.sim.buyVehicle(kind);
+        if (res.ok) { this.sound.playChime(); this._syncVehicles(); this._updateHUD(true); this._renderEconModal(); }
+        else this._setToast(res.reason, true);
+      };
+    };
+    wire('modalBuyExc', 'excavator');
+    wire('modalBuyTrk', 'dumptruck');
+    wire('modalBuyDoz', 'bulldozer');
+  }
+
+  async openLeaderboard() {
+    this._closeModals();
+    $('hallModal')?.classList.add('open');
+    const sc = this.sim.computeCityScore();
+    const sumEl = $('hallScoreSummary');
+    if (sumEl) {
+      sumEl.innerHTML = `
+        <div class="stat-grid">
+          <div class="stat-box"><span>Live City Score</span><strong class="amber">${fmtNum(sc.score)}</strong></div>
+          <div class="stat-box"><span>Population / Jobs</span><strong>${sc.pop} pop · ${sc.employed} jobs</strong></div>
+          <div class="stat-box"><span>Earthworks</span><strong>${sc.excavated}m³ dug · +${sc.landReclaimed} ocean tiles</strong></div>
+          <div class="stat-box"><span>Treasury / Mood</span><strong>$${fmtNum(sc.cash)} · ${sc.mood}% mood · ${sc.crime}% crime</strong></div>
+        </div>
+      `;
+    }
+    const cn = $('cityNameInput'), mn = $('mayorNameInput');
+    if (cn && !cn.value) cn.value = this.cityName;
+    if (mn && !mn.value) mn.value = this.mayorName;
+    await this._refreshLeaderboardRows();
+  }
+
+  async _refreshLeaderboardRows() {
+    const tbody = $('hallRows');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="6" class="muted">Syncing live excavationpro.ca Global Leaderboard...</td></tr>';
+
+    let entries = [];
+    try {
+      const resp = await fetch(LEDGER_READ, { cache: 'no-store' });
+      if (resp.ok) {
+        const data = await resp.json();
+        const raw = Array.isArray(data) ? data : (data.entries || data.wins || data.records || []);
+        entries = raw.filter((e) => e && (e.game === 'lattice-city' || e.city));
+      }
+    } catch (_) {}
+
+    try {
+      const local = JSON.parse(localStorage.getItem(HALL_KEY) || '[]');
+      if (Array.isArray(local)) entries = entries.concat(local);
+    } catch (_) {}
+
+    entries.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+    const top = entries.slice(0, 20);
+    if (!top.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="muted">No cities recorded yet — submit your ExcavationPro island to claim #1!</td></tr>';
+      return;
+    }
+    tbody.innerHTML = top.map((e, i) => `
+      <tr>
+        <td>#${i + 1}</td>
+        <td>${escapeHtml(e.city || 'Lattice Colony')}</td>
+        <td>${escapeHtml(e.name || 'Mayor')}</td>
+        <td class="amber"><strong>${fmtNum(e.score)}</strong></td>
+        <td>${fmtNum(e.pop || 0)}</td>
+        <td>${e.day ? `Day ${e.day}` : (e.date || '')}</td>
+      </tr>
+    `).join('');
+  }
+
+  async _submitLeaderboardScore() {
+    const city = ($('cityNameInput')?.value || this.cityName).trim().slice(0, 32) || 'ExcavationPro Haven';
+    const name = ($('mayorNameInput')?.value || this.mayorName).trim().slice(0, 24) || 'Lightfather';
+    this.cityName = city;
+    this.mayorName = name;
+
+    const sc = this.sim.computeCityScore();
+    const entry = {
+      game: 'lattice-city',
+      event: 'city',
+      version: GAME_VERSION,
+      name, city,
+      score: sc.score, pop: sc.pop, cash: sc.cash,
+      mood: sc.mood, crime: sc.crime, day: sc.day,
+      date: new Date().toISOString().slice(0, 10),
+    };
+
+    try {
+      const local = JSON.parse(localStorage.getItem(HALL_KEY) || '[]');
+      local.push(entry);
+      localStorage.setItem(HALL_KEY, JSON.stringify(local.slice(-40)));
+    } catch (_) {}
+
+    let remoteOk = false;
+    try {
+      const r = await fetch(LEDGER_SUBMIT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry),
+      });
+      remoteOk = r.ok;
+    } catch (_) {}
+
+    this.sound.playChime();
+    this._setToast(remoteOk ? `Published ${city} (${fmtNum(sc.score)} pts) to Global Leaderboard!` : `Saved ${city} (${fmtNum(sc.score)} pts) to Local Hall!`);
+    await this._refreshLeaderboardRows();
+  }
+
+  // ---- Delta-Compressed Browser Save & Share Codes (Zero Cache Bloat!) ----
+  exportShareCode() {
+    const s = this.sim.computeCityScore();
+    return `LC10-S${this.terrain.seed}-D${s.day}-P${s.pop}-E${s.landReclaimed}`;
+  }
+
+  _parseShareCode(str) {
+    if (!str) return null;
+    const m = str.match(/LC10-S(\d+)/i) || str.match(/^(\d{3,9})$/);
+    if (!m) return null;
+    const seed = Number(m[1]);
+    return Number.isFinite(seed) && seed > 0 ? { seed } : null;
+  }
+
+  getSaveSizeBytes() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      return raw ? new Blob([raw]).size : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  saveGame(notify = true) {
+    try {
+      // Sparse delta save: ONLY modified tiles are serialized (~97% smaller than full 96x96 arrays!)
+      const deltas = this.terrain.exportDelta();
+      const payload = {
+        v: '1.0',
+        seed: this.terrain.seed,
+        cityName: this.cityName,
+        mayorName: this.mayorName,
+        day: this.sim.day,
+        cash: Math.round(this.sim.cash),
+        taxRate: this.sim.taxRate,
+        timeHours: +this.env.timeHours.toFixed(2),
+        res: this.sim.res,
+        stats: this.terrain.stats,
+        deltas,
+        buildings: this.sim.buildings.map((b) => [b.type, b.tx, b.tz]),
+        vehicles: this.sim.vehicles.map((v) => [v.kind, Math.round(v.x), Math.round(v.z)]),
+      };
+      const str = JSON.stringify(payload);
+      localStorage.setItem(SAVE_KEY, str);
+      this._refreshMainMenuState();
+      if (notify) {
+        this.sound.playChime();
+        this._setToast(`Saved ${this.cityName} (Day ${this.sim.day} · ${(str.length / 1024).toFixed(1)} KB compressed)`);
+      }
+      return str.length;
+    } catch (_) {
+      if (notify) this._setToast('Save failed: browser storage full — clear cache in Options.', true);
+      return 0;
+    }
+  }
+
+  _tryLoadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || d.v !== '1.0' || !Array.isArray(d.deltas)) return false;
+
+      this.terrain.generate(d.seed || 12345);
+      this.terrain.applyDelta(d.deltas);
+      Object.assign(this.terrain.stats, d.stats || {});
+      this.sim.reset(false);
+      this.sim.day = d.day || 0;
+      this.sim.cash = d.cash ?? 15000;
+      this.sim.taxRate = d.taxRate ?? 7;
+      if (typeof d.timeHours === 'number') this.env.timeHours = d.timeHours;
+      Object.assign(this.sim.res, d.res || {});
+      for (const b of (d.buildings || [])) this.sim.placeBuilding(b[0], b[1], b[2], true);
+      for (const v of (d.vehicles || [])) {
+        const t = this.terrain.worldToTile(v[1], v[2]);
+        this.sim.spawnVehicle(v[0], Math.max(2, Math.min(GRID - 3, t.x)), Math.max(2, Math.min(GRID - 3, t.z)));
+      }
+      this.sim._syncCitizens(Math.max(18, this.sim.buildings.filter((b) => b.type === 'settlement').length * 20));
+      this.sim.runDayTick();
+      this.cityName = d.cityName || this.cityName;
+      this.mayorName = d.mayorName || this.mayorName;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  newIsland() {
+    const seed = Math.floor(Math.random() * 900000) + 10000;
+    this._initWorld(seed, false);
+    if (this.modelsReady) {
+      this._syncBuildings();
+      this._syncVehicles();
+    }
+    this.setView('overview');
+    this._updateHUD(true);
+    this.sound.playChime();
+    this._setToast(`Generated fresh Archipelago (Seed #${seed})!`);
+  }
+
+  // ---- HUD Refresh --------------------------------------------------------
+  _updateHUD(force = false) {
+    const s = this.sim.summary;
+    const r = this.sim.res;
+    const ts = this.terrain.stats;
+    const set = (id, v) => { const n = $(id); if (n) n.textContent = v; };
+
+    set('hudCash', `$${fmtNum(this.sim.cash)}`);
+    set('hudPop', `${s.pop}/${s.housingCap}`);
+    set('hudJobs', `${s.employed}/${s.jobsCap}`);
+    set('hudFood', fmtNum(r.food));
+    set('hudTimber', fmtNum(r.timber));
+    set('hudRock', fmtNum(r.rock));
+    set('hudOil', fmtNum(r.oilSands));
+    set('hudParts', fmtNum(r.parts));
+    set('hudIron', fmtNum(r.iron));
+    set('hudDiesel', fmtNum(r.diesel));
+    set('hudMood', `${Math.round(s.avgMood)}%`);
+    set('hudCrime', `${Math.round(s.avgCrime)}%`);
+    set('hudReclaimed', `+${ts.landReclaimed}`);
+    set('hudDay', `Day ${this.sim.day}`);
+    set('hudEnv', this.env.getHudLabel());
+    set('hudScore', fmtNum(this.sim.computeCityScore().score));
+
+    // Mirror active LYGO Radio track text into Main Menu Now Playing card
+    const rt = $('radioTrack')?.textContent;
+    const npT = $('npTrack');
+    if (rt && npT && npT.textContent !== rt) npT.textContent = rt;
+
+    const feed = $('eventFeed');
+    if (feed && (force || this.sim.events.length)) {
+      feed.innerHTML = this.sim.events.slice(0, 4).map((e) =>
+        `<div class="ev ${e.level === 'warn' ? 'warn' : ''}"><span>D${e.day}</span> ${escapeHtml(e.msg)}</div>`
+      ).join('');
+    }
+  }
+
+  // ---- Main 60 FPS Render & Simulation Loop -------------------------------
+  _loop() {
+    requestAnimationFrame(() => this._loop());
+    const dt = Math.min(0.05, this.clock.getDelta());
+    this.elapsed += dt;
+
+    this._updateCamera(dt);
+    this.env.update(dt, this.inMainMenu ? 0.5 : this.sim.simSpeed, this.options, this.camTarget, this.sound);
+
+    // Run real-time excavation/hauling (keeps Main Menu live background digging!)
+    this.sim.stepRealtime(dt, (x, y, z, kind) => {
+      this.fx.burst(x, y, z, kind, kind === 'splash' ? 12 : 8);
+      if (!this.inMainMenu) {
+        if (kind === 'splash') this.sound.playDump();
+        else this.sound.playDig();
+      }
+    });
+
+    if (this.terrain.dirty) {
+      this.terrain.rebuildMesh();
+      if (this.modelsReady) this._syncBuildings();
+    }
+    if (this.terrain.overlayDirty) {
+      this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+    }
+    this.terrain.animateWater(this.elapsed);
+
+    // Rising smoke puffs from Smelters & Refineries
+    this.smokeTimer += dt * Math.max(0.5, this.sim.simSpeed);
+    if (this.smokeTimer >= 0.44) {
+      this.smokeTimer = 0;
+      for (const b of this.sim.buildings) {
+        if (b.type === 'smelter' || b.type === 'diesel_gen') {
+          const wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
+          const wz = (b.tz + b.size * 0.5) * TILE - HALF_WORLD;
+          this.fx.burst(wx + 0.6, b.y + 6.4, wz - 0.8, 'smoke', 2);
+        }
+      }
+    }
+
+    if (this.modelsReady) this._syncVehicles();
+    this.fx.update(dt);
+
+    // Memory-safe Auto-Save (only in active play, never spamming localStorage!)
+    const autoMin = Number(this.options.autosaveMin) || 0;
+    if (!this.inMainMenu && autoMin > 0) {
+      this.autosaveTimer += dt;
+      if (this.autosaveTimer >= autoMin * 60) {
+        this.autosaveTimer = 0;
+        this.saveGame(false);
+      }
+    }
+
+    this.uiTimer += dt;
+    if (this.uiTimer >= 0.35) {
+      this.uiTimer = 0;
+      this._updateHUD(false);
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  // ---- QA Inspection & Automation API (window.LC) -------------------------
+  _exposeQA() {
+    window.LC = {
+      app: this,
+      version: GAME_VERSION,
+      get terrain() { return this.app.terrain; },
+      get sim() { return this.app.sim; },
+      get modelsLoaded() { return this.app.modelsLoaded; },
+      get modelCount() { return MODEL_FILES.length; },
+      startGame: () => this.enterGame('new'),
+      openMainMenu: () => this.openMainMenu(),
+      openOptions: () => this.openModal('optionsModal'),
+      setEnvironment: (dayNight, weather) => {
+        this.options.dayNightMode = dayNight;
+        this.options.weatherMode = weather;
+        this.env.rainIntensity = weather === 'rain' ? 1.0 : 0.0;
+        this.env.update(0.05, 1, this.options, this.camTarget, null);
+        this._updateHUD(true);
+        this.renderer.render(this.scene, this.camera);
+      },
+      saveGame: () => this.saveGame(false),
+      saveSizeBytes: () => this.getSaveSizeBytes(),
+      exportShareCode: () => this.exportShareCode(),
+      setView: (preset) => {
+        this.setView(preset);
+        this.camTarget.copy(this.goalTarget);
+        this.camYaw = this.goalYaw;
+        this.camPitch = this.goalPitch;
+        this.camDist = this.goalDist;
+        this._updateCamera(0.016);
+        this.renderer.render(this.scene, this.camera);
+      },
+      setTool: (t) => this.setTool(t),
+      setDigDepth: (d) => this.setDigDepth(d),
+      setDigRect: (x0, z0, x1, z1, depth = 3) => {
+        const r = this.terrain.setDigRect(x0, z0, x1, z1, depth);
+        if (this.terrain.dirty) this.terrain.rebuildMesh();
+        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+        this._updateHUD(true);
+        return r;
+      },
+      setOverlay: (m) => this.setOverlay(m),
+      buyVehicle: (k) => { const r = this.sim.buyVehicle(k); this._syncVehicles(); this._updateHUD(true); return r; },
+      placeBuilding: (t, x, z, free = false) => {
+        const r = this.sim.placeBuilding(t, x, z, free);
+        this._syncBuildings();
+        this._updateHUD(true);
+        return r;
+      },
+      demolishType: (typeId) => {
+        const list = this.sim.buildings.filter((b) => b.type === typeId);
+        for (const b of list) this.sim.demolishAt(b.tx, b.tz);
+        this._syncBuildings();
+        this._updateHUD(true);
+        return list.length;
+      },
+      stepSim: (seconds, stepDt = 0.05) => {
+        const steps = Math.ceil(seconds / stepDt);
+        const prevSpd = this.sim.simSpeed;
+        this.sim.simSpeed = 1;
+        for (let k = 0; k < steps; k++) {
+          this.sim.stepRealtime(stepDt, (x, y, z, kind) => this.fx.burst(x, y, z, kind, 4));
+        }
+        this.sim.simSpeed = prevSpd;
+        if (this.terrain.dirty) this.terrain.rebuildMesh();
+        if (this.terrain.overlayDirty) this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+        this._syncBuildings();
+        this._syncVehicles();
+        this._updateHUD(true);
+        this.renderer.render(this.scene, this.camera);
+      },
+      runDays: (days) => {
+        for (let k = 0; k < days; k++) this.sim.runDayTick();
+        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+        this._updateHUD(true);
+      },
+      openModal: (id) => this.openModal(id),
+      openLeaderboard: () => this.openLeaderboard(),
+      closeModals: () => this._closeModals(),
+      stats: () => ({
+        version: GAME_VERSION,
+        modelsLoaded: this.modelsLoaded,
+        modelTotal: MODEL_FILES.length,
+        inMainMenu: this.inMainMenu,
+        day: this.sim.day,
+        cash: Math.round(this.sim.cash),
+        res: { ...this.sim.res },
+        terrain: { ...this.terrain.stats },
+        summary: { ...this.sim.summary },
+        daily: { ...this.sim.daily },
+        buildings: this.sim.buildings.length,
+        vehicles: this.sim.vehicles.length,
+        score: this.sim.computeCityScore(),
+        env: this.env.getHudLabel(),
+      }),
+    };
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  new LatticeCityApp();
+});

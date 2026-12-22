@@ -1,189 +1,414 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,15 90,50 50,85 10,50' fill='%23141312'/><polygon points='50,28 78,50 50,72 22,50' fill='%23f2c14e'/></svg>">
-  <title>Lattice City | Excavationpro</title>
-  <meta name="description" content="Lattice City is an endless isometric city builder: zone land, lay roads, keep the power and water running, and watch a hamlet grow into a metropolis on a 96x96 pixel map.">
-  <meta name="keywords" content="Lattice City, city builder, endless, isometric, pixel art, LYGO, Excavationpro, Justin Helmer, browser game">
-  <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
-  <meta name="theme-color" content="#141312">
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <link rel="canonical" href="https://excavationpro.ca/games/lattice-city/">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Excavationpro">
-  <meta property="og:locale" content="en_CA">
-  <meta property="og:url" content="https://excavationpro.ca/games/lattice-city/">
-  <meta property="og:title" content="Lattice City">
-  <meta property="og:description" content="An endless isometric city builder: zone, road, power, water, and a district that grows while you watch.">
-  <meta property="og:image" content="https://excavationpro.ca/games/lattice-city/og.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:site" content="@Excavationpro">
-  <meta name="twitter:title" content="Lattice City">
-  <meta name="twitter:description" content="Endless isometric city builder. Zone land, lay roads, keep the lights on.">
-  <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Lattice City","url":"https://excavationpro.ca/games/lattice-city/","description":"An endless isometric city builder: zone land, lay roads, keep power and water running, and grow a hamlet into a metropolis.","image":"https://excavationpro.ca/games/lattice-city/og.jpg","author":{"@type":"Person","name":"Justin Helmer","alternateName":"Excavationpro"},"publisher":{"@type":"Organization","name":"Eternal Haven","url":"https://eternalhaven.ca/"},"genre":["City builder","Management","Strategy"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","playMode":"SinglePlayer","offers":{"@type":"Offer","price":"0","priceCurrency":"CAD"}}</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>LATTICE CITY 3D v1.0 — ExcavationPro Industrial Island Builder</title>
+  <meta name="description" content="Excavate terraced open-pit mines with auto-carved haul ramps, dump dirt to expand your 3D island across an archipelago of Oil Sands, Timber Forests, and Rock Mountains, and grow a live SimCity economy." />
+  <meta name="author" content="Justin Helmer / ExcavationPro" />
+  <meta name="theme-color" content="#0A0D11" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://excavationpro.ca/games/lattice-city/" />
+
+  <!-- Google AdSense auto ads -->
+  <meta name="google-adsense-account" content="ca-pub-0646320966060599" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0646320966060599" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./city.css?v=20261025-sim7">
-  
-<meta name="google-adsense-account" content="ca-pub-0646320966060599">
-<link rel="stylesheet" href="/assets/site-kit.css">
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="excavationpro.ca" />
+  <meta property="og:url" content="https://excavationpro.ca/games/lattice-city/" />
+  <meta property="og:title" content="LATTICE CITY 3D v1.0 — ExcavationPro" />
+  <meta property="og:description" content="3D Captain of Industry x SimCity island builder. Dig terraced dirt &amp; ore pits with articulated excavators, expand your island into the sea, and compete on the Global Leaderboard." />
+  <meta property="og:image" content="https://excavationpro.ca/games/lattice-city/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LATTICE CITY 3D v1.0 — ExcavationPro" />
+  <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg" />
+
+  <link rel="stylesheet" href="./city.css?v=1.0" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
 </head>
-  <body>
-  <audio id="radioEl" preload="none"></audio>
-  <div id="app">
-    <header id="topbar">
-      <a class="brand" href="https://excavationpro.ca/">excavationpro.ca</a>
-      <div class="stat"><span>FUNDS</span><b id="ui-cash">$0</b></div>
-      <div class="stat"><span>PEOPLE</span><b id="ui-pop">0</b></div>
-      <div class="stat"><span>JOBS</span><b id="ui-jobs">0</b></div>
-      <div class="stat"><span>MOOD</span><b id="ui-mood">—</b></div>
-      <div class="clock" id="ui-date">Day 1 · 07:00</div>
-      <div class="clock" id="ui-region">Region 1/1</div>
-      <div class="clock" id="ui-event" style="display:none"></div>
-      <div class="spacer"></div>
-      <div class="demand" title="Demand: homes · shops · industry">
-        <span class="lbl">DEMAND</span>
-        <i class="bar r"><u id="ui-dem-r"></u></i>
-        <i class="bar c"><u id="ui-dem-c"></u></i>
-        <i class="bar i"><u id="ui-dem-i"></u></i>
+<body class="menu-active">
+  <!-- LIVE 3D WEBGL STAGE (Runs live behind Main Menu AND in-game!) -->
+  <main class="stage-wrap" id="stageWrap">
+    <canvas id="glCanvas"></canvas>
+
+    <!-- ================================================================
+         ANIMATED GLITCHWING-STYLE MAIN MENU SCREEN (v1.0)
+         Live 3D Excavators digging terraced pit right behind the glass scrim!
+         ================================================================ -->
+    <section id="mainMenuScreen" class="menu-screen is-on" aria-label="Lattice City v1.0 Main Menu">
+      <div class="menu-scrim"></div>
+      <div class="menu-panel">
+        <div class="menu-eyebrow">EXCAVATIONPRO · INDUSTRIAL ARCHIPELAGO · v1.0</div>
+        <h1 class="menu-wordmark">LATTICE CITY <span>3D</span></h1>
+        <div class="menu-subline">
+          <b>OPEN-PIT EARTHWORKS × CITY BUILDER</b>
+          <span></span>
+          <i>VERSION 1.0</i>
+        </div>
+        <p class="menu-tagline">
+          Draw square mine pits, watch excavators burrow terraced ramps, dump dirt to expand your island into the sea, and bridge to Oil Sands, Timber Forests &amp; Rock Mountains.
+        </p>
+
+        <div class="menu-actions">
+          <button class="mbtn primary" id="btnMenuPlay" type="button">
+            <span>START NEW ISLAND</span>
+            <span class="k">PLAY · v1.0</span>
+          </button>
+          <button class="mbtn continue-btn" id="btnMenuContinue" type="button" style="display:none">
+            <span>CONTINUE SAVED ISLAND</span>
+            <span class="k" id="menuSaveMeta">RESUME</span>
+          </button>
+          <button class="mbtn" id="btnMenuOptions" type="button">
+            <span>OPTIONS · AUDIO · WEATHER</span>
+            <span class="k">SETTINGS</span>
+          </button>
+          <button class="mbtn" id="btnMenuHall" type="button">
+            <span>GLOBAL CITY LEADERBOARD</span>
+            <span class="k">EXCAVATIONPRO.CA</span>
+          </button>
+          <button class="mbtn" id="btnMenuShare" type="button">
+            <span>ISLAND SHARE / SEED CODE</span>
+            <span class="k">CODE</span>
+          </button>
+        </div>
+
+        <div class="menu-profile">
+          <div>BUILD <b>v1.0 RETAIL 3D</b></div>
+          <div>ARCHIPELAGO <b id="menuProfileSeed">#12345</b></div>
+          <div>ENGINE <b>THREE.JS + GLITCHWING 3D</b></div>
+        </div>
       </div>
-      <div class="liveclock" title="The city runs on your local clock. No pause, no fast forward.">
-        <b id="ui-clock">--:--</b>
-        <span id="ui-phase">live</span>
+
+      <!-- Glitchwing-Style Floating NOW PLAYING · LYGO RADIO Card -->
+      <div class="now-playing" id="menuNowPlaying">
+        <div class="np-head">♫ LYGO RADIO · NOW PLAYING <i></i></div>
+        <div class="np-title" id="npTrack">ExcavationPro Stream Ready</div>
+        <div class="np-row">
+          <button id="npPlay" type="button">PLAY / PAUSE</button>
+          <button id="npNext" type="button">NEXT</button>
+          <button id="npMute" type="button">MUTE</button>
+        </div>
+        <div class="np-links">
+          <a href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">Stream ExcavationPro</a> ·
+          <a href="https://open.spotify.com/artist/6CkZ4bN2xu3WRKbjEL3u2S" target="_blank" rel="noopener noreferrer">Spotify</a> ·
+          <a href="https://music.apple.com/us/artist/excavationpro/1586588545" target="_blank" rel="noopener noreferrer">Apple</a> ·
+          <a href="https://music.youtube.com/channel/UCnCf9gjhMEfUFPvGkdlUabQ" target="_blank" rel="noopener noreferrer">YouTube</a>
+        </div>
       </div>
-      <div class="camera">
-        <button id="ui-zoomout" class="icon" title="Zoom out (-)">−</button>
-        <button id="ui-zoomin" class="icon" title="Zoom in (+)">+</button>
-        <button id="ui-rotate" class="icon" title="Rotate the view (Q / E)">⟳</button>
+
+      <!-- Bottom Studio Portal Bar -->
+      <div class="menu-dock">
+        <span class="md-brand">EXCAVATIONPRO.CA</span>
+        <a href="../">ALL GAMES</a>
+        <a href="https://excavationpro.ca/games/glitchwing/">GLITCHWING</a>
+        <a href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">MUSIC</a>
+        <span class="md-grow"></span>
+        <span>LIVE 3D EXCAVATORS DIGGING IN BACKGROUND</span>
       </div>
-      <button id="ui-options" class="icon" title="Options (O)">⚙</button>
-      <button id="ui-sound" class="icon" title="Sound on or off">♪</button>
-      <button id="ui-help" class="icon" title="How to play">?</button>
-            <button id="ui-pop-dash" class="icon" title="Population Dashboard (P)">👥</button>
-            <button id="ui-econ-dash" class="icon" title="Economy Dashboard ($)">$</button>
-            <a class="brand small" href="https://excavationpro.ca/games/">All games</a>
+    </section>
+
+    <!-- ================================================================
+         IN-GAME TOP BAR & STUDIO HUD (Hidden while on Main Menu)
+         ================================================================ -->
+    <header class="topbar" id="gameTopbar">
+      <div class="brand">
+        <button class="icon-btn mobile-only" id="btnSidebarToggle" title="Toggle Build Palette">☰</button>
+        <span class="brand-badge">EXCAVATIONPRO</span>
+        <span class="brand-title">LATTICE CITY 3D <small class="ver-tag">v1.0</small></span>
+        <span class="day-pill" id="hudDay">Day 0</span>
+        <span class="env-pill" id="hudEnv" title="Day/Night Cycle & Weather">☀ 10:30 Clear</span>
+      </div>
+
+      <div class="res-strip" aria-label="Colony Resources">
+        <div class="pill" title="City Treasury Funds"><span>FUNDS</span><strong id="hudCash" class="amber">$15,000</strong></div>
+        <div class="pill" title="Citizens Housed / Capacity"><span>POP</span><strong id="hudPop">42/48</strong></div>
+        <div class="pill" title="Operators & Facility Workers"><span>JOBS</span><strong id="hudJobs">42/96</strong></div>
+        <div class="pill" title="Colony Farm Food Supply"><span>FOOD</span><strong id="hudFood" class="ok">95</strong></div>
+        <div class="pill" title="Timber / Lumber for Housing"><span>TIMBER</span><strong id="hudTimber">48</strong></div>
+        <div class="pill" title="Crushed Rock for Haul Roads"><span>ROCK</span><strong id="hudRock">38</strong></div>
+        <div class="pill" title="Mined Oil Sands for Fuel"><span>OIL</span><strong id="hudOil">34</strong></div>
+        <div class="pill" title="Refined Diesel Fuel"><span>DIESEL</span><strong id="hudDiesel">140</strong></div>
+        <div class="pill" title="Steel Construction Parts"><span>PARTS</span><strong id="hudParts">72</strong></div>
+        <div class="pill" title="Mined Iron Ore"><span>IRON</span><strong id="hudIron">32</strong></div>
+        <div class="pill" title="Average Mood"><span>MOOD</span><strong id="hudMood">78%</strong></div>
+        <div class="pill" title="Island Crime Rate"><span>CRIME</span><strong id="hudCrime">6%</strong></div>
+        <div class="pill" title="New Ocean Tiles Expanded into Land"><span>ISLAND</span><strong id="hudReclaimed" class="sky">+0</strong></div>
+      </div>
+
+      <div class="top-actions">
+        <div class="seg" title="Simulation Speed">
+          <button data-speed="0">⏸</button>
+          <button data-speed="1" class="active">1×</button>
+          <button data-speed="2">2×</button>
+          <button data-speed="4">4×</button>
+        </div>
+        <button class="top-btn" id="btnPop" title="Citizens: Homes, Jobs, Rec & Wallets">👥 Pop</button>
+        <button class="top-btn" id="btnEcon" title="Economy, Operator Crew & Fleet">$ Fleet</button>
+        <button class="top-btn hall-btn" id="btnHall" title="Global Live Leaderboard">🏆 <span id="hudScore">0</span></button>
+        <button class="top-btn" id="btnOptions" title="Options: Audio, Weather, Day/Night & Save Cache">⚙</button>
+        <button class="top-btn" id="btnSave" title="Save Delta-Compressed Island">💾</button>
+        <button class="top-btn" id="btnNew" title="Generate New Archipelago">🔄</button>
+        <button class="top-btn" id="btnHomeMenu" title="Main Menu">🏠</button>
+      </div>
     </header>
 
-    <main id="stage">
-      <canvas id="map" aria-label="Lattice City isometric map"></canvas>
-
-      <aside id="palette">
-        <div id="radioDock" class="radio-dock">
-          <div class="radio-head"><span>♪ LYGO RADIO</span><a href="https://excavationpro.ca/listen.html" target="_blank" rel="noopener">portal</a></div>
-          <div class="radio-row">
-            <button id="radioPlay" type="button" class="wide">Play</button>
-            <button id="radioMute" type="button" class="wide">Mute</button>
-            <button id="radioView" type="button" class="wide">Hide</button>
+    <!-- LEFT BUILD / EARTHWORKS / RADIO DOCK -->
+    <aside class="left-dock" id="leftDock">
+      <section class="dock-sec">
+        <div class="sec-head">
+          <span>EARTHWORKS &amp; ZONES</span>
+          <span class="active-tag" id="activeToolLabel">DIG</span>
+        </div>
+        <div class="tool-grid">
+          <button class="tool-btn active" data-tool="dig"><strong>⛏ Drag Mine Box</strong><small>Mine Dirt, Oil, Iron, Rock</small></button>
+          <button class="tool-btn" data-tool="dump"><strong>🌊 Expand Island</strong><small>Dump Dirt on ocean border</small></button>
+          <button class="tool-btn" data-tool="road"><strong>🛣 Haul Road</strong><small>$10 · 2 Rock · ramps</small></button>
+          <button class="tool-btn" data-tool="clear"><strong>🧹 Clear Zone</strong><small>Drag box to unmark</small></button>
+          <button class="tool-btn" data-tool="bulldoze"><strong>💥 Bulldoze</strong><small>Demolish building/road</small></button>
+          <button class="tool-btn" data-tool="inspect"><strong>🔍 Inspect</strong><small>Strata, depth &amp; crime</small></button>
+        </div>
+        <div class="depth-row" title="Target Pit Depth Layers ([ / ] keys)">
+          <span>PIT DEPTH:</span>
+          <div class="seg">
+            <button data-depth="1">-1L</button>
+            <button data-depth="2">-2L</button>
+            <button data-depth="3" class="active">-3L</button>
+            <button data-depth="4">-4L</button>
           </div>
-          <input id="radioVol" type="range" min="0" max="100" value="55" data-radio-vol aria-label="Music volume">
-          <p id="radioTitle" class="radio-title">Loading the listen portal…</p>
         </div>
+      </section>
 
-        <section id="feed" aria-label="Events">
-          <h3>Events</h3>
-          <div id="ticker"><span id="ticker-text">The district is quiet. Lay a road.</span></div>
-          <div id="event-log" class="event-log"></div>
-        </section>
-
-        <h2>Build</h2>
-        <div id="tools"></div>
-        <h3>District</h3>
-        <div class="meters">
-          <div class="meter"><span>Power</span><i><u id="ui-power"></u></i><b id="ui-power-t">0/0</b></div>
-          <div class="meter"><span>Water</span><i><u id="ui-water"></u></i><b id="ui-water-t">0/0</b></div>
-          <div class="meter"><span>Land value</span><i><u id="ui-value"></u></i><b id="ui-value-t">$0</b></div>
-          <div class="meter"><span>Pollution</span><i><u id="ui-poll"></u></i><b id="ui-poll-t">0</b></div>
-          <div class="meter"><span>Crime</span><i><u id="ui-crime"></u></i><b id="ui-crime-t">0</b></div>
-        <div class="meter"><span>Backlog</span><i><u id="ui-backlog"></u></i><b id="ui-backlog-t">0</b></div>
-        <div class="meter"><span>Beds</span><i><u id="ui-beds"></u></i><b id="ui-beds-t">0/0</b></div>
-        <div class="meter"><span>Staffing</span><i><u id="ui-staff"></u></i><b id="ui-staff-t">100%</b></div>
+      <section class="dock-sec">
+        <div class="sec-head"><span>INDUSTRY, TIMBER &amp; FUEL</span></div>
+        <div class="tool-grid">
+          <button class="tool-btn" data-tool="mine_tower"><strong>Mine Tower</strong><small>$450 · 6P · 4W · 4R</small></button>
+          <button class="tool-btn" data-tool="diesel_gen"><strong>Oil Refinery</strong><small>$950 · Oil→Diesel+55MW</small></button>
+          <button class="tool-btn" data-tool="smelter"><strong>Ore Smelter</strong><small>$1100 · Iron+Coal→Parts</small></button>
+          <button class="tool-btn" data-tool="timber_mill"><strong>Timber Mill</strong><small>$650 · Forests→Timber</small></button>
+          <button class="tool-btn" data-tool="depot"><strong>Vehicle Depot</strong><small>$1200 · Heavy Fleet</small></button>
+          <button class="tool-btn" data-tool="export_dock"><strong>Export Dock</strong><small>$1500 · Coast Export</small></button>
         </div>
-        <h3>Budget <small id="ui-tax-hint">[ and ] to change</small></h3>
-        <div class="budget" id="ui-budget">
-          <span>Tax <b id="ui-tax">7%</b></span>
-          <span>Income <b id="ui-income">$0</b></span>
-          <span>Upkeep <b id="ui-upkeep">$0</b></span>
-          <span>Net <b id="ui-net">$0</b></span>
+      </section>
+
+      <section class="dock-sec">
+        <div class="sec-head"><span>CITY, FOOD &amp; CITIZENS</span></div>
+        <div class="tool-grid">
+          <button class="tool-btn" data-tool="settlement"><strong>Settlement</strong><small>$700 · 14W · 24 Homes</small></button>
+          <button class="tool-btn" data-tool="farm"><strong>Colony Farm</strong><small>$600 · 10W · +62 Food</small></button>
+          <button class="tool-btn" data-tool="market_rec"><strong>Market &amp; Rec</strong><small>$850 · 46 Rec + Shops</small></button>
+          <button class="tool-btn" data-tool="police_hq"><strong>Police HQ</strong><small>$900 · -Crime</small></button>
         </div>
-        <div class="row"><button id="ui-bond" class="wide" title="Borrow $10,000 against the treasury">Take a $10,000 bond · 6%</button></div>
-        <h3>Ordinances</h3>
-        <div class="row" id="ui-ordinances">
-          <button class="wide ord" data-ord="fines" title="+income, -mood">Parking fines</button>
-          <button class="wide ord" data-ord="cleanAir" title="-pollution, industry cost">Clean air</button>
-          <button class="wide ord" data-ord="watch" title="-crime">Neighbourhood watch</button>
-          <button class="wide ord" data-ord="greenbelt" title="+land value, -growth">Green belt</button>
+      </section>
+
+      <section class="dock-sec">
+        <div class="sec-head"><span>COMMISSION FLEET</span></div>
+        <div class="fleet-mini">
+          <button class="fleet-btn" data-buy-veh="excavator">+ Excavator<small>$650·10P</small></button>
+          <button class="fleet-btn" data-buy-veh="dumptruck">+ Dump Truck<small>$480·8P</small></button>
+          <button class="fleet-btn" data-buy-veh="bulldozer">+ Bulldozer<small>$550·9P</small></button>
         </div>
-        <h3>Autopilot</h3>
-        <div class="row">
-          <button class="wide" id="ui-auto" title="Endless builder: lays the main road print, forks subdivisions, zones and runs services">AI: off</button>
+      </section>
+
+      <!-- LYGO / EXCAVATIONPRO MUSIC PLAYER KIT (Always Mounted so Music Plays Continuously!) -->
+      <section class="dock-sec radio-box" id="radioDock">
+        <div class="radio-head">
+          <span class="radio-title">♫ LYGO RADIO</span>
         </div>
-        <div id="ui-auto-now" style="font-size:10px;color:var(--mute);margin:2px 0 6px;">idle</div>
-
-        <h3>Next milestone</h3>
-        <p id="ui-goal" class="goal">Reach 50 people to unlock parks.</p>
-        <div class="row"><button id="ui-claim" class="wide" title="Open the world map and claim a neighbouring region">Claim a region · $15,000</button></div>
-        <div class="row">
-          <button id="ui-save" class="wide">Save</button>
-          <button id="ui-load" class="wide">Load</button>
-          <button id="ui-new" class="wide">New map</button>
+        <div class="radio-controls">
+          <button id="radioPlay" type="button">Play</button>
+          <button id="radioNext" type="button">Next</button>
+          <button id="radioMute" type="button">Mute</button>
+          <button id="radioView" type="button">Hide</button>
         </div>
-        <div class="row">
-          <button id="ui-snapshot" class="wide" title="Download a PNG of the current view">Snapshot PNG</button>
+        <div class="radio-meta">
+          <input type="range" min="0" max="1" step="0.02" value="0.55" data-radio-vol aria-label="Radio Volume" />
+          <div id="radioTrack" class="radio-track">ExcavationPro Stream Ready</div>
         </div>
-        <p class="hint">Drag to paint · Space+drag or middle-drag to pan · wheel to zoom · regions connect where their roads meet</p>
-      </aside>
+        <audio id="radioEl" preload="none"></audio>
+      </section>
+    </aside>
 
-      <aside id="inspector" class="hidden">
-        <h2 id="ins-title">Tile</h2>
-        <div id="ins-body"></div>
-        <button id="ins-close" class="wide">Close</button>
-      </aside>
+    <!-- CAMERA PRESETS & DATA OVERLAYS -->
+    <div class="cam-bar" id="gameCamBar">
+      <div class="seg" title="Camera Presets">
+        <button data-view="overview">Archipelago</button>
+        <button data-view="pit">Dirt Pit</button>
+        <button data-view="mine">Iron Mine</button>
+        <button data-view="harbor">Shore Expand</button>
+        <button data-view="colony">Colony</button>
+      </div>
+      <div class="seg" title="Map Overlays">
+        <button data-overlay="zones" class="active">Zones</button>
+        <button data-overlay="resources">Ores</button>
+        <button data-overlay="crime">Crime</button>
+      </div>
+    </div>
 
-      <div id="minimap-wrap" title="World map — click a region to jump, click the edges to claim">
-              <canvas id="minimap" width="180" height="180"></canvas>
-              <div id="minimap-label">WORLD</div>
-            </div>
+    <div id="boxSelectBadge" class="box-badge"></div>
 
-            <div id="pop-dashboard" class="hidden">
-              <h2>Population Dashboard</h2>
-              <div id="pop-dash-body"></div>
-            </div>
-            <div id="econ-dashboard" class="hidden">
-              <h2>Economy Dashboard</h2>
-              <div id="econ-dash-body"></div>
-            </div>
+    <!-- RIGHT-BOTTOM LIVE OPS & INSPECTOR CARD -->
+    <div class="ops-panel" id="gameOpsPanel">
+      <div id="inspectCard" class="inspect-card">
+        <strong>ExcavationPro 3D Controls</strong><br>
+        Left-drag: Mine Box / Expand Island · Right-drag or Q/E: Orbit 360° · WASD: Pan · Scroll: Zoom
+      </div>
+      <div id="eventFeed" class="event-feed"></div>
+    </div>
 
-            <div id="toast"></div>
+    <div id="toastBar" class="toast"></div>
+  </main>
 
-      <div id="modal" class="hidden">
-        <div class="sheet">
-          <h2 id="modal-title">How to play</h2>
-          <div id="modal-body"></div>
-          <button id="modal-close" class="wide">Back to the city</button>
+  <!-- OPTIONS · AUDIO · WEATHER · CACHE MODAL (Works from Main Menu AND In-Game!) -->
+  <div class="modal-backdrop" id="optionsModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>⚙ Options · Audio, Day/Night, Weather &amp; Cache · v1.0</h2>
+        <button class="close-btn" data-close-modal>✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="opt-grid">
+          <div class="opt-row">
+            <label for="optMasterVol">Master Volume <strong id="optMasterVal">75%</strong></label>
+            <input id="optMasterVol" type="range" min="0" max="100" value="75" />
+          </div>
+          <div class="opt-row">
+            <label for="optSfxVol">Heavy Equipment &amp; Rain SFX <strong id="optSfxVal">65%</strong></label>
+            <input id="optSfxVol" type="range" min="0" max="100" value="65" />
+          </div>
+          <div class="opt-row">
+            <label for="optMusicVol">LYGO Radio Music Volume <strong id="optMusicVal">55%</strong></label>
+            <input id="optMusicVol" type="range" min="0" max="100" value="55" />
+          </div>
+          <div class="opt-row">
+            <label for="optDayNight">Day / Night Cycle</label>
+            <select id="optDayNight">
+              <option value="dynamic">Dynamic 24h Cycle</option>
+              <option value="day">Always Bright Day</option>
+              <option value="golden">Golden Hour Sunset</option>
+              <option value="night">Night Shift (Glowing Colony)</option>
+            </select>
+          </div>
+          <div class="opt-row">
+            <label for="optWeather">Coastal Weather</label>
+            <select id="optWeather">
+              <option value="dynamic">Dynamic (Clear / Overcast / Rain)</option>
+              <option value="clear">Always Clear Skies</option>
+              <option value="rain">Coastal Rain Shower</option>
+            </select>
+          </div>
+          <div class="opt-row">
+            <label for="optQuality">3D Graphics &amp; Memory Profile</label>
+            <select id="optQuality">
+              <option value="high">High (HiDPI + Shadows + Full FX)</option>
+              <option value="balanced">Balanced (1.5× Scale + Shadows)</option>
+              <option value="performance">Performance (Low RAM / Low Cache)</option>
+            </select>
+          </div>
+          <div class="opt-row">
+            <label for="optAutosave">Delta Auto-Save Interval</label>
+            <select id="optAutosave">
+              <option value="2">Every 2 Minutes (Recommended)</option>
+              <option value="5">Every 5 Minutes</option>
+              <option value="0">Manual Save Only</option>
+            </select>
+          </div>
+          <div class="opt-row opt-check">
+            <label><input id="optParticles" type="checkbox" checked /> Enable Dirt Scoops, Ocean Splashes, Smoke &amp; Rain FX</label>
+          </div>
+        </div>
+        <div class="cache-box">
+          <div>
+            <strong>Optimized Browser Save Engine</strong>
+            <div class="muted" id="optCacheInfo">Delta save uses ~3–12 KB (97% smaller than raw tile dumps).</div>
+          </div>
+          <button class="top-btn" id="btnClearCache" type="button">Clear Saved Cache</button>
         </div>
       </div>
-    </main>
-
-    <section id="about">
-      <h3>About Lattice City</h3>
-      <p>Lattice City is an endless isometric city builder in the browser. Zone land for homes, shops and workshops, connect it with roads, keep power and water flowing, and the district grows on its own: buildings rise, people move in, and the budget starts to matter. The world is a grid of 160×160 regions, and regions join wherever their border roads meet, so a hamlet can become a sprawl of connected towns. Everything runs locally: your city saves in this browser, and a snapshot gives you a PNG of the district.</p>
-      <p>Built by <a href="https://excavationpro.ca/about.html">Justin Helmer</a> · part of the <a href="https://excavationpro.ca/games/">Excavationpro games</a> shelf · also try <a href="https://excavationpro.ca/games/lattice-arena/">Lattice Arena</a> and <a href="https://excavationpro.ca/games/lattice-crypt/">Lattice Crypt</a>.</p>
-    </section>
+    </div>
   </div>
-  <script src="./radio.js"></script>
-  <script src="./city.js?v=20261031-bridge"></script>
-  
-<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
-  <div>Cookies are used for the site and, on editorial pages, optional Google AdSense ads. <a href="/privacy.html">Privacy notes</a></div>
-  <div><button type="button" class="ok" id="cookieOk">Accept cookies</button><button type="button" class="no" id="cookieNo">Essential only</button></div>
-</div>
-<script src="/assets/site-kit.js" defer></script>
+
+  <!-- ISLAND SHARE / SEED CODE MODAL -->
+  <div class="modal-backdrop" id="shareModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🔗 Island Share &amp; Archipelago Seed Code</h2>
+        <button class="close-btn" data-close-modal>✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-note">Share your current Archipelago Seed &amp; Island summary with friends or load any seed code to start on the exact same island cluster.</p>
+        <div class="hall-form">
+          <input id="shareCodeOut" type="text" readonly />
+          <button class="btn-amber" id="btnCopyShare" type="button">Copy Code</button>
+        </div>
+        <div class="hall-form">
+          <input id="shareCodeIn" type="text" placeholder="Paste code (e.g. LC10-S12345) or seed number" />
+          <button class="btn-amber" id="btnLoadShare" type="button">Load Archipelago</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POPULATION DASHBOARD MODAL -->
+  <div class="modal-backdrop" id="popModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>👥 Citizens · Homes, Jobs, Recreation &amp; Wallets</h2>
+        <button class="close-btn" data-close-modal>✕</button>
+      </div>
+      <div class="modal-body" id="popModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ECONOMY & FLEET DASHBOARD MODAL -->
+  <div class="modal-backdrop" id="econModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>$ Colony Economy, Supply Chain &amp; Heavy Fleet</h2>
+        <button class="close-btn" data-close-modal>✕</button>
+      </div>
+      <div class="tax-bar">
+        <label for="taxSlider">Island Tax Rate: <strong id="taxVal">7%</strong></label>
+        <input id="taxSlider" type="range" min="1" max="20" step="1" value="7" />
+        <span class="muted">Low tax boosts growth &amp; retail; high tax (&gt;12%) causes unrest &amp; collapse.</span>
+      </div>
+      <div class="modal-body" id="econModalBody"></div>
+    </div>
+  </div>
+
+  <!-- GLOBAL LEADERBOARD MODAL -->
+  <div class="modal-backdrop" id="hallModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🏆 Global Live City Leaderboard · excavationpro.ca</h2>
+        <button class="close-btn" data-close-modal>✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="hallScoreSummary"></div>
+        <div class="hall-form">
+          <input id="cityNameInput" type="text" placeholder="Island / City Name" maxlength="32" />
+          <input id="mayorNameInput" type="text" placeholder="Mayor Callsign" maxlength="24" />
+          <button class="btn-amber" id="btnSubmitScore">Submit Live City Score</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Rank</th><th>City</th><th>Mayor</th><th>Score</th><th>Pop</th><th>Day / Date</th></tr></thead>
+            <tbody id="hallRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./radio.js?v=1.0"></script>
+  <script type="module" src="./src/main.js?v=1.0"></script>
 </body>
-  </html>
-
-
-
+</html>
