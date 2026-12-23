@@ -98,6 +98,7 @@
     addTrackBtn: $('addTrackBtn'),
     importAudioBtn: $('importAudioBtn'),
     audioInput: $('audioInput'),
+    libraryBtn: $('libraryBtn'),
     beatLabBtn: $('beatLabBtn'),
     synthLabBtn: $('synthLabBtn'),
     splitBtn: $('splitBtn'),
@@ -123,6 +124,8 @@
     openProjectBtn: $('openProjectBtn'),
     projectInput: $('projectInput'),
     emptyBanner: $('emptyBanner'),
+    emptyAddTrackBtn: $('emptyAddTrackBtn'),
+    emptyLibraryBtn: $('emptyLibraryBtn'),
     emptyImportBtn: $('emptyImportBtn'),
     emptyBeatBtn: $('emptyBeatBtn'),
     emptySynthBtn: $('emptySynthBtn'),
@@ -138,8 +141,15 @@
     sessionStats: $('sessionStats'),
     channelTab: $('channelTab'),
     masterTab: $('masterTab'),
+    soundsTab: $('soundsTab'),
     channelPanel: $('channelPanel'),
     masterPanel: $('masterPanel'),
+    soundsPanel: $('soundsPanel'),
+    soundsLibraryBtn: $('soundsLibraryBtn'),
+    soundsAddTrackBtn: $('soundsAddTrackBtn'),
+    soundsImportBtn: $('soundsImportBtn'),
+    soundsBeatBtn: $('soundsBeatBtn'),
+    soundsSynthBtn: $('soundsSynthBtn'),
     channelColor: $('channelColor'),
     channelName: $('channelName'),
     channelMeterBar: $('channelMeterBar'),
@@ -214,6 +224,12 @@
     synthGrid: $('synthGrid'),
     synthTempoNote: $('synthTempoNote'),
     synthAddBtn: $('synthAddBtn'),
+    libraryDialog: $('libraryDialog'),
+    loopGrid: $('loopGrid'),
+    libraryFilters: document.querySelector('.library-filters'),
+    librarySummary: $('librarySummary'),
+    libraryAddTrackBtn: $('libraryAddTrackBtn'),
+    libraryImportBtn: $('libraryImportBtn'),
     exportDialog: $('exportDialog'),
     exportFull: $('exportFull'),
     exportLoop: $('exportLoop'),
@@ -439,6 +455,11 @@
   let suppressLaneClickUntil = 0;
   let clipClipboard = null;
   let lameJsPromise = null;
+  let loopBufferCache = new Map();
+  let loopPreview = null;
+  let loopPreviewToken = 0;
+  let loopCardsBuilt = false;
+  let activeLoopFilter = 'all';
   let dragCount = 0;
   let bootComplete = false;
   const studioTabId = newId('tab');
@@ -1196,6 +1217,7 @@
 
   async function play(options = {}) {
     if (transportStarting || audio.transport.playing) return;
+    stopLoopPreview();
     if (!audio.ctx) return;
     if (audio.ctx.state === 'suspended') {
       try { await audio.ctx.resume(); } catch (error) { console.warn('[Studio] audio resume', error); }
@@ -1824,13 +1846,18 @@
   }
 
   function updateTabUI() {
-    const channel = ui.panel === 'channel';
-    el.channelTab.classList.toggle('active', channel);
-    el.masterTab.classList.toggle('active', !channel);
-    el.channelTab.setAttribute('aria-selected', String(channel));
-    el.masterTab.setAttribute('aria-selected', String(!channel));
-    el.channelPanel.hidden = !channel;
-    el.masterPanel.hidden = channel;
+    const activePanel = ['channel', 'master', 'sounds'].includes(ui.panel) ? ui.panel : 'channel';
+    ui.panel = activePanel;
+    const tabs = { channel: el.channelTab, master: el.masterTab, sounds: el.soundsTab };
+    const panels = { channel: el.channelPanel, master: el.masterPanel, sounds: el.soundsPanel };
+    for (const key of Object.keys(tabs)) {
+      const active = key === activePanel;
+      if (tabs[key]) {
+        tabs[key].classList.toggle('active', active);
+        tabs[key].setAttribute('aria-selected', String(active));
+      }
+      if (panels[key]) panels[key].hidden = !active;
+    }
   }
 
   function updatePlayButtonUI() {
@@ -2110,6 +2137,7 @@
       showToast('Stop recording before changing the session.');
       return false;
     }
+    stopLoopPreview();
     flushPendingEdit();
     const wasPlaying = audio.transport.playing;
     const pos = currentPosition();
@@ -2434,6 +2462,25 @@
       }
     }
   };
+
+  const LOOP_CATEGORY_META = {
+    beats: { label: 'Beats', color: '#e4ae61', icon: 'drum' },
+    bass: { label: 'Bass', color: '#61d5ce', icon: 'audio-lines' },
+    chords: { label: 'Chords', color: '#8aa2e6', icon: 'layers' },
+    leads: { label: 'Leads', color: '#e38278', icon: 'music-2' }
+  };
+
+  const LOOP_LIBRARY = [
+    { id: 'beat-boom-bap', name: 'Boom Bap', blurb: 'Dusty kick, snare and eighth-note hats.', category: 'beats', kind: 'beat', preset: 'Boom Bap' },
+    { id: 'beat-four-floor', name: 'Four on the Floor', blurb: 'Club pulse with open hats.', category: 'beats', kind: 'beat', preset: 'Four on the Floor' },
+    { id: 'beat-electro', name: 'Electro', blurb: 'Syncopated kick and busy hats.', category: 'beats', kind: 'beat', preset: 'Electro' },
+    { id: 'beat-trap', name: 'Trap', blurb: 'Half-time snare with rolling hats.', category: 'beats', kind: 'beat', preset: 'Trap' },
+    { id: 'beat-broken', name: 'Broken', blurb: 'Off-kilter kick and broken snare.', category: 'beats', kind: 'beat', preset: 'Broken' },
+    { id: 'bass-sub', name: 'Sub Bass', blurb: 'Round sine and triangle low end.', category: 'bass', kind: 'synth', preset: 'Sub Bass' },
+    { id: 'chords-warm-pad', name: 'Warm Pad', blurb: 'Detuned saw chord bed.', category: 'chords', kind: 'synth', preset: 'Warm Pad' },
+    { id: 'lead-glass-pluck', name: 'Glass Pluck', blurb: 'Bright sparse arpeggio notes.', category: 'leads', kind: 'synth', preset: 'Glass Pluck' },
+    { id: 'lead-acid', name: 'Acid Lead', blurb: 'Squelchy resonant lead line.', category: 'leads', kind: 'synth', preset: 'Acid Lead' }
+  ];
 
   function makeNoiseBuffer(ctx, seconds = 2) {
     const len = Math.max(1, Math.floor(ctx.sampleRate * seconds));
@@ -3094,6 +3141,232 @@
       ui.selectedClipId = clip.id;
     }, { rebuild: buildTrack });
     showToast(`${presetName} loop added at bar ${Math.round(start / barSec()) + 1}.`, 'ok', 2600);
+  }
+
+  // ------------------------------------------------------------
+  // Loop library and preview
+  // ------------------------------------------------------------
+  function getLibraryLoop(id) {
+    return LOOP_LIBRARY.find((loop) => loop.id === id) || null;
+  }
+
+  function setLoopPreviewButton(button, loop, playing) {
+    if (!button || !loop) return;
+    button.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-${playing ? 'square' : 'play'}"></use></svg>`;
+    button.classList.toggle('is-playing', playing);
+    button.setAttribute('aria-label', playing ? `Stop preview of ${loop.name}` : `Preview ${loop.name}`);
+    button.setAttribute('aria-pressed', String(playing));
+    button.title = playing ? 'Stop preview' : 'Preview loop';
+  }
+
+  function clearLoopPreview() {
+    const current = loopPreview;
+    loopPreview = null;
+    loopPreviewToken += 1;
+    if (!current) return;
+    if (current.source) {
+      current.source.onended = null;
+      try { current.source.stop(); } catch (error) { /* already stopped */ }
+      try { current.source.disconnect(); } catch (error) { /* already disconnected */ }
+    }
+    if (current.gain) {
+      try { current.gain.disconnect(); } catch (error) { /* already disconnected */ }
+    }
+    if (current.button) setLoopPreviewButton(current.button, current.loop, false);
+  }
+
+  function stopLoopPreview() {
+    clearLoopPreview();
+  }
+
+  async function getLibraryLoopBuffer(loop) {
+    const key = `${loop.id}:${project.bpm}:${project.beatsPerBar}:${audio.ctx.sampleRate}`;
+    if (loopBufferCache.has(key)) return loopBufferCache.get(key);
+    let buffer;
+    if (loop.kind === 'beat') {
+      buffer = await renderBeatPattern(loop.preset, 0);
+    } else {
+      const preset = SYNTH_PRESETS[loop.preset] || SYNTH_PRESETS['Sub Bass'];
+      const matrix = getDefaultSynthMatrix(loop.preset);
+      buffer = await renderSynthPattern(loop.preset, preset.defaultOctave || 0, preset.defaultGate || 1, matrix);
+    }
+    if (loopBufferCache.size > 24) loopBufferCache.clear();
+    loopBufferCache.set(key, buffer);
+    return buffer;
+  }
+
+  async function addLibraryLoop(loop, button) {
+    if (recording || recordingStarting) {
+      showToast('Stop recording before adding a loop.');
+      return;
+    }
+    if (importBusy) {
+      showToast('Wait for the audio import to finish.');
+      return;
+    }
+    stopLoopPreview();
+    const original = button ? button.innerHTML : '';
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Adding…';
+    }
+    try {
+      const audioBuffer = await getLibraryLoopBuffer(loop);
+      addGeneratedClip({
+        audioBuffer,
+        presetName: loop.preset,
+        kind: loop.kind,
+        target: 'new'
+      });
+    } catch (error) {
+      console.error('[Studio] library loop add failed', error);
+      showToast('Could not add that loop.', 'error', 4800);
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.innerHTML = original;
+      }
+    }
+  }
+
+  async function previewLibraryLoop(loop, button) {
+    if (recording || recordingStarting) {
+      showToast('Stop recording before previewing loops.');
+      return;
+    }
+    if (importBusy) {
+      showToast('Wait for the audio import to finish.');
+      return;
+    }
+    if (loopPreview && loopPreview.loopId === loop.id) {
+      clearLoopPreview();
+      return;
+    }
+    clearLoopPreview();
+    const token = loopPreviewToken;
+    loopPreview = { token, loopId: loop.id, loop, button, source: null, gain: null };
+    setLoopPreviewButton(button, loop, true);
+    try {
+      if (!audio.ctx) throw new Error('Audio is not available.');
+      if (audio.ctx.state === 'suspended') await audio.ctx.resume();
+      if (token !== loopPreviewToken) return;
+      if (audio.ctx.state !== 'running') {
+        if (loopPreview && loopPreview.token === token) clearLoopPreview();
+        showToast('The browser has not enabled audio yet. Press Play again.', 'error', 4200);
+        return;
+      }
+      const buffer = await getLibraryLoopBuffer(loop);
+      if (token !== loopPreviewToken) return;
+      const source = audio.ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = audio.ctx.createGain();
+      gain.gain.value = 0.78;
+      source.connect(gain);
+      gain.connect(audio.graph.master.input);
+      if (loopPreview && loopPreview.token === token) {
+        loopPreview.source = source;
+        loopPreview.gain = gain;
+      }
+      source.onended = () => {
+        if (!loopPreview || loopPreview.token !== token) return;
+        try { source.disconnect(); } catch (error) { /* already disconnected */ }
+        try { gain.disconnect(); } catch (error) { /* already disconnected */ }
+        loopPreview = null;
+        loopPreviewToken += 1;
+        setLoopPreviewButton(button, loop, false);
+      };
+      const bar = barSec();
+      const pos = currentPosition();
+      const wait = audio.transport.playing
+        ? Math.max(0, Math.ceil((pos + 0.015) / bar) * bar - pos)
+        : 0;
+      const startTime = audio.ctx.currentTime + wait;
+      gain.gain.setValueAtTime(0, startTime);
+      gain.gain.linearRampToValueAtTime(0.78, startTime + 0.006);
+      gain.gain.setValueAtTime(0.78, startTime + Math.max(0.006, buffer.duration - 0.025));
+      gain.gain.linearRampToValueAtTime(0, startTime + buffer.duration);
+      source.start(startTime);
+    } catch (error) {
+      console.error('[Studio] loop preview failed', error);
+      if (loopPreview && loopPreview.token === token) {
+        clearLoopPreview();
+        showToast('Could not preview that loop.', 'error', 4200);
+      }
+    }
+  }
+
+  function applyLoopFilter(filter) {
+    const next = ['all', 'beats', 'bass', 'chords', 'leads'].includes(filter) ? filter : 'all';
+    activeLoopFilter = next;
+    if (el.loopGrid) {
+      for (const card of el.loopGrid.querySelectorAll('.loop-card')) {
+        card.hidden = next !== 'all' && card.dataset.category !== next;
+      }
+    }
+    if (el.libraryFilters) {
+      for (const button of el.libraryFilters.querySelectorAll('[data-loop-filter]')) {
+        const active = button.dataset.loopFilter === next;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      }
+    }
+  }
+
+  function renderLoopLibraryCards() {
+    if (!el.loopGrid) return;
+    el.loopGrid.innerHTML = '';
+    for (const loop of LOOP_LIBRARY) {
+      const meta = LOOP_CATEGORY_META[loop.category] || { label: 'Loop', color: 'var(--amber)', icon: 'music-2' };
+      const card = document.createElement('article');
+      card.className = 'loop-card';
+      card.dataset.category = loop.category;
+      card.dataset.loopId = loop.id;
+      card.style.setProperty('--loop-accent', meta.color);
+      card.innerHTML = `
+        <div class="loop-card-head">
+          <span class="loop-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-${meta.icon}"></use></svg></span>
+          <div>
+            <h3>${loop.name}</h3>
+            <p>${loop.blurb}</p>
+          </div>
+        </div>
+        <div class="loop-card-foot">
+          <span class="loop-tag">${meta.label} · 1 bar</span>
+          <div class="loop-card-actions">
+            <button class="loop-preview" type="button" data-loop-preview="${loop.id}" title="Preview loop" aria-label="Preview ${loop.name}" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg></button>
+            <button class="loop-add" type="button" data-loop-add="${loop.id}" aria-label="Add ${loop.name} on a new track"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Add</button>
+          </div>
+        </div>
+      `;
+      el.loopGrid.appendChild(card);
+    }
+    loopCardsBuilt = true;
+    applyLoopFilter(activeLoopFilter);
+  }
+
+  function updateLoopLibrarySummary() {
+    if (!el.librarySummary) return;
+    el.librarySummary.textContent = `${project.bpm} BPM · ${project.beatsPerBar}/4 · 1-bar loops`;
+  }
+
+  function openLoopLibrary() {
+    if (recording || recordingStarting) {
+      showToast('Stop recording before opening the loop library.');
+      return;
+    }
+    if (!loopCardsBuilt) renderLoopLibraryCards();
+    updateLoopLibrarySummary();
+    stopLoopPreview();
+    if (el.libraryDialog && !el.libraryDialog.open) el.libraryDialog.showModal();
+  }
+
+  function requestAudioImport() {
+    if (recording || recordingStarting) {
+      showToast('Stop recording before importing audio.');
+      return;
+    }
+    stopLoopPreview();
+    el.audioInput.click();
   }
 
   // ------------------------------------------------------------
@@ -4115,18 +4388,13 @@
 
     // Toolbar.
     el.addTrackBtn.addEventListener('click', addEmptyTrack);
-    el.importAudioBtn.addEventListener('click', () => {
-      if (recording) {
-        showToast('Stop recording before importing audio.');
-        return;
-      }
-      el.audioInput.click();
-    });
+    el.importAudioBtn.addEventListener('click', requestAudioImport);
     el.audioInput.addEventListener('change', () => {
       const files = Array.from(el.audioInput.files || []);
       el.audioInput.value = '';
       if (files.length) importFiles(files);
     });
+    el.libraryBtn.addEventListener('click', openLoopLibrary);
     el.beatLabBtn.addEventListener('click', openBeatDialog);
     el.synthLabBtn.addEventListener('click', openSynthDialog);
     el.splitBtn.addEventListener('click', splitSelectedClip);
@@ -4136,13 +4404,7 @@
     el.copyClipBtn.addEventListener('click', copySelectedClip);
     el.pasteClipBtn.addEventListener('click', pasteClipboardClip);
     el.popoutBtn.addEventListener('click', openPopoutEditor);
-    el.modeImportBtn.addEventListener('click', () => {
-      if (recording) {
-        showToast('Stop recording before importing audio.');
-        return;
-      }
-      el.audioInput.click();
-    });
+    el.modeImportBtn.addEventListener('click', requestAudioImport);
     el.modeFullscreenBtn.addEventListener('click', toggleFullscreen);
     el.exitStudioBtn.addEventListener('click', exitFullEditor);
     el.undoBtn.addEventListener('click', undo);
@@ -4170,9 +4432,47 @@
       const file = el.projectInput.files && el.projectInput.files[0];
       if (file) openProjectFile(file);
     });
-    el.emptyImportBtn.addEventListener('click', () => el.importAudioBtn.click());
+    el.emptyImportBtn.addEventListener('click', requestAudioImport);
     el.emptyBeatBtn.addEventListener('click', openBeatDialog);
     el.emptySynthBtn.addEventListener('click', openSynthDialog);
+    el.emptyAddTrackBtn.addEventListener('click', addEmptyTrack);
+    el.emptyLibraryBtn.addEventListener('click', openLoopLibrary);
+
+    // Sounds tab and loop library.
+    el.soundsTab.addEventListener('click', () => {
+      ui.panel = 'sounds';
+      updateTabUI();
+      updateInspector();
+    });
+    el.soundsLibraryBtn.addEventListener('click', openLoopLibrary);
+    el.soundsAddTrackBtn.addEventListener('click', addEmptyTrack);
+    el.soundsImportBtn.addEventListener('click', requestAudioImport);
+    el.soundsBeatBtn.addEventListener('click', openBeatDialog);
+    el.soundsSynthBtn.addEventListener('click', openSynthDialog);
+    el.libraryAddTrackBtn.addEventListener('click', addEmptyTrack);
+    el.libraryImportBtn.addEventListener('click', requestAudioImport);
+    el.libraryDialog.addEventListener('close', stopLoopPreview);
+    el.loopGrid.addEventListener('click', (event) => {
+      const previewButton = event.target.closest('[data-loop-preview]');
+      if (previewButton) {
+        const loop = getLibraryLoop(previewButton.dataset.loopPreview);
+        if (loop) previewLibraryLoop(loop, previewButton);
+        return;
+      }
+      const addButton = event.target.closest('[data-loop-add]');
+      if (addButton) {
+        const loop = getLibraryLoop(addButton.dataset.loopAdd);
+        if (loop) addLibraryLoop(loop, addButton);
+      }
+    });
+    if (el.libraryFilters) {
+      el.libraryFilters.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-loop-filter]');
+        if (!button) return;
+        stopLoopPreview();
+        applyLoopFilter(button.dataset.loopFilter);
+      });
+    }
 
     // Session title.
     el.projectName.addEventListener('keydown', (event) => {
@@ -4794,7 +5094,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.2.1',
+        version: '1.3.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
@@ -4819,6 +5119,9 @@
           sessionSavedAt: localSessionSavedAt,
           syncChannel: !!sessionSyncChannel,
           remoteSyncPending: remoteSyncPendingAt > localSessionSavedAt,
+          panel: ui.panel,
+          libraryLoops: LOOP_LIBRARY.length,
+          loopPreview: loopPreview ? loopPreview.loopId : null,
           history: { undo: history.undo.length, redo: history.redo.length },
           savedBuffers: savedBufferIds.size
         })
