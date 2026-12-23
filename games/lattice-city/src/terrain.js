@@ -1,4 +1,4 @@
-// terrain.js — Lattice City v4.2 Expandable 96x96 Archipelago Terrain (Captain of Industry x SimCity)
+// terrain.js — Lattice City 3D v1.0 Expandable 96x96 Archipelago Terrain (ExcavationPro)
 // Core Loop: Excavate Dirt/Ore/OilSands/Rock with terraced auto-carved Mine Ramp Roads,
 // haul excavated Dirt to ANY island shoreline border you choose, and physically expand your
 // island outward into buildable land to reach distant Oil Sands, Timber Forest, Rock Mountain,

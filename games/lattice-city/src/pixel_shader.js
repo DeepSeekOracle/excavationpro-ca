@@ -1,4 +1,4 @@
-/* GLITCHWING v2.6.0 — 3-Switch 60 FPS Razor-Sharp 3D Pixel-Art Pipeline:
+/* ExcavationPro Lattice City 3D v1.0 — 3-Switch 60 FPS Razor-Sharp 3D Pixel-Art Pipeline:
    Switch 1: 1:1 Pixel Grid + Nearest-Neighbor Texture Enforcement (zero mipmap/MSAA blur)
    Switch 2: 3-Step Quantized Arcade Cel Lighting (MeshToonMaterial + 3-band Nearest gradientMap)
    Switch 3: Hull-Only Watertight 1px Binary Silhouette Outline (clip-space exact 1px via

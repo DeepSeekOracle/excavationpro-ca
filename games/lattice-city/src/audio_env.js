@@ -1,18 +1,30 @@
-// audio_env.js — Lattice City 3D v1.0
-// Procedural WebAudio Industrial SFX Engine + Day/Night Cycle + Dynamic Coastal Weather (Clear / Overcast / Rain)
+// audio_env.js — Lattice City 3D v1.0 (ExcavationPro)
+// Audio System:
+//   - Main Menu Theme: Blueprint_Morning.mp3 (30% default volume, toggleable in Options)
+//   - In-Game Ambient BGM: seamless-looping 16-bit chill instrumental (low ambient volume, no vocals, toggleable/adjustable)
+//   - Day/Night/Weather Ambience Beds: day_birds.mp3, night_crickets.mp3, rain.mp3, wind.mp3
+//   - Original Lattice City SFX Bank (place, road, zone, clear, grow, milestone, announce, deny, coin, levelup, fire, siren)
+//     + ExcavationPro heavy equipment dig/dump SFX + UI click/chime samples
+// Environment:
+//   - 24h Day/Night Cycle + Dynamic Coastal Weather (Clear / Overcast / Rain)
 import * as THREE from '../vendor/three.module.js';
 
 export const OPTIONS_KEY = 'lc-v10-options';
 
 export const DEFAULT_OPTIONS = {
-  masterVol: 0.75,
-  sfxVol: 0.65,
-  musicVol: 0.55,
-  dayNightMode: 'dynamic', // 'dynamic' | 'day' | 'golden' | 'night'
-  weatherMode: 'dynamic',  // 'dynamic' | 'clear' | 'rain'
-  quality: 'high',         // 'high' | 'balanced' | 'performance'
+  masterVol: 0.80,
+  sfxVol: 0.70,
+  ambienceVol: 0.45,
+  menuMusicOn: true,
+  menuMusicVol: 0.30,    // Blueprint Morning at 30% default volume on Main Menu
+  ambientBgmOn: true,
+  ambientBgmVol: 0.24,   // Chill 16-bit looping game ambient BGM on low volume
+  musicVol: 0.55,        // LYGO Radio dock stream volume
+  dayNightMode: 'dynamic',
+  weatherMode: 'dynamic',
+  quality: 'high',
   particles: true,
-  autosaveMin: 2,          // 0 (manual) | 2 | 5
+  autosaveMin: 2,
 };
 
 export function loadOptions() {
@@ -31,147 +43,273 @@ export function saveOptions(opts) {
 }
 
 // ============================================================================
-// PROCEDURAL WEBAUDIO INDUSTRIAL SOUND ENGINE (Zero asset download bloat!)
+// UNIFIED STUDIO AUDIO ENGINE (Menu Song + 16-bit BGM + Ambience + Original SFX)
 // ============================================================================
 export class SoundEngine {
   constructor(opts) {
     this.opts = opts;
     this.ctx = null;
-    this.rainGain = null;
-    this.rainNode = null;
+    this.noiseBuf = null;
+    this.unlocked = false;
+    this.inMainMenu = true;
     this.lastDigAt = 0;
     this.lastDumpAt = 0;
+
+    // 1. Main Menu Theme (Blueprint Morning — 30% default volume, seamless loop)
+    this.menuAudio = this._makeLoopAudio('./assets/audio/blueprint_morning.mp3?v=1.0');
+    // 2. Seamless 16-bit Chill In-Game Ambient BGM (instrumental, zero vocals)
+    this.bgmAudio = this._makeLoopAudio('./assets/audio/ambient_16bit.mp3?v=1.0');
+    // 3. Coastal Environment Ambience Beds (birds / crickets / rain / wind)
+    this.ambDay = this._makeLoopAudio('./assets/audio/day_birds.mp3?v=1.0');
+    this.ambNight = this._makeLoopAudio('./assets/audio/night_crickets.mp3?v=1.0');
+    this.ambRain = this._makeLoopAudio('./assets/audio/rain.mp3?v=1.0');
+    this.ambWind = this._makeLoopAudio('./assets/audio/wind.mp3?v=1.0');
+
+    // Sampled UI SFX from ExcavationPro audio bank
+    this.clickSfx = new Audio('./assets/audio/ui_click.mp3?v=1.0');
+    this.chimeSfx = new Audio('./assets/audio/notify_chime.mp3?v=1.0');
+
+    this._envLevels = { day: 0.7, night: 0, rain: 0, wind: 0.25 };
+
+    // Attempt gentle autoplay for Main Menu theme immediately (falls back cleanly to first gesture if browser blocks)
+    this._tryAutoplayMenu();
+  }
+
+  _makeLoopAudio(src) {
+    const a = new Audio(src);
+    a.loop = true;
+    a.preload = 'auto';
+    a.volume = 0;
+    return a;
+  }
+
+  _radioPlaying() {
+    try {
+      return !!(window.LatticeRadio && typeof window.LatticeRadio.playing === 'function' && window.LatticeRadio.playing());
+    } catch (_) {
+      return false;
+    }
+  }
+
+  _tryAutoplayMenu() {
+    if (!this.inMainMenu || !this.opts.menuMusicOn) return;
+    const vol = this._scaled(this.opts.menuMusicVol ?? 0.30);
+    if (vol <= 0.002) return;
+    this.menuAudio.volume = vol;
+    this.menuAudio.play().catch(() => {
+      // Browser autoplay policy blocked before gesture; will auto-start cleanly in unlock()
+    });
   }
 
   unlock() {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    this.unlocked = true;
+    if (!this.ctx) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      } catch (_) {}
+    } else if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    this.syncMusicState();
+  }
+
+  setSceneMode(inMainMenu) {
+    this.inMainMenu = !!inMainMenu;
+    this.syncMusicState();
+  }
+
+  _scaled(v) {
+    return Math.max(0, Math.min(1, (this.opts.masterVol ?? 0.80) * (v ?? 0)));
+  }
+
+  _sfxVol(scale = 1) {
+    return Math.max(0, Math.min(1, (this.opts.masterVol ?? 0.80) * (this.opts.sfxVol ?? 0.70) * scale));
+  }
+
+  syncMusicState() {
+    const radioOn = this._radioPlaying();
+
+    // Main Menu song: Blueprint Morning at 30% (auto-ducks when in-game or LYGO Radio playing)
+    const wantMenu = this.inMainMenu && this.opts.menuMusicOn !== false && !radioOn;
+    const menuVol = wantMenu ? this._scaled(this.opts.menuMusicVol ?? 0.30) : 0;
+    this.menuAudio.volume = menuVol;
+    if (wantMenu && menuVol > 0.002) {
+      if (this.menuAudio.paused) this.menuAudio.play().catch(() => {});
+    } else if (!this.menuAudio.paused) {
+      this.menuAudio.pause();
+    }
+
+    // In-Game Seamless 16-bit Chill Ambient BGM (auto-ducks when on Main Menu or LYGO Radio playing)
+    const wantBgm = !this.inMainMenu && this.opts.ambientBgmOn !== false && !radioOn;
+    const bgmVol = wantBgm ? this._scaled(this.opts.ambientBgmVol ?? 0.24) : 0;
+    this.bgmAudio.volume = bgmVol;
+    if (wantBgm && bgmVol > 0.002 && this.unlocked) {
+      if (this.bgmAudio.paused) this.bgmAudio.play().catch(() => {});
+    } else if (!this.bgmAudio.paused) {
+      this.bgmAudio.pause();
+    }
+
+    this._applyAmbienceVolumes();
+  }
+
+  updateAmbience(nightFactor, rainIntensity) {
+    this._envLevels.day = Math.max(0, (1 - nightFactor) * (1 - rainIntensity * 0.7));
+    this._envLevels.night = Math.max(0, nightFactor * (1 - rainIntensity * 0.6));
+    this._envLevels.rain = Math.max(0, rainIntensity);
+    this._envLevels.wind = 0.22 + rainIntensity * 0.35;
+    this.syncMusicState();
+  }
+
+  _applyAmbienceVolumes() {
+    if (!this.unlocked) return;
+    const base = this._scaled((this.opts.ambienceVol ?? 0.45) * (this.inMainMenu ? 0.28 : 0.42));
+    const pairs = [
+      [this.ambDay, base * this._envLevels.day * 0.55],
+      [this.ambNight, base * this._envLevels.night * 0.60],
+      [this.ambRain, base * this._envLevels.rain * 0.95],
+      [this.ambWind, base * this._envLevels.wind * 0.38],
+    ];
+    for (const [el, v] of pairs) {
+      el.volume = Math.max(0, Math.min(1, v));
+      if (el.volume > 0.01) {
+        if (el.paused) el.play().catch(() => {});
+      } else if (!el.paused) {
+        el.pause();
+      }
+    }
+  }
+
+  // ---- Original Lattice City WebAudio Synthesizer + Equipment SFX Bank ----
+  _noiseBuffer(ac) {
+    if (this.noiseBuf && this.noiseBuf.sampleRate === ac.sampleRate) return this.noiseBuf;
+    const len = Math.floor(ac.sampleRate * 0.4);
+    this.noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    return this.noiseBuf;
+  }
+
+  _tone(ac, when, f0, f1, dur, gain, type = 'triangle') {
+    const v = this._sfxVol(gain);
+    if (v <= 0.0005) return;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, when);
+    if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), when + dur);
+    g.gain.setValueAtTime(Math.max(0.0002, v), when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(when); o.stop(when + dur + 0.03);
+  }
+
+  _burst(ac, when, dur, cutoff, gain) {
+    const v = this._sfxVol(gain);
+    if (v <= 0.0005) return;
+    const src = ac.createBufferSource();
+    src.buffer = this._noiseBuffer(ac);
+    const filt = ac.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = cutoff;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(v, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    src.connect(filt); filt.connect(g); g.connect(ac.destination);
+    src.start(when); src.stop(when + dur + 0.02);
+  }
+
+  playSfx(kind) {
+    if (!this.unlocked || this._sfxVol() <= 0.005) return;
+    if (kind === 'click') {
+      try {
+        const c = this.clickSfx.cloneNode();
+        c.volume = this._sfxVol(0.42);
+        c.play().catch(() => {});
+      } catch (_) {}
       return;
     }
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this._initRainLoop();
-    } catch (_) {}
-  }
-
-  _vol(scale = 1) {
-    return Math.max(0, Math.min(1, (this.opts.masterVol ?? 0.75) * (this.opts.sfxVol ?? 0.65) * scale));
-  }
-
-  _initRainLoop() {
-    if (!this.ctx) return;
-    const sr = this.ctx.sampleRate;
-    const buf = this.ctx.createBuffer(1, sr * 2, sr);
-    const data = buf.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0;
-    for (let i = 0; i < data.length; i++) {
-      const w = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + w * 0.029;
-      b1 = 0.985 * b1 + w * 0.032;
-      b2 = 0.950 * b2 + w * 0.048;
-      data[i] = (b0 + b1 + b2 + w * 0.08) * 0.45;
+    if (kind === 'chime') {
+      try {
+        const c = this.chimeSfx.cloneNode();
+        c.volume = this._sfxVol(0.45);
+        c.play().catch(() => {});
+      } catch (_) {}
+      return;
     }
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
 
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 1350;
-    filter.Q.value = 0.6;
-
-    const gain = this.ctx.createGain();
-    gain.gain.value = 0;
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.ctx.destination);
-    src.start();
-    this.rainNode = src;
-    this.rainGain = gain;
+    const ac = this.ctx;
+    if (!ac) return;
+    const t0 = ac.currentTime + 0.002;
+    switch (kind) {
+      case 'place':
+        this._burst(ac, t0, 0.06, 1800, 0.22);
+        this._tone(ac, t0, 523, 659, 0.08, 0.22, 'triangle');
+        break;
+      case 'road':
+        this._burst(ac, t0, 0.11, 2400, 0.24);
+        this._tone(ac, t0, 150, 110, 0.08, 0.18, 'sine');
+        break;
+      case 'zone':
+        this._tone(ac, t0, 392, 523, 0.10, 0.18, 'sine');
+        break;
+      case 'clear':
+        this._burst(ac, t0, 0.22, 700, 0.28);
+        this._tone(ac, t0, 180, 70, 0.20, 0.20, 'sawtooth');
+        break;
+      case 'grow':
+        this._tone(ac, t0, 523, 523, 0.07, 0.18, 'triangle');
+        this._tone(ac, t0 + 0.07, 784, 784, 0.10, 0.16, 'triangle');
+        break;
+      case 'milestone':
+        [523, 659, 784, 1047].forEach((f, i) => this._tone(ac, t0 + i * 0.09, f, f, 0.24, 0.18, 'triangle'));
+        this._burst(ac, t0, 0.06, 3000, 0.12);
+        break;
+      case 'announce':
+        this._tone(ac, t0, 988, 988, 0.36, 0.16, 'sine');
+        this._tone(ac, t0 + 0.22, 740, 740, 0.45, 0.14, 'sine');
+        break;
+      case 'deny':
+        this._tone(ac, t0, 140, 110, 0.16, 0.22, 'square');
+        this._burst(ac, t0, 0.08, 500, 0.15);
+        break;
+      case 'coin':
+        this._tone(ac, t0, 1319, 1319, 0.07, 0.16, 'sine');
+        this._tone(ac, t0 + 0.06, 1760, 1760, 0.10, 0.15, 'sine');
+        break;
+      case 'levelup':
+        [392, 523, 659].forEach((f, i) => this._tone(ac, t0 + i * 0.06, f, f, 0.28, 0.18, 'triangle'));
+        break;
+      case 'dig': {
+        if (t0 - this.lastDigAt < 0.42) return;
+        this.lastDigAt = t0;
+        this._burst(ac, t0, 0.14, 950, 0.18);
+        this._tone(ac, t0, 115, 56, 0.13, 0.18, 'sine');
+        break;
+      }
+      case 'dump': {
+        if (t0 - this.lastDumpAt < 0.45) return;
+        this.lastDumpAt = t0;
+        this._burst(ac, t0, 0.20, 1400, 0.18);
+        this._tone(ac, t0, 220, 95, 0.16, 0.15, 'triangle');
+        break;
+      }
+      default:
+        this._tone(ac, t0, 520, 340, 0.05, 0.12, 'triangle');
+    }
   }
 
-  setRainIntensity(level) {
-    if (!this.ctx || !this.rainGain) return;
-    const target = this._vol(0.16) * Math.max(0, Math.min(1, level));
-    this.rainGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
-  }
-
-  playClick() {
-    if (!this.ctx || this._vol() <= 0.01) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(620, now);
-    osc.frequency.exponentialRampToValueAtTime(320, now + 0.045);
-    g.gain.setValueAtTime(this._vol(0.12), now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-    osc.connect(g); g.connect(this.ctx.destination);
-    osc.start(now); osc.stop(now + 0.055);
-  }
-
-  playBuild() {
-    if (!this.ctx || this._vol() <= 0.01) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(170, now);
-    osc.frequency.exponentialRampToValueAtTime(92, now + 0.14);
-    g.gain.setValueAtTime(this._vol(0.18), now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    osc.connect(g); g.connect(this.ctx.destination);
-    osc.start(now); osc.stop(now + 0.17);
-  }
-
-  playDig() {
-    if (!this.ctx || this._vol() <= 0.01) return;
-    const now = this.ctx.currentTime;
-    if (now - this.lastDigAt < 0.35) return;
-    this.lastDigAt = now;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(115, now);
-    osc.frequency.exponentialRampToValueAtTime(52, now + 0.13);
-    g.gain.setValueAtTime(this._vol(0.14), now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-    osc.connect(g); g.connect(this.ctx.destination);
-    osc.start(now); osc.stop(now + 0.15);
-  }
-
-  playDump() {
-    if (!this.ctx || this._vol() <= 0.01) return;
-    const now = this.ctx.currentTime;
-    if (now - this.lastDumpAt < 0.4) return;
-    this.lastDumpAt = now;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(98, now + 0.18);
-    g.gain.setValueAtTime(this._vol(0.11), now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-    osc.connect(g); g.connect(this.ctx.destination);
-    osc.start(now); osc.stop(now + 0.2);
-  }
-
-  playChime() {
-    if (!this.ctx || this._vol() <= 0.01) return;
-    const now = this.ctx.currentTime;
-    [523.25, 659.25, 783.99].forEach((freq, idx) => {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.06);
-      g.gain.setValueAtTime(this._vol(0.11), now + idx * 0.06);
-      g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.24);
-      osc.connect(g); g.connect(this.ctx.destination);
-      osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.26);
-    });
-  }
+  // Friendly aliases
+  playClick() { this.playSfx('click'); }
+  playBuild() { this.playSfx('place'); }
+  playRoad()  { this.playSfx('road'); }
+  playZone()  { this.playSfx('zone'); }
+  playClear() { this.playSfx('clear'); }
+  playDeny()  { this.playSfx('deny'); }
+  playGrow()  { this.playSfx('grow'); }
+  playDig()   { this.playSfx('dig'); }
+  playDump()  { this.playSfx('dump'); }
+  playChime() { this.playSfx('milestone'); }
 }
 
 // ============================================================================
@@ -184,20 +322,16 @@ export class EnvironmentController {
     this.hemiLight = hemiLight;
     this.rimLight = rimLight;
 
-    // Start at bright crisp late morning (10:30) so initial load-in & screenshots look crisp & vivid!
     this.timeHours = 10.5;
-    this.weather = 'clear'; // 'clear' | 'overcast' | 'rain'
-    this.rainIntensity = 0; // 0..1 smooth blend
+    this.weather = 'clear';
+    this.rainIntensity = 0;
     this.weatherTimer = 0;
 
-    // Warm colony night glow light (activates smoothly after dusk so city & pits glow beautifully at night!)
     this.colonyGlow = new THREE.PointLight(0xffb454, 0, 140, 1.4);
     this.colonyGlow.position.set(-4, 16, 4);
     scene.add(this.colonyGlow);
 
-    // Subtle starry night dome (visible only at night!)
     this._initStars();
-    // Single-draw-call 3D rain streaks
     this._initRain();
 
     this._cDaySky = new THREE.Color(0x88c2e0);
@@ -258,27 +392,19 @@ export class EnvironmentController {
   }
 
   update(dt, simSpeed, opts, camTarget, soundEngine) {
-    // 1. Advance or lock Day/Night clock
     const mode = opts.dayNightMode || 'dynamic';
-    if (mode === 'day') {
-      this.timeHours = 11.2;
-    } else if (mode === 'golden') {
-      this.timeHours = 17.5;
-    } else if (mode === 'night') {
-      this.timeHours = 22.8;
-    } else {
-      // 1 full 24h cycle = ~110s at 1x speed (smooth, scenic, never jarring!)
+    if (mode === 'day') this.timeHours = 11.2;
+    else if (mode === 'golden') this.timeHours = 17.5;
+    else if (mode === 'night') this.timeHours = 22.8;
+    else {
       const rate = (24 / 110) * Math.max(0.35, simSpeed || 0.35);
       this.timeHours = (this.timeHours + dt * rate) % 24;
     }
 
-    // 2. Dynamic Weather state machine
     const wMode = opts.weatherMode || 'dynamic';
-    if (wMode === 'clear') {
-      this.weather = 'clear';
-    } else if (wMode === 'rain') {
-      this.weather = 'rain';
-    } else {
+    if (wMode === 'clear') this.weather = 'clear';
+    else if (wMode === 'rain') this.weather = 'rain';
+    else {
       this.weatherTimer += dt;
       if (this.weatherTimer >= 42) {
         this.weatherTimer = 0;
@@ -290,14 +416,10 @@ export class EnvironmentController {
     const goalRain = this.weather === 'rain' ? 1.0 : (this.weather === 'overcast' ? 0.25 : 0.0);
     this.rainIntensity += (goalRain - this.rainIntensity) * Math.min(1, dt * 0.8);
 
-    // 3. Compute Sun arc, Sky color, Fog, Shadows & Night Colony Lights
     const h = this.timeHours;
-    const sunAngle = ((h - 6) / 24) * Math.PI * 2; // 6:00=rise, 12:00=zenith, 18:00=set
-    const sunElev = Math.sin(sunAngle);            // -1..+1
-    const sunX = Math.cos(sunAngle) * 165;
-    const sunY = Math.max(24, sunElev * 185);
-    const sunZ = 75 + Math.cos(sunAngle) * 45;
-    this.sunLight.position.set(sunX, sunY, sunZ);
+    const sunAngle = ((h - 6) / 24) * Math.PI * 2;
+    const sunElev = Math.sin(sunAngle);
+    this.sunLight.position.set(Math.cos(sunAngle) * 165, Math.max(24, sunElev * 185), 75 + Math.cos(sunAngle) * 45);
 
     let nightFactor = 0;
     if (h >= 5.5 && h < 8.0) {
@@ -316,7 +438,6 @@ export class EnvironmentController {
       nightFactor = 1;
     }
 
-    // Weather overcast / rain tint
     if (this.rainIntensity > 0.01) {
       const rainTint = this._cRainSky.clone().multiplyScalar(1 - nightFactor * 0.65);
       this._tmpSky.lerp(rainTint, this.rainIntensity * 0.68);
@@ -328,7 +449,6 @@ export class EnvironmentController {
       this.scene.fog.density = 0.00135 + this.rainIntensity * 0.0011 + nightFactor * 0.0005;
     }
 
-    // Sun vs Moonlight color & intensity
     const warmFactor = (h >= 5.5 && h < 8.2) || (h >= 16.5 && h < 19.2) ? 1 : 0;
     this._tmpSun.setHex(nightFactor > 0.55 ? 0x6ea6ff : (warmFactor ? 0xffb86c : 0xfff4dc));
     this.sunLight.color.copy(this._tmpSun);
@@ -339,11 +459,9 @@ export class EnvironmentController {
     this.hemiLight.color.setHex(nightFactor > 0.55 ? 0x3b598a : 0xdff4ff);
     if (this.rimLight) this.rimLight.intensity = 0.45 + nightFactor * 0.35;
 
-    // Warm industrial colony glow at night + visible star dome
     this.colonyGlow.intensity = nightFactor * 4.5;
     if (this.stars) this.stars.material.opacity = Math.max(0, (nightFactor - 0.25) * 1.25 * (1 - this.rainIntensity));
 
-    // 4. Update 3D Rain streaks (single draw call!)
     const showRain = this.weather === 'rain' && opts.particles !== false && this.rainIntensity > 0.35;
     this.rainMesh.visible = showRain;
     if (showRain) {
@@ -366,7 +484,7 @@ export class EnvironmentController {
     }
 
     if (soundEngine) {
-      soundEngine.setRainIntensity(this.weather === 'rain' ? this.rainIntensity : 0);
+      soundEngine.updateAmbience(nightFactor, this.weather === 'rain' ? this.rainIntensity : 0);
     }
   }
 

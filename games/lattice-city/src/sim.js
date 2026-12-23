@@ -1,4 +1,4 @@
-// sim.js — Lattice City v4.2 Archipelago Expansion Engine (Captain of Industry x SimCity)
+// sim.js — Lattice City 3D v1.0 Archipelago Expansion Engine (ExcavationPro)
 // Core Loop: Excavate Dirt (with terraced layers & auto-carved Mine Ramp Roads) ->
 // Haul Dirt to ANY Island Border you choose to EXPAND YOUR ISLAND MUCH LARGER ->
 // Bridge to distant Oil Sands (Fuel), Timber Forest (Housing), Rock Mountain (Roads), and Iron/Coal Islands ->

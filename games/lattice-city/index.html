@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>LATTICE CITY 3D v1.0 — ExcavationPro Industrial Island Builder</title>
-  <meta name="description" content="Excavate terraced open-pit mines with auto-carved haul ramps, dump dirt to expand your 3D island across an archipelago of Oil Sands, Timber Forests, and Rock Mountains, and grow a live SimCity economy." />
+  <meta name="description" content="Excavate terraced open-pit mines with auto-carved haul ramps, dump dirt to expand your 3D island across an archipelago of Oil Sands, Timber Forests, and Rock Mountains, and grow a living industrial city." />
   <meta name="author" content="Justin Helmer / ExcavationPro" />
   <meta name="theme-color" content="#0A0D11" />
   <meta name="robots" content="index, follow" />
@@ -18,15 +18,16 @@
   <meta property="og:site_name" content="excavationpro.ca" />
   <meta property="og:url" content="https://excavationpro.ca/games/lattice-city/" />
   <meta property="og:title" content="LATTICE CITY 3D v1.0 — ExcavationPro" />
-  <meta property="og:description" content="3D Captain of Industry x SimCity island builder. Dig terraced dirt &amp; ore pits with articulated excavators, expand your island into the sea, and compete on the Global Leaderboard." />
-  <meta property="og:image" content="https://excavationpro.ca/games/lattice-city/og.jpg" />
+  <meta property="og:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits with articulated excavators, expand your island into the sea, and compete on the Global Leaderboard." />
+  <meta property="og:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="LATTICE CITY 3D v1.0 — ExcavationPro" />
-  <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg" />
+  <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
+  <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.0" />
+  <link rel="stylesheet" href="./city.css?v=1.0b" />
   <script type="importmap">
     {
       "imports": {
@@ -41,7 +42,7 @@
     <canvas id="glCanvas"></canvas>
 
     <!-- ================================================================
-         ANIMATED GLITCHWING-STYLE MAIN MENU SCREEN (v1.0)
+         ANIMATED EXCAVATIONPRO MAIN MENU SCREEN (v1.0)
          Live 3D Excavators digging terraced pit right behind the glass scrim!
          ================================================================ -->
     <section id="mainMenuScreen" class="menu-screen is-on" aria-label="Lattice City v1.0 Main Menu">
@@ -84,11 +85,11 @@
         <div class="menu-profile">
           <div>BUILD <b>v1.0 RETAIL 3D</b></div>
           <div>ARCHIPELAGO <b id="menuProfileSeed">#12345</b></div>
-          <div>ENGINE <b>THREE.JS + GLITCHWING 3D</b></div>
+          <div>STUDIO <b>EXCAVATIONPRO 3D</b></div>
         </div>
       </div>
 
-      <!-- Glitchwing-Style Floating NOW PLAYING · LYGO RADIO Card -->
+      <!-- Floating NOW PLAYING · LYGO RADIO Card -->
       <div class="now-playing" id="menuNowPlaying">
         <div class="np-head">♫ LYGO RADIO · NOW PLAYING <i></i></div>
         <div class="np-title" id="npTrack">ExcavationPro Stream Ready</div>
@@ -109,10 +110,9 @@
       <div class="menu-dock">
         <span class="md-brand">EXCAVATIONPRO.CA</span>
         <a href="../">ALL GAMES</a>
-        <a href="https://excavationpro.ca/games/glitchwing/">GLITCHWING</a>
         <a href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">MUSIC</a>
         <span class="md-grow"></span>
-        <span>LIVE 3D EXCAVATORS DIGGING IN BACKGROUND</span>
+        <span>♫ BLUEPRINT MORNING · LIVE 3D EXCAVATORS DIGGING</span>
       </div>
     </section>
 
@@ -277,16 +277,34 @@
       <div class="modal-body">
         <div class="opt-grid">
           <div class="opt-row">
-            <label for="optMasterVol">Master Volume <strong id="optMasterVal">75%</strong></label>
-            <input id="optMasterVol" type="range" min="0" max="100" value="75" />
+            <label for="optMasterVol">Master Volume <strong id="optMasterVal">80%</strong></label>
+            <input id="optMasterVol" type="range" min="0" max="100" value="80" />
           </div>
           <div class="opt-row">
-            <label for="optSfxVol">Heavy Equipment &amp; Rain SFX <strong id="optSfxVal">65%</strong></label>
-            <input id="optSfxVol" type="range" min="0" max="100" value="65" />
+            <label for="optSfxVol">Equipment, City &amp; UI SFX <strong id="optSfxVal">70%</strong></label>
+            <input id="optSfxVol" type="range" min="0" max="100" value="70" />
           </div>
           <div class="opt-row">
-            <label for="optMusicVol">LYGO Radio Music Volume <strong id="optMusicVal">55%</strong></label>
+            <label for="optAmbienceVol">Coastal Nature &amp; Rain Ambience <strong id="optAmbienceVal">45%</strong></label>
+            <input id="optAmbienceVol" type="range" min="0" max="100" value="45" />
+          </div>
+          <div class="opt-row">
+            <label for="optAmbientBgmVol">16-bit Chill Game Music (No Vocals) <strong id="optAmbientBgmVal">24%</strong></label>
+            <input id="optAmbientBgmVol" type="range" min="0" max="100" value="24" />
+          </div>
+          <div class="opt-row">
+            <label for="optMenuMusicVol">Main Menu Song (Blueprint Morning) <strong id="optMenuMusicVal">30%</strong></label>
+            <input id="optMenuMusicVol" type="range" min="0" max="100" value="30" />
+          </div>
+          <div class="opt-row">
+            <label for="optMusicVol">LYGO Radio Stream Volume <strong id="optMusicVal">55%</strong></label>
             <input id="optMusicVol" type="range" min="0" max="100" value="55" />
+          </div>
+          <div class="opt-row opt-check">
+            <label><input id="optMenuMusicOn" type="checkbox" checked /> Play Main Menu Music (Blueprint Morning)</label>
+          </div>
+          <div class="opt-row opt-check">
+            <label><input id="optAmbientBgmOn" type="checkbox" checked /> Play 16-bit Chill Looping Game Music</label>
           </div>
           <div class="opt-row">
             <label for="optDayNight">Day / Night Cycle</label>
@@ -408,7 +426,7 @@
     </div>
   </div>
 
-  <script src="./radio.js?v=1.0"></script>
-  <script type="module" src="./src/main.js?v=1.0"></script>
+  <script src="./radio.js?v=1.0b"></script>
+  <script type="module" src="./src/main.js?v=1.0b"></script>
 </body>
 </html>

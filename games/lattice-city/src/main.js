@@ -506,6 +506,7 @@ class LatticeCityApp {
       this._syncVehicles();
     }
     this.inMainMenu = false;
+    this.sound.setSceneMode(false);
     $('mainMenuScreen')?.classList.remove('is-on');
     document.body.classList.remove('menu-active');
     this.setView('overview');
@@ -517,6 +518,7 @@ class LatticeCityApp {
     this.sound.playClick();
     this._closeModals();
     this.inMainMenu = true;
+    this.sound.setSceneMode(true);
     this._refreshMainMenuState();
     $('mainMenuScreen')?.classList.add('is-on');
     document.body.classList.add('menu-active');
@@ -543,10 +545,11 @@ class LatticeCityApp {
     }
     this.fx.enabled = o.particles !== false;
 
-    // Sync Music Volume to LYGO Radio player kit
+    // Sync Music Volume to LYGO Radio player kit + update Menu/16-bit BGM volumes
     if (window.LatticeRadio && typeof window.LatticeRadio.setVol === 'function') {
-      window.LatticeRadio.setVol(Math.max(0, Math.min(1, (o.masterVol ?? 0.75) * (o.musicVol ?? 0.55))));
+      window.LatticeRadio.setVol(Math.max(0, Math.min(1, (o.masterVol ?? 0.80) * (o.musicVol ?? 0.55))));
     }
+    this.sound.syncMusicState();
 
     this._syncOptionsUI();
   }
@@ -555,18 +558,26 @@ class LatticeCityApp {
     const o = this.options;
     const setVal = (id, v) => { const el = $(id); if (el) el.value = String(v); };
     const setTxt = (id, t) => { const el = $(id); if (el) el.textContent = t; };
-    setVal('optMasterVol', Math.round((o.masterVol ?? 0.75) * 100));
-    setTxt('optMasterVal', `${Math.round((o.masterVol ?? 0.75) * 100)}%`);
-    setVal('optSfxVol', Math.round((o.sfxVol ?? 0.65) * 100));
-    setTxt('optSfxVal', `${Math.round((o.sfxVol ?? 0.65) * 100)}%`);
+    const setChk = (id, b) => { const el = $(id); if (el) el.checked = !!b; };
+    setVal('optMasterVol', Math.round((o.masterVol ?? 0.80) * 100));
+    setTxt('optMasterVal', `${Math.round((o.masterVol ?? 0.80) * 100)}%`);
+    setVal('optSfxVol', Math.round((o.sfxVol ?? 0.70) * 100));
+    setTxt('optSfxVal', `${Math.round((o.sfxVol ?? 0.70) * 100)}%`);
+    setVal('optAmbienceVol', Math.round((o.ambienceVol ?? 0.45) * 100));
+    setTxt('optAmbienceVal', `${Math.round((o.ambienceVol ?? 0.45) * 100)}%`);
+    setVal('optAmbientBgmVol', Math.round((o.ambientBgmVol ?? 0.24) * 100));
+    setTxt('optAmbientBgmVal', `${Math.round((o.ambientBgmVol ?? 0.24) * 100)}%`);
+    setVal('optMenuMusicVol', Math.round((o.menuMusicVol ?? 0.30) * 100));
+    setTxt('optMenuMusicVal', `${Math.round((o.menuMusicVol ?? 0.30) * 100)}%`);
     setVal('optMusicVol', Math.round((o.musicVol ?? 0.55) * 100));
     setTxt('optMusicVal', `${Math.round((o.musicVol ?? 0.55) * 100)}%`);
+    setChk('optMenuMusicOn', o.menuMusicOn !== false);
+    setChk('optAmbientBgmOn', o.ambientBgmOn !== false);
     setVal('optDayNight', o.dayNightMode || 'dynamic');
     setVal('optWeather', o.weatherMode || 'dynamic');
     setVal('optQuality', o.quality || 'high');
     setVal('optAutosave', String(o.autosaveMin ?? 2));
-    const pChk = $('optParticles');
-    if (pChk) pChk.checked = o.particles !== false;
+    setChk('optParticles', o.particles !== false);
 
     const cacheEl = $('optCacheInfo');
     if (cacheEl) {
@@ -716,22 +727,25 @@ class LatticeCityApp {
     if (this.tool === 'dig') {
       const r = this.terrain.setDigRect(a.x, a.z, b.x, b.z, this.digDepth);
       if (r.ok) {
-        this.sound.playBuild();
+        this.sound.playZone();
         this._updateHUD(true);
         this._setToast(`Assigned ${r.w}×${r.h} Mine Pit (${r.count} tiles · -${r.depthLayers} layers) — Excavators carving ramps!`);
       } else {
+        this.sound.playDeny();
         this._setToast('Cannot mine ocean or occupied buildings — drag over dry dirt/ore land.', true);
       }
     } else if (this.tool === 'dump') {
       const r = this.terrain.setDumpRect(a.x, a.z, b.x, b.z);
       if (r.ok) {
-        this.sound.playBuild();
+        this.sound.playZone();
         this._updateHUD(true);
         this._setToast(`Assigned ${r.count} Island Expansion shoreline tiles!`);
+      } else {
+        this.sound.playDeny();
       }
     } else if (this.tool === 'clear') {
       const r = this.terrain.clearRect(a.x, a.z, b.x, b.z);
-      if (r.ok) { this.sound.playClick(); this._setToast(`Cleared ${r.count} zone tiles.`); }
+      if (r.ok) { this.sound.playClear(); this._setToast(`Cleared ${r.count} zone tiles.`); }
     }
   }
 
@@ -804,12 +818,12 @@ class LatticeCityApp {
       if (this.sim.cash >= roadCash && this.terrain.layRoad(tx, tz)) {
         this.sim.cash -= roadCash;
         if (hasRock) this.sim.res.rock -= 2;
-        this.sound.playClick();
+        this.sound.playRoad();
         this._updateHUD(true);
       }
     } else if (this.tool === 'bulldoze') {
       if (this.sim.demolishAt(tx, tz)) {
-        this.sound.playBuild();
+        this.sound.playClear();
         this._syncBuildings();
         this._updateHUD(true);
       }
@@ -824,6 +838,7 @@ class LatticeCityApp {
         this._updateHUD(true);
         this._setToast(`Constructed ${BUILDINGS[this.tool].name}!`);
       } else {
+        this.sound.playDeny();
         this._setToast(res.reason, true);
       }
     }
@@ -1064,6 +1079,9 @@ class LatticeCityApp {
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => btn.addEventListener('click', () => this._closeModals()));
 
+    // Unlock audio cleanly on very first pointer interaction anywhere (including Main Menu!)
+    document.addEventListener('pointerdown', () => this.sound.unlock(), { passive: true, once: true });
+
     // Options Modal live inputs
     const bindRange = (id, key) => {
       const el = $(id);
@@ -1076,7 +1094,23 @@ class LatticeCityApp {
     };
     bindRange('optMasterVol', 'masterVol');
     bindRange('optSfxVol', 'sfxVol');
+    bindRange('optAmbienceVol', 'ambienceVol');
+    bindRange('optAmbientBgmVol', 'ambientBgmVol');
+    bindRange('optMenuMusicVol', 'menuMusicVol');
     bindRange('optMusicVol', 'musicVol');
+
+    const bindChk = (id, key) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        this.sound.unlock();
+        this.options[key] = el.checked;
+        this._applyOptions(true);
+      });
+    };
+    bindChk('optMenuMusicOn', 'menuMusicOn');
+    bindChk('optAmbientBgmOn', 'ambientBgmOn');
+    bindChk('optParticles', 'particles');
 
     const bindSel = (id, key, asNum = false) => {
       const el = $(id);
@@ -1091,9 +1125,6 @@ class LatticeCityApp {
     bindSel('optQuality', 'quality');
     bindSel('optAutosave', 'autosaveMin', true);
 
-    const pChk = $('optParticles');
-    if (pChk) pChk.addEventListener('change', () => { this.options.particles = pChk.checked; this._applyOptions(true); });
-
     on('btnClearCache', () => {
       try {
         localStorage.removeItem(SAVE_KEY);
@@ -1104,9 +1135,12 @@ class LatticeCityApp {
       this._setToast('Cleared saved browser cache cleanly.');
     });
 
-    // Main Menu Music Mirror buttons (drive the single LYGO Radio player cleanly without duplicate audio!)
-    on('npPlay', () => $('radioPlay')?.click());
-    on('npNext', () => $('radioNext')?.click());
+    // Pause Menu/Ambient BGM automatically when user starts LYGO Radio!
+    const syncRad = () => setTimeout(() => this.sound.syncMusicState(), 120);
+    on('radioPlay', syncRad);
+    on('radioNext', syncRad);
+    on('npPlay', () => { $('radioPlay')?.click(); syncRad(); });
+    on('npNext', () => { $('radioNext')?.click(); syncRad(); });
     on('npMute', () => $('radioMute')?.click());
 
     const taxSlider = $('taxSlider');
