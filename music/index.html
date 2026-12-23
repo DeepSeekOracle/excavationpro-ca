@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excavationpro Studio — Free Browser Music Editor</title>
-<meta name="description" content="Free browser music studio with loops, per-track BPM and metadata scanning, free add-on modules, mixing, and WAV/MP3 export. Audio stays local.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, BPM finder, BPM detection, metadata scanner, waveform editor, add-on modules, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
+<meta name="description" content="Free browser studio with loops, BPM analysis and tempo fit, metadata scanning, free synth add-ons, mixing, and WAV/MP3 export. Audio stays local.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
@@ -44,7 +44,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://excavationpro.ca/music/">
 <meta property="og:title" content="Excavationpro Studio — Music Architect">
-<meta property="og:description" content="A free, no-login browser studio: loops, per-track BPM and metadata, free add-on modules, recording, mixing, and WAV/MP3 export. Audio stays local.">
+<meta property="og:description" content="A free, no-login browser studio: loops, BPM fit and time-stretch, free synth add-ons, recording, mixing, and WAV/MP3 export. Audio stays local.">
 <meta property="og:site_name" content="Excavationpro">
 <meta property="og:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta property="og:image:url" content="https://excavationpro.ca/assets/og-studio.jpg">
@@ -58,13 +58,13 @@
 <meta name="twitter:creator" content="@Excavationpro">
 <meta name="twitter:url" content="https://excavationpro.ca/music/">
 <meta name="twitter:title" content="Excavationpro Studio — Music Architect">
-<meta name="twitter:description" content="Free browser studio with loops, per-track BPM and metadata, free add-on modules, mixing, and WAV/MP3 export. No account. Local audio.">
+<meta name="twitter:description" content="Free browser studio with loops, BPM analysis and tempo fit, free synth add-ons, mixing, and WAV/MP3 export. No account. Local audio.">
 <meta name="twitter:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta name="twitter:image:alt" content="Excavationpro Studio — Music Architect">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=1.5.1">
+<link rel="stylesheet" href="/music/studio.css?v=1.6.0">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -97,7 +97,7 @@
       "browserRequirements": "Requires JavaScript and the Web Audio API",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CAD" },
-      "description": "A free browser music editor with built-in loops, per-track BPM detection, metadata scanning, free add-on modules, arranging, generating beats and synth parts, recording, mixing, and exporting WAV or MP3 files.",
+      "description": "A free browser music editor with built-in loops, BPM fit and pitch-preserving time-stretching, metadata scanning, free add-on synth and mastering modules, arranging, generating beats and synth parts, recording, mixing, and exporting WAV or MP3 files.",
       "featureList": [
         "Multi-track audio arrangement",
         "Trim, drag, split, cut, copy, paste, and duplicate clips",
@@ -106,10 +106,11 @@
         "Built-in loop library and quick-add Sounds panel",
         "Per-track BPM Finder tempo detection",
         "Project BPM anchor and alignment range",
+        "Pitch-preserving Tempo fit time-stretch for tracks and whole projects",
         "Track metadata scanner with waveform and tag report",
         "Zoomable waveform timeline",
         "Free add-on module board with per-track and project routing",
-        "Pitchy-powered tuner, voice clarity, vinyl spin, wave morph, and pulse synth add-ons",
+        "Tone.js synth pack, Tuna chorus and phaser, master meter, Pitchy tuner, voice clarity, vinyl spin, wave morph, and pulse synth add-ons",
         "Whole-project and per-track add-on bypass switches",
         "Microphone recording",
         "Per-track tone, compressor, reverb send, and delay send",
@@ -130,7 +131,7 @@
       "@id": "https://excavationpro.ca/music/#webpage",
       "url": "https://excavationpro.ca/music/",
       "name": "Excavationpro Studio — Free Browser Music Editor",
-      "description": "Free browser studio for loops, BPM and metadata analysis, add-on modules, arranging, recording, and mixing. Local audio processing, full editor mode, effects, and WAV/MP3 export from Excavationpro.",
+      "description": "Free browser studio for loops, BPM fit and time-stretch, add-on synth modules, arranging, recording, and mixing. Local audio processing, full editor mode, effects, and WAV/MP3 export from Excavationpro.",
       "isPartOf": { "@id": "https://excavationpro.ca/#website" },
       "about": { "@id": "https://excavationpro.ca/music/#studio" },
       "primaryImageOfPage": {
@@ -173,12 +174,12 @@
         {
           "@type": "Question",
           "name": "How do I read a track's BPM and metadata?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Import audio and BPM Finder measures the tempo locally. The track line shows the estimated BPM and a Meta button. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and aligned range; tracks outside the range are marked. The analysis flags alignment and does not time-stretch audio." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Import audio and BPM Finder measures the tempo locally. The track line shows the estimated BPM and a Meta button. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and aligned range; tracks outside the range are marked. Tempo fit time-stretches the selected track or all known tracks to the anchor with pitch preserved, and Undo restores the original timing. Use ÷2 / ×2 to correct a half- or double-time reading before fitting." }
         },
         {
           "@type": "Question",
           "name": "What are the add-ons?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The Add-ons tab is a module board for free, local audio tools. It ships with a Pitchy-powered Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, and Pulse Synth. Each module can run on a track line or the project bus. The Whole project switch bypasses every add-on, and each track line has its own add-ons switch. Modules are installed as separate browser modules under music/modules, so the core editor does not need to change to add another. They are not VST/AU plugins, and audio stays in the browser." }
+          "acceptedAnswer": { "@type": "Answer", "text": "The Add-ons tab is a module board for free, local audio tools. It ships with a Pitchy-powered Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, Pulse Synth, a Tone.js Tone Synth pack, a Master Meter, and Tuna.js Chorus and Phaser effects. Each module can run on a track line or the project bus. The Whole project switch bypasses every add-on, and each track line has its own add-ons switch. Modules are installed as separate browser modules under music/modules, so the core editor does not need to change to add another. They are not VST/AU plugins, and audio stays in the browser." }
         },
         {
           "@type": "Question",
@@ -422,7 +423,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-line"></span>EXCAVATIONPRO · BROWSER STUDIO</p>
         <h1 id="studioTitle">Music <em>Architect</em></h1>
-        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, extend tracks with free add-ons, shape the clips, and export the mix. Your audio never leaves this browser.</p>
+        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, fit the tempo with pitch-preserving time-stretch, extend tracks with free synth and mastering add-ons, shape the clips, and export the mix. Your audio never leaves this browser.</p>
         <div class="hero-actions">
           <a class="btn primary" href="/music/?studio=1">Open full editor <svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg></a>
           <a class="btn" href="#studio">Embedded studio</a>
@@ -812,7 +813,34 @@
                   <input id="bpmRangeInput" class="bpm-number" type="number" min="0" max="20" step="0.1" value="1">
                 </div>
                 <p class="info-note" id="bpmRangeNote">Aligned range: 95–97 BPM. A track is flagged when any of its source clips falls outside this range.</p>
-                <p class="info-note">Changing the anchor redraws the project bar grid and future generator tempo; existing audio keeps its recorded tempo. BPM Finder flags alignment and does not time-stretch clips.</p>
+                <p class="info-note">Changing the anchor redraws the project bar grid and future generator tempo; existing audio keeps its recorded tempo until you use <strong>Tempo fit</strong>. Time-stretch preserves pitch.</p>
+              </section>
+              <section class="control-group tempo-fit-group" aria-labelledby="tempoFitHeading">
+                <div class="bpm-audit-head">
+                  <h3 id="tempoFitHeading">Tempo fit</h3>
+                  <span class="bpm-audit-count" id="bpmFitEligibleCount">No tracks</span>
+                </div>
+                <div class="tempo-fit-row">
+                  <div class="tempo-fit-copy">
+                    <span>Selected track</span>
+                    <strong id="bpmFitTrackName">No track selected</strong>
+                    <small id="bpmFitTrackMeta">Select a track line</small>
+                  </div>
+                  <button class="btn compact primary" id="bpmFitTrackBtn" type="button" disabled>Fit to anchor</button>
+                </div>
+                <div class="tempo-fit-row">
+                  <div class="tempo-fit-copy">
+                    <span>Whole project</span>
+                    <strong>Fit all known tracks</strong>
+                    <small id="bpmFitAllMeta">—</small>
+                  </div>
+                  <button class="btn compact" id="bpmFitAllBtn" type="button" disabled>Fit all</button>
+                </div>
+                <label class="tempo-fit-check" for="bpmFitWarpInput">
+                  <input id="bpmFitWarpInput" type="checkbox" checked>
+                  <span><b>Warp clip positions</b> — scale clip starts with the track so multiple phrases stay in order.</span>
+                </label>
+                <p class="info-note">Stretch a 70 BPM vocal to a 120 BPM beat, or fit every known track to the project anchor. Correct an octave-off reading with Meta ÷2 / ×2 first; mixed-tempo tracks are skipped. Pitch stays. This is a local Signalsmith Stretch render and one Undo step.</p>
               </section>
               <section class="control-group">
                 <div class="bpm-audit-head">
@@ -822,7 +850,7 @@
                 <div class="bpm-audit-list" id="bpmAuditList" aria-live="polite"></div>
                 <p class="info-note">Each track line carries its own estimated BPM and a Meta button. Click a track row here to select it; open Meta for the waveform, file tags, and the full scanner report.</p>
               </section>
-              <p class="bpm-source-note">Tempo is estimated locally by <strong>BPM Finder</strong>. Tags, encoder markers, and waveform measurements come from the local LYGO metadata scanner. Nothing is uploaded. <a href="https://bpmfinder.ca/app.html" target="_blank" rel="noopener noreferrer">Open the standalone BPM Finder</a>.</p>
+              <p class="bpm-source-note">Tempo is estimated locally by <strong>BPM Finder</strong>. Tempo fit runs the MIT <strong>Signalsmith Stretch</strong> engine in a local worker. Tags, encoder markers, and waveform measurements come from the local LYGO metadata scanner. Nothing is uploaded. <a href="https://bpmfinder.ca/app.html" target="_blank" rel="noopener noreferrer">Open the standalone BPM Finder</a>.</p>
             </section>
 
             <section id="modulesPanel" class="inspector-panel modules-panel" role="tabpanel" aria-labelledby="modulesTab" hidden>
@@ -884,12 +912,12 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-timer"></use></svg>
         <h3>Analyze</h3>
-        <p>Each imported track gets a local BPM estimate on its own line. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and range.</p>
+        <p>Each imported track gets a local BPM estimate on its own line. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and range, and Tempo fit time-stretches a track or the whole project to the anchor with pitch preserved.</p>
       </article>
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>
         <h3>Generate</h3>
-        <p>The loop library adds ready-made beats, bass, pads, and leads as new tracks. Beat Lab draws a drum pattern; Synth Lab turns a note grid into a bass, pad, pluck, or lead loop.</p>
+        <p>The loop library adds ready-made beats, bass, pads, and leads as new tracks. Beat Lab draws a drum pattern; Synth Lab turns a note grid into a bass, pad, pluck, or lead loop. Add-ons add a Pulse Synth and a Tone.js synth pack with keys, pad, bass, and drum engines.</p>
       </article>
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>
@@ -899,7 +927,7 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>
         <h3>Mix &amp; bounce</h3>
-        <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, and 16-bit/24-bit WAV or 320 kbps MP3 render of the song or loop region.</p>
+        <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, mastering meter, and 16-bit/24-bit WAV or 320 kbps MP3 render of the song or loop region.</p>
       </article>
     </div>
 
@@ -913,9 +941,9 @@
         <div class="workflow-step"><b>03 / BUILD</b><h3>Add rhythm and tone</h3><p>Stack loops from the library, or use Beat Lab for the pulse and Synth Lab for bass, pad, or lead material. Each generator renders locally and becomes an ordinary clip.</p></div>
         <div class="workflow-step"><b>04 / MIX</b><h3>Set the signal flow</h3><p>Balance levels and pan, shape the tone, compress what needs control, then use the sends to place the track in a room.</p></div>
       </div>
-      <p>Every imported track is also a small report. The line shows an estimated BPM from the local BPM Finder; <strong>Meta</strong> opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. Set the project BPM anchor and range in the BPM tab to see which tracks sit on the grid and which are outside it. The waveform zooms to 400 px/s for micro edits, and the track report draws both the project grid and the file's own beat grid.</p>
+      <p>Every imported track is also a small report. The line shows an estimated BPM from the local BPM Finder; <strong>Meta</strong> opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. Set the project BPM anchor and range in the BPM tab to see which tracks sit on the grid and which are outside it. <strong>Tempo fit</strong> then time-stretches the selected track, or every known track, to the anchor while preserving pitch. The waveform zooms to 400 px/s for micro edits, and the track report draws both the project grid and the file's own beat grid.</p>
       <p>Every generator has an ordinary destination: the buffer. A Beat Lab pattern renders at the project tempo and appears as a clip you can move, trim, duplicate, or delete. Nothing is stored as an uneditable magic object, and nothing leaves the browser. That makes the studio a good place to sketch even if you plan to finish elsewhere.</p>
-      <p><strong>Free add-ons are separate from the core.</strong> The <strong>Add-ons</strong> tab is a module board that loads whatever is installed under <code>music/modules/</code>: Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, and Pulse Synth today. Every module can run on a track line or the project bus; the <strong>Whole project</strong> switch and each track-line switch bypass the entire add-on path. Modules are isolated local files, so adding another does not require changing the core editor. They are not VST/AU plugins.</p>
+      <p><strong>Free add-ons are separate from the core.</strong> The <strong>Add-ons</strong> tab is a module board that loads whatever is installed under <code>music/modules/</code>: Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, Pulse Synth, Tone Synth, Master Meter, Tuna Chorus, and Tuna Phaser today. Every module can run on a track line or the project bus; the <strong>Whole project</strong> switch and each track-line switch bypass the entire add-on path. Modules are isolated local files, so adding another does not require changing the core editor. They are not VST/AU plugins.</p>
 
       <h3>Why the interface looks like this</h3>
       <p>A music architect works with constraints. The dark drafting-board surface, gridded lanes, numbered plates, and single amber focus color are there to separate structure from decoration. The timeline is the largest thing on the page because arrangement is the primary decision. The inspector is a column, not a maze, because signal flow should read top-to-bottom: level, tone, dynamics, space. The transport stays above everything because time is the one resource you should never have to look for.</p>
@@ -932,7 +960,7 @@
       <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The tone stage is a low shelf, a mid presence filter, and a high shelf. Dynamics use a compressor with threshold, ratio, attack, and release. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
 
       <h2>What the studio does not pretend to be</h2>
-      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input, VST/AU plugin loading, time-stretching, automatic stem separation, or cloud project sync. Its add-ons are separate local browser modules rather than native plugins. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
+      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input, VST/AU plugin loading, automatic beat mapping of mixed-tempo material, automatic stem separation, or cloud project sync. Tempo fit works on tracks with one known tempo and skips mixed-tempo tracks. Its add-ons are separate local browser modules rather than native plugins. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
       <p>Those limits are deliberate. A smaller surface means fewer hidden behaviours. If the tool says a clip is split or a fader moved, you can see the change in the session state and hear it in the next pass. The goal is not to replace a full studio; it is to make the first honest version of an idea possible, free, in a browser, with the structural tools intact.</p>
 
       <h2>Questions from the bench</h2>
@@ -951,11 +979,11 @@
         </details>
         <details class="faq">
           <summary>How do I read a track's BPM and metadata?</summary>
-          <p>Import audio and <strong>BPM Finder</strong> estimates the tempo locally. The track line shows the estimate and a <strong>Meta</strong> button. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and aligned range; tracks outside the range are marked. Use ÷2 / ×2 to correct an octave error and “Use as anchor” to adopt a source tempo for the session. The analysis flags alignment and does not time-stretch audio.</p>
+          <p>Import audio and <strong>BPM Finder</strong> estimates the tempo locally. The track line shows the estimate and a <strong>Meta</strong> button. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and aligned range; tracks outside the range are marked. Use ÷2 / ×2 to correct an octave error and “Use as anchor” to adopt a source tempo for the session. <strong>Tempo fit</strong> time-stretches the selected track, or every known track, to the anchor while preserving pitch; Undo restores the original timing. A mixed-tempo track is skipped rather than guessed.</p>
         </details>
         <details class="faq">
           <summary>What are the add-ons?</summary>
-          <p>The <strong>Add-ons</strong> tab is a module board for free, local audio tools. It ships with a <strong>Pitch Tuner</strong> (Pitchy), <strong>Voice Clarity</strong>, <strong>Vinyl Spin</strong>, <strong>Wave Morph</strong>, and <strong>Pulse Synth</strong>. Each module can run on a track line or the project bus. <strong>Whole project</strong> is the master bypass; each track line also has its own add-ons switch on the track header. Modules are installed as separate browser modules under <code>music/modules</code>, so adding another does not require changing the core editor. They are not VST/AU plugins, and audio stays in the browser.</p>
+          <p>The <strong>Add-ons</strong> tab is a module board for free, local audio tools. It ships with a <strong>Pitch Tuner</strong> (Pitchy), <strong>Voice Clarity</strong>, <strong>Vinyl Spin</strong>, <strong>Wave Morph</strong>, <strong>Pulse Synth</strong>, <strong>Tone Synth</strong> (Tone.js keys, pad, bass, and drums), <strong>Master Meter</strong>, and <strong>Tuna Chorus</strong> and <strong>Tuna Phaser</strong> (Tuna.js). Each module can run on a track line or the project bus. <strong>Whole project</strong> is the master bypass; each track line also has its own add-ons switch on the track header. Modules are installed as separate browser modules under <code>music/modules</code>, so adding another does not require changing the core editor. They are not VST/AU plugins, and audio stays in the browser.</p>
         </details>
         <details class="faq">
           <summary>How do I zoom in for micro editing?</summary>
@@ -1316,6 +1344,23 @@
   </div>
 </dialog>
 
+<dialog class="studio-dialog small" id="tempoFitDialog" aria-labelledby="tempoFitTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">TEMPO FIT / SIGNALSMITH STRETCH</p>
+      <h2 id="tempoFitTitle">Fitting the tempo</h2>
+      <p id="tempoFitDialogNote">Signalsmith Stretch keeps the pitch while changing the clip timing. Undo restores the original.</p>
+    </header>
+    <div class="dialog-body">
+      <div class="export-progress" aria-hidden="true"><b id="tempoFitBar"></b></div>
+      <p class="export-status" id="tempoFitStatus">Preparing the stretch engine…</p>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note">Local only · no upload · wait for the fit to finish</span>
+    </footer>
+  </div>
+</dialog>
+
 <dialog class="studio-dialog small support-dialog" id="supportDialog" aria-labelledby="supportTitle">
   <div class="dialog-shell">
     <header class="dialog-head">
@@ -1415,11 +1460,11 @@
         </div>
         <div>
           <h3>Tempo &amp; metadata</h3>
-          <p>Imported audio is measured locally by BPM Finder as it lands on a track. The track line shows an estimated BPM and a <strong>Meta</strong> button. Set the project BPM anchor and range in the <strong>BPM</strong> tab; tracks outside the range are flagged. Meta shows the waveform with the project and file beat grids, file tags, encoder chain, generator markers, coverage, and a copyable report. Use ÷2 / ×2 to correct a half-time reading and “Use as anchor” to adopt a source tempo for the session. Changing the anchor redraws the bar grid and future generators; it flags alignment but does not time-stretch existing audio.</p>
+          <p>Imported audio is measured locally by BPM Finder as it lands on a track. The track line shows an estimated BPM and a <strong>Meta</strong> button. Set the project BPM anchor and range in the <strong>BPM</strong> tab; tracks outside the range are flagged. Meta shows the waveform with the project and file beat grids, file tags, encoder chain, generator markers, coverage, and a copyable report. Use ÷2 / ×2 to correct a half-time reading and “Use as anchor” to adopt a source tempo for the session. Changing the anchor redraws the bar grid and future generators; existing audio keeps its tempo until you use <strong>Tempo fit</strong>. Tempo fit time-stretches the selected track, or all known tracks, to the anchor while preserving pitch; it runs locally on Signalsmith Stretch and is one Undo step. Mixed-tempo tracks are skipped.</p>
         </div>
         <div>
           <h3>Add-ons</h3>
-          <p>Open the <strong>Add-ons</strong> tab for the module board. <strong>Whole project</strong> is the master switch; each track line has its own switch on the track header. Every module has <strong>Project bus</strong> and <strong>Track lines</strong> routing, so it can process the master mix, one or more track channels, or both. Modules are inserted only while switched on; with the master off, no add-on receives audio and the original path is untouched. Pitch Tuner uses the MIT-licensed Pitchy detector; the included add-on modules cover tuning, voice clarity, turntable motion, wave shaping, and a browser synth. Add-ons are separate files under <code>music/modules/</code>, not VST/AU plugins. They are local browser modules; no audio leaves the device.</p>
+          <p>Open the <strong>Add-ons</strong> tab for the module board. <strong>Whole project</strong> is the master switch; each track line has its own switch on the track header. Every module has <strong>Project bus</strong> and <strong>Track lines</strong> routing, so it can process the master mix, one or more track channels, or both. Modules are inserted only while switched on; with the master off, no add-on receives audio and the original path is untouched. Pitch Tuner uses the MIT-licensed Pitchy detector, Tone Synth uses Tone.js, Tuna Chorus and Tuna Phaser use Tuna.js, and Master Meter is studio-built. The included add-on modules cover tuning, voice clarity, turntable motion, wave shaping, synth generation with keys, pad, bass, and drums, modulation, and mastering metering. Add-ons are separate files under <code>music/modules/</code>, not VST/AU plugins. They are local browser modules; no audio leaves the device.</p>
         </div>
         <div>
           <h3>Recording</h3>
@@ -1434,10 +1479,10 @@
           <p>Music Architect is free, local-first, and ad-supported. If it helps your process, a PayPal tip keeps it running. Nothing in the editor is locked behind a donation request, and the export reminder never blocks a download. <a href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer">Support via PayPal</a>. If you can't tip, <a href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">follow the music on your listening apps</a> — it helps just as much.</p>
         </div>
       </div>
-      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
+      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.5.1 · Music Architect</span>
+      <span class="dialog-note">Version 1.6.0 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1470,7 +1515,7 @@
 </div>
 
 <script src="/music/vendor/jszip.min.js"></script>
-<script src="/music/studio.js?v=1.5.1"></script>
+<script src="/music/studio.js?v=1.6.0"></script>
 <script>
 (function () {
   function grantAds() {

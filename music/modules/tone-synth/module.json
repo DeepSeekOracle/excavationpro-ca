@@ -1,0 +1,52 @@
+{
+  "id": "tone-synth",
+  "name": "Tone Synth",
+  "version": "1.0.0",
+  "category": "synth",
+  "kind": "generator",
+  "description": "A Tone.js synth pack with keys, pad, bass, and drum engines. It renders one bar at the current project tempo, with a key and space control, and adds a ready-to-arrange clip on its own track.",
+  "license": "MIT · Tone.js 15.1.22",
+  "source": "https://tonejs.github.io/",
+  "scopes": [],
+  "defaultScopes": [],
+  "actionLabel": "Add a one-bar Tone Synth clip",
+  "parameters": [
+    {
+      "id": "engine",
+      "label": "Instrument",
+      "type": "select",
+      "default": "keys",
+      "options": [
+        { "value": "keys", "label": "Keys arpeggio" },
+        { "value": "pad", "label": "Warm pad" },
+        { "value": "bass", "label": "Sub bass" },
+        { "value": "drums", "label": "Tone drums" }
+      ]
+    },
+    {
+      "id": "key",
+      "label": "Key",
+      "type": "select",
+      "default": "C",
+      "options": [
+        { "value": "C", "label": "C" },
+        { "value": "D", "label": "D" },
+        { "value": "E", "label": "E" },
+        { "value": "F", "label": "F" },
+        { "value": "G", "label": "G" },
+        { "value": "A", "label": "A" },
+        { "value": "B", "label": "B" }
+      ]
+    },
+    {
+      "id": "space",
+      "label": "Space / delay",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "default": 30,
+      "unit": "%"
+    }
+  ]
+}

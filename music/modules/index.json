@@ -5,6 +5,10 @@
     "voice-clarity",
     "vinyl-spin",
     "wave-morph",
-    "pulse-synth"
+    "pulse-synth",
+    "tone-synth",
+    "master-meter",
+    "tuna-chorus",
+    "tuna-phaser"
   ]
 }

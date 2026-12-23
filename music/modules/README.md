@@ -92,13 +92,19 @@ The host provides generic controls from `module.json`. A module can also export 
 - **Vinyl Spin** (effect, studio-built): tone roll-off, wow, flutter, warm drive.
 - **Wave Morph** (effect, studio-built): wave shaping with drive, foldback, tone and wet/dry.
 - **Pulse Synth** (generator, studio-built): one-bar pulse arpeggio at the project tempo.
+- **Tone Synth** (generator, MIT): Tone.js 15.1.22 synth pack. Keys, pad, bass, and drum engines render one bar at the project tempo. Tone.js is lazily loaded from `vendor/Tone.js`.
+- **Master Meter** (analyzer, studio-built): stereo RMS, sample peak, crest factor, and correlation on a track line or the project bus.
+- **Tuna Chorus** (effect, MIT): Tuna.js 1.1.3 stereo chorus with rate, depth, and feedback.
+- **Tuna Phaser** (effect, MIT): Tuna.js 1.1.3 stereo phaser with rate, depth, and feedback.
 
 ## Free sources for future modules
 
-- Tone.js (MIT) — synth and effects toolkit: https://tonejs.github.io/
-- Pitchy (MIT) — pitch detection: https://github.com/ianprime0509/pitchy
-- RNNoise — voice denoising: https://github.com/xiph/rnnoise
-- wavesurfer.js (BSD-3-Clause) — waveform rendering: https://wavesurfer.xyz/
-- SoundTouchJS — pitch/tempo: https://github.com/cutterbl/SoundTouchJS
+- Tone.js (MIT) — synth and effects toolkit: https://tonejs.github.io/ (already used by Tone Synth)
+- Tuna.js (MIT) — Web Audio effects: https://github.com/Theodeus/tuna (already used by Tuna Chorus / Phaser)
+- Signalsmith Stretch (MIT) — high-quality pitch/time stretch: https://github.com/Signalsmith-Audio/signalsmith-stretch (already powers core Tempo fit)
+- Pitchy (MIT) — pitch detection: https://github.com/ianprime0509/pitchy (already used by Pitch Tuner)
+- RNNoise (BSD-3-Clause) — voice denoising: https://github.com/xiph/rnnoise — strong candidate for a future voice module.
+- Rubber Band (GPL-2.0) — high-quality time/pitch library. Not selected because its GPL licence is a poor fit for this site's mixed-licence bundle.
+- SoundTouchJS (MPL-2.0) — pitch/tempo tooling; Signalsmith Stretch was chosen for its MIT licence and offline PCM support.
 
 Check each project's current license and browser/offline-support requirements before wiring it in.

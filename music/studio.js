@@ -28,6 +28,8 @@
     turntable: 'Turntable',
     wave: 'Wave',
     synth: 'Synth',
+    master: 'Master',
+    morph: 'Morph',
     utility: 'Utility'
   };
 
@@ -196,6 +198,13 @@
     bpmRangeNote: $('bpmRangeNote'),
     bpmAuditList: $('bpmAuditList'),
     bpmAlignedCount: $('bpmAlignedCount'),
+    bpmFitEligibleCount: $('bpmFitEligibleCount'),
+    bpmFitTrackName: $('bpmFitTrackName'),
+    bpmFitTrackMeta: $('bpmFitTrackMeta'),
+    bpmFitTrackBtn: $('bpmFitTrackBtn'),
+    bpmFitAllMeta: $('bpmFitAllMeta'),
+    bpmFitAllBtn: $('bpmFitAllBtn'),
+    bpmFitWarpInput: $('bpmFitWarpInput'),
     modulesCount: $('modulesCount'),
     modulesRegistryNote: $('modulesRegistryNote'),
     modulesMasterToggle: $('modulesMasterToggle'),
@@ -323,6 +332,11 @@
     exportProgressBar: $('exportProgressBar'),
     exportStatus: $('exportStatus'),
     exportRenderBtn: $('exportRenderBtn'),
+    tempoFitDialog: $('tempoFitDialog'),
+    tempoFitTitle: $('tempoFitTitle'),
+    tempoFitDialogNote: $('tempoFitDialogNote'),
+    tempoFitBar: $('tempoFitBar'),
+    tempoFitStatus: $('tempoFitStatus'),
     newDialog: $('newDialog'),
     blankSessionBtn: $('blankSessionBtn'),
     demoSessionBtn: $('demoSessionBtn'),
@@ -575,6 +589,9 @@
   let trackMetaRenderToken = 0;
   let bpmBackfillRunning = false;
   let supportPromptTimer = null;
+  let tempoFitRunning = false;
+  let tempoStretchWorkerPromise = null;
+  const TEMPO_FIT_TOLERANCE = 0.5;
   const moduleRegistry = { loaded: false, order: [], byId: new Map(), errors: [] };
   let moduleRegistryPromise = null;
   let moduleReadoutLast = 0;
@@ -2227,6 +2244,261 @@
     };
   }
 
+  function getTempoFitPlan(track, targetBpm) {
+    if (!track) return { ok: false, reason: 'Select a track line first.' };
+    const sources = getTrackSources(track);
+    if (!sources.length) return { ok: false, reason: 'No audio on this track yet.' };
+    const bpms = [];
+    for (const source of sources) {
+      if (!Number.isFinite(source.rec.bpm)) return { ok: false, reason: 'One source has no BPM estimate yet.' };
+      bpms.push(source.rec.bpm);
+    }
+    const min = Math.min(...bpms);
+    const max = Math.max(...bpms);
+    if (max - min > TEMPO_FIT_TOLERANCE) return { ok: false, reason: 'Mixed source tempos on this track.' };
+    const sourceBpm = bpms.reduce((sum, value) => sum + value, 0) / bpms.length;
+    const ratio = sourceBpm / targetBpm;
+    if (Math.abs(ratio - 1) < 0.002) return { ok: false, reason: `Already at ${formatBpmValue(targetBpm)} BPM.` };
+    return {
+      ok: true,
+      track,
+      sources,
+      clips: track.clips.length,
+      sourceBpm,
+      targetBpm,
+      ratio
+    };
+  }
+
+  function getTempoFitReadyTracks(targetBpm) {
+    const ready = [];
+    for (const track of project.tracks) {
+      const plan = getTempoFitPlan(track, targetBpm);
+      if (plan.ok) ready.push(plan);
+    }
+    return ready;
+  }
+
+  function renderTempoFitUI() {
+    if (!el.bpmFitTrackBtn) return;
+    const target = getBpmGuide().anchor;
+    const selected = getSelectedTrack();
+    const selectedPlan = getTempoFitPlan(selected, target);
+    const ready = getTempoFitReadyTracks(target);
+    const busy = tempoFitRunning || !!recording || exporting;
+    const targetText = formatBpmValue(target);
+
+    if (el.bpmFitEligibleCount) {
+      if (!project.tracks.length) el.bpmFitEligibleCount.textContent = 'No tracks';
+      else if (ready.length) el.bpmFitEligibleCount.textContent = `${ready.length} ready`;
+      else el.bpmFitEligibleCount.textContent = 'Nothing to fit';
+    }
+    if (el.bpmFitTrackName) el.bpmFitTrackName.textContent = selected ? selected.name : 'No track selected';
+    if (el.bpmFitTrackMeta) {
+      el.bpmFitTrackMeta.textContent = selectedPlan.ok
+        ? `${formatBpmValue(selectedPlan.sourceBpm)} → ${targetText} BPM · ${selectedPlan.clips} clip${selectedPlan.clips === 1 ? '' : 's'} · length ×${selectedPlan.ratio.toFixed(3)}`
+        : selectedPlan.reason;
+    }
+    if (el.bpmFitTrackBtn) {
+      el.bpmFitTrackBtn.disabled = busy || !selectedPlan.ok;
+      el.bpmFitTrackBtn.textContent = selectedPlan.ok ? `Fit to ${targetText} BPM` : 'Fit to anchor';
+    }
+    if (el.bpmFitAllMeta) {
+      if (!project.tracks.length) el.bpmFitAllMeta.textContent = 'Add a track with a known BPM.';
+      else if (ready.length) el.bpmFitAllMeta.textContent = `${ready.length} track${ready.length === 1 ? '' : 's'} ready for ${targetText} BPM.`;
+      else el.bpmFitAllMeta.textContent = `Nothing off the ${targetText} BPM anchor.`;
+    }
+    if (el.bpmFitAllBtn) el.bpmFitAllBtn.disabled = busy || !ready.length;
+    if (el.bpmFitWarpInput) el.bpmFitWarpInput.disabled = busy;
+  }
+
+  function tempoStretchErrorText(error) {
+    const raw = error && error.message ? error.message : String(error || '');
+    if (/wasm|fetch|import|module|worker/i.test(raw)) return 'The local stretch engine could not start. Reload and try again.';
+    return raw || 'Tempo fit could not be completed.';
+  }
+
+  function getTempoStretchWorker() {
+    if (!tempoStretchWorkerPromise) {
+      tempoStretchWorkerPromise = import('/music/vendor/signalsmith/dist/worker/index.js')
+        .then((module) => module.SignalsmithStretchWorkerClient.create())
+        .catch((error) => {
+          tempoStretchWorkerPromise = null;
+          throw error;
+        });
+    }
+    return tempoStretchWorkerPromise;
+  }
+
+  function audioBufferToChannels(buffer) {
+    const channels = [];
+    for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+      const data = new Float32Array(buffer.length);
+      buffer.copyFromChannel(data, channel);
+      channels.push(data);
+    }
+    return channels;
+  }
+
+  function tempoAudioDataToBuffer(data, context) {
+    const channels = Array.isArray(data && data.channels) ? data.channels : [];
+    const length = channels[0] ? channels[0].length : 0;
+    if (!channels.length || !length) throw new Error('The stretch engine returned empty audio.');
+    const output = context.createBuffer(channels.length, length, data.sampleRate);
+    for (let channel = 0; channel < channels.length; channel += 1) {
+      output.copyToChannel(channels[channel], channel);
+    }
+    return output;
+  }
+
+  function setTempoFitProgress(done, total, text) {
+    if (el.tempoFitBar) el.tempoFitBar.style.width = `${total > 0 ? Math.round((done / total) * 100) : 0}%`;
+    if (el.tempoFitStatus) el.tempoFitStatus.textContent = text;
+  }
+
+  function openTempoFitDialog(title, note) {
+    if (!el.tempoFitDialog) return;
+    if (el.tempoFitTitle) el.tempoFitTitle.textContent = title;
+    if (el.tempoFitDialogNote) el.tempoFitDialogNote.textContent = note;
+    setTempoFitProgress(0, 1, 'Preparing the stretch engine…');
+    if (!el.tempoFitDialog.open) el.tempoFitDialog.showModal();
+  }
+
+  function closeTempoFitDialog() {
+    if (el.tempoFitDialog && el.tempoFitDialog.open) el.tempoFitDialog.close();
+  }
+
+  async function runTempoFit(trackIds, allMode) {
+    if (tempoFitRunning) return;
+    if (recording) {
+      showToast('Stop recording before fitting tempo.');
+      return;
+    }
+    if (exporting || importBusy) {
+      showToast('Wait for the current render or import to finish.');
+      return;
+    }
+    const targetBpm = getBpmGuide().anchor;
+    const plans = [];
+    for (const trackId of trackIds) {
+      const track = getTrack(trackId);
+      const plan = getTempoFitPlan(track, targetBpm);
+      if (plan.ok) plans.push(plan);
+    }
+    if (!plans.length) {
+      showToast('Nothing on those tracks can be fitted to the project anchor.', '', 3000);
+      return;
+    }
+
+    const jobs = new Map();
+    for (const plan of plans) {
+      for (const source of plan.sources) {
+        const key = `${source.bufferId}|${plan.ratio.toFixed(6)}`;
+        if (!jobs.has(key)) {
+          jobs.set(key, {
+            key,
+            bufferId: source.bufferId,
+            ratio: plan.ratio,
+            sourceBpm: plan.sourceBpm,
+            targetBpm,
+            rec: source.rec,
+            newId: newId('buf')
+          });
+        }
+      }
+    }
+
+    const warpPositions = !!(el.bpmFitWarpInput && el.bpmFitWarpInput.checked);
+    const fixedLabel = formatBpmValue(targetBpm);
+    const allPlans = allMode || plans.length > 1;
+    const title = allPlans
+      ? `Fitting ${plans.length} track${plans.length === 1 ? '' : 's'} to ${fixedLabel} BPM`
+      : `Fitting “${plans[0].track.name}” to ${fixedLabel} BPM`;
+    const note = warpPositions
+      ? 'Signalsmith Stretch keeps the pitch and scales clip positions with the track. Undo restores the original timing.'
+      : 'Signalsmith Stretch keeps the pitch and scales each clip. Clip start positions stay where they are. Undo restores the original timing.';
+
+    tempoFitRunning = true;
+    renderTempoFitUI();
+    openTempoFitDialog(title, note);
+    try {
+      await new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+      const worker = await getTempoStretchWorker();
+      const results = new Map();
+      let processed = 0;
+      for (const job of jobs.values()) {
+        setTempoFitProgress(processed, jobs.size, `Stretching “${job.rec.name}” · ${processed + 1} of ${jobs.size}`);
+        const channels = audioBufferToChannels(job.rec.buffer);
+        const data = await worker.process({
+          sampleRate: job.rec.buffer.sampleRate,
+          channels,
+          timeRatio: job.ratio,
+          pitchSemitones: 0,
+          quality: 'high'
+        });
+        results.set(job.key, { ...job, audioBuffer: tempoAudioDataToBuffer(data, audio.ctx) });
+        processed += 1;
+        setTempoFitProgress(processed, jobs.size, processed === jobs.size ? 'Applying new timing…' : `${processed} of ${jobs.size} sources stretched`);
+      }
+      closeTempoFitDialog();
+
+      const label = allPlans
+        ? `Fit ${plans.length} tracks to ${fixedLabel} BPM`
+        : `Fit “${plans[0].track.name}” to ${fixedLabel} BPM`;
+      const ok = structuralChange(label, () => {
+        const recordByKey = new Map();
+        for (const result of results.values()) {
+          const record = createBufferRecord(
+            result.audioBuffer,
+            `${result.rec.name} · ${fixedLabel} BPM`,
+            result.newId,
+            {
+              bpm: targetBpm,
+              bpmConfidence: 1,
+              bpmSource: 'stretched',
+              bpmStatus: 'ready',
+              origin: 'stretch',
+              originDetail: `${formatBpmValue(result.sourceBpm)} → ${fixedLabel} BPM`,
+              fileInfo: result.rec.fileInfo
+            }
+          );
+          recordByKey.set(result.key, record);
+        }
+        for (const plan of plans) {
+          const replacements = new Map();
+          for (const source of plan.sources) {
+            const record = recordByKey.get(`${source.bufferId}|${plan.ratio.toFixed(6)}`);
+            if (record) replacements.set(source.bufferId, record);
+          }
+          for (const clip of plan.track.clips) {
+            const replacement = replacements.get(clip.bufferId);
+            if (!replacement) continue;
+            const offset = clamp(clip.offset * plan.ratio, 0, Math.max(0, replacement.buffer.duration - CLIP_MIN));
+            clip.bufferId = replacement.id;
+            clip.offset = offset;
+            clip.duration = clamp(clip.duration * plan.ratio, CLIP_MIN, Math.max(CLIP_MIN, replacement.buffer.duration - offset));
+            if (warpPositions) clip.start *= plan.ratio;
+            clip.fadeIn = clamp(clip.fadeIn * plan.ratio, 0, 1);
+            clip.fadeOut = clamp(clip.fadeOut * plan.ratio, 0, 1);
+          }
+        }
+      }, { rebuild: true });
+      if (!ok) throw new Error('The session could not apply the new timing.');
+      const clipCount = plans.reduce((sum, plan) => sum + plan.clips, 0);
+      const summary = allPlans
+        ? `Fitted ${plans.length} track${plans.length === 1 ? '' : 's'} to ${fixedLabel} BPM · ${clipCount} clip${clipCount === 1 ? '' : 's'}. Undo restores the original.`
+        : `Fitted “${plans[0].track.name}” to ${fixedLabel} BPM · ${clipCount} clip${clipCount === 1 ? '' : 's'}. Undo restores the original.`;
+      showToast(summary, 'ok', 4200);
+    } catch (error) {
+      console.error('[Studio] Tempo fit failed', error);
+      showToast(`Tempo fit failed: ${tempoStretchErrorText(error)}`, 'error', 6000);
+    } finally {
+      closeTempoFitDialog();
+      tempoFitRunning = false;
+      renderBpmPanel();
+    }
+  }
+
   function syncTrackBpm(track, row) {
     const badge = row.querySelector('.track-bpm');
     if (!badge) return;
@@ -2476,6 +2748,7 @@
     if (el.bpmRangeNote) {
       el.bpmRangeNote.textContent = `Aligned range: ${formatBpmValue(guide.low)}–${formatBpmValue(guide.high)} BPM. A track is flagged when any of its source clips falls outside this range.`;
     }
+    renderTempoFitUI();
     if (!el.bpmAuditList) return;
     const rows = project.tracks.map((track) => ({ track, info: getTrackBpmInfo(track) }));
     const active = rows.filter((row) => row.info.state !== 'empty');
@@ -2725,8 +2998,8 @@
       const instances = moduleInstancesFor(def.id);
       let markup = '';
       if (!project.modules.enabled) markup = '<p class="module-readout-empty">Whole-project add-ons are off.</p>';
-      else if (!instances.length) markup = '<p class="module-readout-empty">Route this tuner to a track or the project bus, then press Play.</p>';
-      else if (!(audio.transport.playing || recording)) markup = '<p class="module-readout-empty">Press Play to read pitch.</p>';
+      else if (!instances.length) markup = '<p class="module-readout-empty">Route this analyzer to a track or the project bus, then press Play.</p>';
+      else if (!(audio.transport.playing || recording)) markup = '<p class="module-readout-empty">Press Play to read.</p>';
       else {
         const rows = [];
         for (const record of instances) {
@@ -2736,7 +3009,7 @@
           const scope = record.scope === 'project' ? 'Project bus' : ((getTrack(record.trackId) || {}).name || 'Track');
           rows.push(`<div class="tuner-row${reading.active ? ' is-active' : ''}"><span class="tuner-scope">${escapeHtml(scope)}</span><b>${escapeHtml(reading.label || '—')}</b><span class="tuner-detail">${escapeHtml(reading.detail || '')}</span></div>`);
         }
-        markup = rows.length ? rows.join('') : '<p class="module-readout-empty">Press Play to read pitch.</p>';
+        markup = rows.length ? rows.join('') : '<p class="module-readout-empty">Press Play to read.</p>';
       }
       if (box.dataset.value !== markup) {
         box.innerHTML = markup;
@@ -4536,6 +4809,7 @@
     if (rec.origin === 'loop-library') return 'Sound Library';
     if (rec.origin === 'recording') return 'Microphone take';
     if (rec.origin === 'module') return 'Add-on module';
+    if (rec.origin === 'stretch') return 'Time-stretched to project BPM';
     if (rec.fileInfo) return 'Imported file';
     return 'Locally stored audio';
   }
@@ -4550,6 +4824,7 @@
     }
     if (rec.bpmSource === 'manual') return 'Manual adjustment';
     if (rec.bpmSource === 'studio') return 'Known studio tempo';
+    if (rec.bpmSource === 'stretched') return 'Time-stretched to project BPM';
     if (Number.isFinite(rec.bpmConfidence)) return `Confidence ${Math.round(rec.bpmConfidence * 100)}%`;
     return 'Estimated locally';
   }
@@ -4571,6 +4846,7 @@
     const rows = [];
     const add = (key, value) => rows.push(`<div><span>${escapeHtml(key)}</span><b>${escapeHtml(value)}</b></div>`);
     add('Source', originLabel(rec));
+    if (rec.origin === 'stretch' && rec.originDetail) add('Transform', rec.originDetail);
     if (rec.fileInfo) {
       add('File', rec.fileInfo.name);
       add('Type', rec.fileInfo.type || 'audio file');
@@ -4583,11 +4859,13 @@
     add('Channels', String(rec.buffer.numberOfChannels));
     add('BPM', Number.isFinite(rec.bpm) ? `${formatBpmValue(rec.bpm)} BPM` : 'Not estimated');
     add('Confidence', rec.bpmConfidence != null ? `${Math.round(rec.bpmConfidence * 100)}%` : '—');
-    const note = rec.fileInfo
-      ? 'The deep tag report was not saved with this older import. Re-import the original file to capture tags, encoder markers, generator signatures, and the full scanner report.'
-      : (rec.origin && rec.origin !== 'import'
-        ? 'This sound was generated or recorded locally in the studio. It has no external file tag map to scan.'
-        : 'No source file metadata was stored with this buffer. Re-import the original file to run the full scanner report.');
+    const note = rec.origin === 'stretch'
+      ? 'This is a time-stretched copy of the source buffer. The original file tags were not carried into the new buffer; Undo returns to the unstretched timing.'
+      : (rec.fileInfo
+        ? 'The deep tag report was not saved with this older import. Re-import the original file to capture tags, encoder markers, generator signatures, and the full scanner report.'
+        : (rec.origin && rec.origin !== 'import'
+          ? 'This sound was generated or recorded locally in the studio. It has no external file tag map to scan.'
+          : 'No source file metadata was stored with this buffer. Re-import the original file to run the full scanner report.'));
     const scanNote = rec.scanError ? `<p class="track-meta-err">Scanner note: ${escapeHtml(rec.scanError)}</p>` : '';
     return `<h3>File metadata</h3><div class="track-meta-facts">${rows.join('')}</div><p class="track-meta-fallback-note">${escapeHtml(note)}</p>${scanNote}`;
   }
@@ -6090,6 +6368,21 @@
       el.bpmRangeInput.value = String(project.bpmTolerance);
       renderBpmPanel();
     });
+    if (el.bpmFitTrackBtn) {
+      el.bpmFitTrackBtn.addEventListener('click', () => {
+        const selected = getSelectedTrack();
+        if (!selected) {
+          showToast('Select a track line first.');
+          return;
+        }
+        runTempoFit([selected.id], false);
+      });
+    }
+    if (el.bpmFitAllBtn) {
+      el.bpmFitAllBtn.addEventListener('click', () => {
+        runTempoFit(project.tracks.map((track) => track.id), true);
+      });
+    }
     el.meterSelect.addEventListener('change', () => {
       if (recording) {
         el.meterSelect.value = String(project.beatsPerBar);
@@ -6323,7 +6616,14 @@
     });
     for (const dialog of document.querySelectorAll('dialog.studio-dialog')) {
       dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) closeDialog(dialog);
+        if (event.target !== dialog) return;
+        if (dialog === el.tempoFitDialog && tempoFitRunning) return;
+        closeDialog(dialog);
+      });
+    }
+    if (el.tempoFitDialog) {
+      el.tempoFitDialog.addEventListener('cancel', (event) => {
+        if (tempoFitRunning) event.preventDefault();
       });
     }
     el.beatAddBtn.addEventListener('click', handleBeatRender);
@@ -6750,7 +7050,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.5.1',
+        version: '1.6.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,

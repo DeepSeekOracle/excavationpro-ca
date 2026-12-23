@@ -964,6 +964,16 @@ img, svg { max-width: 100%; }
 .bpm-source-note { margin: 16px 0 0; color: var(--dim); font-size: 10.5px; line-height: 1.6; }
 .bpm-source-note strong { color: var(--muted); }
 .bpm-source-note a { color: var(--teal); }
+.tempo-fit-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 10px; margin-top: 9px; padding: 10px; border: 1px solid var(--edge); border-radius: 9px; background: rgba(255, 255, 255, 0.02); }
+.tempo-fit-copy { display: flex; flex: 1 1 155px; flex-direction: column; gap: 2px; min-width: 0; }
+.tempo-fit-copy span { color: var(--dim); font: 600 7.5px/1.2 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.tempo-fit-copy strong { overflow: hidden; color: #eef5fb; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.tempo-fit-copy small { color: var(--muted); font: 500 9px/1.35 var(--font-mono); }
+.tempo-fit-row .btn { flex: none; margin-left: auto; }
+.tempo-fit-check { display: flex; align-items: flex-start; gap: 7px; margin-top: 10px; color: var(--muted); font-size: 10px; line-height: 1.45; cursor: pointer; }
+.tempo-fit-check input { margin-top: 2px; accent-color: var(--amber); }
+.tempo-fit-check b { color: var(--text); font-weight: 600; }
+.tempo-fit-check input:disabled { opacity: 0.55; }
 .modules-count { flex: none; padding: 4px 7px; border: 1px solid var(--edge); border-radius: 99px; color: var(--muted); font: 600 8px/1 var(--font-mono); letter-spacing: 0.08em; white-space: nowrap; text-transform: uppercase; }
 .modules-lede { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.65; }
 .modules-master-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 11px; margin-bottom: 15px; border: 1px solid rgba(97, 213, 206, 0.22); border-radius: 10px; background: rgba(97, 213, 206, 0.035); }
@@ -985,6 +995,8 @@ img, svg { max-width: 100%; }
 .module-cat.cat-turntable { color: #d5a6ee; }
 .module-cat.cat-wave { color: #8fb6ff; }
 .module-cat.cat-synth { color: #f0a68e; }
+.module-cat.cat-master { color: #9ee5b8; }
+.module-cat.cat-morph { color: #f1b4df; }
 .module-desc { margin: 8px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
 .module-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; margin-top: 8px; color: var(--dim); font: 500 8px/1.3 var(--font-mono); }
 .module-source { display: inline-flex; align-items: center; gap: 2px; color: var(--teal); text-decoration: underline; text-decoration-color: rgba(97, 213, 206, 0.3); }

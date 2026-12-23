@@ -1,0 +1,13 @@
+{
+  "id": "master-meter",
+  "name": "Master Meter",
+  "version": "1.0.0",
+  "category": "master",
+  "kind": "analyzer",
+  "description": "A stereo mastering meter for the selected track line or the project bus. It reads RMS level, sample peak, crest factor, and stereo correlation while the mix plays, so you can judge loudness and width before export.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["project"],
+  "parameters": []
+}
