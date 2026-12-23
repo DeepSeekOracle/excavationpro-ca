@@ -3,12 +3,12 @@
 // Delta-Compressed Browser Save (<10KB) + Share Codes + Global Live Leaderboard.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.0i';
-import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.0i';
-import { LatticeCitySim, BUILDINGS } from './sim.js?v=1.0i';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.0j';
+import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.0j';
+import { LatticeCitySim, BUILDINGS, VEHICLE_CATALOG } from './sim.js?v=1.0j';
 import {
   SoundEngine, MayorAnnouncer, EnvironmentController, loadOptions, saveOptions,
-} from './audio_env.js?v=1.0i';
+} from './audio_env.js?v=1.0j';
 
 export const GAME_VERSION = 'v1.0';
 const SAVE_KEY = 'lc-v10-delta-save';
@@ -183,6 +183,9 @@ class LatticeCityApp {
 
     this.bldgMeshes = new Map();
     this.vehMeshes = new Map();
+    this.selectedVehicleId = null;
+    this.assigningVehicleId = null;
+    this._fleetUiSig = '';
     this.floaters = [];
     this._projVec = new THREE.Vector3();
     this.smokeTimer = 0;
@@ -334,6 +337,28 @@ class LatticeCityApp {
     this.cursorGroup.add(this.cursorFill, this.cursorEdge);
     this.cursorGroup.visible = false;
     this.scene.add(this.cursorGroup);
+
+    // 3D Glowing Selection Ring under selected Excavator / Dump Truck / Bulldozer!
+    const selGeo = new THREE.RingGeometry(1.75, 2.25, 28);
+    selGeo.rotateX(-Math.PI / 2);
+    this.unitSelectRing = new THREE.Mesh(
+      selGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffc233, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }),
+    );
+    this.unitSelectRing.visible = false;
+    this.unitSelectRing.renderOrder = 6;
+    this.scene.add(this.unitSelectRing);
+
+    // 3D Assigned Work-Area Beacon Ring
+    const asgGeo = new THREE.RingGeometry(2.4, 2.9, 28);
+    asgGeo.rotateX(-Math.PI / 2);
+    this.unitAssignRing = new THREE.Mesh(
+      asgGeo,
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false }),
+    );
+    this.unitAssignRing.visible = false;
+    this.unitAssignRing.renderOrder = 5;
+    this.scene.add(this.unitAssignRing);
   }
 
   async _loadModels() {
@@ -721,15 +746,20 @@ class LatticeCityApp {
     document.body.classList.remove('menu-active');
     this.setView('overview');
     this._updateHUD(true);
-    this._setToast('Lattice City 3D v1.0 Online — Drag Mine Box & Expand Island!');
+    this._renderFleetRosterUI(true);
+    this._setToast('Lattice City 3D v1.0 Online — Click any Excavator, Truck or Dozer to inspect & assign!');
     if (this.mayor) {
-      this.mayor.speakNow(
-        mode === 'continue'
-          ? `Welcome back Mayor. ${this.cityName} operations resumed on Day ${this.sim.day}.`
-          : 'Welcome Mayor. Lattice City archipelago operations are online. Morning shift is underway.',
-        'welcome_mayor',
-        { milestone: false, cooldownMs: 25000, inMainMenu: false },
-      );
+      setTimeout(() => {
+        if (!this.inMainMenu && this.mayor) {
+          this.mayor.speakNow(
+            mode === 'continue'
+              ? `Welcome back Mayor. ${this.cityName} operations resumed on Day ${this.sim.day}.`
+              : 'Welcome Mayor. Lattice City archipelago operations are online. Starter fleet ready for assignment.',
+            'welcome_mayor',
+            { milestone: false, cooldownMs: 25000, inMainMenu: this.inMainMenu },
+          );
+        }
+      }, 320);
     }
   }
 
@@ -769,7 +799,8 @@ class LatticeCityApp {
     if (window.LatticeRadio && typeof window.LatticeRadio.setVol === 'function') {
       window.LatticeRadio.setVol(Math.max(0, Math.min(1, (o.masterVol ?? 0.80) * (o.musicVol ?? 0.55))));
     }
-    if (this.mayor && o.mayorVoiceOn === false) this.mayor.silence();
+    if (this.mayor && (o.mayorVoiceOn === false || o.ttsVoiceStyle === 'off')) this.mayor.silence();
+    if (this.mayor) this.mayor._pickBestVoice();
     this.sound.syncMusicState();
 
     this._syncOptionsUI();
@@ -797,6 +828,7 @@ class LatticeCityApp {
     setChk('optMenuMusicOn', o.menuMusicOn !== false);
     setChk('optAmbientBgmOn', o.ambientBgmOn !== false);
     setChk('optMayorVoiceOn', o.mayorVoiceOn !== false);
+    setVal('optTtsVoiceStyle', o.ttsVoiceStyle || 'uk_female');
     setVal('optDayNight', o.dayNightMode || 'dynamic');
     setVal('optWeather', o.weatherMode || 'dynamic');
     setVal('optQuality', o.quality || 'high');
@@ -828,8 +860,30 @@ class LatticeCityApp {
       } else if (e.button === 1) {
         this.panningCam = true;
       } else if (e.button === 0) {
-        this.painting = true;
         this._raycastHover();
+        // 1. If player is assigning a selected heavy unit's work zone, lock that unit to the clicked tile!
+        if (this.assigningVehicleId) {
+          if (this.hoverTile) {
+            const v = this.sim.assignVehicleArea(this.assigningVehicleId, this.hoverTile.x, this.hoverTile.z);
+            this.assigningVehicleId = null;
+            if (v) {
+              this.sound.playChime();
+              const tw = this.terrain.tileToWorld(this.hoverTile.x, this.hoverTile.z);
+              this._spawnFloater(tw.x, this.terrain.heightAtWorld(tw.x, tw.z) + 0.8, tw.z, `📍 ${v.callsign} ASSIGNED!`, 'splash');
+              this._setToast(`Assigned ${v.callsign} to ${v.assignedArea.label}!`);
+              this._renderUnitArcadeCard(true);
+              this._renderFleetRosterUI(true);
+            }
+          }
+          return;
+        }
+        // 2. Physical 3D Click on Heavy Equipment (Excavator, Dump Truck, Bulldozer) -> opens floating Arcade Card!
+        const pickedVeh = this._pickHeavyVehicleAtPointer();
+        if (pickedVeh) {
+          this.selectVehicle(pickedVeh.id, false);
+          return;
+        }
+        this.painting = true;
         if (this.hoverTile) {
           if (this.tool === 'dig' || this.tool === 'dump' || this.tool === 'clear') {
             this.dragStartTile = { x: this.hoverTile.x, z: this.hoverTile.z };
@@ -903,7 +957,11 @@ class LatticeCityApp {
       else if (e.code === 'Digit4') this.setTool('bulldoze');
       else if (e.code === 'BracketLeft') this.setDigDepth(Math.max(1, this.digDepth - 1));
       else if (e.code === 'BracketRight') this.setDigDepth(Math.min(4, this.digDepth + 1));
-      else if (e.code === 'Escape') this._closeModals();
+      else if (e.code === 'Escape') {
+        this.assigningVehicleId = null;
+        this.selectVehicle(null);
+        this._closeModals();
+      }
     });
 
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -919,6 +977,215 @@ class LatticeCityApp {
     const lim = HALF_WORLD - 12;
     this.goalTarget.x = Math.max(-lim, Math.min(lim, this.goalTarget.x));
     this.goalTarget.z = Math.max(-lim, Math.min(lim, this.goalTarget.z));
+  }
+
+  _pickHeavyVehicleAtPointer() {
+    if (!this.sim || this.inMainMenu) return null;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const ray = this.raycaster.ray;
+    const pt = new THREE.Vector3();
+    let best = null, bestDist = 3.0; // Generous 3.0m physical 3D hit sphere around Excavator, Dump Truck & Bulldozer!
+    for (const v of this.sim.vehicles) {
+      if (v.isCity || v.parked) continue;
+      const vx = v.rx != null ? v.rx : v.x;
+      const vz = v.rz != null ? v.rz : v.z;
+      const vy = this.terrain.heightAtWorld(vx, vz) + 1.15;
+      pt.set(vx, vy, vz);
+      const d = ray.distanceToPoint(pt);
+      if (d < bestDist) {
+        bestDist = d;
+        best = v;
+      }
+    }
+    return best;
+  }
+
+  selectVehicle(vehId, panTo = false) {
+    if (!vehId) {
+      this.selectedVehicleId = null;
+      this.assigningVehicleId = null;
+      if (this.unitSelectRing) this.unitSelectRing.visible = false;
+      if (this.unitAssignRing) this.unitAssignRing.visible = false;
+      $('unitArcadeCard')?.classList.remove('open');
+      this._renderFleetRosterUI(true);
+      return null;
+    }
+    const v = this.sim.vehicles.find((u) => u.id === vehId && !u.isCity);
+    if (!v) return null;
+    this.selectedVehicleId = v.id;
+    this.sound.playClick();
+    if (panTo) {
+      this.goalTarget.set(v.x, Math.max(0.8, this.terrain.heightAtWorld(v.x, v.z)), v.z);
+      this.goalDist = Math.min(this.goalDist, 44);
+    }
+    this._renderUnitArcadeCard(true);
+    this._renderFleetRosterUI(true);
+    return v;
+  }
+
+  startAssignVehicle(vehId) {
+    const v = this.sim.vehicles.find((u) => u.id === vehId && !u.isCity);
+    if (!v) return;
+    this.selectedVehicleId = v.id;
+    this.assigningVehicleId = v.id;
+    this._closeModals();
+    this.sound.playClick();
+    this._setToast(`📍 Click any Mine Pit or Shore Expansion Zone on the map to assign ${v.callsign}!`);
+  }
+
+  _renderUnitArcadeCard(forceBuild = false) {
+    const card = $('unitArcadeCard');
+    if (!card) return;
+    const v = this.selectedVehicleId ? this.sim.vehicles.find((u) => u.id === this.selectedVehicleId && !u.isCity) : null;
+    if (!v || this.inMainMenu) {
+      card.classList.remove('open');
+      if (this.unitSelectRing) this.unitSelectRing.visible = false;
+      if (this.unitAssignRing) this.unitAssignRing.visible = false;
+      return;
+    }
+    const m = this.sim.getUnitMeta(v);
+    const sig = `${m.id}|${m.status}|${m.taskText}|${m.assignedLabel}|${m.loadsMoved}|${m.cargoText}|${m.resting}|${this.assigningVehicleId === v.id}`;
+    if (forceBuild || this._unitCardSig !== sig) {
+      this._unitCardSig = sig;
+      card.innerHTML = `
+        <div class="uac-hazard"></div>
+        <div class="uac-head">
+          <span class="uac-title">${m.icon} ${escapeHtml(m.callsign)} · ${escapeHtml(m.name.toUpperCase())}</span>
+          <span class="u-badge st-${m.status}">${m.status}</span>
+          <button class="uac-close" type="button" data-uac="close" title="Close">✕</button>
+        </div>
+        <div class="uac-body">
+          <div class="uac-row"><span>LIVE ACTION</span><strong>${escapeHtml(m.taskText)}</strong></div>
+          <div class="uac-row"><span>WORK AREA</span><strong class="${m.hasAssign ? 'amber' : 'sky'}">${escapeHtml(m.assignedLabel)}</strong></div>
+          <div class="uac-row"><span>MOVED / CARGO</span><strong>${fmtNum(m.loadsMoved)}t · ${escapeHtml(m.cargoText)}</strong></div>
+          <div class="uac-row"><span>OP COST &amp; CREW</span><strong>$${m.opCost}/day · ${m.resting ? '0 Crew (Rest)' : '3 Crew'}</strong></div>
+        </div>
+        <div class="uac-actions">
+          <button class="uac-btn assign" type="button" data-uac="${m.hasAssign && this.assigningVehicleId !== v.id ? 'auto' : 'assign'}">
+            ${this.assigningVehicleId === v.id ? '📍 Click Map...' : (m.hasAssign ? '🔄 Auto Zone' : '📍 Assign Area')}
+          </button>
+          <button class="uac-btn" type="button" data-uac="rest">${m.resting ? '▶ Resume' : '💤 Rest Unit'}</button>
+          <button class="uac-btn sell" type="button" data-uac="sell">💲 Sell +$${m.refundCash}</button>
+        </div>
+      `;
+      card.querySelectorAll('[data-uac]').forEach((btn) => {
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          const act = btn.dataset.uac;
+          if (act === 'close') this.selectVehicle(null);
+          else if (act === 'assign') { this.startAssignVehicle(v.id); this._renderUnitArcadeCard(true); }
+          else if (act === 'auto') { this.sim.clearVehicleAssignment(v.id); this.sound.playClick(); this._renderUnitArcadeCard(true); this._renderFleetRosterUI(true); }
+          else if (act === 'rest') { this.sim.toggleVehicleRest(v.id); this.sound.playClick(); this._renderUnitArcadeCard(true); this._renderFleetRosterUI(true); this._updateHUD(true); }
+          else if (act === 'sell') {
+            const res = this.sim.sellVehicle(v.id);
+            if (res.ok) {
+              this.sound.playChime();
+              this.selectVehicle(null);
+              this._syncVehicles();
+              this._updateHUD(true);
+              this._setToast(`Sold ${res.vehicle.callsign} for +$${res.refundCash} & +${res.refundParts} Parts!`);
+            }
+          }
+        };
+      });
+    }
+    card.classList.add('open');
+
+    const vx = v.rx != null ? v.rx : v.x;
+    const vz = v.rz != null ? v.rz : v.z;
+    const vy = this.terrain.heightAtWorld(vx, vz);
+    if (this.unitSelectRing) {
+      this.unitSelectRing.visible = true;
+      this.unitSelectRing.position.set(vx, vy + 0.14, vz);
+      const pulse = 1 + Math.sin(this.elapsed * 5.5) * 0.08;
+      this.unitSelectRing.scale.setScalar(pulse);
+    }
+    if (this.unitAssignRing) {
+      if (v.assignedArea) {
+        const aw = this.terrain.tileToWorld(v.assignedArea.tx, v.assignedArea.tz);
+        this.unitAssignRing.visible = true;
+        this.unitAssignRing.position.set(aw.x, Math.max(SEA_LEVEL + 0.12, this.terrain.heightAtWorld(aw.x, aw.z) + 0.18), aw.z);
+      } else {
+        this.unitAssignRing.visible = false;
+      }
+    }
+
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const pv = this._projVec.set(vx, vy + 3.1, vz).project(this.camera);
+    if (pv.z > 1) {
+      card.style.opacity = '0';
+      return;
+    }
+    card.style.opacity = '1';
+    const sx = Math.max(138, Math.min(w - 138, (pv.x * 0.5 + 0.5) * w));
+    const sy = Math.max(210, Math.min(h - 150, (-pv.y * 0.5 + 0.5) * h));
+    card.style.transform = `translate3d(${(sx - 127).toFixed(1)}px, ${(sy - 178).toFixed(1)}px, 0)`;
+  }
+
+  _renderFleetRosterUI(force = false) {
+    const sumEl = $('fleetTabSummary');
+    const rosEl = $('fleetTabRoster');
+    if (!sumEl || !rosEl || !this.sim) return;
+    const fs = this.sim.getFleetSummary();
+    const sig = fs.units.map((u) => {
+      const m = this.sim.getUnitMeta(u);
+      return `${m.id}:${m.status}:${m.assignedLabel}:${m.opCost}:${this.selectedVehicleId === m.id}`;
+    }).join('|') + `|cash:${Math.round(this.sim.cash)}|parts:${this.sim.res.parts}`;
+    if (!force && this._fleetUiSig === sig) return;
+    this._fleetUiSig = sig;
+
+    sumEl.textContent = `FLEET (${fs.total}): ${fs.exc} Exc · ${fs.trk} Trk · ${fs.doz} Doz | Active: ${fs.working} (${fs.assigned} Assigned) · Resting: ${fs.resting} | Op Cost: $${fs.dailyCost}/day`;
+
+    if (!fs.units.length) {
+      rosEl.innerHTML = `<div class="muted" style="padding:6px">No heavy equipment owned — buy an Excavator or Dump Truck above to begin mining!</div>`;
+      return;
+    }
+    rosEl.innerHTML = fs.units.map((u) => {
+      const m = this.sim.getUnitMeta(u);
+      const sel = this.selectedVehicleId === m.id ? 'selected' : '';
+      return `
+        <div class="fleet-chip ${sel}" data-fchip="${m.id}">
+          <div class="fc-top">
+            <span>${m.icon} ${escapeHtml(m.callsign)}</span>
+            <span class="u-badge st-${m.status}">${m.status}</span>
+          </div>
+          <div class="fc-sub">${escapeHtml(m.taskText)}</div>
+          <div class="fc-sub">Zone: <b class="amber">${escapeHtml(m.assignedLabel)}</b> · $${m.opCost}/d</div>
+          <div class="fc-btns">
+            <button type="button" data-fact="focus" data-fid="${m.id}" title="Locate & Inspect Unit">🎯 Inspect</button>
+            <button type="button" data-fact="assign" data-fid="${m.id}" title="Assign Work Area">📍 Zone</button>
+            <button type="button" data-fact="rest" data-fid="${m.id}">${m.resting ? '▶ Wake' : '💤 Rest'}</button>
+            <button type="button" data-fact="sell" data-fid="${m.id}" title="Sell Unit">💲+$${m.refundCash}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    rosEl.querySelectorAll('[data-fchip]').forEach((chip) => {
+      chip.onclick = () => this.selectVehicle(Number(chip.dataset.fchip), true);
+    });
+    rosEl.querySelectorAll('[data-fact]').forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const id = Number(btn.dataset.fid);
+        const act = btn.dataset.fact;
+        if (act === 'focus') this.selectVehicle(id, true);
+        else if (act === 'assign') this.startAssignVehicle(id);
+        else if (act === 'rest') { this.sim.toggleVehicleRest(id); this.sound.playClick(); this._renderFleetRosterUI(true); this._renderUnitArcadeCard(true); this._updateHUD(true); }
+        else if (act === 'sell') {
+          const res = this.sim.sellVehicle(id);
+          if (res.ok) {
+            if (this.selectedVehicleId === id) this.selectVehicle(null);
+            this.sound.playChime();
+            this._syncVehicles();
+            this._renderFleetRosterUI(true);
+            this._updateHUD(true);
+            this._setToast(`Sold ${res.vehicle.callsign} for +$${res.refundCash} & +${res.refundParts} Parts!`);
+          }
+        }
+      };
+    });
   }
 
   _raycastHover() {
@@ -1271,10 +1538,20 @@ class LatticeCityApp {
     const el = $('mayorBanner');
     if (!el || this.inMainMenu) return;
     const tag = kind === 'milestone' ? '🏆 MAYOR MILESTONE' : (kind === 'news' ? '📻 LATTICE CITY NEWS' : '🎙 MAYOR ADVISORY');
-    el.innerHTML = `<span class="mb-tag ${kind}">${tag}</span> <span>${escapeHtml(text)}</span>`;
+    const ttsOn = this.options.mayorVoiceOn !== false && this.options.ttsVoiceStyle !== 'off';
+    el.innerHTML = `<button class="mb-mute" type="button" id="btnBannerTtsToggle" title="Toggle TTS Voice">${ttsOn ? '🔊 TTS ON' : '🔇 TTS OFF'}</button><span class="mb-tag ${kind}">${tag}</span> <span>${escapeHtml(text)}</span>`;
+    const muteBtn = $('btnBannerTtsToggle');
+    if (muteBtn) {
+      muteBtn.onclick = () => {
+        this.options.mayorVoiceOn = !ttsOn;
+        if (this.options.mayorVoiceOn && this.options.ttsVoiceStyle === 'off') this.options.ttsVoiceStyle = 'uk_female';
+        this._applyOptions(true);
+        this._showMayorBanner(text, kind);
+      };
+    }
     el.classList.add('show');
     clearTimeout(this._mayorBannerTimer);
-    this._mayorBannerTimer = setTimeout(() => el.classList.remove('show'), 7500);
+    this._mayorBannerTimer = setTimeout(() => el.classList.remove('show'), 8500);
   }
 
   _setToast(msg, warn = false) {
@@ -1336,9 +1613,12 @@ class LatticeCityApp {
         if (r.ok) {
           this.sound.playChime();
           this._syncVehicles();
+          this._renderFleetRosterUI(true);
+          this.selectVehicle(r.vehicle.id, true);
           this._updateHUD(true);
-          this._setToast(`Commissioned ExcavationPro ${btn.dataset.buyVeh.toUpperCase()}!`);
+          this._setToast(`Commissioned ${r.vehicle.callsign} (${btn.dataset.buyVeh.toUpperCase()})!`);
         } else {
+          this.sound.playDeny();
           this._setToast(r.reason, true);
         }
       });
@@ -1403,6 +1683,17 @@ class LatticeCityApp {
     bindSel('optWeather', 'weatherMode');
     bindSel('optQuality', 'quality');
     bindSel('optAutosave', 'autosaveMin', true);
+    const ttsStyleEl = $('optTtsVoiceStyle');
+    if (ttsStyleEl) {
+      ttsStyleEl.addEventListener('change', () => {
+        this.options.ttsVoiceStyle = ttsStyleEl.value;
+        this.options.mayorVoiceOn = ttsStyleEl.value !== 'off';
+        this._applyOptions(true);
+        if (this.options.mayorVoiceOn && this.mayor) {
+          this.mayor._say('Lattice City news desk online.', 0.98);
+        }
+      });
+    }
 
     on('btnClearCache', () => {
       try {
@@ -1494,47 +1785,96 @@ class LatticeCityApp {
     const r = this.sim.res;
     const ts = this.terrain.stats;
     const s = this.sim.summary;
+    const fs = this.sim.getFleetSummary();
     const el = $('econModalBody');
     if (!el) return;
-    const excCnt = this.sim.vehicles.filter((v) => v.kind === 'excavator').length;
-    const trkCnt = this.sim.vehicles.filter((v) => v.kind === 'dumptruck').length;
-    const dozCnt = this.sim.vehicles.filter((v) => v.kind === 'bulldozer').length;
 
     const tv = $('taxVal'), tsEl = $('taxSlider');
     if (tv) tv.textContent = `${this.sim.taxRate}%`;
     if (tsEl) tsEl.value = String(this.sim.taxRate);
 
+    const buffsHtml = this.sim.activeBuffs.length
+      ? `<div class="buff-strip">${this.sim.activeBuffs.map((b) => `<span class="buff-pill">${b.icon} ${escapeHtml(b.label)} · ${b.daysLeft}d left</span>`).join('')}</div>`
+      : '';
+
+    const unitRows = fs.units.map((u) => {
+      const m = this.sim.getUnitMeta(u);
+      return `
+        <tr>
+          <td><strong>${m.icon} ${escapeHtml(m.callsign)}</strong> <span class="muted">(${escapeHtml(m.name)})</span></td>
+          <td><span class="u-badge st-${m.status}">${m.status}</span></td>
+          <td>${escapeHtml(m.taskText)}</td>
+          <td class="${m.hasAssign ? 'amber' : 'sky'}">${escapeHtml(m.assignedLabel)}</td>
+          <td>$${m.opCost}/d · ${fmtNum(m.loadsMoved)}t</td>
+          <td>
+            <button class="top-btn" data-mfact="focus" data-mfid="${m.id}">🎯</button>
+            <button class="top-btn" data-mfact="assign" data-mfid="${m.id}">📍 Zone</button>
+            <button class="top-btn" data-mfact="rest" data-mfid="${m.id}">${m.resting ? '▶ Wake' : '💤 Rest'}</button>
+            <button class="top-btn" data-mfact="sell" data-mfid="${m.id}">💲+$${m.refundCash}</button>
+          </td>
+        </tr>
+      `;
+    }).join('') || '<tr><td colspan="6" class="muted">No heavy units in fleet — buy an Excavator or Dump Truck below!</td></tr>';
+
     el.innerHTML = `
+      ${buffsHtml}
       <div class="stat-grid">
+        <div class="stat-box"><span>Treasury / Parts</span><strong class="amber">$${fmtNum(this.sim.cash)} · ${r.parts} Parts</strong></div>
         <div class="stat-box"><span>Daily Tax / Export</span><strong class="ok">+$${fmtNum(d.tax)} / +$${fmtNum(d.exportRev)}</strong></div>
-        <div class="stat-box"><span>Upkeep (Incl. Fleet $${d.fleetUpkeep})</span><strong class="bad">-$${fmtNum(d.upkeep)}</strong></div>
+        <div class="stat-box"><span>Total Upkeep (Fleet $${fs.dailyCost}/d)</span><strong class="bad">-$${fmtNum(d.upkeep)}</strong></div>
         <div class="stat-box"><span>Net Daily Cashflow</span><strong class="${d.netCash >= 0 ? 'ok' : 'bad'}">${d.netCash >= 0 ? '+' : ''}$${fmtNum(d.netCash)}</strong></div>
-        <div class="stat-box"><span>Fleet Operator Crew</span><strong>${s.fleetCrew} / ${s.fleetCrewCap} (${Math.round(this.sim.fleetStaffRatio * 100)}%)</strong></div>
-        <div class="stat-box"><span>Food Grown / Eaten</span><strong>+${d.foodMade} / -${d.foodUsed} (Stock ${r.food})</strong></div>
-        <div class="stat-box"><span>Timber / Rock Stock</span><strong>${r.timber} Timber (+${d.timberMade}/d) · ${r.rock} Rock</strong></div>
-        <div class="stat-box"><span>Oil Sands → Diesel</span><strong>${r.oilSands} Oil · +${d.dieselMade}/-${Math.round(d.dieselUsed)} Diesel</strong></div>
+        <div class="stat-box"><span>Fleet Summary (${fs.total} Units)</span><strong>${fs.working} Working · ${fs.assigned} Assigned · ${fs.resting} Resting</strong></div>
+        <div class="stat-box"><span>Operator Crew</span><strong>${s.fleetCrew} / ${s.fleetCrewCap} (${Math.round(this.sim.fleetStaffRatio * 100)}%)</strong></div>
+        <div class="stat-box"><span>Diesel Fuel / Oil</span><strong>${Math.round(r.diesel)} Fuel (+${d.dieselMade}/-${Math.round(d.dieselUsed)}/d)</strong></div>
         <div class="stat-box"><span>Island Expansion</span><strong class="sky">+${ts.landReclaimed} tiles · ${Math.round(ts.excavatedVolume)}m³ dug</strong></div>
       </div>
       <div class="fleet-bar">
-        <div><strong>Active ExcavationPro Fleet:</strong> ${excCnt} Excavators · ${trkCnt} Dump Trucks · ${dozCnt} Bulldozers (3 operator jobs each)</div>
+        <div><strong>Buy / Commission New Heavy Units:</strong> ${fs.exc} Excavators · ${fs.trk} Dump Trucks · ${fs.doz} Bulldozers</div>
         <div class="fleet-actions">
-          <button class="btn-amber" id="modalBuyExc">+ Excavator ($650 · 10 Parts)</button>
-          <button class="btn-amber" id="modalBuyTrk">+ Dump Truck ($480 · 8 Parts)</button>
-          <button class="btn-amber" id="modalBuyDoz">+ Bulldozer ($550 · 9 Parts)</button>
+          <button class="btn-amber" id="modalBuyExc">🦾 + Buy Excavator ($650 · 10 Parts · $12/d)</button>
+          <button class="btn-amber" id="modalBuyTrk">🚚 + Buy Dump Truck ($480 · 8 Parts · $10/d)</button>
+          <button class="btn-amber" id="modalBuyDoz">🚜 + Buy Bulldozer ($550 · 9 Parts · $11/d)</button>
         </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>Unit</th><th>Status</th><th>Current Activity</th><th>Assigned Area</th><th>Cost / Moved</th><th>Controls (Inspect · Zone · Rest · Sell)</th></tr></thead>
+          <tbody>${unitRows}</tbody>
+        </table>
       </div>
     `;
     const wire = (id, kind) => {
       const b = $(id);
       if (b) b.onclick = () => {
         const res = this.sim.buyVehicle(kind);
-        if (res.ok) { this.sound.playChime(); this._syncVehicles(); this._updateHUD(true); this._renderEconModal(); }
-        else this._setToast(res.reason, true);
+        if (res.ok) { this.sound.playChime(); this._syncVehicles(); this._renderFleetRosterUI(true); this._updateHUD(true); this._renderEconModal(); }
+        else { this.sound.playDeny(); this._setToast(res.reason, true); }
       };
     };
     wire('modalBuyExc', 'excavator');
     wire('modalBuyTrk', 'dumptruck');
     wire('modalBuyDoz', 'bulldozer');
+
+    el.querySelectorAll('[data-mfact]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = Number(btn.dataset.mfid);
+        const act = btn.dataset.mfact;
+        if (act === 'focus') { this._closeModals(); this.selectVehicle(id, true); }
+        else if (act === 'assign') { this.startAssignVehicle(id); }
+        else if (act === 'rest') { this.sim.toggleVehicleRest(id); this.sound.playClick(); this._renderFleetRosterUI(true); this._updateHUD(true); this._renderEconModal(); }
+        else if (act === 'sell') {
+          const res = this.sim.sellVehicle(id);
+          if (res.ok) {
+            if (this.selectedVehicleId === id) this.selectVehicle(null);
+            this.sound.playChime();
+            this._syncVehicles();
+            this._renderFleetRosterUI(true);
+            this._updateHUD(true);
+            this._renderEconModal();
+          }
+        }
+      };
+    });
   }
 
   async openLeaderboard() {
@@ -1675,7 +2015,9 @@ class LatticeCityApp {
         stats: this.terrain.stats,
         deltas,
         buildings: this.sim.buildings.map((b) => [b.type, b.tx, b.tz]),
-        vehicles: this.sim.vehicles.map((v) => [v.kind, Math.round(v.x), Math.round(v.z)]),
+        vehicles: this.sim.vehicles
+          .filter((v) => !v.isCity)
+          .map((v) => [v.kind, Math.round(v.x), Math.round(v.z), v.resting ? 1 : 0, v.assignedArea ? [v.assignedArea.tx, v.assignedArea.tz] : null]),
       };
       const str = JSON.stringify(payload);
       localStorage.setItem(SAVE_KEY, str);
@@ -1714,8 +2056,11 @@ class LatticeCityApp {
       Object.assign(this.sim.res, d.res || {});
       for (const b of (d.buildings || [])) this.sim.placeBuilding(b[0], b[1], b[2], true);
       for (const v of (d.vehicles || [])) {
+        if (v[0] === 'police_car' || v[0] === 'fire_truck' || v[0] === 'ambulance' || v[0] === 'city_car') continue;
         const t = this.terrain.worldToTile(v[1], v[2]);
-        this.sim.spawnVehicle(v[0], Math.max(2, Math.min(GRID - 3, t.x)), Math.max(2, Math.min(GRID - 3, t.z)));
+        const sv = this.sim.spawnVehicle(v[0], Math.max(2, Math.min(GRID - 3, t.x)), Math.max(2, Math.min(GRID - 3, t.z)));
+        if (v[3]) sv.resting = true;
+        if (Array.isArray(v[4])) this.sim.assignVehicleArea(sv.id, v[4][0], v[4][1]);
       }
       this.sim._syncCitizens(Math.max(18, this.sim.buildings.filter((b) => b.type === 'settlement').length * 20));
       this.sim.runDayTick();
@@ -1872,6 +2217,7 @@ class LatticeCityApp {
 
       if (this.modelsReady) this._syncVehicles();
       this._syncWalkerMeshes();
+      this._renderUnitArcadeCard(false);
       this._updateFloaters(dt);
       this.fx.update(dt);
 
@@ -1889,6 +2235,7 @@ class LatticeCityApp {
       if (this.uiTimer >= 0.35) {
         this.uiTimer = 0;
         this._updateHUD(false);
+        this._renderFleetRosterUI(false);
       }
     } catch (err) {
       if (!this._lastLoopErrAt || (performance.now() - this._lastLoopErrAt) > 2000) {
@@ -1944,7 +2291,12 @@ class LatticeCityApp {
         return r;
       },
       setOverlay: (m) => this.setOverlay(m),
-      buyVehicle: (k) => { const r = this.sim.buyVehicle(k); this._syncVehicles(); this._updateHUD(true); return r; },
+      buyVehicle: (k) => { const r = this.sim.buyVehicle(k); this._syncVehicles(); this._renderFleetRosterUI(true); this._updateHUD(true); return r; },
+      sellVehicle: (id) => { const r = this.sim.sellVehicle(id); this._syncVehicles(); this._renderFleetRosterUI(true); this._updateHUD(true); return r; },
+      selectVehicle: (id, pan = false) => this.selectVehicle(id, pan),
+      assignVehicle: (id, tx, tz) => { const r = this.sim.assignVehicleArea(id, tx, tz); this._renderUnitArcadeCard(true); this._renderFleetRosterUI(true); return r; },
+      toggleRest: (id) => { const r = this.sim.toggleVehicleRest(id); this._renderUnitArcadeCard(true); this._renderFleetRosterUI(true); this._updateHUD(true); return r; },
+      triggerArcadeEvent: (src = 'dig') => { const r = this.sim.triggerRandomArcadeEvent(src); this._updateHUD(true); return r; },
       placeBuilding: (t, x, z, free = false) => {
         const r = this.sim.placeBuilding(t, x, z, free);
         this._syncBuildings();

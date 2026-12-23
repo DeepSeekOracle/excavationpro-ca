@@ -19,8 +19,9 @@ export const DEFAULT_OPTIONS = {
   menuMusicVol: 0.30,    // Blueprint Morning at 30% default volume on Main Menu
   ambientBgmOn: true,
   ambientBgmVol: 0.24,   // Chill 16-bit looping game ambient BGM on low volume
-  mayorVoiceOn: true,    // Original Lattice City Mayor & News Voice Announcer
+  mayorVoiceOn: true,    // TTS Voice Announcer (ON by default, 1-click toggle OFF in Options)
   mayorVoiceVol: 0.72,   // Mayor & News TTS voice loudness
+  ttsVoiceStyle: 'uk_female', // 'uk_female' | 'uk_any' | 'female_human' | 'off'
   musicVol: 0.55,        // LYGO Radio dock stream volume
   dayNightMode: 'dynamic',
   weatherMode: 'dynamic',
@@ -337,18 +338,55 @@ export class MayorAnnouncer {
 
   _initVoice() {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const pick = () => {
-      try {
-        const voices = window.speechSynthesis.getVoices() || [];
-        this.voice = voices.find((v) => v.lang === 'en-GB' && /male|daniel|george|arthur/i.test(v.name))
-          || voices.find((v) => v.lang === 'en-GB')
-          || voices.find((v) => v.lang === 'en-US' && /male|david|mark|guy/i.test(v.name))
-          || voices.find((v) => /^en/i.test(v.lang))
-          || voices[0] || null;
-      } catch (_) {}
-    };
+    const pick = () => this._pickBestVoice();
     pick();
     try { window.speechSynthesis.addEventListener('voiceschanged', pick); } catch (_) {}
+  }
+
+  _pickBestVoice() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    try {
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+      const pref = this.opts.ttsVoiceStyle || 'uk_female';
+      const isUk = (v) => /^en[-_]GB/i.test(v.lang || '') || /united kingdom|british|\bUK\b/i.test(v.name || '');
+      const isFemale = (v) => /sonia|libby|maisie|hazel|susan|serena|kate|martha|female|aria|jenny|ava|emma|samantha|victoria|karen|moira|tessa|zira/i.test(v.name || '');
+      const isNatural = (v) => /natural|online|google|neural|premium|enhanced/i.test(v.name || '');
+      const isRoboticMale = (v) => /\b(david|mark|george|richard)\b/i.test(v.name || '') && !isNatural(v);
+
+      let chosen = null;
+      if (pref === 'female_human') {
+        chosen = voices.find((v) => /^en/i.test(v.lang) && isFemale(v) && isNatural(v))
+          || voices.find((v) => isUk(v) && isFemale(v))
+          || voices.find((v) => /^en/i.test(v.lang) && isFemale(v));
+      } else if (pref === 'uk_any') {
+        chosen = voices.find((v) => isUk(v) && isNatural(v))
+          || voices.find((v) => isUk(v) && isFemale(v))
+          || voices.find((v) => isUk(v));
+      }
+      // Default ('uk_female'): prioritize natural human UK Female -> UK Female -> Natural UK -> Human Female English!
+      if (!chosen) {
+        chosen = voices.find((v) => isUk(v) && isFemale(v) && isNatural(v))
+          || voices.find((v) => /google uk english female/i.test(v.name || ''))
+          || voices.find((v) => isUk(v) && isFemale(v))
+          || voices.find((v) => isUk(v) && isNatural(v))
+          || voices.find((v) => /^en/i.test(v.lang) && isFemale(v) && isNatural(v))
+          || voices.find((v) => isUk(v) && !isRoboticMale(v))
+          || voices.find((v) => /^en/i.test(v.lang) && isFemale(v))
+          || voices.find((v) => isUk(v))
+          || voices.find((v) => /^en/i.test(v.lang) && !isRoboticMale(v))
+          || voices[0] || null;
+      }
+      this.voice = chosen;
+      return chosen;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  getVoiceLabel() {
+    this._pickBestVoice();
+    return this.voice ? `${this.voice.name} (${this.voice.lang})` : 'Browser Default (UK)';
   }
 
   _canFireKey(key, cooldownMs = 45000) {
@@ -361,7 +399,8 @@ export class MayorAnnouncer {
   }
 
   isEnabled() {
-    return this.opts.mayorVoiceOn !== false && ((this.opts.masterVol ?? 0.80) * (this.opts.mayorVoiceVol ?? 0.72)) > 0.02;
+    if (this.opts.mayorVoiceOn === false || this.opts.ttsVoiceStyle === 'off') return false;
+    return ((this.opts.masterVol ?? 0.80) * (this.opts.mayorVoiceVol ?? 0.72)) > 0.02;
   }
 
   silence() {
@@ -390,15 +429,17 @@ export class MayorAnnouncer {
     this._say(text, milestone ? 0.98 : 0.95);
   }
 
-  _say(text, rate = 0.95) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  _say(text, rate = 0.98) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !this.isEnabled()) return;
     try {
       const vol = Math.max(0, Math.min(1, (this.opts.masterVol ?? 0.80) * (this.opts.mayorVoiceVol ?? 0.72)));
       if (vol <= 0.02) return;
+      this._pickBestVoice();
+      window.speechSynthesis.cancel(); // Never stack overlapping sentences
       const u = new SpeechSynthesisUtterance(text);
       if (this.voice) u.voice = this.voice;
       u.rate = rate;
-      u.pitch = 0.96;
+      u.pitch = 1.03; // Warm, natural human UK broadcast cadence
       u.volume = vol;
       u.lang = (this.voice && this.voice.lang) || 'en-GB';
       window.speechSynthesis.speak(u);

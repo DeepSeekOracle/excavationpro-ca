@@ -27,7 +27,7 @@
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.0i" />
+  <link rel="stylesheet" href="./city.css?v=1.0j" />
   <script type="importmap">
     {
       "imports": {
@@ -246,13 +246,17 @@
           </div>
         </section>
 
-        <!-- TAB 4: COMMISSION HEAVY EXCAVATIONPRO FLEET -->
+        <!-- TAB 4: BUY / SELL / ASSIGN HEAVY EXCAVATIONPRO FLEET ROSTER -->
         <section class="dock-sec" data-tab-panel="fleet">
-          <div class="fleet-mini">
-            <button class="fleet-btn" data-buy-veh="excavator"><span class="t-ico">🦾</span><strong>+ EXCAVATOR</strong><small>$650 · 10 Parts · 3 Crew</small></button>
-            <button class="fleet-btn" data-buy-veh="dumptruck"><span class="t-ico">🚚</span><strong>+ DUMP TRUCK</strong><small>$480 · 8 Parts · 3 Crew</small></button>
-            <button class="fleet-btn" data-buy-veh="bulldozer"><span class="t-ico">🚜</span><strong>+ BULLDOZER</strong><small>$550 · 9 Parts · 3 Crew</small></button>
+          <div class="fleet-tab-top">
+            <div class="fleet-tab-summary" id="fleetTabSummary">Fleet: 1 Exc · 1 Trk · 1 Doz · Op Cost: $33/day</div>
+            <div class="fleet-buy-strip">
+              <button class="fleet-btn compact" data-buy-veh="excavator"><span>🦾 +EXCAVATOR</span><small>$650 · 10P</small></button>
+              <button class="fleet-btn compact" data-buy-veh="dumptruck"><span>🚚 +DUMP TRUCK</span><small>$480 · 8P</small></button>
+              <button class="fleet-btn compact" data-buy-veh="bulldozer"><span>🚜 +BULLDOZER</span><small>$550 · 9P</small></button>
+            </div>
           </div>
+          <div class="fleet-roster-strip" id="fleetTabRoster" aria-label="Owned Heavy Equipment Units"></div>
         </section>
       </div>
     </aside>
@@ -275,6 +279,7 @@
     </div>
 
     <div id="floaterLayer" class="floater-layer" aria-hidden="true"></div>
+    <div id="unitArcadeCard" class="unit-arcade-card" aria-live="polite"></div>
     <div id="boxSelectBadge" class="box-badge"></div>
 
     <!-- RIGHT-BOTTOM LIVE OPS, MAYOR BROADCAST & INSPECTOR CARD -->
@@ -320,8 +325,20 @@
             <label for="optMenuMusicVol">Main Menu Song (Blueprint Morning) <strong id="optMenuMusicVal">30%</strong></label>
             <input id="optMenuMusicVol" type="range" min="0" max="100" value="30" />
           </div>
+          <div class="opt-row opt-check">
+            <label><input id="optMayorVoiceOn" type="checkbox" checked /> Enable TTS Voice (Mayor &amp; City News)</label>
+          </div>
           <div class="opt-row">
-            <label for="optMayorVoiceVol">Mayor &amp; City News Voice <strong id="optMayorVoiceVal">72%</strong></label>
+            <label for="optTtsVoiceStyle">TTS Voice Preset (UK / Female Human)</label>
+            <select id="optTtsVoiceStyle">
+              <option value="uk_female">UK Female Human (Recommended)</option>
+              <option value="uk_any">UK British Announcer</option>
+              <option value="female_human">Female Human (English)</option>
+              <option value="off">Off — Silent Text Banners Only</option>
+            </select>
+          </div>
+          <div class="opt-row">
+            <label for="optMayorVoiceVol">TTS Mayor &amp; News Volume <strong id="optMayorVoiceVal">72%</strong></label>
             <input id="optMayorVoiceVol" type="range" min="0" max="100" value="72" />
           </div>
           <div class="opt-row">
@@ -333,9 +350,6 @@
           </div>
           <div class="opt-row opt-check">
             <label><input id="optAmbientBgmOn" type="checkbox" checked /> Play 16-bit Chill Looping Game Music</label>
-          </div>
-          <div class="opt-row opt-check">
-            <label><input id="optMayorVoiceOn" type="checkbox" checked /> Enable Mayor Advisories &amp; Lattice City News Voice</label>
           </div>
           <div class="opt-row">
             <label for="optDayNight">Day / Night Cycle</label>
@@ -464,7 +478,7 @@
     </div>
   </div>
 
-  <script src="./radio.js?v=1.0i"></script>
-  <script type="module" src="./src/main.js?v=1.0i"></script>
+  <script src="./radio.js?v=1.0j"></script>
+  <script type="module" src="./src/main.js?v=1.0j"></script>
 </body>
 </html>

@@ -755,3 +755,116 @@ body.menu-active .box-badge {
   .menu-dock { font-size: 8.5px; gap: 10px; }
   .menu-dock span:last-child { display: none; }
 }
+
+/* ============================================================================
+   CLICKABLE 3D HEAVY UNIT FLOATING ARCADE METADATA CARD & FLEET ROSTER (v1.0j)
+   ============================================================================ */
+body.menu-active .unit-arcade-card {
+  opacity: 0; pointer-events: none; visibility: hidden;
+}
+.unit-arcade-card {
+  position: fixed; left: 0; top: 0; width: 254px; z-index: 28;
+  display: none; flex-direction: column;
+  background-color: rgba(12, 20, 32, 0.96);
+  background-image: var(--blueprint-grid);
+  background-size: 16px 16px;
+  border: 2px solid var(--cat-yellow);
+  border-radius: 7px;
+  box-shadow: 0 5px 0 #754c00, 0 14px 32px rgba(0, 0, 0, 0.78);
+  pointer-events: auto;
+  will-change: transform;
+}
+.unit-arcade-card.open { display: flex; }
+.unit-arcade-card::after {
+  content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
+  border-left: 8px solid transparent; border-right: 8px solid transparent;
+  border-top: 9px solid var(--cat-yellow);
+}
+.uac-hazard { height: 5px; background: var(--hazard); border-radius: 5px 5px 0 0; }
+.uac-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 6px 8px; background: linear-gradient(180deg, #253345, #17202c);
+  border-bottom: 1px solid #090e15;
+}
+.uac-title { font: 900 11px/1.1 var(--ui); color: #fff; letter-spacing: 0.05em; }
+.uac-close {
+  background: #b91c1c; border: 1px solid #fca5a5; color: #fff;
+  border-radius: 3px; padding: 1px 6px; font: 900 10px/1.2 var(--ui); cursor: pointer;
+}
+.uac-body { padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; font-size: 10.8px; }
+.uac-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.uac-row span { color: var(--muted); font: 700 9.5px/1.2 var(--ui); }
+.uac-row strong { color: #f8fafc; font: 800 10.2px/1.2 var(--ui); text-align: right; }
+
+.u-badge {
+  display: inline-block; padding: 2px 6px; border-radius: 3px;
+  font: 900 8.8px/1 var(--ui); letter-spacing: 0.07em;
+}
+.u-badge.st-WORKING  { background: rgba(74, 222, 128, 0.22); border: 1px solid var(--ok); color: #86efac; }
+.u-badge.st-ASSIGNED { background: rgba(255, 180, 0, 0.24); border: 1px solid var(--cat-yellow); color: #fde68a; }
+.u-badge.st-STANDBY  { background: rgba(56, 189, 248, 0.20); border: 1px solid var(--sky); color: #bae6fd; }
+.u-badge.st-RESTING  { background: rgba(148, 163, 184, 0.20); border: 1px solid #94a3b8; color: #cbd5e1; }
+
+.uac-actions {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px;
+  padding: 0 8px 8px;
+}
+.uac-btn {
+  background: linear-gradient(180deg, #2b3a4d, #1a2431);
+  border: 1px solid #4a617c; border-radius: 4px;
+  color: #f1f5f9; font: 800 9.2px/1.15 var(--ui);
+  padding: 5px 4px; cursor: pointer; text-align: center;
+  box-shadow: 0 2px 0 #080b10;
+}
+.uac-btn:hover { border-color: var(--amber-bright); color: var(--amber-bright); }
+.uac-btn.assign { border-color: var(--sky); color: #bae6fd; }
+.uac-btn.sell   { border-color: #f87171; color: #fecaca; }
+
+/* FLEET ROSTER IN BOTTOM CONSTRUCTION DECK */
+.fleet-tab-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.fleet-tab-summary {
+  font: 800 10px/1.3 var(--ui); color: #fde68a;
+  background: var(--lcd-bg); border: 1px solid #354960; border-left: 3px solid var(--cat-yellow);
+  border-radius: 4px; padding: 4px 8px;
+}
+.fleet-buy-strip { display: flex; gap: 5px; flex-wrap: wrap; }
+.fleet-btn.compact {
+  flex-direction: row; gap: 6px; padding: 5px 8px; border-width: 1.5px;
+}
+.fleet-btn.compact span { font: 900 10px/1 var(--ui); color: #ffe082; }
+.fleet-btn.compact small { font: 700 9px/1 var(--ui); color: #cbd5e1; margin: 0; }
+
+.fleet-roster-strip {
+  display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin;
+}
+.fleet-chip {
+  min-width: 196px; flex-shrink: 0;
+  background: linear-gradient(180deg, #212e3e, #151e29);
+  border: 1.5px solid #3b5068; border-top: 3px solid var(--cat-yellow);
+  border-radius: 5px; padding: 5px 7px;
+  display: flex; flex-direction: column; gap: 3px;
+  box-shadow: 0 3px 0 #090c11; cursor: pointer;
+}
+.fleet-chip.selected { border-color: var(--amber-bright); box-shadow: 0 0 12px rgba(255, 180, 0, 0.35), 0 3px 0 #090c11; }
+.fc-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 900 10px/1 var(--ui); }
+.fc-sub { font: 700 8.8px/1.2 var(--ui); color: #a8bed6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-btns { display: flex; gap: 3px; margin-top: 2px; }
+.fc-btns button {
+  flex: 1; background: #1a2533; border: 1px solid #415872; color: #e2ecf7;
+  border-radius: 3px; padding: 3px 3px; font: 800 8.5px/1 var(--ui); cursor: pointer;
+}
+.fc-btns button:hover { border-color: var(--amber-bright); color: var(--amber-bright); }
+
+/* ACTIVE TIMED DISCOVERY BUFFS STRIP & MAYOR MUTE PILL */
+.buff-strip { display: flex; gap: 6px; flex-wrap: wrap; }
+.buff-pill {
+  background: rgba(74, 222, 128, 0.14); border: 1px solid var(--ok); color: #bbf7d0;
+  border-radius: 4px; padding: 4px 8px; font: 800 10.5px/1.1 var(--ui);
+}
+.mb-mute {
+  float: right; background: #1b2838; border: 1px solid #47607c; color: #cbd5e1;
+  border-radius: 3px; padding: 1px 5px; font: 800 8.5px/1.1 var(--ui); cursor: pointer; margin-left: 6px;
+}
+.mb-mute:hover { border-color: var(--amber-bright); color: var(--amber-bright); }

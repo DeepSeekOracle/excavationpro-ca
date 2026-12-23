@@ -4,7 +4,89 @@
 // Bridge to distant Oil Sands (Fuel), Timber Forest (Housing), Rock Mountain (Roads), and Iron/Coal Islands ->
 // Feed & House citizens via Colony Farms & Settlements -> Citizens crew your heavy equipment & city economy!
 
-import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.0i';
+import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.0j';
+
+export const VEHICLE_CATALOG = {
+  excavator: { id: 'excavator', name: 'Excavator', icon: '🦾', prefix: 'EXC', cash: 650, parts: 10, opCost: 12, restCost: 3 },
+  dumptruck: { id: 'dumptruck', name: 'Dump Truck', icon: '🚚', prefix: 'TRK', cash: 480, parts: 8,  opCost: 10, restCost: 2 },
+  bulldozer: { id: 'bulldozer', name: 'Bulldozer',  icon: '🚜', prefix: 'DOZ', cash: 550, parts: 9,  opCost: 11, restCost: 3 },
+};
+
+const DIG_DISCOVERIES = [
+  {
+    id: 'fossil_bed', icon: '🦖', floatTag: '🦖 FOSSIL FIND! +15% MOOD',
+    title: 'Pleistocene Fossil Bed Unearthed!',
+    voice: 'Exciting discovery! Excavation crews unearthed a rare fossil bed. Citizens gain a happiness boost for a full week, plus a 650 dollar museum grant!',
+    apply: (sim) => {
+      sim.cash += 650;
+      sim.addBuff({ id: 'fossil_bed', icon: '🦖', label: 'Fossil Discovery (+15% Mood)', moodBonus: 15, speedMult: 1, daysLeft: 7 });
+    },
+  },
+  {
+    id: 'gold_vein', icon: '🪙', floatTag: '🪙 GOLD VEIN! +$1,650',
+    title: 'Alluvial Gold Pocket Struck!',
+    voice: 'Gold strike! An excavator uncovered a rich alluvial gold pocket worth 1,650 dollars for the city treasury!',
+    apply: (sim) => { sim.cash += 1650; },
+  },
+  {
+    id: 'crystal_geode', icon: '💎', floatTag: '💎 CRYSTAL GEODE! +$900',
+    title: 'Giant Amethyst Geode Cavern!',
+    voice: 'Sparkling find in the pit! A giant crystal geode cavern brings 900 dollars in collector sales and 5 days of city pride!',
+    apply: (sim) => {
+      sim.cash += 900;
+      sim.addBuff({ id: 'crystal_geode', icon: '💎', label: 'Crystal Showcase (+8% Mood)', moodBonus: 8, speedMult: 1, daysLeft: 5 });
+    },
+  },
+  {
+    id: 'salvage_vault', icon: '⚙️', floatTag: '⚙️ SALVAGE! +20 PARTS',
+    title: 'Buried Heavy-Iron Salvage Cache!',
+    voice: 'Crews unearthed a sealed engineering cache containing 20 steel parts and 35 diesel fuel!',
+    apply: (sim) => { sim.res.parts += 20; sim.res.diesel = Math.min(800, sim.res.diesel + 35); },
+  },
+  {
+    id: 'oil_seep', icon: '🛢️', floatTag: '🛢️ SWEET CRUDE! +45 FUEL',
+    title: 'Pressurized Sweet-Crude Pocket!',
+    voice: 'Resource bonus! Drilling tapped a sweet crude pocket yielding 45 oil sands and 40 diesel fuel.',
+    apply: (sim) => { sim.res.oilSands += 45; sim.res.diesel = Math.min(800, sim.res.diesel + 40); },
+  },
+];
+
+const DAILY_ARCADE_EVENTS = [
+  {
+    id: 'charter_ship', icon: '🚢',
+    title: 'Passing Merchant Charter Docked (+$1,100 Trade Bonus)!',
+    voice: 'Harbor bulletin! A passing merchant freighter chartered surplus minerals for a 1,100 dollar treasury bonus.',
+    apply: (sim) => { sim.cash += 1100; },
+  },
+  {
+    id: 'harvest_fest', icon: '🎉',
+    title: 'Archipelago Harbor Festival (+12% Happiness for 6 Days)!',
+    voice: 'City celebration! Citizens launched a harbor festival downtown, boosting island happiness for 6 days.',
+    apply: (sim) => {
+      sim.addBuff({ id: 'harvest_fest', icon: '🎉', label: 'Harbor Festival (+12% Mood)', moodBonus: 12, speedMult: 1, daysLeft: 6 });
+    },
+  },
+  {
+    id: 'master_mechs', icon: '🔧',
+    title: 'Visiting Master Mechanics (+25% Fleet Speed for 5 Days)!',
+    voice: 'Fleet upgrade! Visiting master mechanics tuned our heavy equipment for 25 percent faster work over the next 5 days.',
+    apply: (sim) => {
+      sim.addBuff({ id: 'master_mechs', icon: '🔧', label: 'Tuned Hydraulics (+25% Fleet)', moodBonus: 0, speedMult: 1.25, daysLeft: 5 });
+    },
+  },
+  {
+    id: 'salmon_run', icon: '🐟',
+    title: 'Record Coastal Salmon Run (+60 Food & +$450)!',
+    voice: 'Coastal bounty! A record salmon run added 60 food to our granaries and 450 dollars in harbor sales.',
+    apply: (sim) => { sim.res.food = Math.min(900, sim.res.food + 60); sim.cash += 450; },
+  },
+  {
+    id: 'driftwood_boom', icon: '🪵',
+    title: 'Prime Timber Flotilla Salvaged (+42 Timber & +12 Parts)!',
+    voice: 'Salvage crew report! Coastal currents brought prime timber and shipping crates ashore for 42 lumber and 12 steel parts.',
+    apply: (sim) => { sim.res.timber = Math.min(900, sim.res.timber + 42); sim.res.parts += 12; },
+  },
+];
 
 const POP_MILESTONES = [
   { pop: 60,  title: 'Archipelago Village',    grant: 800 },
@@ -101,17 +183,17 @@ export class LatticeCitySim {
     this.dayTimer = (8.5 / 24) * this.dayLengthSec; // Always begin at cheerful 08:30 AM morning!
     this.taxRate = 7;
 
-    this.cash = 15000;
+    this.cash = 3400;
     this.res = {
-      dirt: 40,
-      rock: 38,
-      oilSands: 34,
-      iron: 32,
-      coal: 30,
-      timber: 48,
+      dirt: 24,
+      rock: 32,
+      oilSands: 30,
+      iron: 28,
+      coal: 26,
+      timber: 42,
       food: 95,
-      parts: 72,
-      diesel: 140,
+      parts: 24,
+      diesel: 130,
       powerCap: 55,
       powerUse: 0,
     };
@@ -120,6 +202,7 @@ export class LatticeCitySim {
     this.bldgSeq = 1;
     this.vehicles = [];
     this.vehSeq = 1;
+    this.kindSeq = { excavator: 1, dumptruck: 1, bulldozer: 1 };
     this.walkers = []; // Living 3D sidewalk pedestrians walking through the city!
     this.citizens = [];
     this.citSeq = 1;
@@ -133,6 +216,9 @@ export class LatticeCitySim {
     this.popMilestoneIdx = 0;
     this.landMilestoneIdx = 0;
     this._grassAnnounced = false;
+    this.activeBuffs = [];
+    this.lastArcadeEventDay = 0;
+    this._eventCursor = 0;
     this.events = [];
 
     this.fleetStaffRatio = 1.0;
@@ -164,6 +250,38 @@ export class LatticeCitySim {
     if (typeof this.onMayorEvent === 'function') {
       this.onMayorEvent(kind, text, key);
     }
+  }
+
+  addBuff(buff) {
+    const idx = this.activeBuffs.findIndex((b) => b.id === buff.id);
+    if (idx >= 0) this.activeBuffs[idx] = { ...buff };
+    else this.activeBuffs.push({ ...buff });
+  }
+
+  getBuffMoodBonus() {
+    let sum = 0;
+    for (const b of this.activeBuffs) sum += (b.moodBonus || 0);
+    return sum;
+  }
+
+  getFleetSpeedBuffMult() {
+    let m = 1.0;
+    for (const b of this.activeBuffs) if (b.speedMult && b.speedMult > m) m = b.speedMult;
+    return m;
+  }
+
+  triggerRandomArcadeEvent(source = 'dig', wx = 0, wz = 0, onFx = null) {
+    const pool = source === 'dig' ? DIG_DISCOVERIES : DAILY_ARCADE_EVENTS;
+    const ev = pool[(this._eventCursor++) % pool.length];
+    this.lastArcadeEventDay = this.day;
+    ev.apply(this);
+    this.logEvent(`${ev.icon} ${ev.title}`);
+    this._emitMayor('milestone', ev.voice, `arc_${ev.id}`);
+    if (onFx && ev.floatTag) {
+      const y = this.terrain.heightAtWorld(wx, wz) + 1.2;
+      onFx(wx, y, wz, 'splash', ev.floatTag);
+    }
+    return ev;
   }
 
   // Real 24-hour Day/Night & Job-Shift Activity Curve:
@@ -268,14 +386,10 @@ export class LatticeCitySim {
       }
     }
 
-    // 4A. Spawn ExcavationPro Heavy Iron Fleet (routed on Gravel Utility Roads & Mine Ramps!)
+    // 4A. Starter ExcavationPro Heavy Fleet: Start with 1 of each unit (1 Excavator, 1 Dump Truck, 1 Bulldozer)!
+    //     Grow your colony economy, smelt Steel Parts, and buy additional heavy units in the Fleet Tab to scale up!
     this.spawnVehicle('excavator', cx - 8, cz - 1);
-    this.spawnVehicle('excavator', cx - 6, cz - 8);
-    this.spawnVehicle('excavator', cx + 6, cz - 6);
-    this.spawnVehicle('dumptruck', cx - 7, cz - 4);
-    this.spawnVehicle('dumptruck', cx - 2, cz - 4);
-    this.spawnVehicle('dumptruck', cx + 3, cz - 4);
-    this.spawnVehicle('dumptruck', cx + 8, cz - 4);
+    this.spawnVehicle('dumptruck', cx - 5, cz - 4);
     this.spawnVehicle('bulldozer', cx + 5, cz - 4);
 
     // 4B. Spawn City Commuter Traffic on Downtown Paved Streets (Police/Fire/Ambulance auto-spawned above!)
@@ -376,23 +490,139 @@ export class LatticeCitySim {
   }
 
   buyVehicle(kind) {
-    const costs = {
-      excavator: { cash: 650, parts: 10 },
-      dumptruck: { cash: 480, parts: 8 },
-      bulldozer: { cash: 550, parts: 9 },
-    }[kind];
-    if (!costs) return { ok: false, reason: 'Unknown vehicle' };
-    if (this.cash < costs.cash) return { ok: false, reason: `Need $${costs.cash}` };
-    if (this.res.parts < costs.parts) return { ok: false, reason: `Need ${costs.parts} Parts` };
+    const cat = VEHICLE_CATALOG[kind];
+    if (!cat) return { ok: false, reason: 'Unknown vehicle' };
+    if (this.cash < cat.cash) return { ok: false, reason: `Need $${cat.cash} (have $${Math.round(this.cash)})` };
+    if (this.res.parts < cat.parts) return { ok: false, reason: `Need ${cat.parts} Steel Parts (have ${this.res.parts})` };
     const depot = this.buildings.find((b) => b.type === 'depot') || this.buildings[0];
     const sx = depot ? depot.tx + 2 : (GRID >> 1);
     const sz = depot ? depot.tz + 2 : (GRID >> 1);
-    this.cash -= costs.cash;
-    this.res.parts -= costs.parts;
+    this.cash -= cat.cash;
+    this.res.parts -= cat.parts;
     const v = this.spawnVehicle(kind, sx, sz);
-    this.logEvent(`Commissioned ExcavationPro ${kind.toUpperCase()} #${v.id} (+3 operator jobs)`);
-    this._emitMayor('news', `ExcavationPro ${kind} unit ${v.id} commissioned at the Vehicle Depot.`, `buy_${kind}`);
+    this.logEvent(`Commissioned ExcavationPro ${cat.name} ${v.callsign} (+3 operator jobs)`);
+    this._emitMayor('news', `ExcavationPro ${cat.name} ${v.callsign} commissioned at the Rig Depot.`, `buy_${kind}`);
     return { ok: true, vehicle: v };
+  }
+
+  sellVehicle(vehId) {
+    const idx = this.vehicles.findIndex((v) => v.id === vehId && !v.isCity);
+    if (idx < 0) return { ok: false, reason: 'Unit not found' };
+    const v = this.vehicles[idx];
+    const cat = VEHICLE_CATALOG[v.kind] || { name: v.kind, cash: 500, parts: 8 };
+    const refundCash = Math.round(cat.cash * 0.60);
+    const refundParts = Math.floor(cat.parts * 0.50);
+    this.cash += refundCash;
+    this.res.parts += refundParts;
+    this.vehicles.splice(idx, 1);
+    this.logEvent(`Sold ${v.callsign} (${cat.name}) for +$${refundCash} & +${refundParts} Parts`);
+    return { ok: true, refundCash, refundParts, vehicle: v };
+  }
+
+  toggleVehicleRest(vehId) {
+    const v = this.vehicles.find((u) => u.id === vehId && !u.isCity);
+    if (!v) return null;
+    v.resting = !v.resting;
+    if (v.resting) {
+      v.curSpeed = 0;
+      v.boomPitch = 0;
+      v.bedTilt = 0;
+      v.taskText = 'Resting (Standby · Low Upkeep)';
+    } else {
+      v.state = 'idle';
+      v.taskText = 'Resuming Shift';
+    }
+    return v;
+  }
+
+  assignVehicleArea(vehId, tx, tz) {
+    const v = this.vehicles.find((u) => u.id === vehId && !u.isCity);
+    if (!v || !this.terrain.inBounds(tx, tz)) return null;
+    const t = this.terrain;
+    let foundDig = 0, foundDump = 0, pitId = 0;
+    for (let dz = -5; dz <= 5; dz++) {
+      for (let dx = -5; dx <= 5; dx++) {
+        const nx = tx + dx, nz = tz + dz;
+        if (!t.inBounds(nx, nz)) continue;
+        const i = t.idx(nx, nz);
+        if (t.zone[i] === ZONE.DIG) { foundDig++; if (!pitId && t.pitId[i]) pitId = t.pitId[i]; }
+        else if (t.zone[i] === ZONE.DUMP) foundDump++;
+      }
+    }
+    const zoneKind = foundDig >= foundDump && foundDig > 0 ? 'dig' : (foundDump > 0 ? 'dump' : 'sector');
+    const label = zoneKind === 'dig'
+      ? (pitId ? `Mine Pit #${pitId} @(${tx},${tz})` : `Dig Zone @(${tx},${tz})`)
+      : (zoneKind === 'dump' ? `Shore Expand @(${tx},${tz})` : `Sector @(${tx},${tz})`);
+    v.assignedArea = { tx, tz, radius: 9, pitId, zoneKind, label };
+    v.resting = false;
+    v.state = 'idle';
+    v.smoothPath = [];
+    v.taskText = `Assigned → ${label}`;
+    this.logEvent(`Assigned ${v.callsign} to ${label}`);
+    return v;
+  }
+
+  clearVehicleAssignment(vehId) {
+    const v = this.vehicles.find((u) => u.id === vehId && !u.isCity);
+    if (!v) return null;
+    v.assignedArea = null;
+    v.state = 'idle';
+    v.taskText = 'Auto · All Island Zones';
+    return v;
+  }
+
+  getUnitMeta(v) {
+    const cat = VEHICLE_CATALOG[v.kind] || { name: v.kind, icon: '🚜', cash: 500, parts: 8, opCost: 11, restCost: 3 };
+    const opCost = v.resting ? cat.restCost : cat.opCost;
+    const refundCash = Math.round(cat.cash * 0.60);
+    let status = 'WORKING';
+    if (v.resting) status = 'RESTING';
+    else if (v.state === 'idle' && !v.cargoQty) status = v.assignedArea ? 'ASSIGNED' : 'STANDBY';
+    else if (v.assignedArea) status = (v.state === 'digging' || v.state === 'dumping') ? 'WORKING' : 'ASSIGNED';
+    return {
+      id: v.id,
+      callsign: v.callsign || `${cat.prefix || 'RIG'}-${v.id}`,
+      name: cat.name,
+      icon: cat.icon,
+      status,
+      resting: !!v.resting,
+      assignedLabel: v.assignedArea ? v.assignedArea.label : 'Auto (All Zones)',
+      hasAssign: !!v.assignedArea,
+      taskText: v.taskText || 'Active Shift',
+      loadsMoved: v.loadsMoved || 0,
+      cargoText: v.cargoQty > 0 ? `${v.cargoQty} ${(v.cargoType || 'dirt').toUpperCase()}` : 'Empty',
+      opCost,
+      refundCash,
+    };
+  }
+
+  getFleetSummary() {
+    const heavy = this.vehicles.filter((v) => !v.isCity);
+    let exc = 0, trk = 0, doz = 0, working = 0, assigned = 0, resting = 0, dailyCost = 0;
+    for (const v of heavy) {
+      if (v.kind === 'excavator') exc++;
+      else if (v.kind === 'dumptruck') trk++;
+      else if (v.kind === 'bulldozer') doz++;
+      const m = this.getUnitMeta(v);
+      dailyCost += m.opCost;
+      if (m.status === 'RESTING') resting++;
+      else {
+        working++;
+        if (m.hasAssign) assigned++;
+      }
+    }
+    return { total: heavy.length, exc, trk, doz, working, assigned, resting, dailyCost, units: heavy };
+  }
+
+  _filterTilesForVehicle(v, tiles) {
+    if (!v.assignedArea || !tiles.length) return tiles;
+    const a = v.assignedArea;
+    const r = a.radius || 9;
+    const sub = tiles.filter((p) => {
+      if (a.pitId && this.terrain.pitId[this.terrain.idx(p.x, p.z)] === a.pitId) return true;
+      return Math.abs(p.x - a.tx) <= r && Math.abs(p.z - a.tz) <= r;
+    });
+    return sub;
   }
 
   spawnVehicle(kind, tx, tz, homeBldgId = 0) {
@@ -408,9 +638,12 @@ export class LatticeCitySim {
       bulldozer: 3.9,
       excavator: 3.4,
     };
+    const cat = VEHICLE_CATALOG[kind];
+    const kNum = cat ? (this.kindSeq[kind] = (this.kindSeq[kind] || 1) + 1) - 1 : this.vehSeq;
     const v = {
       id: this.vehSeq++,
       kind,
+      callsign: cat ? `${cat.prefix}-${String(kNum).padStart(2, '0')}` : `UNIT-${this.vehSeq - 1}`,
       isCity,
       homeBldgId,
       x: w.x,
@@ -424,6 +657,10 @@ export class LatticeCitySim {
       boomPitch: 0,
       bedTilt: 0,
       state: 'idle',
+      resting: false,
+      assignedArea: null,
+      loadsMoved: 0,
+      taskText: isCity ? 'City Commute' : 'Ready on Shift',
       tripKind: isCity ? 'commute' : 'haul',
       destName: '',
       targetTx: tx,
@@ -494,10 +731,10 @@ export class LatticeCitySim {
     // Congestion grows organically as town population expands & peaks during Morning / Evening Rush!
     const congestionScale = Math.max(0.32, Math.min(2.8, pop / 95)) * pulse.rushMult;
 
-    // Equipment speed scales with BOTH Diesel supply AND Citizen Operator Crew Staffing!
+    // Equipment speed scales with Diesel supply, Citizen Crew Staffing, AND any Master Mechanics arcade buff!
     const fuelFactor = this.res.diesel > 1 ? 1.0 : 0.16;
     const crewFactor = 0.35 + 0.65 * this.fleetStaffRatio;
-    const effDt = sdt * fuelFactor * crewFactor;
+    const effDt = sdt * fuelFactor * crewFactor * this.getFleetSpeedBuffMult();
 
     const digTiles = [];
     const dumpTiles = [];
@@ -552,6 +789,14 @@ export class LatticeCitySim {
         v.parked = false;
       } else {
         v.parked = false;
+      }
+
+      if (v.resting) {
+        v.curSpeed = Math.max(0, (v.curSpeed || 0) - sdt * 8);
+        v.boomPitch *= 0.9;
+        v.bedTilt *= 0.9;
+        v.rx = v.x; v.rz = v.z;
+        continue;
       }
 
       if (v.isCity) {
@@ -1633,14 +1878,17 @@ export class LatticeCitySim {
 
   _stepExcavator(v, dt, digTiles, onFx) {
     const t = this.terrain;
+    const allowedDig = this._filterTilesForVehicle(v, digTiles);
     if (v.state === 'idle' || (v.state === 'to_dig' && t.zone[t.idx(v.targetTx, v.targetTz)] !== ZONE.DIG)) {
-      const pick = this._pickPitBenchTile(v, digTiles);
+      const pick = this._pickPitBenchTile(v, allowedDig);
       if (!pick) {
         v.boomPitch *= 0.9;
+        v.taskText = v.assignedArea ? 'Assigned Pit Complete' : 'Waiting for Mine Pit';
         return;
       }
       this._setVehicleGoal(v, pick.x, pick.z);
       v.state = 'to_dig';
+      v.taskText = `Moving to Bench (${pick.x}, ${pick.z})`;
     }
     const w = t.tileToWorld(v.targetTx, v.targetTz);
     if (v.state === 'to_dig') {
@@ -1649,6 +1897,7 @@ export class LatticeCitySim {
       if (this._followPath(v, v.speed, dt)) {
         v.state = 'digging';
         v.workTimer = 0;
+        v.taskText = `Excavating @(${v.targetTx}, ${v.targetTz})`;
       }
     } else if (v.state === 'digging') {
       v.workTimer += dt;
@@ -1659,11 +1908,17 @@ export class LatticeCitySim {
         v.workTimer = 0;
         const res = t.excavateTile(v.targetTx, v.targetTz, 0.34);
         if (res) {
+          v.loadsMoved = (v.loadsMoved || 0) + res.units;
           this.res[res.type] = (this.res[res.type] || 0) + res.units;
           this.res.diesel = Math.max(0, this.res.diesel - 0.14);
           this.daily.dieselUsed += 0.14;
           const lblMap = { dirt: 'DIRT', rock: 'ROCK', iron: 'IRON', coal: 'COAL', oilSands: 'OIL' };
+          v.taskText = `Digging ${lblMap[res.type] || 'DIRT'} (-${res.depth.toFixed(1)}m)`;
           if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.55, w.z, res.type, `+${res.units} ${lblMap[res.type] || 'DIRT'}`);
+          // Rare Arcade Discovery Check on deep scoops (Fossils, Gold Veins, Crystal Geodes, Salvage)!
+          if (res.depth >= 0.9 && (this.day - this.lastArcadeEventDay) >= 3 && Math.random() < 0.018) {
+            this.triggerRandomArcadeEvent('dig', w.x, w.z, onFx);
+          }
         }
         const i = t.idx(v.targetTx, v.targetTz);
         if (t.zone[i] !== ZONE.DIG || (res && Math.floor(res.depth) > Math.floor(res.depth - res.cut))) {
@@ -1675,40 +1930,49 @@ export class LatticeCitySim {
 
   _stepDumpTruck(v, dt, digTiles, dumpTiles, smelters, refineries, onFx) {
     const t = this.terrain;
+    const allowedDig = v.assignedArea && v.assignedArea.zoneKind === 'dig' ? this._filterTilesForVehicle(v, digTiles) : digTiles;
+    const allowedDump = v.assignedArea && v.assignedArea.zoneKind === 'dump' ? this._filterTilesForVehicle(v, dumpTiles) : dumpTiles;
     if (v.state === 'idle') {
       if (v.cargoQty <= 0) {
-        const activeExcs = this.vehicles.filter((u) => u.kind === 'excavator' && (u.state === 'digging' || u.state === 'to_dig'));
+        const activeExcs = this.vehicles.filter((u) => u.kind === 'excavator' && !u.resting && (u.state === 'digging' || u.state === 'to_dig')
+          && (!v.assignedArea || v.assignedArea.zoneKind !== 'dig' || (Math.abs(u.targetTx - v.assignedArea.tx) <= 9 && Math.abs(u.targetTz - v.assignedArea.tz) <= 9)));
         let pick = null;
         if (activeExcs.length) {
           const ex = activeExcs[v.id % activeExcs.length];
           pick = { x: ex.targetTx, z: ex.targetTz };
         } else {
-          pick = this._nearestTile(v, digTiles);
+          pick = this._nearestTile(v, allowedDig.length ? allowedDig : digTiles);
         }
         if (pick) {
           this._setVehicleGoal(v, pick.x, pick.z);
           v.state = 'to_dig';
+          v.taskText = `En Route to Load @(${pick.x}, ${pick.z})`;
+        } else {
+          v.taskText = 'Waiting for Active Mine Pit';
         }
       } else {
-        // Haul Oil Sands -> Oil Refinery; Iron/Coal -> Ore Smelter; Dirt/Rock -> Shoreline Border Island Expansion!
         if (v.cargoType === 'oilSands' && refineries.length) {
           const rf = refineries[v.id % refineries.length];
           this._setVehicleGoal(v, rf.tx + 1, rf.tz + 2);
           v.state = 'to_smelter';
+          v.taskText = `Hauling ${v.cargoQty} OIL → Refinery`;
         } else if ((v.cargoType === 'iron' || v.cargoType === 'coal') && smelters.length) {
           const sm = smelters[v.id % smelters.length];
           this._setVehicleGoal(v, sm.tx + 1, sm.tz + 2);
           v.state = 'to_smelter';
-        } else if (dumpTiles.length) {
-          // ALWAYS fill shoreline-adjacent tiles first so the island physically grows outward tile-by-tile!
-          const dp = t.pickShorelineDumpTile(dumpTiles, v.x, v.z);
+          v.taskText = `Hauling ${v.cargoQty} ${v.cargoType.toUpperCase()} → Smelter`;
+        } else if ((allowedDump.length ? allowedDump : dumpTiles).length) {
+          const dPool = allowedDump.length ? allowedDump : dumpTiles;
+          const dp = t.pickShorelineDumpTile(dPool, v.x, v.z);
           this._setVehicleGoal(v, dp.x, dp.z);
           v.state = 'to_dump';
+          v.taskText = `Hauling ${v.cargoQty} DIRT → Shore (${dp.x}, ${dp.z})`;
         } else {
           const dep = this.buildings.find((b) => b.type === 'depot');
           if (dep) {
             this._setVehicleGoal(v, dep.tx + 1, dep.tz + 2);
             v.state = 'to_smelter';
+            v.taskText = `Delivering ${v.cargoQty} → Depot`;
           } else {
             v.cargoQty = 0; v.cargoType = null;
           }
@@ -1756,6 +2020,7 @@ export class LatticeCitySim {
             this._emitMayor('milestone', `Earthworks milestone! ExcavationPro crews have expanded the island by ${mVal} new coastal tiles.`, `land_${mVal}`);
           }
         }
+        v.loadsMoved = (v.loadsMoved || 0) + (v.cargoQty || 14);
         v.cargoQty = 0; v.cargoType = null;
         v.bedTilt = 0;
         v.state = 'idle';
@@ -1763,6 +2028,7 @@ export class LatticeCitySim {
     } else if (v.state === 'to_smelter') {
       v.bedTilt *= 0.85;
       if (this._followPath(v, v.speed, dt)) {
+        v.loadsMoved = (v.loadsMoved || 0) + (v.cargoQty || 14);
         this.res[v.cargoType || 'dirt'] = (this.res[v.cargoType || 'dirt'] || 0) + v.cargoQty;
         const dlvLbl = { iron: 'IRON', coal: 'COAL', oilSands: 'OIL', dirt: 'DIRT' }[v.cargoType] || 'ORE';
         if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.8, w.z, v.cargoType || 'dirt', `+${v.cargoQty} ${dlvLbl}`);
@@ -1774,12 +2040,17 @@ export class LatticeCitySim {
 
   _stepBulldozer(v, dt, digTiles, dumpTiles, onFx) {
     const t = this.terrain;
+    const allowedDump = this._filterTilesForVehicle(v, dumpTiles);
+    const allowedDig = this._filterTilesForVehicle(v, digTiles);
     if (v.state === 'idle') {
-      const target = dumpTiles.length ? t.pickShorelineDumpTile(dumpTiles, v.x, v.z)
-        : (digTiles.length ? digTiles[(v.id + this.day) % digTiles.length] : null);
+      const target = allowedDump.length ? t.pickShorelineDumpTile(allowedDump, v.x, v.z)
+        : (allowedDig.length ? allowedDig[(v.id + this.day) % allowedDig.length] : null);
       if (target) {
         this._setVehicleGoal(v, target.x, target.z);
         v.state = 'to_dump';
+        v.taskText = `Grading Sector (${target.x}, ${target.z})`;
+      } else {
+        v.taskText = v.assignedArea ? 'Assigned Sector Graded' : 'Waiting for Earthworks';
       }
       return;
     }
@@ -1788,8 +2059,10 @@ export class LatticeCitySim {
       const i = t.idx(v.targetTx, v.targetTz);
       if (t.zone[i] === ZONE.DUMP) {
         t.dumpTile(v.targetTx, v.targetTz, 0.45);
+        v.loadsMoved = (v.loadsMoved || 0) + 6;
       } else if (t.zone[i] === ZONE.DIG) {
         t.excavateTile(v.targetTx, v.targetTz, 0.25);
+        v.loadsMoved = (v.loadsMoved || 0) + 4;
       }
       if (onFx) onFx(w.x, Math.max(0.3, t.heightAtWorld(w.x, w.z) + 0.3), w.z, 'dirt');
       v.state = 'idle';
@@ -1851,15 +2124,16 @@ export class LatticeCitySim {
     const recVenues = [];
     const policeList = [];
 
-    // Every HEAVY Excavator, Dump Truck & Bulldozer creates 3 operator jobs for your citizens!
-    const heavyCount = this.vehicles.filter((v) => !v.isCity).length;
-    const fleetCrewCap = heavyCount * 3;
+    // Every ACTIVE Heavy Excavator, Dump Truck & Bulldozer creates 3 operator jobs & realistic operating upkeep!
+    const fleetSum = this.getFleetSummary();
+    const activeHeavyCount = this.vehicles.filter((v) => !v.isCity && !v.resting).length;
+    const fleetCrewCap = activeHeavyCount * 3;
     const fleetSlot = { b: { id: -1, workers: [] }, cap: fleetCrewCap, isFleet: true };
     if (fleetCrewCap > 0) {
       jobsCap += fleetCrewCap;
       workplaces.push(fleetSlot);
     }
-    this.daily.fleetUpkeep = heavyCount * 6;
+    this.daily.fleetUpkeep = fleetSum.dailyCost;
 
     for (const b of this.buildings) {
       const def = BUILDINGS[b.type];
@@ -1948,7 +2222,7 @@ export class LatticeCitySim {
         }
       }
       if (b.type === 'export_dock' && eff > 0.1) {
-        const surplusParts = Math.max(0, this.res.parts - 30);
+        const surplusParts = Math.max(0, this.res.parts - 14);
         const shipParts = Math.min(surplusParts, Math.round(8 * eff));
         const rev = shipParts * 42 * Math.max(0.4, 1.15 - taxFrac * 2.2) + Math.round(85 * eff);
         this.res.parts -= shipParts;
@@ -2037,7 +2311,14 @@ export class LatticeCitySim {
     const hasFire = this.buildings.some((b) => b.type === 'fire_depot');
     const civicMood = (hasHospital ? 6 : 0) + (hasFire ? 4 : 0);
 
-    // 6. Mood, Immigration & Collapse Departures
+    // 6. Mood (including Rare Discovery Buffs like Fossils & Festivals!), Immigration & Collapse Departures
+    if (advanceDay && this.activeBuffs.length) {
+      for (let i = this.activeBuffs.length - 1; i >= 0; i--) {
+        this.activeBuffs[i].daysLeft--;
+        if (this.activeBuffs[i].daysLeft <= 0) this.activeBuffs.splice(i, 1);
+      }
+    }
+    const buffMood = this.getBuffMoodBonus();
     let moodSum = 0, walletSum = 0;
     const taxMood = this.taxRate <= 6 ? (7 - this.taxRate) * 3 : (this.taxRate > 10 ? -(this.taxRate - 10) * 4.2 : 0);
     const foodMood = foodSecurity >= 0.9 ? 8 : -(1 - foodSecurity) * 28;
@@ -2051,6 +2332,7 @@ export class LatticeCitySim {
         + (powerFactor < 0.8 ? -14 : 4)
         + foodMood
         + civicMood
+        + buffMood
         - avgCrime * 0.42
         + taxMood
       ));
@@ -2095,8 +2377,12 @@ export class LatticeCitySim {
       avgCrime: +avgCrime.toFixed(1),
     };
 
-    // 8. Original Lattice City Population Milestones + Mayoral Voice Advisories!
+    // 8. Rare Daily Arcade Events + Original Lattice City Population Milestones + Mayoral Voice Advisories!
     if (advanceDay) {
+      if (this.day >= 3 && (this.day - this.lastArcadeEventDay) >= 4 && Math.random() < 0.18) {
+        this.triggerRandomArcadeEvent('daily');
+      }
+
       while (this.popMilestoneIdx < POP_MILESTONES.length && this.citizens.length >= POP_MILESTONES[this.popMilestoneIdx].pop) {
         const ms = POP_MILESTONES[this.popMilestoneIdx++];
         this.cash += ms.grant;
