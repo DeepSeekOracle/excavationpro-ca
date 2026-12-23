@@ -8,6 +8,10 @@
   const SESSION_FORMAT = 'excavationpro-studio-session';
   const DB_NAME = 'epstudio';
   const DB_VERSION = 1;
+  const VAULT_DB_NAME = 'epstudio-clips';
+  const VAULT_DB_VERSION = 1;
+  const VAULT_FORMAT = 'excavationpro-studio-clip-vault';
+  const VAULT_VERSION = 1;
   const CLIP_MIN = 0.05;
   const MAX_HISTORY = 60;
   const TRACK_COLORS = ['#e4ae61', '#61d5ce', '#8aa2e6', '#e38278', '#b6c4a8'];
@@ -184,13 +188,47 @@
     channelTab: $('channelTab'),
     masterTab: $('masterTab'),
     soundsTab: $('soundsTab'),
+    clipsTab: $('clipsTab'),
     bpmTab: $('bpmTab'),
     modulesTab: $('modulesTab'),
     channelPanel: $('channelPanel'),
     masterPanel: $('masterPanel'),
     soundsPanel: $('soundsPanel'),
+    clipsPanel: $('clipsPanel'),
     bpmPanel: $('bpmPanel'),
     modulesPanel: $('modulesPanel'),
+    clipsCount: $('clipsCount'),
+    clipsSaveSelectedBtn: $('clipsSaveSelectedBtn'),
+    clipsNewFolderBtn: $('clipsNewFolderBtn'),
+    clipsSearchInput: $('clipsSearchInput'),
+    clipsFolderChips: $('clipsFolderChips'),
+    clipsList: $('clipsList'),
+    clipsManageFoldersBtn: $('clipsManageFoldersBtn'),
+    clipsExportBtn: $('clipsExportBtn'),
+    clipsImportBtn: $('clipsImportBtn'),
+    clipsImportInput: $('clipsImportInput'),
+    clipMenu: $('clipMenu'),
+    clipSaveDialog: $('clipSaveDialog'),
+    clipSaveTitle: $('clipSaveTitle'),
+    clipSaveNote: $('clipSaveNote'),
+    clipSaveName: $('clipSaveName'),
+    clipSaveFolder: $('clipSaveFolder'),
+    clipSaveTags: $('clipSaveTags'),
+    clipSaveInfo: $('clipSaveInfo'),
+    clipSaveSubmitBtn: $('clipSaveSubmitBtn'),
+    vaultFoldersDialog: $('vaultFoldersDialog'),
+    vaultFoldersList: $('vaultFoldersList'),
+    vaultFolderAddBtn: $('vaultFolderAddBtn'),
+    vaultFolderDialog: $('vaultFolderDialog'),
+    vaultFolderTitle: $('vaultFolderTitle'),
+    vaultFolderNote: $('vaultFolderNote'),
+    vaultFolderName: $('vaultFolderName'),
+    vaultFolderSubmitBtn: $('vaultFolderSubmitBtn'),
+    confirmDialog: $('confirmDialog'),
+    confirmTitle: $('confirmTitle'),
+    confirmMessage: $('confirmMessage'),
+    confirmOkBtn: $('confirmOkBtn'),
+    confirmCancelBtn: $('confirmCancelBtn'),
     bpmAnchorInput: $('bpmAnchorInput'),
     bpmAnchorVal: $('bpmAnchorVal'),
     bpmRangeInput: $('bpmRangeInput'),
@@ -215,6 +253,7 @@
     soundsImportBtn: $('soundsImportBtn'),
     soundsBeatBtn: $('soundsBeatBtn'),
     soundsSynthBtn: $('soundsSynthBtn'),
+    soundsClipsBtn: $('soundsClipsBtn'),
     channelColor: $('channelColor'),
     channelName: $('channelName'),
     channelMeterBar: $('channelMeterBar'),
@@ -259,6 +298,7 @@
     clipCutBtn: $('clipCutBtn'),
     clipCopyBtn: $('clipCopyBtn'),
     clipPasteBtn: $('clipPasteBtn'),
+    clipSaveToVaultBtn: $('clipSaveToVaultBtn'),
     masterTracksStat: $('masterTracksStat'),
     masterClipsStat: $('masterClipsStat'),
     masterGain: $('masterGain'),
@@ -592,6 +632,17 @@
   let tempoFitRunning = false;
   let tempoStretchWorkerPromise = null;
   const TEMPO_FIT_TOLERANCE = 0.5;
+  let vaultDb = null;
+  let vaultLoadPromise = null;
+  let vaultAudioCache = new Map();
+  let vaultPreview = null;
+  let vaultPreviewToken = 0;
+  let vaultChannel = null;
+  let clipMenuContext = null;
+  let clipSaveContext = null;
+  let vaultFolderContext = null;
+  let confirmResolver = null;
+  const vault = { loaded: false, folders: [], items: [], filter: 'all', search: '' };
   const moduleRegistry = { loaded: false, order: [], byId: new Map(), errors: [] };
   let moduleRegistryPromise = null;
   let moduleReadoutLast = 0;
@@ -1816,6 +1867,7 @@
   async function play(options = {}) {
     if (transportStarting || audio.transport.playing) return;
     stopLoopPreview();
+    stopVaultPreview();
     if (!audio.ctx) return;
     if (audio.ctx.state === 'suspended') {
       try { await audio.ctx.resume(); } catch (error) { console.warn('[Studio] audio resume', error); }
@@ -2728,6 +2780,8 @@
     if (el.clipDeleteBtn) el.clipDeleteBtn.disabled = !hasClip;
     if (el.clipCutBtn) el.clipCutBtn.disabled = !hasClip;
     if (el.clipCopyBtn) el.clipCopyBtn.disabled = !hasClip;
+    if (el.clipSaveToVaultBtn) el.clipSaveToVaultBtn.disabled = !hasClip;
+    if (el.clipsSaveSelectedBtn) el.clipsSaveSelectedBtn.disabled = !hasClip;
   }
 
   function updateProjectName() {
@@ -3252,10 +3306,11 @@
   }
 
   function updateTabUI() {
-    const activePanel = ['channel', 'master', 'sounds', 'bpm', 'modules'].includes(ui.panel) ? ui.panel : 'channel';
+    const activePanel = ['channel', 'master', 'sounds', 'clips', 'bpm', 'modules'].includes(ui.panel) ? ui.panel : 'channel';
     ui.panel = activePanel;
-    const tabs = { channel: el.channelTab, master: el.masterTab, sounds: el.soundsTab, bpm: el.bpmTab, modules: el.modulesTab };
-    const panels = { channel: el.channelPanel, master: el.masterPanel, sounds: el.soundsPanel, bpm: el.bpmPanel, modules: el.modulesPanel };
+    if (activePanel !== 'clips') stopVaultPreview();
+    const tabs = { channel: el.channelTab, master: el.masterTab, sounds: el.soundsTab, clips: el.clipsTab, bpm: el.bpmTab, modules: el.modulesTab };
+    const panels = { channel: el.channelPanel, master: el.masterPanel, sounds: el.soundsPanel, clips: el.clipsPanel, bpm: el.bpmPanel, modules: el.modulesPanel };
     for (const key of Object.keys(tabs)) {
       const active = key === activePanel;
       if (tabs[key]) {
@@ -3384,6 +3439,7 @@
     updateInspector();
     renderBpmPanel();
     renderModulesPanel();
+    if (ui.panel === 'clips') renderVaultPanel();
     updateTabUI();
     updateTransportUI();
     updateReadout(ui.position);
@@ -3547,6 +3603,7 @@
       return false;
     }
     stopLoopPreview();
+    stopVaultPreview();
     flushPendingEdit();
     const wasPlaying = audio.transport.playing;
     const pos = currentPosition();
@@ -4570,6 +4627,1150 @@
   }
 
   // ------------------------------------------------------------
+  // Clip Vault: browser-local clip bookmarks
+  // ------------------------------------------------------------
+  function openVaultDb() {
+    if (vaultDb) return Promise.resolve(vaultDb);
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) {
+        reject(new Error('IndexedDB is not available in this browser.'));
+        return;
+      }
+      const request = window.indexedDB.open(VAULT_DB_NAME, VAULT_DB_VERSION);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta');
+        if (!database.objectStoreNames.contains('audio')) database.createObjectStore('audio');
+      };
+      request.onsuccess = () => {
+        vaultDb = request.result;
+        resolve(vaultDb);
+      };
+      request.onerror = () => reject(request.error || new Error('Could not open the Clip Vault.'));
+    });
+  }
+
+  function sanitizeVaultTags(value) {
+    const raw = Array.isArray(value) ? value : String(value || '').split(',');
+    const seen = new Set();
+    const tags = [];
+    for (const entry of raw) {
+      const tag = String(entry || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+      if (!tag) continue;
+      const key = tag.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      tags.push(tag);
+      if (tags.length >= 8) break;
+    }
+    return tags;
+  }
+
+  function normalizeVaultFolders(raw) {
+    const folders = [];
+    const seen = new Set();
+    for (const entry of Array.isArray(raw) ? raw : []) {
+      if (!entry) continue;
+      const name = String(entry.name || '').trim().slice(0, 40);
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const createdAt = Number(entry.createdAt);
+      folders.push({
+        id: entry.id ? safeId(entry.id, 'fld') : newId('fld'),
+        name,
+        createdAt: Number.isFinite(createdAt) ? createdAt : Date.now()
+      });
+    }
+    return folders;
+  }
+
+  function normalizeVaultItem(raw) {
+    if (!raw || !raw.id) return null;
+    const rawPeaks = raw.peaks
+      && raw.peaks.min && raw.peaks.max
+      && typeof raw.peaks.min.length === 'number'
+      && typeof raw.peaks.max.length === 'number'
+      ? raw.peaks : null;
+    const source = raw.source && typeof raw.source === 'object' ? {
+      project: String(raw.source.project || '').slice(0, 80),
+      track: String(raw.source.track || '').slice(0, 80),
+      clip: String(raw.source.clip || '').slice(0, 90)
+    } : null;
+    const createdAt = Number(raw.createdAt);
+    const updatedAt = Number(raw.updatedAt);
+    const confidence = Number(raw.bpmConfidence);
+    const bpm = finiteBpm(raw.bpm);
+    return {
+      id: String(raw.id),
+      name: String(raw.name || 'Saved clip').slice(0, 90),
+      folderId: raw.folderId ? String(raw.folderId) : '',
+      tags: sanitizeVaultTags(raw.tags),
+      favorite: !!raw.favorite,
+      createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
+      updatedAt: Number.isFinite(updatedAt) ? updatedAt : (Number.isFinite(createdAt) ? createdAt : Date.now()),
+      duration: Math.max(0, Number(raw.duration) || 0),
+      sampleRate: Math.max(0, Number(raw.sampleRate) || 0),
+      channels: Math.max(1, Math.round(Number(raw.channels) || 2)),
+      peaks: rawPeaks ? { min: Array.from(rawPeaks.min, Number), max: Array.from(rawPeaks.max, Number) } : null,
+      gain: clampNum(raw.gain, 0, 1.5, 1),
+      fadeIn: clampNum(raw.fadeIn, 0, 1, 0.005),
+      fadeOut: clampNum(raw.fadeOut, 0, 1, 0.02),
+      bpm,
+      bpmConfidence: Number.isFinite(confidence) ? clamp(confidence, 0, 1) : null,
+      bpmSource: raw.bpmSource ? String(raw.bpmSource) : '',
+      bpmStatus: raw.bpmStatus ? String(raw.bpmStatus) : (bpm != null ? 'ready' : 'unknown'),
+      source,
+      originDetail: raw.originDetail ? String(raw.originDetail) : 'Clip Vault'
+    };
+  }
+
+  async function loadVaultFromDb() {
+    const database = await openVaultDb();
+    const meta = await idbGet(database, 'meta', 'library');
+    vault.folders = normalizeVaultFolders(meta && meta.folders);
+    const folderIds = new Set(vault.folders.map((folder) => folder.id));
+    const items = Array.isArray(meta && meta.items) ? meta.items.map(normalizeVaultItem).filter(Boolean) : [];
+    for (const item of items) {
+      if (item.folderId && !folderIds.has(item.folderId)) item.folderId = '';
+    }
+    vault.items = items;
+    vault.loaded = true;
+    return vault;
+  }
+
+  function ensureVaultLoaded() {
+    if (vault.loaded) return Promise.resolve(vault);
+    if (!vaultLoadPromise) {
+      vaultLoadPromise = loadVaultFromDb().catch((error) => {
+        vaultLoadPromise = null;
+        throw error;
+      });
+    }
+    return vaultLoadPromise;
+  }
+
+  function vaultMetaPayload() {
+    return {
+      format: VAULT_FORMAT,
+      version: VAULT_VERSION,
+      updatedAt: Date.now(),
+      folders: vault.folders,
+      items: vault.items
+    };
+  }
+
+  function broadcastVaultChange() {
+    if (!vaultChannel) return;
+    try { vaultChannel.postMessage({ type: 'vault-changed' }); } catch (error) { /* closing window */ }
+  }
+
+  function initVaultSync() {
+    if (typeof window.BroadcastChannel !== 'function') return;
+    try {
+      vaultChannel = new window.BroadcastChannel('excavationpro-studio-clips');
+      vaultChannel.addEventListener('message', async (event) => {
+        if (!event.data || event.data.type !== 'vault-changed' || !vault.loaded) return;
+        vault.loaded = false;
+        vaultLoadPromise = null;
+        try {
+          await ensureVaultLoaded();
+          if (vaultPreview && !findVaultItem(vaultPreview.itemId)) stopVaultPreview();
+          if (ui.panel === 'clips') renderVaultPanel();
+          if (el.vaultFoldersDialog && el.vaultFoldersDialog.open) renderVaultFoldersDialog();
+        } catch (error) {
+          console.warn('[Studio] Clip Vault sync failed', error);
+        }
+      });
+    } catch (error) {
+      vaultChannel = null;
+    }
+  }
+
+  async function vaultCommit(options = {}) {
+    const database = await openVaultDb();
+    await new Promise((resolve, reject) => {
+      const tx = database.transaction(['meta', 'audio'], 'readwrite');
+      tx.objectStore('meta').put(vaultMetaPayload(), 'library');
+      if (options.audio) tx.objectStore('audio').put(options.audio, options.audio.id);
+      for (const record of Array.isArray(options.audios) ? options.audios : []) {
+        tx.objectStore('audio').put(record, record.id);
+      }
+      if (options.deleteAudio) tx.objectStore('audio').delete(options.deleteAudio);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || new Error('Could not save the Clip Vault.'));
+      tx.onabort = () => reject(tx.error || new Error('Could not save the Clip Vault.'));
+    });
+    broadcastVaultChange();
+  }
+
+  function vaultAudioRecord(audioBuffer, id) {
+    const channels = [];
+    for (let channel = 0; channel < audioBuffer.numberOfChannels; channel += 1) {
+      channels.push(new Float32Array(audioBuffer.getChannelData(channel)));
+    }
+    return { id, sampleRate: audioBuffer.sampleRate, length: audioBuffer.length, channels };
+  }
+
+  async function getVaultAudioBuffer(itemId) {
+    if (vaultAudioCache.has(itemId)) {
+      const cached = vaultAudioCache.get(itemId);
+      vaultAudioCache.delete(itemId);
+      vaultAudioCache.set(itemId, cached);
+      return cached;
+    }
+    const database = await openVaultDb();
+    const saved = await idbGet(database, 'audio', itemId);
+    if (!saved || !Array.isArray(saved.channels) || !saved.length) throw new Error('That saved clip audio is missing from this browser.');
+    const buffer = audio.ctx.createBuffer(saved.channels.length, saved.length, saved.sampleRate);
+    for (let channel = 0; channel < saved.channels.length; channel += 1) {
+      buffer.copyToChannel(saved.channels[channel], channel);
+    }
+    vaultAudioCache.set(itemId, buffer);
+    while (vaultAudioCache.size > 8) vaultAudioCache.delete(vaultAudioCache.keys().next().value);
+    return buffer;
+  }
+
+  function findVaultItem(itemId) {
+    return vault.items.find((item) => item.id === itemId) || null;
+  }
+
+  function vaultFolderName(folderId) {
+    const folder = vault.folders.find((entry) => entry.id === folderId);
+    return folder ? folder.name : 'Unsorted';
+  }
+
+  function defaultVaultFolderId() {
+    if (vault.filter !== 'all' && vault.filter !== 'favorites' && vault.filter !== 'unsorted') {
+      return vault.folders.some((folder) => folder.id === vault.filter) ? vault.filter : '';
+    }
+    return '';
+  }
+
+  function fillVaultFolderSelect(selectedId) {
+    if (!el.clipSaveFolder) return;
+    const current = selectedId && vault.folders.some((folder) => folder.id === selectedId) ? selectedId : '';
+    const options = ['<option value="">Unsorted</option>'];
+    for (const folder of vault.folders.slice().sort((a, b) => a.name.localeCompare(b.name))) {
+      options.push(`<option value="${escapeHtml(folder.id)}">${escapeHtml(folder.name)}</option>`);
+    }
+    el.clipSaveFolder.innerHTML = options.join('');
+    el.clipSaveFolder.value = current;
+  }
+
+  function extractClipAudio(track, clip) {
+    const rec = getBufferRecord(clip.bufferId);
+    if (!rec || !rec.buffer) throw new Error('The clip audio is missing.');
+    const source = rec.buffer;
+    const sampleRate = source.sampleRate;
+    const startFrame = clamp(Math.round(clip.offset * sampleRate), 0, Math.max(0, source.length - 1));
+    const frames = Math.max(1, Math.min(source.length - startFrame, Math.round(clip.duration * sampleRate)));
+    const output = audio.ctx.createBuffer(source.numberOfChannels, frames, sampleRate);
+    for (let channel = 0; channel < source.numberOfChannels; channel += 1) {
+      const data = source.getChannelData(channel);
+      output.getChannelData(channel).set(data.subarray(startFrame, startFrame + frames));
+    }
+    return { buffer: output, rec };
+  }
+
+  async function saveClipToVault(track, clip, name, folderId, tags) {
+    await ensureVaultLoaded();
+    const extracted = extractClipAudio(track, clip);
+    const now = Date.now();
+    const folder = vault.folders.some((entry) => entry.id === folderId) ? folderId : '';
+    const item = {
+      id: newId('vlt'),
+      name: String(name || clip.name || 'Saved clip').trim().slice(0, 90) || 'Saved clip',
+      folderId: folder,
+      tags: sanitizeVaultTags(tags),
+      favorite: false,
+      createdAt: now,
+      updatedAt: now,
+      duration: extracted.buffer.duration,
+      sampleRate: extracted.buffer.sampleRate,
+      channels: extracted.buffer.numberOfChannels,
+      peaks: (() => {
+        const peaks = computePeaks(extracted.buffer, 400);
+        return { min: Array.from(peaks.min, Number), max: Array.from(peaks.max, Number) };
+      })(),
+      gain: clampNum(clip.gain, 0, 1.5, 1),
+      fadeIn: clampNum(clip.fadeIn, 0, 1, 0.005),
+      fadeOut: clampNum(clip.fadeOut, 0, 1, 0.02),
+      bpm: finiteBpm(extracted.rec.bpm),
+      bpmConfidence: Number.isFinite(extracted.rec.bpmConfidence) ? clamp(extracted.rec.bpmConfidence, 0, 1) : null,
+      bpmSource: extracted.rec.bpmSource || '',
+      bpmStatus: extracted.rec.bpmStatus || (Number.isFinite(extracted.rec.bpm) ? 'ready' : 'unknown'),
+      source: { project: project.name, track: track.name, clip: clip.name },
+      originDetail: 'Saved from project'
+    };
+    vault.items.push(item);
+    try {
+      await vaultCommit({ audio: vaultAudioRecord(extracted.buffer, item.id) });
+    } catch (error) {
+      vault.items = vault.items.filter((entry) => entry.id !== item.id);
+      throw error;
+    }
+    return item;
+  }
+
+  async function addVaultItemToProject(itemId) {
+    if (recording) {
+      showToast('Stop recording before adding a saved clip.');
+      return;
+    }
+    try {
+      const item = findVaultItem(itemId);
+      if (!item) {
+        showToast('That saved clip is no longer in the Clip Vault.', 'error', 3600);
+        return;
+      }
+      await ensureVaultLoaded();
+      stopVaultPreview();
+      stopLoopPreview();
+      const audioBuffer = await getVaultAudioBuffer(itemId);
+      const start = nearestBar(ui.position);
+      const trackName = trackNameUnique(item.name || 'Saved clip');
+      structuralChange('Add saved clip', () => {
+        const rec = createBufferRecord(audioBuffer, item.name, null, {
+          bpm: item.bpm,
+          bpmConfidence: item.bpmConfidence,
+          bpmSource: item.bpmSource,
+          bpmStatus: item.bpmStatus,
+          origin: 'vault',
+          originDetail: item.source && item.source.project
+            ? `From ${item.source.project}${item.source.track ? ` · ${item.source.track}` : ''}`
+            : 'Clip Vault'
+        });
+        const track = makeTrack(trackName, nextColorIndex());
+        project.tracks.push(track);
+        project.modules.tracks[track.id] = true;
+        const clip = createClip(rec, {
+          name: item.name,
+          start,
+          duration: audioBuffer.duration,
+          gain: item.gain,
+          fadeIn: item.fadeIn,
+          fadeOut: item.fadeOut
+        });
+        track.clips.push(clip);
+        ui.selectedTrackId = track.id;
+        ui.selectedClipId = clip.id;
+      }, { rebuild: true });
+      showToast(`Saved clip added at bar ${Math.round(start / barSec()) + 1}.`, 'ok', 2600);
+    } catch (error) {
+      console.error('[Studio] add saved clip failed', error);
+      showToast(`Could not add that saved clip: ${error.message || 'local audio unavailable'}`, 'error', 5200);
+    }
+  }
+
+  function setVaultPreviewButton(button, playing) {
+    if (!button) return;
+    button.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-${playing ? 'square' : 'play'}"></use></svg>`;
+    button.classList.toggle('is-playing', !!playing);
+    button.setAttribute('aria-pressed', String(!!playing));
+    button.setAttribute('aria-label', playing ? 'Stop saved clip preview' : 'Preview saved clip');
+    button.title = playing ? 'Stop preview' : 'Preview saved clip';
+  }
+
+  function stopVaultPreview() {
+    const current = vaultPreview;
+    vaultPreview = null;
+    vaultPreviewToken += 1;
+    if (!current) return;
+    if (current.source) {
+      current.source.onended = null;
+      try { current.source.stop(); } catch (error) { /* already stopped */ }
+      try { current.source.disconnect(); } catch (error) { /* already disconnected */ }
+    }
+    if (current.gain) {
+      try { current.gain.disconnect(); } catch (error) { /* already disconnected */ }
+    }
+    if (current.button) setVaultPreviewButton(current.button, false);
+  }
+
+  async function toggleVaultPreview(itemId, button) {
+    if (recording) {
+      showToast('Stop recording before previewing saved clips.');
+      return;
+    }
+    if (vaultPreview && vaultPreview.itemId === itemId) {
+      stopVaultPreview();
+      return;
+    }
+    const item = findVaultItem(itemId);
+    if (!item) return;
+    stopLoopPreview();
+    stopVaultPreview();
+    const token = vaultPreviewToken;
+    vaultPreview = { token, itemId, source: null, gain: null, button: button || null };
+    if (button) setVaultPreviewButton(button, true);
+    try {
+      if (!audio.ctx) throw new Error('Audio is not available.');
+      if (audio.ctx.state === 'suspended') await audio.ctx.resume();
+      if (vaultPreview && vaultPreview.token === token && audio.ctx.state !== 'running') {
+        stopVaultPreview();
+        showToast('The browser has not enabled audio yet. Press Play again.', 'error', 4200);
+        return;
+      }
+      const buffer = await getVaultAudioBuffer(itemId);
+      if (!vaultPreview || vaultPreview.token !== token) return;
+      if (!audio.graph) rebuildLiveGraph();
+      const source = audio.ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = audio.ctx.createGain();
+      const base = clamp(item.gain, 0, 1.5) * 0.78;
+      const fadeIn = Math.min(Math.max(0, item.fadeIn), buffer.duration / 2);
+      const fadeOut = Math.min(Math.max(0, item.fadeOut), buffer.duration / 2);
+      source.connect(gain);
+      gain.connect(audio.graph.master.input);
+      vaultPreview.source = source;
+      vaultPreview.gain = gain;
+      source.onended = () => {
+        if (!vaultPreview || vaultPreview.token !== token) return;
+        try { source.disconnect(); } catch (error) { /* already disconnected */ }
+        try { gain.disconnect(); } catch (error) { /* already disconnected */ }
+        vaultPreview = null;
+        vaultPreviewToken += 1;
+        if (button) setVaultPreviewButton(button, false);
+      };
+      const startTime = audio.ctx.currentTime + 0.015;
+      gain.gain.setValueAtTime(0, startTime);
+      if (fadeIn > 0) gain.gain.linearRampToValueAtTime(base, startTime + fadeIn);
+      else gain.gain.setValueAtTime(base, startTime);
+      if (fadeOut > 0) {
+        gain.gain.setValueAtTime(base, startTime + buffer.duration - fadeOut);
+        gain.gain.linearRampToValueAtTime(0, startTime + buffer.duration);
+      } else {
+        gain.gain.setValueAtTime(base, startTime + buffer.duration);
+      }
+      source.start(startTime);
+    } catch (error) {
+      console.error('[Studio] saved clip preview failed', error);
+      if (vaultPreview && vaultPreview.token === token) stopVaultPreview();
+      showToast(`Could not preview that saved clip: ${error.message || 'local audio unavailable'}`, 'error', 4600);
+    }
+  }
+
+  async function toggleVaultFavorite(itemId) {
+    const item = findVaultItem(itemId);
+    if (!item) return;
+    item.favorite = !item.favorite;
+    try {
+      await vaultCommit();
+    } catch (error) {
+      item.favorite = !item.favorite;
+      showToast('Could not update that favorite.', 'error', 4200);
+      return;
+    }
+    renderVaultPanel();
+  }
+
+  async function deleteVaultItem(itemId) {
+    const item = findVaultItem(itemId);
+    if (!item) return;
+    const ok = await confirmAction({
+      title: 'Delete saved clip?',
+      message: `“${item.name}” will be removed from this browser's Clip Vault. Clips already placed in songs are not affected.`,
+      confirmLabel: 'Delete clip'
+    });
+    if (!ok) return;
+    const index = vault.items.findIndex((entry) => entry.id === itemId);
+    const removed = vault.items[index];
+    vault.items.splice(index, 1);
+    if (vaultPreview && vaultPreview.itemId === itemId) stopVaultPreview();
+    try {
+      await vaultCommit({ deleteAudio: itemId });
+    } catch (error) {
+      vault.items.splice(index, 0, removed);
+      showToast('Could not delete that saved clip.', 'error', 4200);
+      return;
+    }
+    vaultAudioCache.delete(itemId);
+    renderVaultPanel();
+    if (el.vaultFoldersDialog && el.vaultFoldersDialog.open) renderVaultFoldersDialog();
+    showToast(`Deleted “${item.name}” from the Clip Vault.`, 'ok', 2600);
+  }
+
+  async function createVaultFolder(name) {
+    await ensureVaultLoaded();
+    const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!clean) {
+      showToast('Name the folder first.', 'error', 3000);
+      return null;
+    }
+    if (vault.folders.some((folder) => folder.name.toLowerCase() === clean.toLowerCase())) {
+      showToast('That folder already exists.', 'error', 3200);
+      return null;
+    }
+    const folder = { id: newId('fld'), name: clean, createdAt: Date.now() };
+    vault.folders.push(folder);
+    try {
+      await vaultCommit();
+    } catch (error) {
+      vault.folders.pop();
+      showToast('Could not create that folder.', 'error', 4200);
+      return null;
+    }
+    renderVaultPanel();
+    if (el.vaultFoldersDialog && el.vaultFoldersDialog.open) renderVaultFoldersDialog();
+    showToast(`Folder “${folder.name}” created.`, 'ok', 2400);
+    return folder;
+  }
+
+  async function renameVaultFolder(folderId, name) {
+    const folder = vault.folders.find((entry) => entry.id === folderId);
+    if (!folder) return false;
+    const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!clean) {
+      showToast('Name the folder first.', 'error', 3000);
+      return false;
+    }
+    if (vault.folders.some((entry) => entry.id !== folderId && entry.name.toLowerCase() === clean.toLowerCase())) {
+      showToast('That folder already exists.', 'error', 3200);
+      return false;
+    }
+    const previous = folder.name;
+    folder.name = clean;
+    try {
+      await vaultCommit();
+    } catch (error) {
+      folder.name = previous;
+      showToast('Could not rename that folder.', 'error', 4200);
+      return false;
+    }
+    renderVaultPanel();
+    if (el.vaultFoldersDialog && el.vaultFoldersDialog.open) renderVaultFoldersDialog();
+    showToast(`Folder renamed to “${folder.name}”.`, 'ok', 2400);
+    return true;
+  }
+
+  async function deleteVaultFolder(folderId) {
+    const folder = vault.folders.find((entry) => entry.id === folderId);
+    if (!folder) return;
+    const count = vault.items.filter((item) => item.folderId === folderId).length;
+    const ok = await confirmAction({
+      title: 'Delete folder?',
+      message: `“${folder.name}” will be removed. ${count ? `${count} clip${count === 1 ? '' : 's'} will move to Unsorted.` : 'The folder is empty.'} No audio is deleted.`,
+      confirmLabel: 'Delete folder'
+    });
+    if (!ok) return;
+    const previousFolders = vault.folders.slice();
+    const moved = vault.items.filter((item) => item.folderId === folderId);
+    vault.folders = vault.folders.filter((entry) => entry.id !== folderId);
+    for (const item of moved) item.folderId = '';
+    if (vault.filter === folderId) vault.filter = 'all';
+    try {
+      await vaultCommit();
+    } catch (error) {
+      vault.folders = previousFolders;
+      for (const item of moved) item.folderId = folderId;
+      showToast('Could not delete that folder.', 'error', 4200);
+      return;
+    }
+    renderVaultPanel();
+    if (el.vaultFoldersDialog && el.vaultFoldersDialog.open) renderVaultFoldersDialog();
+    showToast(`Deleted folder “${folder.name}”.`, 'ok', 2600);
+  }
+
+  function openVaultFolderDialog(mode, folderId = null) {
+    if (!el.vaultFolderDialog) return;
+    if (mode === 'rename') {
+      const folder = vault.folders.find((entry) => entry.id === folderId);
+      if (!folder) return;
+      vaultFolderContext = { mode: 'rename', folderId };
+      el.vaultFolderTitle.textContent = 'Rename folder';
+      el.vaultFolderNote.textContent = 'The folder name changes; clips stay in it.';
+      el.vaultFolderName.value = folder.name;
+      el.vaultFolderSubmitBtn.textContent = 'Rename folder';
+    } else {
+      vaultFolderContext = { mode: 'new' };
+      el.vaultFolderTitle.textContent = 'New folder';
+      el.vaultFolderNote.textContent = 'Use short names like Intros, Vocal Hits, or Drum Fills.';
+      el.vaultFolderName.value = '';
+      el.vaultFolderSubmitBtn.textContent = 'Create folder';
+    }
+    if (!el.vaultFolderDialog.open) el.vaultFolderDialog.showModal();
+    window.requestAnimationFrame(() => {
+      el.vaultFolderName.focus();
+      el.vaultFolderName.select();
+    });
+  }
+
+  async function handleVaultFolderSave() {
+    if (!vaultFolderContext) return;
+    const name = el.vaultFolderName.value.trim();
+    if (!name) {
+      showToast('Name the folder first.', 'error', 3000);
+      el.vaultFolderName.focus();
+      return;
+    }
+    const context = vaultFolderContext;
+    el.vaultFolderSubmitBtn.disabled = true;
+    try {
+      if (context.mode === 'rename') await renameVaultFolder(context.folderId, name);
+      else await createVaultFolder(name);
+      closeDialog(el.vaultFolderDialog);
+    } finally {
+      el.vaultFolderSubmitBtn.disabled = false;
+    }
+  }
+
+  function renderVaultFoldersDialog() {
+    if (!el.vaultFoldersList) return;
+    if (!vault.folders.length) {
+      el.vaultFoldersList.innerHTML = '<p class="clips-empty">No folders yet. Create one to group saved clips without deleting anything.</p>';
+      return;
+    }
+    const rows = vault.folders.slice().sort((a, b) => a.name.localeCompare(b.name)).map((folder) => {
+      const count = vault.items.filter((item) => item.folderId === folder.id).length;
+      return `<div class="vault-folder-row" data-vault-folder-row="${escapeHtml(folder.id)}">
+        <span class="vault-folder-dot" aria-hidden="true"></span>
+        <div class="vault-folder-copy"><strong>${escapeHtml(folder.name)}</strong><small>${count} clip${count === 1 ? '' : 's'}</small></div>
+        <button class="link-btn" type="button" data-vault-folder-action="rename">Rename</button>
+        <button class="link-btn danger-text" type="button" data-vault-folder-action="delete">Delete</button>
+      </div>`;
+    });
+    const unsorted = vault.items.filter((item) => !item.folderId).length;
+    rows.push(`<div class="vault-folder-row is-unsorted"><span class="vault-folder-dot" aria-hidden="true"></span><div class="vault-folder-copy"><strong>Unsorted</strong><small>${unsorted} clip${unsorted === 1 ? '' : 's'}</small></div></div>`);
+    el.vaultFoldersList.innerHTML = rows.join('');
+  }
+
+  async function openVaultFoldersDialog() {
+    try {
+      await ensureVaultLoaded();
+    } catch (error) {
+      showToast('Could not load the Clip Vault.', 'error', 4200);
+      return;
+    }
+    renderVaultFoldersDialog();
+    if (el.vaultFoldersDialog && !el.vaultFoldersDialog.open) el.vaultFoldersDialog.showModal();
+  }
+
+  function confirmAction({ title, message, confirmLabel = 'Delete', danger = true }) {
+    return new Promise((resolve) => {
+      if (confirmResolver) {
+        const previous = confirmResolver;
+        confirmResolver = null;
+        previous(false);
+      }
+      if (!el.confirmDialog) {
+        resolve(window.confirm(`${title}\n\n${message}`));
+        return;
+      }
+      confirmResolver = resolve;
+      el.confirmTitle.textContent = title;
+      el.confirmMessage.textContent = message;
+      el.confirmOkBtn.textContent = confirmLabel;
+      el.confirmOkBtn.classList.toggle('danger', !!danger);
+      if (el.confirmDialog.open) el.confirmDialog.close();
+      el.confirmDialog.showModal();
+    });
+  }
+
+  function resolveConfirm(value) {
+    const resolve = confirmResolver;
+    confirmResolver = null;
+    if (el.confirmDialog && el.confirmDialog.open) el.confirmDialog.close();
+    if (resolve) resolve(value);
+  }
+
+  function drawVaultWave(canvas, item) {
+    if (!canvas || !item) return;
+    const width = 600;
+    const height = 72;
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.clearRect(0, 0, width, height);
+    const peaks = item.peaks;
+    const center = height / 2;
+    if (!peaks || !peaks.min || typeof peaks.min.length !== 'number' || !peaks.min.length) {
+      context.fillStyle = 'rgba(238, 244, 250, 0.2)';
+      context.fillRect(0, center, width, 1);
+      return;
+    }
+    const count = peaks.min.length;
+    for (let x = 0; x < width; x += 1) {
+      const index = Math.min(count - 1, Math.floor((x / width) * count));
+      const lo = Math.max(-1, Number(peaks.min[index]) || 0);
+      const hi = Math.min(1, Number(peaks.max[index]) || 0);
+      const y1 = center - hi * center * 0.8;
+      const y2 = center - lo * center * 0.8;
+      context.fillStyle = item.favorite ? 'rgba(228, 174, 97, 0.8)' : 'rgba(97, 213, 206, 0.74)';
+      context.fillRect(x, y1, 1, Math.max(1, y2 - y1));
+    }
+    context.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    context.fillRect(0, center, width, 1);
+  }
+
+  function renderVaultPanel() {
+    if (!el.clipsList) return;
+    if (vaultPreview) stopVaultPreview();
+    if (!vault.loaded) {
+      if (el.clipsCount) el.clipsCount.textContent = 'Loading…';
+      el.clipsList.innerHTML = '<p class="clips-empty">Loading the Clip Vault…</p>';
+      ensureVaultLoaded().then(() => { if (ui.panel === 'clips') renderVaultPanel(); }).catch((error) => {
+        console.warn('[Studio] Clip Vault load failed', error);
+        el.clipsList.innerHTML = '<p class="clips-empty">The Clip Vault could not be loaded. IndexedDB may be unavailable or blocked.</p>';
+        if (el.clipsCount) el.clipsCount.textContent = 'Unavailable';
+      });
+      return;
+    }
+    const selected = getSelectedClip();
+    if (el.clipsSaveSelectedBtn) el.clipsSaveSelectedBtn.disabled = !selected;
+    if (el.clipsSearchInput) el.clipsSearchInput.value = vault.search;
+    if (el.clipsCount) el.clipsCount.textContent = `${vault.items.length} saved`;
+    const validFilter = vault.filter === 'all' || vault.filter === 'favorites' || vault.filter === 'unsorted' || vault.folders.some((folder) => folder.id === vault.filter);
+    if (!validFilter) vault.filter = 'all';
+    const favoriteCount = vault.items.filter((item) => item.favorite).length;
+    const unsortedCount = vault.items.filter((item) => !item.folderId).length;
+    const chips = [
+      `<button class="clips-filter-chip${vault.filter === 'all' ? ' active' : ''}" type="button" data-vault-filter="all" aria-pressed="${vault.filter === 'all'}">All<span>${vault.items.length}</span></button>`,
+      `<button class="clips-filter-chip${vault.filter === 'favorites' ? ' active' : ''}" type="button" data-vault-filter="favorites" aria-pressed="${vault.filter === 'favorites'}">Favorites<span>${favoriteCount}</span></button>`,
+      `<button class="clips-filter-chip${vault.filter === 'unsorted' ? ' active' : ''}" type="button" data-vault-filter="unsorted" aria-pressed="${vault.filter === 'unsorted'}">Unsorted<span>${unsortedCount}</span></button>`
+    ];
+    for (const folder of vault.folders.slice().sort((a, b) => a.name.localeCompare(b.name))) {
+      const count = vault.items.filter((item) => item.folderId === folder.id).length;
+      const active = vault.filter === folder.id;
+      chips.push(`<button class="clips-filter-chip${active ? ' active' : ''}" type="button" data-vault-filter="${escapeHtml(folder.id)}" aria-pressed="${active}">${escapeHtml(folder.name)}<span>${count}</span></button>`);
+    }
+    if (el.clipsFolderChips) el.clipsFolderChips.innerHTML = chips.join('');
+    const query = vault.search.trim().toLowerCase();
+    const items = vault.items.filter((item) => {
+      if (vault.filter === 'favorites' && !item.favorite) return false;
+      if (vault.filter === 'unsorted' && item.folderId) return false;
+      if (vault.filter !== 'all' && vault.filter !== 'favorites' && vault.filter !== 'unsorted' && item.folderId !== vault.filter) return false;
+      if (!query) return true;
+      const haystack = [
+        item.name,
+        ...item.tags,
+        item.folderId ? vaultFolderName(item.folderId) : 'Unsorted',
+        item.source ? `${item.source.project} ${item.source.track} ${item.source.clip}` : ''
+      ].join(' ').toLowerCase();
+      return haystack.includes(query);
+    }).sort((a, b) => b.createdAt - a.createdAt);
+
+    if (!vault.items.length) {
+      el.clipsList.innerHTML = '<div class="clips-empty"><strong>No saved clips yet.</strong><span>Right-click a clip in the timeline and choose <em>Save to Clips</em>. Use the button above to bookmark the selected clip.</span></div>';
+      return;
+    }
+    if (!items.length) {
+      el.clipsList.innerHTML = '<div class="clips-empty"><strong>No clips match this view.</strong><span>Try another folder or clear the search.</span></div>';
+      return;
+    }
+    const playingId = vaultPreview ? vaultPreview.itemId : null;
+    el.clipsList.innerHTML = items.map((item) => {
+      const playing = item.id === playingId;
+      const folderLabel = item.folderId ? vaultFolderName(item.folderId) : 'Unsorted';
+      const sourceLine = item.source && item.source.project
+        ? `Saved from ${item.source.project}${item.source.track ? ` · ${item.source.track}` : ''}`
+        : 'Clip Vault';
+      const tags = item.tags.map((tag) => `<span class="clips-tag">${escapeHtml(tag)}</span>`).join('');
+      return `<article class="clips-card" data-vault-id="${escapeHtml(item.id)}">
+        <div class="clips-card-top">
+          <button class="clips-preview${playing ? ' is-playing' : ''}" type="button" data-vault-preview="${escapeHtml(item.id)}" aria-pressed="${playing}" aria-label="${playing ? 'Stop' : 'Preview'} ${escapeHtml(item.name)}" title="${playing ? 'Stop preview' : 'Preview saved clip'}"><svg class="icon" aria-hidden="true"><use href="#i-${playing ? 'square' : 'play'}"></use></svg></button>
+          <div class="clips-card-copy">
+            <strong title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong>
+            <small>${formatTime(item.duration, 1)} · ${escapeHtml(folderLabel)}</small>
+          </div>
+          <button class="clips-fav${item.favorite ? ' on' : ''}" type="button" data-vault-favorite="${escapeHtml(item.id)}" aria-pressed="${item.favorite}" aria-label="${item.favorite ? 'Remove favorite' : 'Mark favorite'} ${escapeHtml(item.name)}" title="${item.favorite ? 'Remove favorite' : 'Mark favorite'}"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg></button>
+        </div>
+        <canvas class="clips-wave" data-vault-wave="${escapeHtml(item.id)}" width="600" height="72" aria-hidden="true"></canvas>
+        <div class="clips-card-meta">${escapeHtml(sourceLine)}</div>
+        ${tags ? `<div class="clips-tags">${tags}</div>` : ''}
+        <div class="clips-actions">
+          <button class="btn compact primary" type="button" data-vault-add="${escapeHtml(item.id)}">Add to project</button>
+          <button class="link-btn" type="button" data-vault-edit="${escapeHtml(item.id)}">Edit</button>
+          <button class="link-btn danger-text" type="button" data-vault-delete="${escapeHtml(item.id)}">Delete</button>
+        </div>
+      </article>`;
+    }).join('');
+    for (const canvas of el.clipsList.querySelectorAll('canvas[data-vault-wave]')) {
+      drawVaultWave(canvas, findVaultItem(canvas.dataset.vaultWave));
+    }
+  }
+
+  async function openClipSaveDialog(trackId, clipId) {
+    if (recording) {
+      showToast('Stop recording before saving a clip.');
+      return;
+    }
+    try {
+      await ensureVaultLoaded();
+    } catch (error) {
+      showToast('Could not load the Clip Vault.', 'error', 4200);
+      return;
+    }
+    const track = getTrack(trackId);
+    const clip = track && track.clips.find((entry) => entry.id === clipId);
+    if (!track || !clip) {
+      showToast('Select a clip first.');
+      return;
+    }
+    clipSaveContext = { mode: 'clip', trackId, clipId };
+    if (el.clipSaveTitle) el.clipSaveTitle.textContent = 'Save clip to Clip Vault';
+    if (el.clipSaveNote) el.clipSaveNote.textContent = 'The edited audio region is saved. Track effects and the mix are not baked.';
+    if (el.clipSaveName) el.clipSaveName.value = clip.name || 'Saved clip';
+    fillVaultFolderSelect(defaultVaultFolderId());
+    if (el.clipSaveTags) el.clipSaveTags.value = '';
+    if (el.clipSaveInfo) el.clipSaveInfo.textContent = `${formatTime(clip.duration, 1)} · ${track.name} · ${formatTime(clip.start, 1)} start in this session`;
+    if (el.clipSaveSubmitBtn) el.clipSaveSubmitBtn.textContent = 'Save to Vault';
+    if (el.clipSaveDialog && !el.clipSaveDialog.open) el.clipSaveDialog.showModal();
+    window.requestAnimationFrame(() => {
+      if (el.clipSaveName) {
+        el.clipSaveName.focus();
+        el.clipSaveName.select();
+      }
+    });
+  }
+
+  async function openVaultItemDialog(itemId) {
+    try {
+      await ensureVaultLoaded();
+    } catch (error) {
+      showToast('Could not load the Clip Vault.', 'error', 4200);
+      return;
+    }
+    const item = findVaultItem(itemId);
+    if (!item) return;
+    clipSaveContext = { mode: 'edit', itemId };
+    if (el.clipSaveTitle) el.clipSaveTitle.textContent = 'Edit saved clip';
+    if (el.clipSaveNote) el.clipSaveNote.textContent = 'Rename, refolder, or retag this bookmark. Clips already placed in songs keep their audio and settings.';
+    if (el.clipSaveName) el.clipSaveName.value = item.name;
+    fillVaultFolderSelect(item.folderId);
+    if (el.clipSaveTags) el.clipSaveTags.value = item.tags.join(', ');
+    if (el.clipSaveInfo) {
+      const from = item.source && item.source.project ? ` · from ${item.source.project}${item.source.track ? ` · ${item.source.track}` : ''}` : '';
+      el.clipSaveInfo.textContent = `${formatTime(item.duration, 1)}${from}`;
+    }
+    if (el.clipSaveSubmitBtn) el.clipSaveSubmitBtn.textContent = 'Save changes';
+    if (el.clipSaveDialog && !el.clipSaveDialog.open) el.clipSaveDialog.showModal();
+    window.requestAnimationFrame(() => {
+      if (el.clipSaveName) {
+        el.clipSaveName.focus();
+        el.clipSaveName.select();
+      }
+    });
+  }
+
+  function clipMenuItem(action, label, icon, shortcut = '', disabled = false) {
+    return `<button class="clip-menu-item" type="button" role="menuitem" data-menu-action="${escapeHtml(action)}"${disabled ? ' disabled' : ''}><svg class="icon" aria-hidden="true"><use href="#i-${escapeHtml(icon)}"></use></svg><span>${escapeHtml(label)}</span>${shortcut ? `<kbd>${escapeHtml(shortcut)}</kbd>` : ''}</button>`;
+  }
+
+  function positionClipMenu(x, y) {
+    if (!el.clipMenu) return;
+    el.clipMenu.hidden = false;
+    el.clipMenu.style.left = '0px';
+    el.clipMenu.style.top = '0px';
+    const box = el.clipMenu.getBoundingClientRect();
+    const left = Math.max(8, Math.min(x, Math.max(8, window.innerWidth - box.width - 8)));
+    const top = Math.max(8, Math.min(y, Math.max(8, window.innerHeight - box.height - 8)));
+    el.clipMenu.style.left = `${left}px`;
+    el.clipMenu.style.top = `${top}px`;
+    const first = el.clipMenu.querySelector('.clip-menu-item:not(:disabled)');
+    if (first) window.requestAnimationFrame(() => first.focus({ preventScroll: true }));
+  }
+
+  function showClipMenu(track, clip, x, y) {
+    if (!el.clipMenu) return;
+    const hasClipboard = !!(clipClipboard && getBufferRecord(clipClipboard.bufferId));
+    const canSplit = ui.position > clip.start + 0.01 && ui.position < clip.start + clip.duration - 0.01;
+    const items = [
+      clipMenuItem('cut', 'Cut', 'scissors', 'Ctrl+X'),
+      clipMenuItem('copy', 'Copy', 'copy', 'Ctrl+C'),
+      clipMenuItem('paste', 'Paste at playhead', 'clipboard-paste', 'Ctrl+V', !hasClipboard),
+      clipMenuItem('duplicate', 'Duplicate', 'layers', 'D'),
+      clipMenuItem('delete', 'Delete', 'trash-2', 'Backspace'),
+      '<span class="clip-menu-sep" role="separator"></span>',
+      clipMenuItem('split', 'Split at playhead', 'split', 'S', !canSplit),
+      '<span class="clip-menu-sep" role="separator"></span>',
+      clipMenuItem('save-clip', 'Save to Clips', 'save'),
+      clipMenuItem('track-report', 'Open track report', 'info')
+    ];
+    el.clipMenu.innerHTML = items.join('');
+    clipMenuContext = {
+      kind: 'clip',
+      trackId: track.id,
+      clipId: clip.id,
+      returnFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null
+    };
+    positionClipMenu(x, y);
+  }
+
+  function showTrackMenu(track, x, y) {
+    if (!el.clipMenu) return;
+    const hasClipboard = !!(clipClipboard && getBufferRecord(clipClipboard.bufferId));
+    const selected = getSelectedClip();
+    const selectedOnTrack = !!(selected && selected.track.id === track.id);
+    const items = [
+      clipMenuItem('track-report', 'Open track report', 'info'),
+      clipMenuItem('track-paste', 'Paste at playhead', 'clipboard-paste', 'Ctrl+V', !hasClipboard),
+      clipMenuItem('track-save-selected', 'Save selected clip to Clips', 'save', '', !selectedOnTrack),
+      '<span class="clip-menu-sep" role="separator"></span>',
+      clipMenuItem('open-vault', 'Open Clip Vault', 'folder-open')
+    ];
+    el.clipMenu.innerHTML = items.join('');
+    clipMenuContext = {
+      kind: 'track',
+      trackId: track.id,
+      returnFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null
+    };
+    positionClipMenu(x, y);
+  }
+
+  function hideClipMenu(restoreFocus = false) {
+    if (!el.clipMenu || el.clipMenu.hidden) {
+      clipMenuContext = null;
+      return;
+    }
+    const context = clipMenuContext;
+    el.clipMenu.hidden = true;
+    el.clipMenu.innerHTML = '';
+    clipMenuContext = null;
+    if (restoreFocus && context && context.returnFocus && document.contains(context.returnFocus)) {
+      try { context.returnFocus.focus({ preventScroll: true }); } catch (error) { /* no focus target */ }
+    }
+  }
+
+  function selectedClipOnTrack(trackId) {
+    const selected = getSelectedClip();
+    return selected && selected.track.id === trackId ? selected : null;
+  }
+
+  async function runClipMenuAction(action) {
+    const context = clipMenuContext;
+    if (!context) return;
+    hideClipMenu(false);
+    const track = getTrack(context.trackId);
+    if (!track) return;
+    if (context.kind === 'clip') {
+      const clip = track.clips.find((entry) => entry.id === context.clipId);
+      if (!clip) return;
+      selectClip(track.id, clip.id);
+      if (action === 'cut') cutSelectedClip();
+      else if (action === 'copy') copySelectedClip();
+      else if (action === 'paste') pasteClipboardClip();
+      else if (action === 'duplicate') duplicateSelectedClip();
+      else if (action === 'delete') deleteSelectedClip();
+      else if (action === 'split') splitSelectedClip();
+      else if (action === 'save-clip') await openClipSaveDialog(track.id, clip.id);
+      else if (action === 'track-report') openTrackMeta(track.id, clip.bufferId);
+      return;
+    }
+    if (action === 'track-report') {
+      const selected = selectedClipOnTrack(track.id);
+      openTrackMeta(track.id, selected ? selected.clip.bufferId : null);
+    } else if (action === 'track-paste') {
+      pasteClipboardClip();
+    } else if (action === 'track-save-selected') {
+      const selected = selectedClipOnTrack(track.id);
+      if (selected) await openClipSaveDialog(track.id, selected.clip.id);
+    } else if (action === 'open-vault') {
+      ui.panel = 'clips';
+      updateTabUI();
+      updateInspector();
+      ensureVaultLoaded().then(renderVaultPanel).catch(() => renderVaultPanel());
+    }
+  }
+
+  async function saveVaultArchive() {
+    if (recording) {
+      showToast('Stop recording before exporting the Clip Vault.');
+      return;
+    }
+    if (typeof window.JSZip === 'undefined') {
+      showToast('The archive library did not load. The Clip Vault was not exported.', 'error', 4800);
+      return;
+    }
+    try {
+      await ensureVaultLoaded();
+      if (!vault.items.length) {
+        showToast('The Clip Vault is empty. Save a clip first.', '', 3000);
+        return;
+      }
+      stopVaultPreview();
+      setLoading('Packing saved clips…');
+      const zip = new window.JSZip();
+      const exported = [];
+      for (const item of vault.items) {
+        const audioBuffer = await getVaultAudioBuffer(item.id);
+        const file = `audio/${item.id}.wav`;
+        zip.file(file, encodeWav(audioBuffer, 24), { compression: 'STORE' });
+        exported.push({ ...item, audioFile: file });
+      }
+      zip.file('vault.json', JSON.stringify({
+        brand: 'Excavationpro Studio',
+        format: VAULT_FORMAT,
+        version: VAULT_VERSION,
+        exportedAt: new Date().toISOString(),
+        folders: vault.folders,
+        items: exported
+      }, null, 2), { compression: 'DEFLATE' });
+      zip.file('README.txt', [
+        'EXCAVATIONPRO STUDIO — CLIP VAULT ZIP',
+        '',
+        'Import this .epclips file from the Clips tab in the Studio:',
+        'https://excavationpro.ca/music/',
+        '',
+        'It contains vault.json plus 24-bit WAV copies of every saved clip.',
+        'The Clip Vault export is separate from a song project ZIP.'
+      ].join('\r\n'), { compression: 'DEFLATE' });
+      const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `excavationpro-clip-vault-${stamp}.epclips`);
+      showToast('Clip Vault ZIP downloaded. Keep it with your project backups.', 'ok', 3600);
+    } catch (error) {
+      console.error('[Studio] save vault failed', error);
+      showToast('Could not export the Clip Vault.', 'error', 5200);
+    } finally {
+      hideLoading();
+    }
+  }
+
+  async function importVaultArchive(file) {
+    if (!file) return;
+    if (recording) {
+      showToast('Stop recording before importing a Clip Vault.');
+      return;
+    }
+    if (typeof window.JSZip === 'undefined') {
+      showToast('The archive library did not load, so that vault cannot be imported.', 'error', 4800);
+      return;
+    }
+    stopVaultPreview();
+    setLoading('Importing Clip Vault…');
+    try {
+      const zip = await window.JSZip.loadAsync(file);
+      const vaultFile = zip.file('vault.json');
+      if (!vaultFile) throw new Error('vault.json is missing. Use a .epclips Clip Vault ZIP, not a song project.');
+      const meta = JSON.parse(await vaultFile.async('string'));
+      if (!meta || meta.format !== VAULT_FORMAT) throw new Error('That ZIP is not an Excavationpro Clip Vault.');
+      await ensureVaultLoaded();
+      const importedFolders = normalizeVaultFolders(meta.folders);
+      const folderMap = new Map();
+      const localFoldersByName = new Map(vault.folders.map((folder) => [folder.name.toLowerCase(), folder]));
+      const addedFolders = [];
+      for (const folder of importedFolders) {
+        let local = localFoldersByName.get(folder.name.toLowerCase());
+        if (!local) {
+          local = { id: newId('fld'), name: folder.name, createdAt: folder.createdAt };
+          localFoldersByName.set(folder.name.toLowerCase(), local);
+          addedFolders.push(local);
+        }
+        folderMap.set(folder.id, local.id);
+      }
+      const addedItems = [];
+      const audios = [];
+      let skipped = 0;
+      for (const raw of Array.isArray(meta.items) ? meta.items : []) {
+        try {
+          const audioFile = raw.audioFile || `audio/${raw.id}.wav`;
+          const entry = zip.file(audioFile);
+          if (!entry) throw new Error('audio missing');
+          const encoded = await entry.async('arraybuffer');
+          const audioBuffer = await audio.ctx.decodeAudioData(encoded.slice(0));
+          const id = newId('vlt');
+          const item = normalizeVaultItem({
+            ...raw,
+            id,
+            folderId: raw.folderId ? (folderMap.get(String(raw.folderId)) || '') : '',
+            createdAt: raw.createdAt || Date.now(),
+            updatedAt: Date.now(),
+            duration: audioBuffer.duration,
+            sampleRate: audioBuffer.sampleRate,
+            channels: audioBuffer.numberOfChannels,
+            peaks: (() => {
+              const peaks = computePeaks(audioBuffer, 400);
+              return { min: Array.from(peaks.min, Number), max: Array.from(peaks.max, Number) };
+            })()
+          });
+          if (!item) throw new Error('invalid clip metadata');
+          addedItems.push(item);
+          audios.push(vaultAudioRecord(audioBuffer, id));
+        } catch (error) {
+          skipped += 1;
+        }
+      }
+      if (!addedItems.length && !addedFolders.length) {
+        showToast('That vault has no clips to import.', '', 3200);
+        return;
+      }
+      const previousFolderCount = vault.folders.length;
+      const previousItemCount = vault.items.length;
+      vault.folders.push(...addedFolders);
+      vault.items.push(...addedItems);
+      try {
+        await vaultCommit({ audios });
+      } catch (error) {
+        vault.folders.length = previousFolderCount;
+        vault.items.length = previousItemCount;
+        throw error;
+      }
+      vault.filter = 'all';
+      vault.search = '';
+      if (el.clipsSearchInput) el.clipsSearchInput.value = '';
+      renderVaultPanel();
+      showToast(`Imported ${addedItems.length} clip${addedItems.length === 1 ? '' : 's'}${skipped ? ` (${skipped} skipped)` : ''}.`, skipped ? '' : 'ok', 4200);
+    } catch (error) {
+      console.error('[Studio] import vault failed', error);
+      showToast(`Could not import that Clip Vault: ${error.message || 'invalid archive'}`, 'error', 6200);
+    } finally {
+      hideLoading();
+    }
+  }
+
+  async function handleClipSaveSubmit() {
+    if (!clipSaveContext) return;
+    const name = String(el.clipSaveName ? el.clipSaveName.value : '').trim().slice(0, 90);
+    if (!name) {
+      showToast('Give the clip a name first.', 'error', 3000);
+      if (el.clipSaveName) el.clipSaveName.focus();
+      return;
+    }
+    const folderId = el.clipSaveFolder ? el.clipSaveFolder.value : '';
+    const tags = el.clipSaveTags ? el.clipSaveTags.value : '';
+    const context = clipSaveContext;
+    if (el.clipSaveSubmitBtn) el.clipSaveSubmitBtn.disabled = true;
+    try {
+      if (context.mode === 'edit') {
+        const item = findVaultItem(context.itemId);
+        if (!item) throw new Error('That saved clip no longer exists.');
+        const previous = { name: item.name, folderId: item.folderId, tags: item.tags.slice(), updatedAt: item.updatedAt };
+        item.name = name;
+        item.folderId = vault.folders.some((folder) => folder.id === folderId) ? folderId : '';
+        item.tags = sanitizeVaultTags(tags);
+        item.updatedAt = Date.now();
+        try {
+          await vaultCommit();
+        } catch (error) {
+          Object.assign(item, previous);
+          throw error;
+        }
+        showToast(`Updated “${item.name}”.`, 'ok', 2400);
+      } else {
+        const track = getTrack(context.trackId);
+        const clip = track && track.clips.find((entry) => entry.id === context.clipId);
+        if (!track || !clip) throw new Error('That clip is no longer on the timeline.');
+        const item = await saveClipToVault(track, clip, name, folderId, tags);
+        showToast(`Saved “${item.name}” to the Clip Vault.`, 'ok', 2800);
+      }
+      closeDialog(el.clipSaveDialog);
+      renderVaultPanel();
+      if (el.bpmPanel && ui.panel === 'bpm') renderBpmPanel();
+    } catch (error) {
+      console.error('[Studio] save clip to vault failed', error);
+      const message = error && error.name === 'QuotaExceededError'
+        ? 'Browser storage is full. Remove some saved clips or project audio first.'
+        : (error.message || 'local storage unavailable');
+      showToast(`Could not save to the Clip Vault: ${message}`, 'error', 5600);
+    } finally {
+      if (el.clipSaveSubmitBtn) el.clipSaveSubmitBtn.disabled = false;
+    }
+  }
+
+  // ------------------------------------------------------------
   // Loop library and preview
   // ------------------------------------------------------------
   function getLibraryLoop(id) {
@@ -5368,6 +6569,7 @@
       window.clearTimeout(saveTimer);
       saveTimer = null;
     }
+    stopVaultPreview();
     const wasPlaying = audio.transport.playing;
     if (wasPlaying) stopTransportAt(0);
     await waitForSaveIdle();
@@ -5495,9 +6697,40 @@
         meta.buffers.push({ id, name: rec.name, file: name, ...bufferAnalysisPayload(rec) });
       }
       zip.file('project.json', JSON.stringify(meta, null, 2), { compression: 'DEFLATE' });
+      zip.file('manifest.json', JSON.stringify({
+        brand: 'Excavationpro Studio',
+        product: 'Music Architect',
+        format: SESSION_FORMAT,
+        formatVersion: PROJECT_VERSION,
+        projectName: project.name,
+        savedAt: meta.savedAt,
+        audioFiles: meta.buffers.length,
+        openWith: 'https://excavationpro.ca/music/'
+      }, null, 2), { compression: 'DEFLATE' });
+      zip.file('README.txt', [
+        'EXCAVATIONPRO STUDIO — MUSIC ARCHITECT PROJECT ZIP',
+        '',
+        'This .epstudio file is a full project archive, not just a stereo mix.',
+        '',
+        'To reopen it:',
+        '1. Go to https://excavationpro.ca/music/',
+        '2. Choose Open ZIP, or drop this file onto the Studio.',
+        '',
+        'It contains:',
+        '- project.json — tracks, clips, mix, BPM, modules, and project settings',
+        '- audio/*.wav — every audio buffer used by the project',
+        '- manifest.json — project identity and version',
+        '',
+        'Keep this file to return to the full multitrack session on another machine.',
+        'It is a standard ZIP container, but the .epstudio extension keeps it branded.',
+        'Audio buffers are stored unrendered; the track, master, and add-on settings in',
+        'project.json recreate the mix when the project is reopened.',
+        'Clip Vault bookmarks are separate; export the vault from the Clips tab to move them.'
+      ].join('\r\n'), { compression: 'DEFLATE' });
       const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
-      downloadBlob(blob, `${slugify(project.name)}.epstudio`);
-      showToast('Project archive downloaded. Keep it as a backup.', 'ok', 3200);
+      const filename = `${slugify(project.name)}.epstudio`;
+      downloadBlob(blob, filename);
+      showToast(`Full project ZIP downloaded: ${filename}. Drop it back on the Studio to reopen.`, 'ok', 3800);
     } catch (error) {
       console.error('[Studio] save archive failed', error);
       showToast('Could not build the project archive.', 'error', 5000);
@@ -6301,9 +7534,214 @@
     el.soundsImportBtn.addEventListener('click', requestAudioImport);
     el.soundsBeatBtn.addEventListener('click', openBeatDialog);
     el.soundsSynthBtn.addEventListener('click', openSynthDialog);
+    if (el.soundsClipsBtn) {
+      el.soundsClipsBtn.addEventListener('click', () => {
+        ui.panel = 'clips';
+        updateTabUI();
+        updateInspector();
+        ensureVaultLoaded().then(renderVaultPanel).catch(() => renderVaultPanel());
+      });
+    }
     el.libraryAddTrackBtn.addEventListener('click', addEmptyTrack);
     el.libraryImportBtn.addEventListener('click', requestAudioImport);
     el.libraryDialog.addEventListener('close', stopLoopPreview);
+
+    // Clip Vault.
+    el.clipsTab.addEventListener('click', () => {
+      ui.panel = 'clips';
+      updateTabUI();
+      updateInspector();
+      ensureVaultLoaded().then(renderVaultPanel).catch(() => renderVaultPanel());
+    });
+    const openSelectedClipSave = () => {
+      const selected = getSelectedClip();
+      if (selected) openClipSaveDialog(selected.track.id, selected.clip.id);
+    };
+    if (el.clipSaveToVaultBtn) el.clipSaveToVaultBtn.addEventListener('click', openSelectedClipSave);
+    if (el.clipsSaveSelectedBtn) el.clipsSaveSelectedBtn.addEventListener('click', openSelectedClipSave);
+    if (el.clipsNewFolderBtn) {
+      el.clipsNewFolderBtn.addEventListener('click', () => {
+        ensureVaultLoaded()
+          .then(() => openVaultFolderDialog('new'))
+          .catch(() => showToast('Could not load the Clip Vault.', 'error', 4200));
+      });
+    }
+    if (el.clipsManageFoldersBtn) el.clipsManageFoldersBtn.addEventListener('click', openVaultFoldersDialog);
+    if (el.clipsSearchInput) {
+      el.clipsSearchInput.addEventListener('input', () => {
+        vault.search = String(el.clipsSearchInput.value || '');
+        renderVaultPanel();
+      });
+    }
+    if (el.clipsFolderChips) {
+      el.clipsFolderChips.addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-vault-filter]');
+        if (!chip) return;
+        vault.filter = chip.dataset.vaultFilter;
+        renderVaultPanel();
+      });
+    }
+    if (el.clipsList) {
+      el.clipsList.addEventListener('click', (event) => {
+        const preview = event.target.closest('[data-vault-preview]');
+        if (preview) {
+          toggleVaultPreview(preview.dataset.vaultPreview, preview);
+          return;
+        }
+        const favorite = event.target.closest('[data-vault-favorite]');
+        if (favorite) {
+          toggleVaultFavorite(favorite.dataset.vaultFavorite);
+          return;
+        }
+        const add = event.target.closest('[data-vault-add]');
+        if (add) {
+          addVaultItemToProject(add.dataset.vaultAdd);
+          return;
+        }
+        const edit = event.target.closest('[data-vault-edit]');
+        if (edit) {
+          openVaultItemDialog(edit.dataset.vaultEdit);
+          return;
+        }
+        const remove = event.target.closest('[data-vault-delete]');
+        if (remove) deleteVaultItem(remove.dataset.vaultDelete);
+      });
+    }
+    if (el.clipsExportBtn) el.clipsExportBtn.addEventListener('click', saveVaultArchive);
+    if (el.clipsImportBtn && el.clipsImportInput) {
+      el.clipsImportBtn.addEventListener('click', () => el.clipsImportInput.click());
+      el.clipsImportInput.addEventListener('change', () => {
+        const file = el.clipsImportInput.files && el.clipsImportInput.files[0];
+        el.clipsImportInput.value = '';
+        if (file) importVaultArchive(file);
+      });
+    }
+    if (el.clipSaveSubmitBtn) el.clipSaveSubmitBtn.addEventListener('click', handleClipSaveSubmit);
+    if (el.clipSaveName) {
+      el.clipSaveName.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          handleClipSaveSubmit();
+        }
+      });
+    }
+    if (el.clipSaveTags) {
+      el.clipSaveTags.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          handleClipSaveSubmit();
+        }
+      });
+    }
+    if (el.clipSaveDialog) {
+      el.clipSaveDialog.addEventListener('close', () => { clipSaveContext = null; });
+    }
+    if (el.vaultFolderSubmitBtn) el.vaultFolderSubmitBtn.addEventListener('click', handleVaultFolderSave);
+    if (el.vaultFolderName) {
+      el.vaultFolderName.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          handleVaultFolderSave();
+        }
+      });
+    }
+    if (el.vaultFolderDialog) {
+      el.vaultFolderDialog.addEventListener('close', () => { vaultFolderContext = null; });
+    }
+    if (el.vaultFolderAddBtn) {
+      el.vaultFolderAddBtn.addEventListener('click', () => {
+        ensureVaultLoaded()
+          .then(() => openVaultFolderDialog('new'))
+          .catch(() => showToast('Could not load the Clip Vault.', 'error', 4200));
+      });
+    }
+    if (el.vaultFoldersList) {
+      el.vaultFoldersList.addEventListener('click', (event) => {
+        const action = event.target.closest('[data-vault-folder-action]');
+        if (!action) return;
+        const row = action.closest('[data-vault-folder-row]');
+        if (!row) return;
+        const folderId = row.dataset.vaultFolderRow;
+        if (action.dataset.vaultFolderAction === 'rename') openVaultFolderDialog('rename', folderId);
+        else if (action.dataset.vaultFolderAction === 'delete') deleteVaultFolder(folderId);
+      });
+    }
+    if (el.confirmOkBtn) el.confirmOkBtn.addEventListener('click', () => resolveConfirm(true));
+    if (el.confirmCancelBtn) el.confirmCancelBtn.addEventListener('click', () => resolveConfirm(false));
+    if (el.confirmDialog) {
+      el.confirmDialog.addEventListener('close', () => {
+        if (!confirmResolver) return;
+        const resolve = confirmResolver;
+        confirmResolver = null;
+        resolve(false);
+      });
+    }
+
+    // Clip context menu and track menu.
+    if (el.tracks) {
+      el.tracks.addEventListener('contextmenu', (event) => {
+        if (event.target.closest('input, textarea, select, button, a')) return;
+        const row = event.target.closest('.track-row');
+        if (!row) return;
+        if (recording) {
+          event.preventDefault();
+          showToast('Stop recording before editing clips or tracks.');
+          return;
+        }
+        const track = getTrack(row.dataset.trackId);
+        if (!track) return;
+        hideClipMenu(false);
+        const clipEl = event.target.closest('.clip');
+        if (clipEl) {
+          const clip = track.clips.find((entry) => entry.id === clipEl.dataset.clipId);
+          if (!clip) return;
+          event.preventDefault();
+          selectClip(track.id, clip.id);
+          showClipMenu(track, clip, event.clientX, event.clientY);
+        } else {
+          event.preventDefault();
+          selectTrack(track.id);
+          showTrackMenu(track, event.clientX, event.clientY);
+        }
+      });
+    }
+    if (el.clipMenu) {
+      el.clipMenu.addEventListener('click', (event) => {
+        const item = event.target.closest('[data-menu-action]');
+        if (!item || item.disabled) return;
+        runClipMenuAction(item.dataset.menuAction);
+      });
+      el.clipMenu.addEventListener('keydown', (event) => {
+        const items = [...el.clipMenu.querySelectorAll('.clip-menu-item:not(:disabled)')];
+        if (!items.length) return;
+        const index = items.indexOf(document.activeElement);
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          hideClipMenu(true);
+        } else if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          items[(index + 1 + items.length) % items.length].focus();
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          items[(index - 1 + items.length) % items.length].focus();
+        } else if (event.key === 'Home') {
+          event.preventDefault();
+          items[0].focus();
+        } else if (event.key === 'End') {
+          event.preventDefault();
+          items[items.length - 1].focus();
+        }
+      });
+    }
+    document.addEventListener('pointerdown', (event) => {
+      if (!el.clipMenu || el.clipMenu.hidden) return;
+      if (event.target.closest && event.target.closest('#clipMenu')) return;
+      hideClipMenu();
+    }, true);
+    window.addEventListener('resize', () => hideClipMenu());
+    window.addEventListener('blur', () => hideClipMenu());
+    if (el.arranger) el.arranger.addEventListener('scroll', () => hideClipMenu(), { passive: true });
+    initVaultSync();
     el.trackMetaHalfBtn.addEventListener('click', () => nudgeTrackMetaBpm(0.5));
     el.trackMetaDoubleBtn.addEventListener('click', () => nudgeTrackMetaBpm(2));
     el.trackMetaUseAnchorBtn.addEventListener('click', useTrackMetaBpmAsAnchor);
@@ -6778,6 +8216,10 @@
       el.dropOverlay.hidden = true;
       const files = Array.from(event.dataTransfer.files || []);
       if (!files.length) return;
+      if (files.length === 1 && /\.epclips$/i.test(files[0].name || '')) {
+        importVaultArchive(files[0]);
+        return;
+      }
       if (files.length === 1 && /\.(epstudio|zip)$/i.test(files[0].name || '')) {
         openProjectFile(files[0]);
         return;
@@ -7050,7 +8492,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.6.0',
+        version: '1.7.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,

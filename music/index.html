@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excavationpro Studio — Free Browser Music Editor</title>
-<meta name="description" content="Free browser studio with loops, BPM analysis and tempo fit, metadata scanning, free synth add-ons, mixing, and WAV/MP3 export. Audio stays local.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
+<meta name="description" content="Free browser studio with loops, BPM fit, Clip Vault, free synth add-ons, full project ZIPs, and WAV/MP3 export. Audio stays local.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
@@ -44,7 +44,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://excavationpro.ca/music/">
 <meta property="og:title" content="Excavationpro Studio — Music Architect">
-<meta property="og:description" content="A free, no-login browser studio: loops, BPM fit and time-stretch, free synth add-ons, recording, mixing, and WAV/MP3 export. Audio stays local.">
+<meta property="og:description" content="A free, no-login browser studio: loops, BPM fit, Clip Vault, free synth add-ons, full project ZIPs, recording, mixing, and WAV/MP3 export. Audio stays local.">
 <meta property="og:site_name" content="Excavationpro">
 <meta property="og:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta property="og:image:url" content="https://excavationpro.ca/assets/og-studio.jpg">
@@ -58,13 +58,13 @@
 <meta name="twitter:creator" content="@Excavationpro">
 <meta name="twitter:url" content="https://excavationpro.ca/music/">
 <meta name="twitter:title" content="Excavationpro Studio — Music Architect">
-<meta name="twitter:description" content="Free browser studio with loops, BPM analysis and tempo fit, free synth add-ons, mixing, and WAV/MP3 export. No account. Local audio.">
+<meta name="twitter:description" content="Free browser studio with loops, BPM fit, Clip Vault, free synth add-ons, full project ZIPs, mixing, and WAV/MP3 export. No account. Local audio.">
 <meta name="twitter:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta name="twitter:image:alt" content="Excavationpro Studio — Music Architect">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=1.6.0">
+<link rel="stylesheet" href="/music/studio.css?v=1.7.0">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -97,7 +97,7 @@
       "browserRequirements": "Requires JavaScript and the Web Audio API",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CAD" },
-      "description": "A free browser music editor with built-in loops, BPM fit and pitch-preserving time-stretching, metadata scanning, free add-on synth and mastering modules, arranging, generating beats and synth parts, recording, mixing, and exporting WAV or MP3 files.",
+      "description": "A free browser music editor with built-in loops, BPM fit and pitch-preserving time-stretching, a browser-local Clip Vault for reusable intros and snippets, metadata scanning, free add-on synth and mastering modules, arranging, recording, mixing, full project ZIPs, and WAV/MP3 export.",
       "featureList": [
         "Multi-track audio arrangement",
         "Trim, drag, split, cut, copy, paste, and duplicate clips",
@@ -107,6 +107,9 @@
         "Per-track BPM Finder tempo detection",
         "Project BPM anchor and alignment range",
         "Pitch-preserving Tempo fit time-stretch for tracks and whole projects",
+        "Clip Vault for bookmarked clips with folders, tags, favorites, search, and preview",
+        "Right-click Save to Clips from any timeline clip, plus cross-project reuse",
+        "Full branded .epstudio project ZIP save/open and drag-drop return",
         "Track metadata scanner with waveform and tag report",
         "Zoomable waveform timeline",
         "Free add-on module board with per-track and project routing",
@@ -119,7 +122,7 @@
         "Master limiter and output meter",
         "16-bit and 24-bit WAV mixdown",
         "320 kbps MP3 mixdown",
-        "Local autosave and project archive",
+        "Local autosave, branded project ZIP archives, and separate Clip Vault export",
         "Idle-window local session sync",
         "No account and no audio upload"
       ],
@@ -131,7 +134,7 @@
       "@id": "https://excavationpro.ca/music/#webpage",
       "url": "https://excavationpro.ca/music/",
       "name": "Excavationpro Studio — Free Browser Music Editor",
-      "description": "Free browser studio for loops, BPM fit and time-stretch, add-on synth modules, arranging, recording, and mixing. Local audio processing, full editor mode, effects, and WAV/MP3 export from Excavationpro.",
+      "description": "Free browser studio for loops, BPM fit and time-stretch, a Clip Vault for reusable snippets, add-on synth modules, arranging, recording, mixing, and full project ZIPs. Local audio, full editor mode, and WAV/MP3 export from Excavationpro.",
       "isPartOf": { "@id": "https://excavationpro.ca/#website" },
       "about": { "@id": "https://excavationpro.ca/music/#studio" },
       "primaryImageOfPage": {
@@ -183,18 +186,28 @@
         },
         {
           "@type": "Question",
+          "name": "How do I bookmark and reuse clips?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Right-click any clip on the timeline and choose Save to Clips, or select it and use Save to Clips in the Channel tab or Clips tab. The Clips tab is a browser-local Clip Vault with folders, tags, favorites, search, preview, edit, and delete. Add to project places a saved clip on a new track at the playhead. Saved clips survive New sessions and are stored separately from song projects; export the vault as an .epclips ZIP to move bookmarks between browsers. Track-level FX and the mix are not baked into the saved audio." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I save and reopen a full project?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Use Save ZIP to download a branded .epstudio full-project ZIP. It contains project.json, a manifest, a README, and every audio buffer used by the session, so it restores the multitrack arrangement, mix, BPM, and add-on settings. Drop the .epstudio file back onto the Studio or use Open ZIP. It is a standard ZIP container. Clip Vault bookmarks are separate and have their own export/import." }
+        },
+        {
+          "@type": "Question",
           "name": "How do I zoom in for micro editing?",
           "acceptedAnswer": { "@type": "Answer", "text": "Use the Zoom slider, the zoom in and zoom out buttons, or the + and - keys. The timeline zooms to 400 pixels per second. The track report draws a full waveform with the project anchor grid and the file's estimated beat grid." }
         },
         {
           "@type": "Question",
           "name": "Where are my recordings stored?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The session autosaves in this browser with IndexedDB. Clearing site data clears that copy. Use Save project to download a portable .epstudio archive." }
+          "acceptedAnswer": { "@type": "Answer", "text": "The session autosaves in this browser with IndexedDB. Clearing site data clears that copy. Use Save ZIP to download a branded .epstudio full-project ZIP. Clip Vault bookmarks use a separate local IndexedDB store and can be exported as an .epclips ZIP." }
         },
         {
           "@type": "Question",
           "name": "What can I export?",
-          "acceptedAnswer": { "@type": "Answer", "text": "A full-song or loop-region mixdown in 16-bit or 24-bit WAV or 320 kbps MP3. The project archive also contains the source audio and session data." }
+          "acceptedAnswer": { "@type": "Answer", "text": "A full-song or loop-region mixdown in 16-bit or 24-bit WAV or 320 kbps MP3. Save ZIP also exports the full project as a branded .epstudio ZIP with session data and source audio; the Clip Vault has its own .epclips export." }
         },
         {
           "@type": "Question",
@@ -423,7 +436,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-line"></span>EXCAVATIONPRO · BROWSER STUDIO</p>
         <h1 id="studioTitle">Music <em>Architect</em></h1>
-        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, fit the tempo with pitch-preserving time-stretch, extend tracks with free synth and mastering add-ons, shape the clips, and export the mix. Your audio never leaves this browser.</p>
+        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, fit the tempo with pitch-preserving time-stretch, bookmark intros and cuts in the Clip Vault, extend tracks with free synth and mastering add-ons, shape the clips, save the full project as a branded ZIP, and export the mix. Your audio never leaves this browser.</p>
         <div class="hero-actions">
           <a class="btn primary" href="/music/?studio=1">Open full editor <svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg></a>
           <a class="btn" href="#studio">Embedded studio</a>
@@ -551,8 +564,8 @@
         <div class="tool-group push">
           <button class="tool-btn" id="popoutBtn" type="button" title="Open the full-screen editor in its own window"><svg class="icon" aria-hidden="true"><use href="#i-external-link"></use></svg>Pop out</button>
           <button class="tool-btn" id="newBtn" type="button" title="Start a blank session or reload the demo"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>New</button>
-          <button class="tool-btn" id="saveProjectBtn" type="button" title="Download a portable project archive"><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save</button>
-          <button class="tool-btn" id="openProjectBtn" type="button" title="Open an .epstudio project archive"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>Open</button>
+          <button class="tool-btn" id="saveProjectBtn" type="button" title="Download the full project as a branded .epstudio ZIP"><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save ZIP</button>
+          <button class="tool-btn" id="openProjectBtn" type="button" title="Open an .epstudio project ZIP"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>Open ZIP</button>
           <input id="projectInput" type="file" accept=".epstudio,.zip,application/zip" hidden>
         </div>
       </div>
@@ -590,11 +603,12 @@
           </div>
         </section>
 
-        <aside class="inspector" id="inspector" aria-label="Channel, master, sounds, BPM, and add-on board controls">
+        <aside class="inspector" id="inspector" aria-label="Channel, master, sounds, clips, BPM, and add-on board controls">
           <div class="inspector-tabs" role="tablist" aria-label="Inspector panels">
             <button id="channelTab" type="button" class="active" role="tab" aria-selected="true" aria-controls="channelPanel">Channel</button>
             <button id="masterTab" type="button" role="tab" aria-selected="false" aria-controls="masterPanel">Master</button>
             <button id="soundsTab" type="button" role="tab" aria-selected="false" aria-controls="soundsPanel">Sounds</button>
+            <button id="clipsTab" type="button" role="tab" aria-selected="false" aria-controls="clipsPanel">Clips</button>
             <button id="bpmTab" type="button" role="tab" aria-selected="false" aria-controls="bpmPanel">BPM</button>
             <button id="modulesTab" type="button" role="tab" aria-selected="false" aria-controls="modulesPanel">Add-ons</button>
           </div>
@@ -697,6 +711,7 @@
                         <button id="clipPasteBtn" type="button" title="Paste a copied clip at the playhead (Ctrl+V)">Paste</button>
                         <button id="clipSplitBtn" type="button" title="Split at the playhead">Split</button>
                         <button id="clipDuplicateBtn" type="button" title="Duplicate the clip">Duplicate</button>
+                        <button id="clipSaveToVaultBtn" type="button" title="Save this clip to the Clip Vault">Save to Clips</button>
                         <button id="clipDeleteBtn" type="button" title="Delete the clip">Delete</button>
                       </div>
                     </div>
@@ -755,7 +770,7 @@
               </section>
               <section class="control-group">
                 <h3>Storage</h3>
-                <p class="info-note">This session autosaves to IndexedDB in this browser only. Save downloads an <code>.epstudio</code> archive containing the session and its audio. No audio is uploaded.</p>
+                <p class="info-note">This session autosaves to IndexedDB in this browser only. <strong>Save ZIP</strong> downloads a full branded <code>.epstudio</code> project containing the session and all used audio. No audio is uploaded.</p>
               </section>
             </section>
 
@@ -788,8 +803,40 @@
                   <span class="sound-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg></span>
                   <span class="sound-tile-copy"><b>Synth Lab</b><small>Bass, pad, pluck or lead</small></span>
                 </button>
+                <button class="sound-tile" id="soundsClipsBtn" type="button">
+                  <span class="sound-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg></span>
+                  <span class="sound-tile-copy"><b>Clip Vault</b><small>Saved intros, cuts and loops</small></span>
+                </button>
               </div>
               <p class="info-note">Add sounds as new tracks at the playhead. Tracks play together, so you can stack a beat, bass, chord bed, and lead, then shape and mix them in the Channel tab.</p>
+            </section>
+
+            <section id="clipsPanel" class="inspector-panel clips-panel" role="tabpanel" aria-labelledby="clipsTab" hidden>
+              <div class="channel-head">
+                <span class="channel-chip" style="background:var(--teal);box-shadow:0 0 0 3px rgba(97,213,206,.11)"></span>
+                <div class="channel-head-main">
+                  <p class="panel-kicker">CLIP VAULT / BOOKMARKS</p>
+                  <h2>Saved clips</h2>
+                </div>
+                <span class="clips-count" id="clipsCount">0 saved</span>
+              </div>
+              <div class="clips-primary-actions">
+                <button class="btn compact primary" id="clipsSaveSelectedBtn" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save selected clip</button>
+                <button class="btn compact" id="clipsNewFolderBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>New folder</button>
+              </div>
+              <div class="clips-search-row">
+                <label for="clipsSearchInput"><span class="sr-only">Search saved clips</span><svg class="icon" aria-hidden="true"><use href="#i-list-music"></use></svg></label>
+                <input id="clipsSearchInput" type="search" placeholder="Search clips, tags, sources…" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="clips-folder-row" id="clipsFolderChips" role="group" aria-label="Filter saved clips"></div>
+              <div class="clips-list" id="clipsList" aria-live="polite"></div>
+              <p class="info-note" id="clipsNote">Right-click any clip on the timeline and choose <strong>Save to Clips</strong>. Saved clips live in this browser and survive New sessions. Track effects and the mix are not baked into the saved sound.</p>
+              <div class="clips-tools">
+                <button class="link-btn" id="clipsManageFoldersBtn" type="button">Manage folders</button>
+                <button class="link-btn" id="clipsExportBtn" type="button">Export vault ZIP</button>
+                <button class="link-btn" id="clipsImportBtn" type="button">Import vault</button>
+                <input id="clipsImportInput" type="file" accept=".epclips,.zip,application/zip,application/x-zip-compressed" hidden>
+              </div>
             </section>
 
             <section id="bpmPanel" class="inspector-panel bpm-panel" role="tabpanel" aria-labelledby="bpmTab" hidden>
@@ -929,6 +976,11 @@
         <h3>Mix &amp; bounce</h3>
         <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, mastering meter, and 16-bit/24-bit WAV or 320 kbps MP3 render of the song or loop region.</p>
       </article>
+      <article class="feature">
+        <svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>
+        <h3>Clip Vault &amp; project ZIPs</h3>
+        <p>Right-click any clip to bookmark it with folders, tags, and favorites. Reuse saved intros, cuts, and loops in another song. Save ZIP writes the full branded .epstudio project; drop it back on the Studio to reopen the multitrack session.</p>
+      </article>
     </div>
 
     <div class="notes-body">
@@ -944,6 +996,7 @@
       <p>Every imported track is also a small report. The line shows an estimated BPM from the local BPM Finder; <strong>Meta</strong> opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. Set the project BPM anchor and range in the BPM tab to see which tracks sit on the grid and which are outside it. <strong>Tempo fit</strong> then time-stretches the selected track, or every known track, to the anchor while preserving pitch. The waveform zooms to 400 px/s for micro edits, and the track report draws both the project grid and the file's own beat grid.</p>
       <p>Every generator has an ordinary destination: the buffer. A Beat Lab pattern renders at the project tempo and appears as a clip you can move, trim, duplicate, or delete. Nothing is stored as an uneditable magic object, and nothing leaves the browser. That makes the studio a good place to sketch even if you plan to finish elsewhere.</p>
       <p><strong>Free add-ons are separate from the core.</strong> The <strong>Add-ons</strong> tab is a module board that loads whatever is installed under <code>music/modules/</code>: Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, Pulse Synth, Tone Synth, Master Meter, Tuna Chorus, and Tuna Phaser today. Every module can run on a track line or the project bus; the <strong>Whole project</strong> switch and each track-line switch bypass the entire add-on path. Modules are isolated local files, so adding another does not require changing the core editor. They are not VST/AU plugins.</p>
+      <p><strong>Bookmarks and backups are separate jobs.</strong> The <strong>Clips</strong> tab is a browser-local <strong>Clip Vault</strong> for intros, one-shots, cuts, and loops. Right-click a clip and choose <strong>Save to Clips</strong> (or use the Channel-tab button), then organize it with folders, tags, favorites, search, and preview. Saved clips survive New sessions and can be added to any project at the playhead. <strong>Save ZIP</strong> downloads the full project as a branded <code>.epstudio</code> ZIP containing session data and every used audio buffer; drop it back onto the Studio or use <strong>Open ZIP</strong> to return. The vault has its own <strong>Export vault ZIP</strong> / <strong>Import vault</strong> so its bookmarks can travel too.</p>
 
       <h3>Why the interface looks like this</h3>
       <p>A music architect works with constraints. The dark drafting-board surface, gridded lanes, numbered plates, and single amber focus color are there to separate structure from decoration. The timeline is the largest thing on the page because arrangement is the primary decision. The inspector is a column, not a maze, because signal flow should read top-to-bottom: level, tone, dynamics, space. The transport stays above everything because time is the one resource you should never have to look for.</p>
@@ -956,7 +1009,7 @@
 
       <h2>Local-first is a feature, not a limitation</h2>
       <p>The audio engine is the browser's Web Audio API. Files are decoded into memory, the transport schedules them against the audio clock, and the export path rebuilds the whole signal graph inside an offline audio context. There is no server render queue, no account, and no upload step. The page can be used offline after it has loaded, apart from optional site assets such as fonts.</p>
-      <p>Your session autosaves to IndexedDB on this device, including the audio buffers. That is convenient, but it is not a cloud backup. Clearing site data, using a different browser, or switching devices will not carry the session with it. Use Save to download a portable <code>.epstudio</code> archive — a zip containing the session state and each referenced audio clip as WAV — and use Open to load it again. Export finishes the stereo mixdown as 16-bit or 24-bit WAV, or as a 320 kbps MP3. All three are generated in the browser.</p>
+      <p>Your session autosaves to IndexedDB on this device, including the audio buffers. That is convenient, but it is not a cloud backup. Clearing site data, using a different browser, or switching devices will not carry the session with it. Use <strong>Save ZIP</strong> to download a branded <code>.epstudio</code> full-project ZIP — containing the session state and each referenced audio clip as WAV — and use <strong>Open ZIP</strong> or drop it onto the Studio to load it again. Export finishes the stereo mixdown as 16-bit or 24-bit WAV, or as a 320 kbps MP3. All three are generated in the browser.</p>
       <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The tone stage is a low shelf, a mid presence filter, and a high shelf. Dynamics use a compressor with threshold, ratio, attack, and release. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
 
       <h2>What the studio does not pretend to be</h2>
@@ -986,16 +1039,24 @@
           <p>The <strong>Add-ons</strong> tab is a module board for free, local audio tools. It ships with a <strong>Pitch Tuner</strong> (Pitchy), <strong>Voice Clarity</strong>, <strong>Vinyl Spin</strong>, <strong>Wave Morph</strong>, <strong>Pulse Synth</strong>, <strong>Tone Synth</strong> (Tone.js keys, pad, bass, and drums), <strong>Master Meter</strong>, and <strong>Tuna Chorus</strong> and <strong>Tuna Phaser</strong> (Tuna.js). Each module can run on a track line or the project bus. <strong>Whole project</strong> is the master bypass; each track line also has its own add-ons switch on the track header. Modules are installed as separate browser modules under <code>music/modules</code>, so adding another does not require changing the core editor. They are not VST/AU plugins, and audio stays in the browser.</p>
         </details>
         <details class="faq">
+          <summary>How do I bookmark and reuse clips?</summary>
+          <p>Right-click any clip on the timeline and choose <strong>Save to Clips</strong>, or select it and use <strong>Save to Clips</strong> in the Channel tab or Clips tab. The <strong>Clips</strong> tab is a browser-local <strong>Clip Vault</strong> with folders, tags, favorites, search, preview, edit, and delete. <strong>Add to project</strong> places a saved clip on a new track at the playhead. Saved clips survive New sessions and live outside song projects; use <strong>Export vault ZIP</strong> to take the bookmarks to another browser. Track-level FX and the mix are not baked into the saved audio.</p>
+        </details>
+        <details class="faq">
+          <summary>How do I save and reopen a full project?</summary>
+          <p><strong>Save ZIP</strong> downloads a branded <code>.epstudio</code> full-project ZIP. It contains <code>project.json</code>, a manifest, a README, and every audio buffer used by the session, so it restores the multitrack arrangement, mix, BPM, modules, and add-on settings. Drop the <code>.epstudio</code> file back onto this Studio or use <strong>Open ZIP</strong>. It is a standard ZIP container with a branded extension. Clip Vault bookmarks are separate and use their own <code>.epclips</code> export/import.</p>
+        </details>
+        <details class="faq">
           <summary>How do I zoom in for micro editing?</summary>
           <p>Use the Zoom slider, the zoom in and zoom out buttons, or the <kbd>+</kbd> and <kbd>-</kbd> keys. The timeline zooms to 400 pixels per second. The track report draws a full waveform with the project anchor grid and the file's estimated beat grid; the <kbd>0</kbd> key resets the zoom.</p>
         </details>
         <details class="faq">
           <summary>Where are my recordings stored?</summary>
-          <p>The session autosaves in this browser with IndexedDB, including audio buffers. That copy is tied to this browser profile and device. Use Save to download a portable <code>.epstudio</code> archive before clearing site data or moving machines.</p>
+          <p>The session autosaves in this browser with IndexedDB, including audio buffers. That copy is tied to this browser profile and device. Use <strong>Save ZIP</strong> to download a branded <code>.epstudio</code> full-project ZIP before clearing site data or moving machines. Clip Vault bookmarks use a separate local IndexedDB store and can be exported as an <code>.epclips</code> ZIP.</p>
         </details>
         <details class="faq">
           <summary>What can I export?</summary>
-          <p>A full-song or loop-region mixdown as 16-bit or 24-bit WAV or 320 kbps MP3, with an optional two-second tail for reverb and delay. The project archive is separate and contains the session plus each referenced clip as WAV.</p>
+          <p>A full-song or loop-region mixdown as 16-bit or 24-bit WAV or 320 kbps MP3, with an optional two-second tail for reverb and delay. <strong>Save ZIP</strong> also exports the full project as a branded <code>.epstudio</code> ZIP with session data and source audio; the Clip Vault has its own <code>.epclips</code> export.</p>
         </details>
         <details class="faq">
           <summary>Can I record vocals or an instrument?</summary>
@@ -1361,6 +1422,105 @@
   </div>
 </dialog>
 
+<dialog class="studio-dialog small" id="clipSaveDialog" aria-labelledby="clipSaveTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">CLIP VAULT / SAVE SOUND</p>
+      <h2 id="clipSaveTitle">Save clip to Clip Vault</h2>
+      <p id="clipSaveNote">The edited audio region is saved. Track effects and the mix are not baked.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close save clip dialog"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <div class="form-field">
+        <label for="clipSaveName">Clip name</label>
+        <input id="clipSaveName" type="text" maxlength="90" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="form-field">
+          <label for="clipSaveFolder">Folder</label>
+          <select id="clipSaveFolder"></select>
+        </div>
+        <div class="form-field">
+          <label for="clipSaveTags">Tags</label>
+          <input id="clipSaveTags" type="text" maxlength="180" placeholder="intro, vocal, one-shot" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <p class="info-note" id="clipSaveInfo"></p>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note">Saved locally in this browser · usable across sessions</span>
+      <div class="dialog-actions">
+        <button class="btn compact" type="button" data-close-dialog>Cancel</button>
+        <button class="btn primary compact" id="clipSaveSubmitBtn" type="button">Save to Vault</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog small" id="vaultFoldersDialog" aria-labelledby="vaultFoldersTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">CLIP VAULT / FOLDERS</p>
+      <h2 id="vaultFoldersTitle">Organize your clips</h2>
+      <p>One-level folders keep the vault readable. Deleting a folder never deletes clips; its clips move to Unsorted.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close folders dialog"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <div class="vault-folder-toolbar">
+        <button class="btn compact primary" id="vaultFolderAddBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>New folder</button>
+      </div>
+      <div class="vault-folder-list" id="vaultFoldersList"></div>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note">Folders are local to this browser</span>
+      <div class="dialog-actions">
+        <button class="btn compact" type="button" data-close-dialog>Close</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog small" id="vaultFolderDialog" aria-labelledby="vaultFolderTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">CLIP VAULT / FOLDER</p>
+      <h2 id="vaultFolderTitle">New folder</h2>
+      <p id="vaultFolderNote">Use short names like Intros, Vocal Hits, or Drum Fills.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close folder dialog"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <div class="form-field">
+        <label for="vaultFolderName">Folder name</label>
+        <input id="vaultFolderName" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note">Folders appear in the Clips tab and Save dialog</span>
+      <div class="dialog-actions">
+        <button class="btn compact" type="button" data-close-dialog>Cancel</button>
+        <button class="btn primary compact" id="vaultFolderSubmitBtn" type="button">Save folder</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog small" id="confirmDialog" aria-labelledby="confirmTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">CLIP VAULT / CONFIRM</p>
+      <h2 id="confirmTitle">Delete?</h2>
+      <p id="confirmMessage">This cannot be undone.</p>
+    </header>
+    <footer class="dialog-foot">
+      <span class="dialog-note">This changes this browser's local vault only</span>
+      <div class="dialog-actions">
+        <button class="btn compact" id="confirmCancelBtn" type="button">Cancel</button>
+        <button class="btn compact danger" id="confirmOkBtn" type="button">Delete</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
 <dialog class="studio-dialog small support-dialog" id="supportDialog" aria-labelledby="supportTitle">
   <div class="dialog-shell">
     <header class="dialog-head">
@@ -1400,11 +1560,11 @@
     <header class="dialog-head">
       <p class="dialog-kicker">SESSION / RESET</p>
       <h2 id="newTitle">Start a new session?</h2>
-      <p>The current session lives in this browser's local storage. If you want to keep it, download a project archive before replacing it.</p>
+      <p>The current session lives in this browser's local storage. If you want to keep it, use <strong>Save ZIP</strong> to download the full branded <code>.epstudio</code> project before replacing it.</p>
       <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close new session dialog"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
     </header>
     <div class="dialog-body">
-      <p class="dialog-callout" style="margin-top:0"><strong>Tip:</strong> Save downloads an <code>.epstudio</code> archive you can keep. Autosave is local only.</p>
+      <p class="dialog-callout" style="margin-top:0"><strong>Tip:</strong> Save ZIP downloads a full branded <code>.epstudio</code> project ZIP you can keep and drop back in. Autosave is local only.</p>
     </div>
     <footer class="dialog-foot">
       <div class="dialog-actions" style="margin-left:0;width:100%;justify-content:flex-start">
@@ -1431,10 +1591,10 @@
           <ol>
             <li>Use <strong>Open full editor</strong> or <strong>Pop out</strong> for the dedicated workspace, or stay in this embedded studio. Both use the same local session.</li>
             <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>.</li>
-            <li>Open the <strong>Sounds</strong> tab in the inspector for <strong>Browse loops</strong>, <strong>Add new track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong>. Drop an audio file onto the timeline too. Each file gets a track (the selected empty track is used first) and a clip at the import point. BPM Finder measures the tempo locally; the track line shows the estimate plus a <strong>Meta</strong> button for its waveform, tags, and scanner coverage.</li>
+            <li>Open the <strong>Sounds</strong> tab in the inspector for <strong>Browse loops</strong>, <strong>Add new track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, <strong>Synth Lab</strong>, and <strong>Clip Vault</strong>. Drop an audio file onto the timeline too. Each file gets a track (the selected empty track is used first) and a clip at the import point. BPM Finder measures the tempo locally; the track line shows the estimate plus a <strong>Meta</strong> button for its waveform, tags, and scanner coverage.</li>
             <li>Drag a clip to move it; drag its left or right edge to trim; drag it vertically to another track. <strong>Split</strong> cuts at the playhead; <strong>Cut / Copy / Paste</strong> rearrange pieces. Use the zoom slider, the zoom buttons, or <kbd>+</kbd> / <kbd>-</kbd> for micro edits.</li>
             <li>Use <strong>Browse loops</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong> for generated parts, then mix the tracks in the Channel tab. Loops and imports layer together at the current bar.</li>
-            <li>Use <strong>Export</strong> for the stereo mix (WAV or MP3). Use <strong>Save</strong> for a portable project archive.</li>
+            <li>Use <strong>Export</strong> for the stereo mix (WAV or MP3). Use <strong>Save ZIP</strong> for the full branded <code>.epstudio</code> project. Use <strong>Open ZIP</strong>, or drop an <code>.epstudio</code> file onto the Studio, to return to it.</li>
           </ol>
         </div>
         <div>
@@ -1467,12 +1627,16 @@
           <p>Open the <strong>Add-ons</strong> tab for the module board. <strong>Whole project</strong> is the master switch; each track line has its own switch on the track header. Every module has <strong>Project bus</strong> and <strong>Track lines</strong> routing, so it can process the master mix, one or more track channels, or both. Modules are inserted only while switched on; with the master off, no add-on receives audio and the original path is untouched. Pitch Tuner uses the MIT-licensed Pitchy detector, Tone Synth uses Tone.js, Tuna Chorus and Tuna Phaser use Tuna.js, and Master Meter is studio-built. The included add-on modules cover tuning, voice clarity, turntable motion, wave shaping, synth generation with keys, pad, bass, and drums, modulation, and mastering metering. Add-ons are separate files under <code>music/modules/</code>, not VST/AU plugins. They are local browser modules; no audio leaves the device.</p>
         </div>
         <div>
+          <h3>Clip Vault &amp; project ZIPs</h3>
+          <p>Right-click any clip on the timeline and choose <strong>Save to Clips</strong>, or select it and use <strong>Save to Clips</strong> in the Channel tab or Clips tab. The <strong>Clips</strong> tab is a browser-local vault with folders, tags, favorites, search, preview, edit, delete, and <strong>Add to project</strong>. Saved snippets survive New sessions and can be reused in other songs. Track effects and the mix are not baked into the saved audio. Use <strong>Export vault ZIP</strong> / <strong>Import vault</strong> to carry the vault between browsers as an <code>.epclips</code> file. <strong>Save ZIP</strong> writes the full project as a branded <code>.epstudio</code> ZIP containing project settings, add-on state, BPM data, and all used audio; drop it back in or use <strong>Open ZIP</strong>.</p>
+        </div>
+        <div>
           <h3>Recording</h3>
           <p>Click the red arm button on a track, press Record, and allow microphone access. The transport runs so you can record against the session. Use headphones: speakers will bleed into the microphone. Stop recording from the red pill at the bottom of the page. If the loop is enabled, recording ignores it and the take runs until you stop it.</p>
         </div>
         <div>
           <h3>Storage &amp; honesty</h3>
-          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV or MP3 export contains the finished mix. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies. When two studio windows are open, idle windows reload the latest local save; avoid editing two windows at once.</p>
+          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. <strong>Save ZIP</strong> downloads a branded <code>.epstudio</code> full-project ZIP containing <code>project.json</code>, source audio, a manifest, and a README; WAV or MP3 export contains the finished mix. The Clip Vault uses its own local IndexedDB store and separate <code>.epclips</code> export. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies. When two studio windows are open, idle windows reload the latest local save; avoid editing two windows at once.</p>
         </div>
         <div>
           <h3>Support the studio</h3>
@@ -1482,7 +1646,7 @@
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.6.0 · Music Architect</span>
+      <span class="dialog-note">Version 1.7.0 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1497,11 +1661,12 @@
   <b id="recordTime">0:00</b>
   <button id="recordStopBtn" type="button">Stop</button>
 </div>
+<div class="clip-menu" id="clipMenu" role="menu" aria-label="Clip actions" hidden></div>
 <div class="drop-overlay" id="dropOverlay" hidden>
   <div>
     <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
-    <strong>Drop audio into the session</strong>
-    <span>WAV, MP3, FLAC, M4A, OGG, Opus</span>
+    <strong>Drop audio or a project ZIP</strong>
+    <span>WAV, MP3, FLAC, M4A, OGG, Opus · .epstudio project · .epclips vault</span>
   </div>
 </div>
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
@@ -1515,7 +1680,7 @@
 </div>
 
 <script src="/music/vendor/jszip.min.js"></script>
-<script src="/music/studio.js?v=1.6.0"></script>
+<script src="/music/studio.js?v=1.7.0"></script>
 <script>
 (function () {
   function grantAds() {
