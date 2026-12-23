@@ -4,14 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excavationpro Studio — Free Browser Music Editor</title>
-<meta name="description" content="Free browser music studio with built-in loops, Beat Lab, Synth Lab, multi-track mixing, full editor mode, and WAV/MP3 export. No login; audio stays local.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
+<meta name="description" content="Free browser music studio with loops, per-track BPM detection, metadata scanning, multi-track mixing, and WAV/MP3 export. No login; audio stays local.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, BPM finder, BPM detection, metadata scanner, waveform editor, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
 <meta name="color-scheme" content="dark">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="google-adsense-account" content="ca-pub-0646320966060599">
+<script>
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+  window.gtag('consent', 'default', {
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied'
+  });
+</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0646320966060599" crossorigin="anonymous"></script>
 <link rel="canonical" href="https://excavationpro.ca/music/">
 <link rel="alternate" href="https://excavationpro.ca/music/" hreflang="en">
 <link rel="sitemap" href="https://excavationpro.ca/sitemap.xml">
@@ -33,7 +44,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://excavationpro.ca/music/">
 <meta property="og:title" content="Excavationpro Studio — Music Architect">
-<meta property="og:description" content="A free, no-login browser studio: browse built-in loops, add your own audio, generate parts, record, mix, and export WAV or MP3. Your audio stays local.">
+<meta property="og:description" content="A free, no-login browser studio: built-in loops, per-track BPM detection, metadata scans, recording, mixing, and WAV or MP3 export. Audio stays local.">
 <meta property="og:site_name" content="Excavationpro">
 <meta property="og:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta property="og:image:url" content="https://excavationpro.ca/assets/og-studio.jpg">
@@ -47,13 +58,14 @@
 <meta name="twitter:creator" content="@Excavationpro">
 <meta name="twitter:url" content="https://excavationpro.ca/music/">
 <meta name="twitter:title" content="Excavationpro Studio — Music Architect">
-<meta name="twitter:description" content="Free browser music studio with built-in loops, Beat Lab, Synth Lab, multi-track mixing, and WAV/MP3 export. No account. Local audio.">
+<meta name="twitter:description" content="Free browser music studio with loops, per-track BPM detection, metadata scanning, multi-track mixing, and WAV/MP3 export. No account. Local audio.">
 <meta name="twitter:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta name="twitter:image:alt" content="Excavationpro Studio — Music Architect">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/music/studio.css">
+<link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -85,13 +97,17 @@
       "browserRequirements": "Requires JavaScript and the Web Audio API",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CAD" },
-      "description": "A free browser music editor with built-in loops for arranging audio, generating beats and synth parts, recording, mixing, and exporting WAV or MP3 files.",
+      "description": "A free browser music editor with built-in loops, per-track BPM detection, and metadata scanning for arranging audio, generating beats and synth parts, recording, mixing, and exporting WAV or MP3 files.",
       "featureList": [
         "Multi-track audio arrangement",
         "Trim, drag, split, cut, copy, paste, and duplicate clips",
         "Move clips between tracks and splice songs together",
         "Dedicated full editor and pop-out window mode",
         "Built-in loop library and quick-add Sounds panel",
+        "Per-track BPM Finder tempo detection",
+        "Project BPM anchor and alignment range",
+        "Track metadata scanner with waveform and tag report",
+        "Zoomable waveform timeline",
         "Microphone recording",
         "Per-track tone, compressor, reverb send, and delay send",
         "Beat Lab step sequencer",
@@ -111,7 +127,7 @@
       "@id": "https://excavationpro.ca/music/#webpage",
       "url": "https://excavationpro.ca/music/",
       "name": "Excavationpro Studio — Free Browser Music Editor",
-      "description": "Free browser studio for loops, arranging, recording, and mixing. Local audio processing, full editor mode, effects, and WAV/MP3 export from Excavationpro.",
+      "description": "Free browser studio for loops, BPM and metadata analysis, arranging, recording, and mixing. Local audio processing, full editor mode, effects, and WAV/MP3 export from Excavationpro.",
       "isPartOf": { "@id": "https://excavationpro.ca/#website" },
       "about": { "@id": "https://excavationpro.ca/music/#studio" },
       "primaryImageOfPage": {
@@ -139,7 +155,7 @@
         {
           "@type": "Question",
           "name": "Is Excavationpro Studio free?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no account, paywall, or upload. Audio is decoded, processed, and rendered in the browser." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. There is no account, paywall, or upload. Audio is decoded, processed, and rendered in the browser. The page uses Google AdSense Auto Ads, which may use cookies for advertising if you accept cookies." }
         },
         {
           "@type": "Question",
@@ -150,6 +166,16 @@
           "@type": "Question",
           "name": "How do I add tracks and layer sounds?",
           "acceptedAnswer": { "@type": "Answer", "text": "Open the Sounds tab in the inspector, or choose Loops in the toolbar. Browse loops adds one-bar beats, bass, pads, and leads as new tracks at the current bar. Add track, Import file, Beat Lab, and Synth Lab also add material. Tracks play together; drag clips to arrange and use the Channel tab to mix." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I read a track's BPM and metadata?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Import audio and BPM Finder measures the tempo locally. The track line shows the estimated BPM and a Meta button. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and aligned range; tracks outside the range are marked. The analysis flags alignment and does not time-stretch audio." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I zoom in for micro editing?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Use the Zoom slider, the zoom in and zoom out buttons, or the + and - keys. The timeline zooms to 400 pixels per second. The track report draws a full waveform with the project anchor grid and the file's estimated beat grid." }
         },
         {
           "@type": "Question",
@@ -345,6 +371,7 @@
 <symbol id="i-clipboard-paste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z" />
   <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M16 4h2a2 2 0 0 1 2 2v2M11 14h10" />
   <path d="m17 10 4 4-4 4" /></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></symbol>
 </svg>
 <a class="skip-link" href="#studio">Skip to the studio</a>
 
@@ -386,7 +413,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-line"></span>EXCAVATIONPRO · BROWSER STUDIO</p>
         <h1 id="studioTitle">Music <em>Architect</em></h1>
-        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, shape the clips, wire the tone, and export the mix. Your audio never leaves this browser.</p>
+        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, shape the clips, and export the mix. Your audio never leaves this browser.</p>
         <div class="hero-actions">
           <a class="btn primary" href="/music/?studio=1">Open full editor <svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg></a>
           <a class="btn" href="#studio">Embedded studio</a>
@@ -406,7 +433,7 @@
           <div class="plate-note"><span>ROUTING</span><strong>EQ · comp · sends</strong></div>
           <div class="plate-note"><span>OUTPUT</span><strong>16/24-bit WAV · MP3</strong></div>
         </div>
-        <p class="plate-foot">Signal flow drawn in the browser. No project files sent to a server.</p>
+        <p class="plate-foot">BPM, tags, and waveform read in the browser. No project files sent to a server.</p>
       </aside>
     </div>
   </section>
@@ -438,6 +465,7 @@
         <span class="mode-bar-tag">FULL EDITOR</span>
         <span class="mode-bar-note">Same local session · autosaved in this browser</span>
         <div class="mode-bar-actions">
+          <a class="mode-bar-btn mode-bar-support" href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer" title="Support the studio via PayPal" aria-label="Support the studio via PayPal"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg><span>Support</span></a>
           <button class="mode-bar-btn" id="modeImportBtn" type="button" title="Import your own audio files" aria-label="Import audio"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span>Import audio</span></button>
           <button class="mode-bar-btn" id="modeFullscreenBtn" type="button" title="Toggle full screen (F)" aria-label="Toggle full screen"><svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg><span>Full screen</span></button>
           <button class="mode-bar-btn" id="exitStudioBtn" type="button" title="Leave the full editor" aria-label="Exit full editor"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg><span>Exit</span></button>
@@ -498,15 +526,17 @@
         </div>
         <div class="tool-group">
           <label class="field-inline" for="snapSelect"><span>Snap</span><select id="snapSelect"><option value="bar">Bar</option><option value="beat" selected>Beat</option><option value="off">Off</option></select></label>
-          <label class="field-inline" for="bpmInput"><span>BPM</span><input id="bpmInput" type="number" min="40" max="240" step="1" value="96"></label>
+          <label class="field-inline" for="bpmInput" title="Project BPM anchor — the tempo base for the whole session"><span>Project BPM</span><input id="bpmInput" type="number" min="40" max="240" step="0.1" value="96"></label>
           <label class="field-inline" for="meterSelect"><span>Meter</span><select id="meterSelect"><option value="4" selected>4/4</option><option value="3">3/4</option><option value="5">5/4</option><option value="6">6/4</option></select></label>
         </div>
         <div class="tool-group">
           <button class="tool-btn" id="undoBtn" type="button" title="Undo (Ctrl+Z)" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo-2"></use></svg>Undo</button>
           <button class="tool-btn" id="redoBtn" type="button" title="Redo (Ctrl+Y)" disabled><svg class="icon" aria-hidden="true"><use href="#i-redo-2"></use></svg>Redo</button>
         </div>
-        <div class="tool-group">
-          <label class="zoom-wrap" for="zoomRange">Zoom <input id="zoomRange" type="range" min="32" max="160" step="1" value="60"><span id="zoomLabel">60</span></label>
+        <div class="tool-group zoom-group">
+          <button class="zoom-step" id="zoomOutBtn" type="button" title="Zoom out (-)" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-zoom-out"></use></svg></button>
+          <label class="zoom-wrap" for="zoomRange" title="Timeline zoom in pixels per second. Higher is closer for micro edits.">Zoom <input id="zoomRange" type="range" min="16" max="400" step="1" value="60"><span id="zoomLabel">60</span></label>
+          <button class="zoom-step" id="zoomInBtn" type="button" title="Zoom in (+)" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-zoom-in"></use></svg></button>
         </div>
         <div class="tool-group push">
           <button class="tool-btn" id="popoutBtn" type="button" title="Open the full-screen editor in its own window"><svg class="icon" aria-hidden="true"><use href="#i-external-link"></use></svg>Pop out</button>
@@ -550,11 +580,12 @@
           </div>
         </section>
 
-        <aside class="inspector" id="inspector" aria-label="Channel and master controls">
+        <aside class="inspector" id="inspector" aria-label="Channel, master, sounds, and BPM controls">
           <div class="inspector-tabs" role="tablist" aria-label="Inspector panels">
             <button id="channelTab" type="button" class="active" role="tab" aria-selected="true" aria-controls="channelPanel">Channel</button>
             <button id="masterTab" type="button" role="tab" aria-selected="false" aria-controls="masterPanel">Master</button>
             <button id="soundsTab" type="button" role="tab" aria-selected="false" aria-controls="soundsPanel">Sounds</button>
+            <button id="bpmTab" type="button" role="tab" aria-selected="false" aria-controls="bpmPanel">BPM</button>
           </div>
           <div class="inspector-body">
             <section id="channelPanel" class="inspector-panel" role="tabpanel" aria-labelledby="channelTab">
@@ -749,6 +780,40 @@
               </div>
               <p class="info-note">Add sounds as new tracks at the playhead. Tracks play together, so you can stack a beat, bass, chord bed, and lead, then shape and mix them in the Channel tab.</p>
             </section>
+
+            <section id="bpmPanel" class="inspector-panel bpm-panel" role="tabpanel" aria-labelledby="bpmTab" hidden>
+              <div class="channel-head">
+                <span class="channel-chip" style="background:var(--amber);box-shadow:0 0 0 3px rgba(228,174,97,.11)"></span>
+                <div class="channel-head-main">
+                  <p class="panel-kicker">BPM FINDER / PROJECT ANCHOR</p>
+                  <h2>Track tempo</h2>
+                </div>
+              </div>
+              <section class="control-group">
+                <h3>Project range</h3>
+                <div class="control-row">
+                  <label for="bpmAnchorInput">Project BPM anchor</label>
+                  <output id="bpmAnchorVal">96 BPM</output>
+                  <input id="bpmAnchorInput" class="bpm-number" type="number" min="40" max="240" step="0.1" value="96">
+                </div>
+                <div class="control-row">
+                  <label for="bpmRangeInput">BPM range ±</label>
+                  <output id="bpmRangeVal">± 1 BPM</output>
+                  <input id="bpmRangeInput" class="bpm-number" type="number" min="0" max="20" step="0.1" value="1">
+                </div>
+                <p class="info-note" id="bpmRangeNote">Aligned range: 95–97 BPM. A track is flagged when any of its source clips falls outside this range.</p>
+                <p class="info-note">Changing the anchor redraws the project bar grid and future generator tempo; existing audio keeps its recorded tempo. BPM Finder flags alignment and does not time-stretch clips.</p>
+              </section>
+              <section class="control-group">
+                <div class="bpm-audit-head">
+                  <h3>Track alignment</h3>
+                  <span class="bpm-audit-count" id="bpmAlignedCount">No audio yet</span>
+                </div>
+                <div class="bpm-audit-list" id="bpmAuditList" aria-live="polite"></div>
+                <p class="info-note">Each track line carries its own estimated BPM and a Meta button. Click a track row here to select it; open Meta for the waveform, file tags, and the full scanner report.</p>
+              </section>
+              <p class="bpm-source-note">Tempo is estimated locally by <strong>BPM Finder</strong>. Tags, encoder markers, and waveform measurements come from the local LYGO metadata scanner. Nothing is uploaded. <a href="https://bpmfinder.ca/app.html" target="_blank" rel="noopener noreferrer">Open the standalone BPM Finder</a>.</p>
+            </section>
           </div>
         </aside>
       </div>
@@ -775,6 +840,11 @@
         <p>Multi-track timeline with drag, trim, split, cut/copy/paste, cross-track moves, clip gain, fades, and bar/beat snapping. Bring in your own songs, stems, or clips and splice them together.</p>
       </article>
       <article class="feature">
+        <svg class="icon" aria-hidden="true"><use href="#i-timer"></use></svg>
+        <h3>Analyze</h3>
+        <p>Each imported track gets a local BPM estimate on its own line. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and range.</p>
+      </article>
+      <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>
         <h3>Generate</h3>
         <p>The loop library adds ready-made beats, bass, pads, and leads as new tracks. Beat Lab draws a drum pattern; Synth Lab turns a note grid into a bass, pad, pluck, or lead loop.</p>
@@ -796,11 +866,12 @@
       <p>The studio is arranged around four moves. Start by importing audio, opening the loop library, or launching one of the labs while the demo session plays. Select a track in the timeline or click a clip; the Channel inspector follows your focus. The transport keeps its position when you pause, so you can stop on a bar, make an edit, and resume without hunting for the spot again. For a dedicated workspace, choose <strong>Open full editor</strong> or <strong>Pop out</strong>; the session is the same one you see here.</p>
 
       <div class="workflow" aria-label="Suggested workflow">
-        <div class="workflow-step"><b>01 / SOURCE</b><h3>Bring the material</h3><p>Drop a rough mix, a vocal, a loop, or a full song. Each file can become a track, or land as a clip at the playhead.</p></div>
-        <div class="workflow-step"><b>02 / SHAPE</b><h3>Cut the structure</h3><p>Trim the edges, move sections, split at the playhead, cut and paste passages, drag a clip onto another track, and let snap keep the architecture honest.</p></div>
+        <div class="workflow-step"><b>01 / SOURCE</b><h3>Bring the material</h3><p>Drop a rough mix, a vocal, a loop, or a full song. Each file can become a track or land as a clip at the playhead. Tempo and file metadata are measured locally as the clip lands.</p></div>
+        <div class="workflow-step"><b>02 / SHAPE</b><h3>Cut the structure</h3><p>Trim the edges, move sections, split at the playhead, cut and paste passages, drag a clip onto another track, and let snap keep the architecture honest. Zoom in with the slider or + / − keys for micro edits.</p></div>
         <div class="workflow-step"><b>03 / BUILD</b><h3>Add rhythm and tone</h3><p>Stack loops from the library, or use Beat Lab for the pulse and Synth Lab for bass, pad, or lead material. Each generator renders locally and becomes an ordinary clip.</p></div>
         <div class="workflow-step"><b>04 / MIX</b><h3>Set the signal flow</h3><p>Balance levels and pan, shape the tone, compress what needs control, then use the sends to place the track in a room.</p></div>
       </div>
+      <p>Every imported track is also a small report. The line shows an estimated BPM from the local BPM Finder; <strong>Meta</strong> opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. Set the project BPM anchor and range in the BPM tab to see which tracks sit on the grid and which are outside it. The waveform zooms to 400 px/s for micro edits, and the track report draws both the project grid and the file's own beat grid.</p>
       <p>Every generator has an ordinary destination: the buffer. A Beat Lab pattern renders at the project tempo and appears as a clip you can move, trim, duplicate, or delete. Nothing is stored as an uneditable magic object, and nothing leaves the browser. That makes the studio a good place to sketch even if you plan to finish elsewhere.</p>
 
       <h3>Why the interface looks like this</h3>
@@ -825,7 +896,7 @@
       <div class="faq-list">
         <details class="faq" open>
           <summary>Is Excavationpro Studio free?</summary>
-          <p>Yes. There is no account, paywall, or upload. Audio is decoded, processed, and rendered in the browser. The site carries standard Google Fonts request and, only if you accept cookies, an optional AdSense script; neither is needed for the studio's audio work.</p>
+          <p>Yes. There is no account, paywall, or upload. Audio is decoded, processed, and rendered in the browser. The page uses Google AdSense Auto Ads, which may use cookies for advertising if you accept cookies; the audio engine and project files stay local.</p>
         </details>
         <details class="faq">
           <summary>What is the full editor mode?</summary>
@@ -834,6 +905,14 @@
         <details class="faq">
           <summary>How do I add tracks and layer sounds?</summary>
           <p>Open the <strong>Sounds</strong> tab in the inspector, or choose <strong>Loops</strong> in the toolbar. <strong>Browse loops</strong> adds one-bar beats, bass, pads, and leads as new tracks at the current bar. <strong>Add track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong> also add material. Tracks play together; drag clips to arrange and use the Channel tab to mix.</p>
+        </details>
+        <details class="faq">
+          <summary>How do I read a track's BPM and metadata?</summary>
+          <p>Import audio and <strong>BPM Finder</strong> estimates the tempo locally. The track line shows the estimate and a <strong>Meta</strong> button. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and aligned range; tracks outside the range are marked. Use ÷2 / ×2 to correct an octave error and “Use as anchor” to adopt a source tempo for the session. The analysis flags alignment and does not time-stretch audio.</p>
+        </details>
+        <details class="faq">
+          <summary>How do I zoom in for micro editing?</summary>
+          <p>Use the Zoom slider, the zoom in and zoom out buttons, or the <kbd>+</kbd> and <kbd>-</kbd> keys. The timeline zooms to 400 pixels per second. The track report draws a full waveform with the project anchor grid and the file's estimated beat grid; the <kbd>0</kbd> key resets the zoom.</p>
         </details>
         <details class="faq">
           <summary>Where are my recordings stored?</summary>
@@ -920,6 +999,16 @@
       <a href="https://excavationpro.ca/contact.html">Contact</a>
       <a href="https://github.com/DeepSeekOracle/excavationpro-ca">GitHub</a>
     </nav>
+  </div>
+  <div class="foot-support">
+    <div>
+      <p class="foot-support-kicker">SUPPORT THE STUDIO</p>
+      <p>Music Architect is free, local-first, and ad-supported. If it helps your music, a PayPal tip keeps it running.</p>
+    </div>
+    <div class="foot-support-actions">
+      <a class="btn primary compact" href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg>Support via PayPal</a>
+      <a class="foot-support-link" href="/support.html">More ways to support</a>
+    </div>
   </div>
   <div class="foot-domains" aria-label="Workshop network">
     <a href="https://asiancoastline.com/">asiancoastline.com</a>
@@ -1069,6 +1158,61 @@
   </div>
 </dialog>
 
+<dialog class="studio-dialog wide" id="trackMetaDialog" aria-labelledby="trackMetaTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head track-meta-head">
+      <p class="dialog-kicker">TRACK REPORT / BPM FINDER + METADATA SCANNER</p>
+      <h2 id="trackMetaTitle">Track report</h2>
+      <p id="trackMetaSub">BPM Finder tempo estimate, waveform, file metadata, and scanned tags for the selected source.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close track report"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body track-meta-body">
+      <div class="track-meta-summary">
+        <div class="track-meta-card">
+          <span>TRACK BPM</span>
+          <b id="trackMetaBpm">—</b>
+          <small id="trackMetaConfidence">No audio</small>
+        </div>
+        <div class="track-meta-card">
+          <span>PROJECT ANCHOR</span>
+          <b id="trackMetaAnchor">96 BPM</b>
+          <small id="trackMetaRange">Range 95–97 BPM</small>
+        </div>
+        <div class="track-meta-card">
+          <span>ALIGNMENT</span>
+          <b id="trackMetaAlign" data-state="empty">—</b>
+          <small id="trackMetaAlignNote">No audio is attached to this track yet.</small>
+        </div>
+      </div>
+      <div class="track-meta-source-row">
+        <span class="track-meta-source-label">SOURCE</span>
+        <b id="trackMetaSourceName">—</b>
+        <span id="trackMetaSourceDetail"></span>
+      </div>
+      <div class="track-meta-sources" id="trackMetaSources" role="group" aria-label="Source clips" hidden></div>
+      <div class="track-meta-wavecard">
+        <canvas id="trackMetaWave" width="1200" height="196" role="img" aria-label="Track waveform"></canvas>
+        <div class="track-meta-wavefoot">
+          <span id="trackMetaWaveNote">Waveform from the decoded audio buffer.</span>
+          <div class="track-meta-wave-tools" role="group" aria-label="Correct BPM estimate">
+            <button class="tiny-tool" id="trackMetaHalfBtn" type="button" title="Halve the BPM estimate" aria-label="Halve BPM estimate">÷2</button>
+            <button class="tiny-tool" id="trackMetaDoubleBtn" type="button" title="Double the BPM estimate" aria-label="Double BPM estimate">×2</button>
+          </div>
+        </div>
+      </div>
+      <div class="track-meta-generated" id="trackMetaGenerated" hidden></div>
+      <div class="mw" id="metaScanRoot" hidden></div>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note" id="trackMetaFooter">Local analysis · no audio leaves this browser</span>
+      <div class="dialog-actions">
+        <button class="btn compact" id="trackMetaUseAnchorBtn" type="button" disabled>Use BPM as project anchor</button>
+        <button class="btn primary compact" type="button" data-close-dialog>Close</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
 <dialog class="studio-dialog small" id="exportDialog" aria-labelledby="exportTitle">
   <div class="dialog-shell">
     <header class="dialog-head">
@@ -1115,10 +1259,41 @@
       <p class="export-status" id="exportStatus">Ready to render locally.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">WAV / MP3 · no upload</span>
+      <span class="dialog-note">WAV / MP3 · no upload · <a href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer">Support the studio</a></span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" data-close-dialog>Cancel</button>
         <button class="btn primary compact" id="exportRenderBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render WAV</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog small support-dialog" id="supportDialog" aria-labelledby="supportTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">FREE STUDIO / PAYPAL TIP JAR</p>
+      <h2 id="supportTitle">Your mix is on its way.</h2>
+      <p>If the studio helped, a small PayPal tip keeps it free, local-first, and ad-supported. No pressure — the export is already complete.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close support reminder"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <div class="support-note">
+        <span class="support-heart" aria-hidden="true"><svg class="icon"><use href="#i-heart"></use></svg></span>
+        <div>
+          <strong>Support Excavationpro Studio</strong>
+          <p id="supportFileNote">Your export has already downloaded.</p>
+        </div>
+      </div>
+      <label class="support-optout">
+        <input type="checkbox" id="supportDontShow">
+        <span>Don't show this reminder after exports</span>
+      </label>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note">The export already downloaded — nothing here blocks it.</span>
+      <div class="dialog-actions">
+        <button class="btn compact" type="button" data-close-dialog>Keep working</button>
+        <a class="btn primary compact" href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg>Support via PayPal</a>
       </div>
     </footer>
   </div>
@@ -1160,8 +1335,8 @@
           <ol>
             <li>Use <strong>Open full editor</strong> or <strong>Pop out</strong> for the dedicated workspace, or stay in this embedded studio. Both use the same local session.</li>
             <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>.</li>
-            <li>Open the <strong>Sounds</strong> tab in the inspector for <strong>Browse loops</strong>, <strong>Add new track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong>. Drop an audio file onto the timeline too. Each file gets a track (the selected empty track is used first) and a clip at the import point.</li>
-            <li>Drag a clip to move it; drag its left or right edge to trim; drag it vertically to another track. <strong>Split</strong> cuts at the playhead; <strong>Cut / Copy / Paste</strong> rearrange pieces.</li>
+            <li>Open the <strong>Sounds</strong> tab in the inspector for <strong>Browse loops</strong>, <strong>Add new track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong>. Drop an audio file onto the timeline too. Each file gets a track (the selected empty track is used first) and a clip at the import point. BPM Finder measures the tempo locally; the track line shows the estimate plus a <strong>Meta</strong> button for its waveform, tags, and scanner coverage.</li>
+            <li>Drag a clip to move it; drag its left or right edge to trim; drag it vertically to another track. <strong>Split</strong> cuts at the playhead; <strong>Cut / Copy / Paste</strong> rearrange pieces. Use the zoom slider, the zoom buttons, or <kbd>+</kbd> / <kbd>-</kbd> for micro edits.</li>
             <li>Use <strong>Browse loops</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong> for generated parts, then mix the tracks in the Channel tab. Loops and imports layer together at the current bar.</li>
             <li>Use <strong>Export</strong> for the stereo mix (WAV or MP3). Use <strong>Save</strong> for a portable project archive.</li>
           </ol>
@@ -1182,8 +1357,14 @@
             <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
             <dt><kbd>Ctrl</kbd> <kbd>Y</kbd></dt><dd>Redo</dd>
             <dt><kbd>F</kbd></dt><dd>Full screen in the full editor</dd>
+            <dt><kbd>+</kbd> / <kbd>-</kbd></dt><dd>Zoom the timeline in / out</dd>
+            <dt><kbd>0</kbd></dt><dd>Reset timeline zoom</dd>
             <dt><kbd>?</kbd></dt><dd>Open this manual</dd>
           </dl>
+        </div>
+        <div>
+          <h3>Tempo &amp; metadata</h3>
+          <p>Imported audio is measured locally by BPM Finder as it lands on a track. The track line shows an estimated BPM and a <strong>Meta</strong> button. Set the project BPM anchor and range in the <strong>BPM</strong> tab; tracks outside the range are flagged. Meta shows the waveform with the project and file beat grids, file tags, encoder chain, generator markers, coverage, and a copyable report. Use ÷2 / ×2 to correct a half-time reading and “Use as anchor” to adopt a source tempo for the session. Changing the anchor redraws the bar grid and future generators; it flags alignment but does not time-stretch existing audio.</p>
         </div>
         <div>
           <h3>Recording</h3>
@@ -1193,11 +1374,15 @@
           <h3>Storage &amp; honesty</h3>
           <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV or MP3 export contains the finished mix. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies. When two studio windows are open, idle windows reload the latest local save; avoid editing two windows at once.</p>
         </div>
+        <div>
+          <h3>Support the studio</h3>
+          <p>Music Architect is free, local-first, and ad-supported. If it helps your process, a PayPal tip keeps it running. Nothing in the editor is locked behind a donation request, and the export reminder never blocks a download. <a href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer">Support via PayPal</a>.</p>
+        </div>
       </div>
-      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), and Lucide icons (ISC). No analytics on the editor itself. The site's optional consent-gated AdSense script can load on the page; there are no ad units inside the studio.</p>
+      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.3 · Music Architect</span>
+      <span class="dialog-note">Version 1.4 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1222,7 +1407,7 @@
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
 
 <div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie consent">
-  <p style="margin:0"><strong>Cookies &amp; ads.</strong> The studio's audio processing is local. Optional Google AdSense cookies load only after you accept. <a href="/privacy.html">Privacy</a></p>
+  <p style="margin:0"><strong>Cookies &amp; ads.</strong> The studio's audio processing is local. Google AdSense uses cookies for ads after you accept. <a href="/privacy.html">Privacy</a></p>
   <div class="cookie-actions">
     <button class="accept" id="cookieAccept" type="button">Accept cookies</button>
     <button class="decline" id="cookieDecline" type="button">Essential only</button>
@@ -1233,21 +1418,22 @@
 <script src="/music/studio.js"></script>
 <script>
 (function () {
-  var ADSENSE_SRC = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0646320966060599';
-  function loadAdSense() {
-    if (document.querySelector('script[data-adsense-loader]')) return;
-    var s = document.createElement('script');
-    s.async = true;
-    s.src = ADSENSE_SRC;
-    s.crossOrigin = 'anonymous';
-    s.dataset.adsenseLoader = '1';
-    document.head.appendChild(s);
+  function grantAds() {
+    try {
+      if (typeof window.gtag === 'function') {
+        window.gtag('consent', 'update', {
+          ad_storage: 'granted',
+          ad_user_data: 'granted',
+          ad_personalization: 'granted'
+        });
+      }
+    } catch (e) { /* consent mode is best-effort */ }
   }
   function wireConsent() {
     var banner = document.getElementById('cookieBanner');
     var consent = null;
     try { consent = localStorage.getItem('cookiesAccepted'); } catch (e) {}
-    if (consent === 'true') { if (banner) banner.classList.remove('show'); loadAdSense(); return; }
+    if (consent === 'true') { if (banner) banner.classList.remove('show'); grantAds(); return; }
     if (consent === 'false') { if (banner) banner.classList.remove('show'); return; }
     if (banner) banner.classList.add('show');
     var accept = document.getElementById('cookieAccept');
@@ -1255,7 +1441,7 @@
     if (accept) accept.addEventListener('click', function () {
       try { localStorage.setItem('cookiesAccepted', 'true'); } catch (e) {}
       if (banner) banner.classList.remove('show');
-      loadAdSense();
+      grantAds();
     });
     if (decline) decline.addEventListener('click', function () {
       try { localStorage.setItem('cookiesAccepted', 'false'); } catch (e) {}

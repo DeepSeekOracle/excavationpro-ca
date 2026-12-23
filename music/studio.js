@@ -16,6 +16,12 @@
     try { return new URLSearchParams(window.location.search).get('studio') === '1'; } catch (error) { return false; }
   })();
   const LAME_SRC = '/music/vendor/lamejs.iife.js';
+  const BPM_TOLERANCE_DEFAULT = 1;
+  const BPM_MIN = 30;
+  const BPM_MAX = 300;
+  const ZOOM_MIN = 16;
+  const ZOOM_MAX = 400;
+  const SUPPORT_PROMPT_KEY = 'epstudioSupportPromptDisabled';
 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -75,6 +81,30 @@
   const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
   const midiToName = (midi) => `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
   const dbToGain = (db) => Math.pow(10, db / 20);
+  const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+  const formatBytes = (bytes) => {
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n <= 0) return '—';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    const idx = Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+    const value = n / Math.pow(1024, idx);
+    return `${value >= 10 || idx === 0 ? Math.round(value) : value.toFixed(1)} ${units[idx]}`;
+  };
+  const formatBpmValue = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    const rounded = Math.round(n * 10) / 10;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  };
+  const formatBpmDelta = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || Math.abs(n) < 0.05) return '';
+    const rounded = Math.round(Math.abs(n) * 10) / 10;
+    if (rounded === 0) return '';
+    return `${n > 0 ? '+' : '−'}${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}`;
+  };
 
   // ------------------------------------------------------------
   // DOM references
@@ -119,6 +149,8 @@
     redoBtn: $('redoBtn'),
     zoomRange: $('zoomRange'),
     zoomLabel: $('zoomLabel'),
+    zoomOutBtn: $('zoomOutBtn'),
+    zoomInBtn: $('zoomInBtn'),
     newBtn: $('newBtn'),
     saveProjectBtn: $('saveProjectBtn'),
     openProjectBtn: $('openProjectBtn'),
@@ -142,9 +174,18 @@
     channelTab: $('channelTab'),
     masterTab: $('masterTab'),
     soundsTab: $('soundsTab'),
+    bpmTab: $('bpmTab'),
     channelPanel: $('channelPanel'),
     masterPanel: $('masterPanel'),
     soundsPanel: $('soundsPanel'),
+    bpmPanel: $('bpmPanel'),
+    bpmAnchorInput: $('bpmAnchorInput'),
+    bpmAnchorVal: $('bpmAnchorVal'),
+    bpmRangeInput: $('bpmRangeInput'),
+    bpmRangeVal: $('bpmRangeVal'),
+    bpmRangeNote: $('bpmRangeNote'),
+    bpmAuditList: $('bpmAuditList'),
+    bpmAlignedCount: $('bpmAlignedCount'),
     soundsLibraryBtn: $('soundsLibraryBtn'),
     soundsAddTrackBtn: $('soundsAddTrackBtn'),
     soundsImportBtn: $('soundsImportBtn'),
@@ -230,6 +271,29 @@
     librarySummary: $('librarySummary'),
     libraryAddTrackBtn: $('libraryAddTrackBtn'),
     libraryImportBtn: $('libraryImportBtn'),
+    trackMetaDialog: $('trackMetaDialog'),
+    trackMetaTitle: $('trackMetaTitle'),
+    trackMetaSub: $('trackMetaSub'),
+    trackMetaBpm: $('trackMetaBpm'),
+    trackMetaConfidence: $('trackMetaConfidence'),
+    trackMetaAnchor: $('trackMetaAnchor'),
+    trackMetaRange: $('trackMetaRange'),
+    trackMetaAlign: $('trackMetaAlign'),
+    trackMetaAlignNote: $('trackMetaAlignNote'),
+    trackMetaSourceName: $('trackMetaSourceName'),
+    trackMetaSourceDetail: $('trackMetaSourceDetail'),
+    trackMetaSources: $('trackMetaSources'),
+    trackMetaWave: $('trackMetaWave'),
+    trackMetaWaveNote: $('trackMetaWaveNote'),
+    trackMetaHalfBtn: $('trackMetaHalfBtn'),
+    trackMetaDoubleBtn: $('trackMetaDoubleBtn'),
+    trackMetaGenerated: $('trackMetaGenerated'),
+    trackMetaUseAnchorBtn: $('trackMetaUseAnchorBtn'),
+    trackMetaFooter: $('trackMetaFooter'),
+    metaScanRoot: $('metaScanRoot'),
+    supportDialog: $('supportDialog'),
+    supportDontShow: $('supportDontShow'),
+    supportFileNote: $('supportFileNote'),
     exportDialog: $('exportDialog'),
     exportFull: $('exportFull'),
     exportLoop: $('exportLoop'),
@@ -287,6 +351,7 @@
     return normalizeProject({
       name: 'Untitled session',
       bpm,
+      bpmTolerance: BPM_TOLERANCE_DEFAULT,
       beatsPerBar,
       metronome: false,
       loop: { enabled: false, start: 0, end: 4 * barSec },
@@ -344,6 +409,7 @@
   function normalizeProject(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const bpm = clampNum(src.bpm, 40, 240, 96);
+    const bpmTolerance = clampNum(src.bpmTolerance, 0, 20, BPM_TOLERANCE_DEFAULT);
     const beatsPerBar = [3, 4, 5, 6].includes(Number(src.beatsPerBar)) ? Number(src.beatsPerBar) : 4;
     const barSec = (60 / bpm) * beatsPerBar;
     const masterSrc = src.master || {};
@@ -378,6 +444,7 @@
       version: PROJECT_VERSION,
       name: String(src.name || 'Untitled session').trim().slice(0, 64) || 'Untitled session',
       bpm,
+      bpmTolerance,
       beatsPerBar,
       metronome: !!src.metronome,
       loop: { enabled: !!loopSrc.enabled, start: loopStart, end: loopEnd },
@@ -392,6 +459,7 @@
       version: PROJECT_VERSION,
       name: project.name,
       bpm: project.bpm,
+      bpmTolerance: project.bpmTolerance,
       beatsPerBar: project.beatsPerBar,
       metronome: project.metronome,
       loop: { ...project.loop },
@@ -460,6 +528,14 @@
   let loopPreviewToken = 0;
   let loopCardsBuilt = false;
   let activeLoopFilter = 'all';
+  let bpmDetectorPromise = null;
+  let metaScannerPromise = null;
+  let metaScannerUI = null;
+  let trackMetaView = { trackId: null, bufferId: null };
+  let trackMetaRenderToken = 0;
+  let bpmBackfillRunning = false;
+  let supportPromptTimer = null;
+  let pendingSupportNote = '';
   let dragCount = 0;
   let bootComplete = false;
   const studioTabId = newId('tab');
@@ -624,7 +700,7 @@
   // ------------------------------------------------------------
   // Buffers and peaks
   // ------------------------------------------------------------
-  function computePeaks(audioBuffer, buckets = 1400) {
+  function computePeaks(audioBuffer, buckets = 4000) {
     const len = audioBuffer.length;
     const channels = audioBuffer.numberOfChannels;
     const min = new Float32Array(buckets);
@@ -650,13 +726,61 @@
     return { min, max };
   }
 
-  function createBufferRecord(audioBuffer, name, id) {
+  function finiteBpm(value) {
+    if (value == null || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? clamp(n, BPM_MIN, BPM_MAX) : null;
+  }
+
+  function sanitizeFileInfo(info) {
+    if (!info || typeof info !== 'object') return null;
+    const name = String(info.name || '').slice(0, 240);
+    if (!name) return null;
+    return {
+      name,
+      type: String(info.type || '').slice(0, 120),
+      size: Math.max(0, Number(info.size) || 0),
+      lastModified: Math.max(0, Number(info.lastModified) || 0)
+    };
+  }
+
+  function normalizeScanCtx(ctx) {
+    if (!ctx || typeof ctx !== 'object') return null;
+    try { return JSON.parse(JSON.stringify(ctx)); } catch (error) { return null; }
+  }
+
+  function bufferAnalysisPayload(rec) {
+    return {
+      bpm: Number.isFinite(rec.bpm) ? rec.bpm : null,
+      bpmConfidence: Number.isFinite(rec.bpmConfidence) ? rec.bpmConfidence : null,
+      bpmSource: rec.bpmSource || '',
+      bpmStatus: rec.bpmStatus || 'unknown',
+      origin: rec.origin || '',
+      originDetail: rec.originDetail || '',
+      fileInfo: rec.fileInfo || null,
+      scanCtx: rec.scanCtx || null,
+      scanError: rec.scanError || ''
+    };
+  }
+
+  function createBufferRecord(audioBuffer, name, id, extra = {}) {
+    const bpm = finiteBpm(extra.bpm);
+    const confidenceValue = Number(extra.bpmConfidence);
     const rec = {
       id: id || newId('buf'),
       name: name || 'Audio',
       buffer: audioBuffer,
       peaks: computePeaks(audioBuffer),
-      duration: audioBuffer.duration
+      duration: audioBuffer.duration,
+      bpm,
+      bpmConfidence: Number.isFinite(confidenceValue) ? clamp(confidenceValue, 0, 1) : null,
+      bpmSource: extra.bpmSource ? String(extra.bpmSource) : '',
+      bpmStatus: extra.bpmStatus || (bpm != null ? 'ready' : 'unknown'),
+      origin: extra.origin ? String(extra.origin) : (sanitizeFileInfo(extra.fileInfo) ? 'import' : ''),
+      originDetail: extra.originDetail ? String(extra.originDetail) : '',
+      fileInfo: sanitizeFileInfo(extra.fileInfo),
+      scanCtx: normalizeScanCtx(extra.scanCtx),
+      scanError: extra.scanError ? String(extra.scanError) : ''
     };
     buffers.set(rec.id, rec);
     return rec;
@@ -664,6 +788,174 @@
 
   function getBufferRecord(id) {
     return buffers.get(id) || null;
+  }
+
+  async function getBpmDetector() {
+    if (!bpmDetectorPromise) {
+      bpmDetectorPromise = import('/music/vendor/bpm-detective.esm.js')
+        .then((mod) => (typeof mod.default === 'function' ? mod.default : (typeof mod.detect === 'function' ? mod.detect : null)))
+        .catch((error) => {
+          console.warn('[Studio] BPM detector unavailable', error);
+          return null;
+        });
+    }
+    return bpmDetectorPromise;
+  }
+
+  async function getMetaScanner() {
+    if (!metaScannerPromise) {
+      metaScannerPromise = import('/music/vendor/mw/index.js').catch((error) => {
+        console.warn('[Studio] Metadata scanner unavailable', error);
+        return null;
+      });
+    }
+    return metaScannerPromise;
+  }
+
+  async function estimateBpmConfidence(audioBuffer, detect) {
+    if (!detect) return null;
+    const sr = audioBuffer.sampleRate;
+    const chan = audioBuffer.getChannelData(0);
+    const windowSec = 12;
+    const windowLen = Math.min(chan.length, windowSec * sr);
+    if (windowLen < sr * 2) return null;
+    const starts = [0, Math.floor(chan.length * 0.33), Math.floor(chan.length * 0.6)]
+      .filter((start) => start + windowLen <= chan.length);
+    const results = [];
+    for (const start of starts) {
+      const slice = chan.subarray(start, start + windowLen);
+      const miniBuffer = audio.ctx.createBuffer(1, slice.length, sr);
+      miniBuffer.copyToChannel(Float32Array.from(slice), 0);
+      try {
+        const answer = await detect(miniBuffer);
+        if (Number.isFinite(answer) && answer > 0) results.push(answer);
+      } catch (error) { /* skip a silent or too-short window */ }
+    }
+    if (results.length < 2) return null;
+    const base = results[0];
+    const normalized = results.map((value) => {
+      let r = value;
+      while (r > base * 1.5) r /= 2;
+      while (r < base / 1.5) r *= 2;
+      return r;
+    });
+    const mean = normalized.reduce((sum, value) => sum + value, 0) / normalized.length;
+    if (!mean) return null;
+    const variance = normalized.reduce((sum, value) => sum + (value - mean) ** 2, 0) / normalized.length;
+    return clamp(1 - Math.sqrt(variance) / mean, 0.15, 1);
+  }
+
+  async function analyzeImportedAudio(file, bytes, audioBuffer) {
+    let bpm = null;
+    let bpmConfidence = null;
+    let bpmSource = '';
+    let bpmStatus = 'unknown';
+    const detect = await getBpmDetector();
+    if (!detect) {
+      bpmStatus = 'unavailable';
+    } else {
+      try {
+        const raw = await detect(audioBuffer);
+        if (Number.isFinite(raw) && raw > 0) {
+          bpm = clamp(raw, BPM_MIN, BPM_MAX);
+          bpmSource = 'detected';
+          bpmStatus = 'ready';
+          try {
+            bpmConfidence = await estimateBpmConfidence(audioBuffer, detect);
+          } catch (error) { bpmConfidence = null; }
+        } else {
+          bpmStatus = 'failed';
+        }
+      } catch (error) {
+        bpmStatus = 'failed';
+      }
+    }
+
+    let scanCtx = null;
+    let scanError = '';
+    const meta = await getMetaScanner();
+    if (meta && typeof meta.scan === 'function') {
+      try {
+        const ctx = await meta.scan({
+          file,
+          bytes,
+          buffer: audioBuffer,
+          bpm,
+          confidence: bpmConfidence
+        });
+        if (ctx) {
+          ctx.scannedAt = ctx.scannedAt || Date.now();
+          scanCtx = ctx;
+        } else {
+          scanError = 'The metadata scanner returned no report.';
+        }
+      } catch (error) {
+        scanError = String((error && error.message) || error || 'Metadata scan failed.');
+      }
+    } else {
+      scanError = 'The local metadata scanner did not load.';
+    }
+
+    return {
+      bpm,
+      bpmConfidence,
+      bpmSource,
+      bpmStatus,
+      fileInfo: {
+        name: file.name || 'Audio',
+        type: file.type || '',
+        size: file.size || bytes.length,
+        lastModified: file.lastModified || 0
+      },
+      scanCtx,
+      scanError
+    };
+  }
+
+  async function backfillBufferBpms() {
+    if (bpmBackfillRunning || recording || exporting) return;
+    const used = collectUsedBufferIds();
+    const candidates = [...used]
+      .map((id) => getBufferRecord(id))
+      .filter((rec) => rec && !Number.isFinite(rec.bpm) && !['failed', 'unavailable'].includes(rec.bpmStatus));
+    if (!candidates.length) return;
+    bpmBackfillRunning = true;
+    try {
+      const detect = await getBpmDetector();
+      if (!detect) return;
+      for (const rec of candidates) {
+        if (!buffers.has(rec.id) || Number.isFinite(rec.bpm)) continue;
+        if (recording || exporting) break;
+        rec.bpmStatus = 'detecting';
+        syncAllTrackRows();
+        renderBpmPanel();
+        try {
+          const raw = await detect(rec.buffer);
+          if (Number.isFinite(raw) && raw > 0) {
+            rec.bpm = clamp(raw, BPM_MIN, BPM_MAX);
+            rec.bpmSource = 'detected';
+            rec.bpmStatus = 'ready';
+            try { rec.bpmConfidence = await estimateBpmConfidence(rec.buffer, detect); } catch (error) { rec.bpmConfidence = null; }
+          } else {
+            rec.bpmStatus = 'failed';
+          }
+        } catch (error) {
+          rec.bpmStatus = 'failed';
+        }
+        if (rec.scanCtx) {
+          rec.scanCtx.bpm = rec.bpm;
+          rec.scanCtx.confidence = rec.bpmConfidence;
+        }
+        savedBufferIds.delete(rec.id);
+        markDirty();
+        syncAllTrackRows();
+        renderBpmPanel();
+        if (el.trackMetaDialog && el.trackMetaDialog.open && trackMetaView.bufferId === rec.id) refreshTrackMeta();
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+    } finally {
+      bpmBackfillRunning = false;
+    }
   }
 
   function createClip(rec, opts = {}) {
@@ -781,7 +1073,8 @@
           name: rec.name,
           sampleRate: rec.buffer.sampleRate,
           length: rec.buffer.length,
-          channels
+          channels,
+          ...bufferAnalysisPayload(rec)
         });
         savedBufferIds.add(id);
       }
@@ -817,7 +1110,20 @@
       for (let ch = 0; ch < saved.channels.length; ch += 1) {
         audioBuffer.copyToChannel(saved.channels[ch], ch);
       }
-      loadedBuffers.push({ id: saved.id, name: saved.name, buffer: audioBuffer });
+      loadedBuffers.push({
+        id: saved.id,
+        name: saved.name,
+        buffer: audioBuffer,
+        bpm: saved.bpm,
+        bpmConfidence: saved.bpmConfidence,
+        bpmSource: saved.bpmSource,
+        bpmStatus: saved.bpmStatus,
+        origin: saved.origin,
+        originDetail: saved.originDetail,
+        fileInfo: saved.fileInfo,
+        scanCtx: saved.scanCtx,
+        scanError: saved.scanError
+      });
     }
     const nextProject = normalizeProject(meta.project);
     return { project: nextProject, buffers: loadedBuffers, meta };
@@ -1448,6 +1754,27 @@
     return { duration, width };
   }
 
+  let zoomRenderFrame = 0;
+  let zoomAnchorTime = null;
+
+  function setZoom(next) {
+    const arr = el.arranger;
+    const target = clampNum(next, ZOOM_MIN, ZOOM_MAX, ui.zoom);
+    if (!zoomRenderFrame && arr) zoomAnchorTime = (arr.scrollLeft + arr.clientWidth / 2) / Math.max(ui.zoom, 1);
+    ui.zoom = target;
+    if (el.zoomRange) el.zoomRange.value = String(ui.zoom);
+    if (el.zoomLabel) el.zoomLabel.textContent = String(Math.round(ui.zoom));
+    if (zoomRenderFrame) return;
+    zoomRenderFrame = window.requestAnimationFrame(() => {
+      zoomRenderFrame = 0;
+      renderAll();
+      if (arr && zoomAnchorTime != null) {
+        arr.scrollLeft = Math.max(0, zoomAnchorTime * ui.zoom - arr.clientWidth / 2);
+      }
+      zoomAnchorTime = null;
+    });
+  }
+
   function renderRuler() {
     if (!el.rulerLabels) return;
     const bar = barSec();
@@ -1553,6 +1880,94 @@
     return node;
   }
 
+  function getBpmGuide() {
+    const anchor = clampNum(project && project.bpm, 40, 240, 96);
+    const tolerance = clampNum(project && project.bpmTolerance, 0, 20, BPM_TOLERANCE_DEFAULT);
+    return { anchor, tolerance, low: anchor - tolerance, high: anchor + tolerance };
+  }
+
+  function getTrackSources(track) {
+    const sources = [];
+    const seen = new Set();
+    if (!track || !Array.isArray(track.clips)) return sources;
+    for (const clip of track.clips) {
+      if (!clip.bufferId || seen.has(clip.bufferId)) continue;
+      const rec = getBufferRecord(clip.bufferId);
+      if (!rec) continue;
+      seen.add(clip.bufferId);
+      sources.push({
+        bufferId: clip.bufferId,
+        rec,
+        clips: track.clips.filter((item) => item.bufferId === clip.bufferId)
+      });
+    }
+    return sources;
+  }
+
+  function getTrackBpmInfo(track) {
+    const sources = getTrackSources(track);
+    const guide = getBpmGuide();
+    if (!sources.length) {
+      return {
+        state: 'empty', ...guide, sources, values: [], confidence: null, estimated: false,
+        bpmText: '— BPM', deltaText: '', title: 'No audio on this track yet.'
+      };
+    }
+    const ready = sources.filter((source) => Number.isFinite(source.rec.bpm));
+    if (!ready.length) {
+      const detecting = sources.some((source) => source.rec.bpmStatus === 'detecting');
+      const failed = sources.some((source) => ['failed', 'unavailable'].includes(source.rec.bpmStatus));
+      return {
+        state: detecting ? 'detecting' : 'unknown', ...guide, sources, values: [], confidence: null,
+        estimated: false, bpmText: detecting ? '… BPM' : '— BPM', deltaText: '',
+        title: detecting ? 'Reading the tempo locally with BPM Finder…' : (failed ? 'BPM detection did not find a clear pulse for this source.' : 'No BPM estimate yet.')
+      };
+    }
+    const values = [...new Set(ready.map((source) => Math.round(source.rec.bpm * 100) / 100))].sort((a, b) => a - b);
+    const offValues = values.filter((value) => value < guide.low - 0.0001 || value > guide.high + 0.0001);
+    const state = offValues.length ? 'off' : 'aligned';
+    const min = values[0];
+    const max = values[values.length - 1];
+    const rangeText = max - min > 0.05 ? `${formatBpmValue(min)}–${formatBpmValue(max)}` : formatBpmValue(min);
+    const worst = values.reduce((best, value) => (Math.abs(value - guide.anchor) > Math.abs(best - guide.anchor) ? value : best), values[0]);
+    const confidenceValues = ready.map((source) => source.rec.bpmConfidence).filter((value) => Number.isFinite(value));
+    const confidence = confidenceValues.length ? Math.min(...confidenceValues) : null;
+    const estimated = ready.some((source) => ['detected', 'manual'].includes(source.rec.bpmSource));
+    const detecting = sources.some((source) => source.rec.bpmStatus === 'detecting');
+    const titleParts = [
+      `${estimated ? 'Estimated' : 'Known'} tempo ${rangeText} BPM.`,
+      `Project anchor ${formatBpmValue(guide.anchor)} BPM, aligned range ${formatBpmValue(guide.low)}–${formatBpmValue(guide.high)} BPM.`,
+      state === 'off' ? 'This track is outside the project range.' : 'This track is inside the project range.'
+    ];
+    if (confidence != null) titleParts.push(`Confidence ${Math.round(confidence * 100)}%.`);
+    if (detecting) titleParts.push('Another source on this track is still scanning.');
+    return {
+      state, ...guide, sources, values, confidence, estimated, detecting,
+      bpmText: `${rangeText} BPM`,
+      deltaText: state === 'off' ? formatBpmDelta(worst - guide.anchor) : '',
+      worstValue: worst,
+      title: titleParts.join(' ')
+    };
+  }
+
+  function syncTrackBpm(track, row) {
+    const badge = row.querySelector('.track-bpm');
+    if (!badge) return;
+    const info = getTrackBpmInfo(track);
+    badge.classList.remove('is-empty', 'is-unknown', 'is-detecting', 'is-aligned', 'is-off');
+    badge.classList.add(`is-${info.state}`);
+    const text = badge.querySelector('[data-role="bpm-text"]');
+    if (text) text.textContent = info.estimated && info.state !== 'detecting' ? `EST ${info.bpmText}` : info.bpmText;
+    const delta = badge.querySelector('.track-bpm-delta');
+    if (delta) delta.textContent = info.deltaText ? ` ${info.deltaText}` : '';
+    badge.title = info.title;
+    const meta = row.querySelector('.track-meta-btn');
+    if (meta) {
+      meta.setAttribute('aria-label', `Open metadata and BPM report for ${track.name}`);
+      meta.title = 'Open track BPM, waveform, file metadata, and scanned tags';
+    }
+  }
+
   function syncTrackRow(track, row) {
     if (!track || !row) return;
     row.classList.toggle('selected', ui.selectedTrackId === track.id);
@@ -1581,6 +1996,7 @@
     if (vol && document.activeElement !== vol) vol.value = String(track.gain);
     const db = row.querySelector('.track-db');
     if (db) db.textContent = formatDb(track.gain);
+    syncTrackBpm(track, row);
   }
 
   function syncAllTrackRows() {
@@ -1616,6 +2032,10 @@
             <button class="mini-btn solo-btn" type="button" data-action="solo" title="Solo track" aria-label="Solo track" aria-pressed="false">S</button>
             <div class="track-vol"><input type="range" data-action="volume" min="0" max="1.2" step="0.01" aria-label="Track volume"><span class="track-db"></span></div>
             <button class="mini-btn delete-track" type="button" data-action="delete" title="Delete track" aria-label="Delete track"><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#i-trash-2"></use></svg></button>
+          </div>
+          <div class="track-analysis">
+            <span class="track-bpm" data-role="bpm" title="Estimated track tempo"><i aria-hidden="true"></i><span data-role="bpm-text">— BPM</span><span class="track-bpm-delta" aria-hidden="true"></span></span>
+            <button class="track-meta-btn" type="button" data-action="meta" title="Open track BPM, waveform, file metadata, and scanned tags" aria-label="Open track metadata"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg><span>Meta</span></button>
           </div>
         </div>
         <div class="lane" data-track-id="${track.id}"></div>
@@ -1659,6 +2079,9 @@
           updateInspector();
         } else if (action === 'delete') {
           deleteTrack(track.id);
+        } else if (action === 'meta') {
+          if (ui.selectedTrackId !== track.id) selectTrack(track.id);
+          openTrackMeta(track.id);
         }
       });
       nameInput.addEventListener('focus', () => {
@@ -1755,6 +2178,96 @@
     if (element && document.activeElement !== element) element.value = value;
   }
 
+  function renderBpmPanel() {
+    if (!el.bpmPanel) return;
+    const guide = getBpmGuide();
+    setIfNotFocused(el.bpmAnchorInput, String(guide.anchor));
+    setIfNotFocused(el.bpmRangeInput, String(guide.tolerance));
+    if (el.bpmAnchorVal) el.bpmAnchorVal.textContent = `${formatBpmValue(guide.anchor)} BPM`;
+    if (el.bpmRangeVal) el.bpmRangeVal.textContent = `± ${formatBpmValue(guide.tolerance)} BPM`;
+    if (el.bpmRangeNote) {
+      el.bpmRangeNote.textContent = `Aligned range: ${formatBpmValue(guide.low)}–${formatBpmValue(guide.high)} BPM. A track is flagged when any of its source clips falls outside this range.`;
+    }
+    if (!el.bpmAuditList) return;
+    const rows = project.tracks.map((track) => ({ track, info: getTrackBpmInfo(track) }));
+    const active = rows.filter((row) => row.info.state !== 'empty');
+    const aligned = active.filter((row) => row.info.state === 'aligned').length;
+    const off = active.filter((row) => row.info.state === 'off').length;
+    const detecting = active.filter((row) => row.info.state === 'detecting').length;
+    const unknown = active.filter((row) => row.info.state === 'unknown').length;
+    if (el.bpmAlignedCount) {
+      if (!active.length) el.bpmAlignedCount.textContent = 'No audio yet';
+      else {
+        const bits = [`${aligned} / ${active.length} in range`];
+        if (off) bits.push(`${off} off`);
+        if (detecting) bits.push(`${detecting} scanning`);
+        if (unknown) bits.push(`${unknown} no estimate`);
+        el.bpmAlignedCount.textContent = bits.join(' · ');
+      }
+    }
+    const fragment = document.createDocumentFragment();
+    for (const { track, info } of rows) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = `bpm-audit-row is-${info.state}${ui.selectedTrackId === track.id ? ' selected' : ''}`;
+      row.dataset.trackId = track.id;
+      row.title = 'Select this track';
+      row.setAttribute('aria-label', `${track.name}: ${info.title}`);
+      const dot = document.createElement('i');
+      dot.className = 'bpm-audit-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.className = 'bpm-audit-name';
+      name.textContent = track.name;
+      const value = document.createElement('span');
+      value.className = 'bpm-audit-value';
+      value.textContent = `${info.bpmText}${info.deltaText ? ` ${info.deltaText}` : ''}`;
+      const state = document.createElement('span');
+      state.className = 'bpm-audit-state';
+      state.textContent = info.state === 'empty' ? 'no audio'
+        : info.state === 'detecting' ? 'scanning'
+          : info.state === 'unknown' ? 'no estimate'
+            : info.state === 'off' ? 'off'
+              : 'in range';
+      row.append(dot, name, value, state);
+      row.addEventListener('click', () => {
+        selectTrack(track.id);
+        renderBpmPanel();
+      });
+      fragment.appendChild(row);
+    }
+    el.bpmAuditList.replaceChildren(fragment);
+  }
+
+  function applyProjectTempo(raw) {
+    if (recording) {
+      showToast('Stop recording before changing tempo.');
+      return false;
+    }
+    const rawNumber = Number(raw);
+    if (!Number.isFinite(rawNumber)) return false;
+    const next = Math.round(clamp(rawNumber, 40, 240) * 10) / 10;
+    if (Math.abs(next - project.bpm) < 0.0001) return false;
+    structuralChange('Change tempo', () => {
+      project.bpm = next;
+    });
+    return true;
+  }
+
+  function applyProjectBpmRange(raw) {
+    const rawNumber = Number(raw);
+    if (!Number.isFinite(rawNumber)) return false;
+    const next = Math.round(clamp(rawNumber, 0, 20) * 10) / 10;
+    if (Math.abs(next - project.bpmTolerance) < 0.0001) return false;
+    beginEdit();
+    project.bpmTolerance = next;
+    endEdit('Change BPM range');
+    syncAllTrackRows();
+    renderBpmPanel();
+    if (el.trackMetaDialog && el.trackMetaDialog.open) refreshTrackMeta();
+    return true;
+  }
+
   function updateStaticControls() {
     setIfNotFocused(el.bpmInput, String(project.bpm));
     setIfNotFocused(el.meterSelect, String(project.beatsPerBar));
@@ -1846,10 +2359,10 @@
   }
 
   function updateTabUI() {
-    const activePanel = ['channel', 'master', 'sounds'].includes(ui.panel) ? ui.panel : 'channel';
+    const activePanel = ['channel', 'master', 'sounds', 'bpm'].includes(ui.panel) ? ui.panel : 'channel';
     ui.panel = activePanel;
-    const tabs = { channel: el.channelTab, master: el.masterTab, sounds: el.soundsTab };
-    const panels = { channel: el.channelPanel, master: el.masterPanel, sounds: el.soundsPanel };
+    const tabs = { channel: el.channelTab, master: el.masterTab, sounds: el.soundsTab, bpm: el.bpmTab };
+    const panels = { channel: el.channelPanel, master: el.masterPanel, sounds: el.soundsPanel, bpm: el.bpmPanel };
     for (const key of Object.keys(tabs)) {
       const active = key === activePanel;
       if (tabs[key]) {
@@ -1898,7 +2411,7 @@
     const barText = `${String(barIndex).padStart(3, '0')} | ${String(beatIndex).padStart(2, '0')}`;
     const nowText = formatTime(pos, 1);
     const totalText = formatTime(projectEnd(), 1);
-    const tempoText = `${project.bpm} BPM · ${project.beatsPerBar}/4`;
+    const tempoText = `${formatBpmValue(project.bpm)} BPM · ${project.beatsPerBar}/4`;
     if (barText !== lastBarText) {
       el.barBeat.textContent = barText;
       lastBarText = barText;
@@ -1976,6 +2489,7 @@
     updateProjectName();
     updateSelectionUI();
     updateInspector();
+    renderBpmPanel();
     updateTabUI();
     updateTransportUI();
     updateReadout(ui.position);
@@ -2003,6 +2517,7 @@
     ui.selectedTrackId = trackId;
     updateSelectionUI();
     updateInspector();
+    if (ui.panel === 'bpm') renderBpmPanel();
   }
 
   function selectClip(trackId, clipId) {
@@ -2794,7 +3309,15 @@
       { id: 'buf_demo_bass', name: 'Sub Bass', buffer: bassBuffer },
       { id: 'buf_demo_pad', name: 'Warm Pad', buffer: padBuffer },
       { id: 'buf_demo_lead', name: 'Lead', buffer: leadBuffer }
-    ];
+    ].map((item) => ({
+      ...item,
+      bpm,
+      bpmConfidence: 1,
+      bpmSource: 'studio',
+      bpmStatus: 'ready',
+      origin: 'demo',
+      originDetail: 'Generated in the browser demo'
+    }));
     const clip = (id, bufferId, name) => ({
       id,
       bufferId,
@@ -2997,7 +3520,7 @@
     el.beatGrid.replaceChildren(...rows);
     el.beatSwing.value = String(beatMemory.swing);
     el.beatSwingVal.textContent = `${Math.round(beatMemory.swing)}%`;
-    el.beatTempoNote.textContent = `${project.bpm} BPM · ${project.beatsPerBar}/4 · ${steps} steps`;
+    el.beatTempoNote.textContent = `${formatBpmValue(project.bpm)} BPM · ${project.beatsPerBar}/4 · ${steps} steps`;
   }
 
   function buildSynthGridFromMemory() {
@@ -3043,7 +3566,7 @@
     el.synthGrid.replaceChildren(...rows);
     el.synthOctave.value = String(synthMemory.octave);
     el.synthGate.value = String(synthMemory.gate);
-    el.synthTempoNote.textContent = `${project.bpm} BPM · ${project.beatsPerBar}/4 · ${steps} steps`;
+    el.synthTempoNote.textContent = `${formatBpmValue(project.bpm)} BPM · ${project.beatsPerBar}/4 · ${steps} steps`;
   }
 
   function updateLabTargets(select, preferred) {
@@ -3100,7 +3623,14 @@
     const buildTrack = !targetTrack;
 
     structuralChange(isBeat ? 'Add beat loop' : 'Add synth loop', () => {
-      const rec = createBufferRecord(audioBuffer, baseName);
+      const rec = createBufferRecord(audioBuffer, baseName, null, {
+        bpm: project.bpm,
+        bpmConfidence: 1,
+        bpmSource: 'studio',
+        bpmStatus: 'ready',
+        origin: params.origin || (isBeat ? 'beat-lab' : 'synth-lab'),
+        originDetail: params.originDetail || presetName
+      });
       let track = targetTrack;
       if (!track) {
         track = makeTrack(trackNameUnique(baseName), nextColorIndex());
@@ -3216,7 +3746,9 @@
         audioBuffer,
         presetName: loop.preset,
         kind: loop.kind,
-        target: 'new'
+        target: 'new',
+        origin: 'loop-library',
+        originDetail: loop.name
       });
     } catch (error) {
       console.error('[Studio] library loop add failed', error);
@@ -3346,7 +3878,7 @@
 
   function updateLoopLibrarySummary() {
     if (!el.librarySummary) return;
-    el.librarySummary.textContent = `${project.bpm} BPM · ${project.beatsPerBar}/4 · 1-bar loops`;
+    el.librarySummary.textContent = `${formatBpmValue(project.bpm)} BPM · ${project.beatsPerBar}/4 · 1-bar loops`;
   }
 
   function openLoopLibrary() {
@@ -3367,6 +3899,369 @@
     }
     stopLoopPreview();
     el.audioInput.click();
+  }
+
+  // ------------------------------------------------------------
+  // Track report: BPM, waveform, file metadata, and scanner
+  // ------------------------------------------------------------
+  function originLabel(rec) {
+    if (!rec) return 'No source';
+    if (rec.origin === 'import') return 'Imported file';
+    if (rec.origin === 'demo') return 'Demo · generated in browser';
+    if (rec.origin === 'beat-lab') return 'Beat Lab';
+    if (rec.origin === 'synth-lab') return 'Synth Lab';
+    if (rec.origin === 'loop-library') return 'Sound Library';
+    if (rec.origin === 'recording') return 'Microphone take';
+    if (rec.fileInfo) return 'Imported file';
+    return 'Locally stored audio';
+  }
+
+  function bpmSourceLabel(rec) {
+    if (!rec) return 'No audio';
+    if (rec.bpmStatus === 'detecting') return 'Scanning locally…';
+    if (!Number.isFinite(rec.bpm)) {
+      if (rec.bpmStatus === 'failed') return 'No clear pulse found';
+      if (rec.bpmStatus === 'unavailable') return 'BPM engine unavailable';
+      return 'No BPM estimate yet';
+    }
+    if (rec.bpmSource === 'manual') return 'Manual adjustment';
+    if (rec.bpmSource === 'studio') return 'Known studio tempo';
+    if (Number.isFinite(rec.bpmConfidence)) return `Confidence ${Math.round(rec.bpmConfidence * 100)}%`;
+    return 'Estimated locally';
+  }
+
+  function getTrackMetaSelection(track) {
+    const sources = getTrackSources(track);
+    if (!sources.length) return { sources, source: null, clip: null };
+    let source = trackMetaView.bufferId ? sources.find((item) => item.bufferId === trackMetaView.bufferId) : null;
+    if (!source) {
+      const selected = track.clips.find((clip) => clip.id === ui.selectedClipId);
+      if (selected) source = sources.find((item) => item.bufferId === selected.bufferId) || null;
+    }
+    if (!source) source = sources[0];
+    const selectedClip = track.clips.find((clip) => clip.id === ui.selectedClipId && clip.bufferId === source.bufferId);
+    return { sources, source, clip: selectedClip || source.clips[0] || null };
+  }
+
+  function trackMetaFallbackMarkup(rec) {
+    const rows = [];
+    const add = (key, value) => rows.push(`<div><span>${escapeHtml(key)}</span><b>${escapeHtml(value)}</b></div>`);
+    add('Source', originLabel(rec));
+    if (rec.fileInfo) {
+      add('File', rec.fileInfo.name);
+      add('Type', rec.fileInfo.type || 'audio file');
+      add('Size', formatBytes(rec.fileInfo.size));
+      if (rec.fileInfo.lastModified) add('Modified', new Date(rec.fileInfo.lastModified).toLocaleString());
+    }
+    add('Buffer', rec.name || 'Audio');
+    add('Duration', `${rec.buffer.duration.toFixed(2)} s`);
+    add('Sample rate', `${rec.buffer.sampleRate.toLocaleString()} Hz`);
+    add('Channels', String(rec.buffer.numberOfChannels));
+    add('BPM', Number.isFinite(rec.bpm) ? `${formatBpmValue(rec.bpm)} BPM` : 'Not estimated');
+    add('Confidence', rec.bpmConfidence != null ? `${Math.round(rec.bpmConfidence * 100)}%` : '—');
+    const note = rec.fileInfo
+      ? 'The deep tag report was not saved with this older import. Re-import the original file to capture tags, encoder markers, generator signatures, and the full scanner report.'
+      : (rec.origin && rec.origin !== 'import'
+        ? 'This sound was generated or recorded locally in the studio. It has no external file tag map to scan.'
+        : 'No source file metadata was stored with this buffer. Re-import the original file to run the full scanner report.');
+    const scanNote = rec.scanError ? `<p class="track-meta-err">Scanner note: ${escapeHtml(rec.scanError)}</p>` : '';
+    return `<h3>File metadata</h3><div class="track-meta-facts">${rows.join('')}</div><p class="track-meta-fallback-note">${escapeHtml(note)}</p>${scanNote}`;
+  }
+
+  async function renderSavedMetaScan(rec) {
+    if (!el.metaScanRoot || !rec.scanCtx) return;
+    const token = ++trackMetaRenderToken;
+    el.metaScanRoot.hidden = false;
+    if (metaScannerUI) {
+      try { metaScannerUI.render(rec.scanCtx); } catch (error) { console.warn('[Studio] metadata report render failed', error); }
+      return;
+    }
+    el.metaScanRoot.innerHTML = '<p class="meta-loading">Opening the saved scan report…</p>';
+    const meta = await getMetaScanner();
+    if (token !== trackMetaRenderToken) return;
+    if (!meta || typeof meta.createUI !== 'function') {
+      el.metaScanRoot.innerHTML = '<p class="meta-loading">The metadata report could not load. Reload the page and try again.</p>';
+      return;
+    }
+    try {
+      metaScannerUI = meta.createUI(el.metaScanRoot);
+      metaScannerUI.render(rec.scanCtx);
+    } catch (error) {
+      console.warn('[Studio] metadata UI failed', error);
+      el.metaScanRoot.innerHTML = '<p class="meta-loading">The metadata report could not be displayed.</p>';
+    }
+  }
+
+  function drawTrackMetaWave() {
+    const canvas = el.trackMetaWave;
+    if (!canvas) return;
+    const c = canvas.getContext('2d');
+    if (!c) return;
+    const track = getTrack(trackMetaView.trackId);
+    const selection = track ? getTrackMetaSelection(track) : { source: null, clip: null };
+    const source = selection.source;
+    const guide = getBpmGuide();
+    if (!source) {
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      if (el.trackMetaWaveNote) el.trackMetaWaveNote.textContent = 'No decoded audio to draw yet.';
+      return;
+    }
+    const rec = source.rec;
+    const peaks = rec.peaks;
+    const n = peaks.min.length;
+    const total = Math.max(rec.duration, 0.001);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssWidth = Math.max(320, Math.round(canvas.clientWidth || 820));
+    const cssHeight = 196;
+    canvas.width = Math.round(cssWidth * dpr);
+    canvas.height = Math.round(cssHeight * dpr);
+    canvas.style.height = `${cssHeight}px`;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, cssWidth, cssHeight);
+    c.fillStyle = '#0a1118';
+    c.fillRect(0, 0, cssWidth, cssHeight);
+    const mid = cssHeight / 2;
+    const scale = cssHeight * 0.37;
+
+    c.fillStyle = 'rgba(174, 205, 230, 0.78)';
+    for (let x = 0; x < cssWidth; x += 1) {
+      const t0 = x / cssWidth;
+      const t1 = (x + 1) / cssWidth;
+      let i0 = Math.floor(t0 * n);
+      let i1 = Math.ceil(t1 * n);
+      if (i1 <= i0) i1 = i0 + 1;
+      let lo = 0;
+      let hi = 0;
+      for (let i = i0; i < i1 && i < n; i += 1) {
+        if (peaks.min[i] < lo) lo = peaks.min[i];
+        if (peaks.max[i] > hi) hi = peaks.max[i];
+      }
+      const y1 = mid - hi * scale;
+      const y2 = mid - lo * scale;
+      c.fillRect(x, y1, 1, Math.max(1, y2 - y1));
+    }
+    c.fillStyle = 'rgba(255, 255, 255, 0.13)';
+    c.fillRect(0, mid, cssWidth, 1);
+
+    if (selection.clip) {
+      const x1 = clamp(selection.clip.offset / total, 0, 1) * cssWidth;
+      const x2 = clamp((selection.clip.offset + selection.clip.duration) / total, 0, 1) * cssWidth;
+      c.fillStyle = 'rgba(228, 174, 97, 0.065)';
+      c.fillRect(x1, 0, Math.max(1, x2 - x1), cssHeight);
+      c.strokeStyle = 'rgba(255, 209, 143, 0.5)';
+      c.lineWidth = 1;
+      c.strokeRect(x1 + 0.5, 0.5, Math.max(1, x2 - x1) - 1, cssHeight - 1);
+    }
+
+    const beatsPerBar = Math.max(1, Math.round(project.beatsPerBar || 4));
+    const drawGrid = (bpm, color, strongColor, dashed) => {
+      if (!Number.isFinite(bpm) || bpm <= 0) return;
+      const beatSec = 60 / bpm;
+      const beatPx = (beatSec / total) * cssWidth;
+      const step = beatPx < 7 ? beatsPerBar : 1;
+      c.save();
+      c.lineWidth = 1;
+      for (let beat = 0; beat * beatSec < total; beat += 1) {
+        if (beat % step !== 0) continue;
+        const x = Math.round((beat * beatSec / total) * cssWidth) + 0.5;
+        const isBar = beat % beatsPerBar === 0;
+        c.beginPath();
+        c.setLineDash(dashed && !isBar ? [3, 4] : []);
+        c.strokeStyle = isBar ? strongColor : color;
+        c.moveTo(x, 0);
+        c.lineTo(x, cssHeight);
+        c.stroke();
+      }
+      c.restore();
+    };
+    const fileBpm = Number.isFinite(rec.bpm) ? rec.bpm : null;
+    drawGrid(guide.anchor, 'rgba(228, 174, 97, 0.19)', 'rgba(255, 209, 143, 0.42)', false);
+    if (fileBpm != null && Math.abs(fileBpm - guide.anchor) > 0.02) {
+      drawGrid(fileBpm, 'rgba(97, 213, 206, 0.22)', 'rgba(97, 213, 206, 0.48)', true);
+    }
+
+    if (el.trackMetaWaveNote) {
+      const bits = ['full source waveform'];
+      if (fileBpm != null && Math.abs(fileBpm - guide.anchor) > 0.02) {
+        bits.push(`teal grid ${formatBpmValue(fileBpm)} BPM`);
+        bits.push(`amber grid anchor ${formatBpmValue(guide.anchor)} BPM`);
+      } else if (fileBpm != null) {
+        bits.push(`project beat grid ${formatBpmValue(fileBpm)} BPM`);
+      } else {
+        bits.push('no file BPM estimate');
+        bits.push(`amber grid anchor ${formatBpmValue(guide.anchor)} BPM`);
+      }
+      el.trackMetaWaveNote.textContent = bits.join(' · ');
+    }
+    canvas.setAttribute('aria-label', `${rec.name} waveform${fileBpm != null ? ` with beat grid at ${formatBpmValue(fileBpm)} BPM` : ''}. Project anchor ${formatBpmValue(guide.anchor)} BPM.`);
+  }
+
+  function refreshTrackMeta() {
+    if (!el.trackMetaDialog) return;
+    const track = getTrack(trackMetaView.trackId);
+    if (!track) {
+      if (el.trackMetaDialog.open) el.trackMetaDialog.close();
+      return;
+    }
+    const selection = getTrackMetaSelection(track);
+    const source = selection.source;
+    const rec = source ? source.rec : null;
+    trackMetaView.bufferId = source ? source.bufferId : null;
+    ++trackMetaRenderToken;
+    const guide = getBpmGuide();
+    const info = getTrackBpmInfo(track);
+    el.trackMetaTitle.textContent = track.name || 'Track report';
+    el.trackMetaSub.textContent = source
+      ? 'BPM Finder tempo estimate, waveform, file metadata, and scanned tags for the selected source.'
+      : 'This track does not have any audio yet. Import a file, add a loop, or record a take first.';
+    const waveCard = el.trackMetaWave ? el.trackMetaWave.closest('.track-meta-wavecard') : null;
+    if (waveCard) waveCard.hidden = !source;
+    if (el.trackMetaSources) el.trackMetaSources.hidden = selection.sources.length < 2;
+    if (el.trackMetaGenerated) el.trackMetaGenerated.hidden = true;
+    if (el.metaScanRoot) {
+      el.metaScanRoot.hidden = true;
+      if (el.metaScanRoot.dataset) el.metaScanRoot.removeAttribute('aria-busy');
+    }
+    el.trackMetaAnchor.textContent = `${formatBpmValue(guide.anchor)} BPM`;
+    el.trackMetaRange.textContent = `Range ${formatBpmValue(guide.low)}–${formatBpmValue(guide.high)} BPM`;
+    el.trackMetaAlign.dataset.state = info.state;
+    el.trackMetaAlign.textContent = info.state === 'aligned' ? 'In range'
+      : info.state === 'off' ? 'Outside range'
+        : info.state === 'detecting' ? 'Scanning'
+          : info.state === 'empty' ? 'No audio'
+            : '—';
+    el.trackMetaAlignNote.textContent = info.state === 'aligned'
+      ? 'Every source on this track is inside the project range.'
+      : info.state === 'off'
+        ? 'At least one source is outside the project range. Compare on the waveform.'
+        : info.state === 'detecting'
+          ? 'Reading the source clips locally with BPM Finder…'
+          : info.state === 'empty'
+            ? 'No audio is attached to this track yet.'
+            : 'No BPM estimate is available for this track yet.';
+
+    if (el.trackMetaSources) {
+      const chips = document.createDocumentFragment();
+      for (const item of selection.sources) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `track-meta-source-chip${item.bufferId === trackMetaView.bufferId ? ' is-active' : ''}`;
+        chip.setAttribute('aria-pressed', String(item.bufferId === trackMetaView.bufferId));
+        chip.textContent = `${item.rec.name}${Number.isFinite(item.rec.bpm) ? ` · ${formatBpmValue(item.rec.bpm)} BPM` : ''}`;
+        chip.title = `Show ${item.rec.name}`;
+        chip.addEventListener('click', () => {
+          trackMetaView.bufferId = item.bufferId;
+          refreshTrackMeta();
+        });
+        chips.appendChild(chip);
+      }
+      el.trackMetaSources.replaceChildren(chips);
+    }
+
+    if (!source) {
+      el.trackMetaBpm.textContent = '—';
+      el.trackMetaConfidence.textContent = 'No audio';
+      el.trackMetaSourceName.textContent = 'No audio on this track';
+      el.trackMetaSourceDetail.textContent = 'Import a file, add a loop, or record a take.';
+      if (el.trackMetaHalfBtn) el.trackMetaHalfBtn.disabled = true;
+      if (el.trackMetaDoubleBtn) el.trackMetaDoubleBtn.disabled = true;
+      if (el.trackMetaUseAnchorBtn) {
+        el.trackMetaUseAnchorBtn.disabled = true;
+        el.trackMetaUseAnchorBtn.textContent = 'Use BPM as project anchor';
+      }
+      if (el.trackMetaFooter) el.trackMetaFooter.textContent = 'Local analysis · no audio leaves this browser';
+      drawTrackMetaWave();
+      return;
+    }
+
+    el.trackMetaBpm.textContent = Number.isFinite(rec.bpm) ? formatBpmValue(rec.bpm) : '—';
+    el.trackMetaConfidence.textContent = bpmSourceLabel(rec);
+    el.trackMetaSourceName.textContent = (rec.fileInfo && rec.fileInfo.name) || rec.name || selection.clip.name;
+    el.trackMetaSourceDetail.textContent = `${originLabel(rec)}${rec.fileInfo ? ` · ${formatBytes(rec.fileInfo.size)}` : ''}`;
+    if (el.trackMetaHalfBtn) el.trackMetaHalfBtn.disabled = !Number.isFinite(rec.bpm) || !!recording;
+    if (el.trackMetaDoubleBtn) el.trackMetaDoubleBtn.disabled = !Number.isFinite(rec.bpm) || !!recording;
+    if (el.trackMetaUseAnchorBtn) {
+      const targetBpm = Number.isFinite(rec.bpm) ? clamp(Math.round(rec.bpm * 10) / 10, 40, 240) : null;
+      el.trackMetaUseAnchorBtn.disabled = targetBpm == null || !!recording || Math.abs(targetBpm - project.bpm) < 0.05;
+      el.trackMetaUseAnchorBtn.textContent = targetBpm != null
+        ? `${Math.abs(targetBpm - project.bpm) < 0.05 ? 'Project anchor' : 'Use'} ${formatBpmValue(targetBpm)} BPM${Math.abs(targetBpm - project.bpm) < 0.05 ? '' : ' as anchor'}`
+        : 'Use BPM as project anchor';
+    }
+    if (el.trackMetaFooter) el.trackMetaFooter.textContent = 'Local analysis · no audio leaves this browser';
+    if (rec.scanCtx) {
+      renderSavedMetaScan(rec);
+    } else {
+      if (el.trackMetaGenerated) {
+        el.trackMetaGenerated.hidden = false;
+        el.trackMetaGenerated.innerHTML = trackMetaFallbackMarkup(rec);
+      }
+    }
+    window.requestAnimationFrame(drawTrackMetaWave);
+  }
+
+  function openTrackMeta(trackId, bufferId = null) {
+    const track = getTrack(trackId);
+    if (!track) return;
+    let targetBuffer = bufferId;
+    if (!targetBuffer) {
+      const selected = track.clips.find((clip) => clip.id === ui.selectedClipId);
+      targetBuffer = selected ? selected.bufferId : (track.clips[0] ? track.clips[0].bufferId : null);
+    }
+    trackMetaView = { trackId, bufferId: targetBuffer };
+    if (!el.trackMetaDialog) return;
+    if (!el.trackMetaDialog.open) el.trackMetaDialog.showModal();
+    refreshTrackMeta();
+    window.requestAnimationFrame(drawTrackMetaWave);
+  }
+
+  function nudgeTrackMetaBpm(factor) {
+    if (recording) {
+      showToast('Stop recording before changing a track BPM.');
+      return;
+    }
+    const track = getTrack(trackMetaView.trackId);
+    if (!track) return;
+    const { source, clip } = getTrackMetaSelection(track);
+    if (!source || !Number.isFinite(source.rec.bpm)) {
+      showToast('There is no BPM estimate on this source to adjust.');
+      return;
+    }
+    const rec = source.rec;
+    const next = clamp(rec.bpm * factor, BPM_MIN, BPM_MAX);
+    rec.bpm = next;
+    rec.bpmSource = 'manual';
+    rec.bpmStatus = 'ready';
+    if (rec.scanCtx) {
+      rec.scanCtx.bpm = next;
+      rec.scanCtx.confidence = rec.bpmConfidence;
+    }
+    savedBufferIds.delete(rec.id);
+    markDirty();
+    syncAllTrackRows();
+    renderBpmPanel();
+    refreshTrackMeta();
+    showToast(`BPM adjusted to ${formatBpmValue(next)}${clip ? ` for “${clip.name}”` : ''}.`, 'ok', 2600);
+  }
+
+  function useTrackMetaBpmAsAnchor() {
+    if (recording) {
+      showToast('Stop recording before changing the project BPM anchor.');
+      return;
+    }
+    const track = getTrack(trackMetaView.trackId);
+    if (!track) return;
+    const { source } = getTrackMetaSelection(track);
+    if (!source || !Number.isFinite(source.rec.bpm)) return;
+    const next = clamp(Math.round(source.rec.bpm * 10) / 10, 40, 240);
+    if (Math.abs(next - project.bpm) < 0.05) {
+      refreshTrackMeta();
+      return;
+    }
+    structuralChange('Set project BPM anchor', () => {
+      project.bpm = next;
+    });
+    refreshTrackMeta();
+    showToast(`Project BPM anchor set to ${formatBpmValue(next)} BPM.`, 'ok', 2600);
   }
 
   // ------------------------------------------------------------
@@ -3583,7 +4478,7 @@
     savedBufferIds.clear();
     for (const item of bufferData || []) {
       if (!item || !item.buffer) continue;
-      createBufferRecord(item.buffer, item.name || 'Audio', item.id);
+      createBufferRecord(item.buffer, item.name || 'Audio', item.id, item);
     }
     ensureSelection();
     ui.selectedTrackId = project.tracks[0] ? project.tracks[0].id : null;
@@ -3604,6 +4499,7 @@
       }
     }
     updateHistoryButtons();
+    window.setTimeout(() => { backfillBufferBpms(); }, 800);
     return true;
   }
 
@@ -3626,7 +4522,7 @@
     buffers.clear();
     savedBufferIds.clear();
     for (const item of loaded.buffers) {
-      createBufferRecord(item.buffer, item.name, item.id);
+      createBufferRecord(item.buffer, item.name, item.id, item);
       savedBufferIds.add(item.id);
     }
     ui.selectedTrackId = project.tracks[0] ? project.tracks[0].id : null;
@@ -3694,7 +4590,7 @@
         const wav = encodeWav(rec.buffer, 24);
         const name = `audio/${id}.wav`;
         zip.file(name, wav, { compression: 'STORE' });
-        meta.buffers.push({ id, name: rec.name, file: name });
+        meta.buffers.push({ id, name: rec.name, file: name, ...bufferAnalysisPayload(rec) });
       }
       zip.file('project.json', JSON.stringify(meta, null, 2), { compression: 'DEFLATE' });
       const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
@@ -3733,7 +4629,20 @@
         const audioBuffer = await audio.ctx.decodeAudioData(arrayBuffer.slice(0));
         const newBufferId = newId('buf');
         idMap.set(entry.id, newBufferId);
-        decoded.push({ id: newBufferId, name: entry.name || entry.id, buffer: audioBuffer });
+        decoded.push({
+          id: newBufferId,
+          name: entry.name || entry.id,
+          buffer: audioBuffer,
+          bpm: entry.bpm,
+          bpmConfidence: entry.bpmConfidence,
+          bpmSource: entry.bpmSource,
+          bpmStatus: entry.bpmStatus,
+          origin: entry.origin,
+          originDetail: entry.originDetail,
+          fileInfo: entry.fileInfo,
+          scanCtx: entry.scanCtx,
+          scanError: entry.scanError
+        });
       }
       const nextProject = normalizeProject(meta.project);
       const available = new Set(decoded.map((b) => b.id));
@@ -3976,7 +4885,14 @@
       const takeNumber = track.clips.filter((c) => /^Take \d+/.test(c.name)).length + 1;
       const takeName = `Take ${takeNumber}`;
       structuralChange('Add recording', () => {
-        const bufferRecord = createBufferRecord(audioBuffer, takeName);
+        const bufferRecord = createBufferRecord(audioBuffer, takeName, null, {
+          bpm: project.bpm,
+          bpmConfidence: 1,
+          bpmSource: 'studio',
+          bpmStatus: 'ready',
+          origin: 'recording',
+          originDetail: 'Microphone take'
+        });
         const clip = createClip(bufferRecord, {
           name: takeName,
           start: Math.max(0, rec.startPos),
@@ -4102,6 +5018,22 @@
     return { buffer: rendered, peak, duration: rendered.duration };
   }
 
+  function supportPromptDisabled() {
+    try { return localStorage.getItem(SUPPORT_PROMPT_KEY) === 'true'; } catch (error) { return false; }
+  }
+
+  function scheduleSupportPrompt(filename) {
+    if (supportPromptDisabled()) return;
+    if (supportPromptTimer) window.clearTimeout(supportPromptTimer);
+    supportPromptTimer = window.setTimeout(() => {
+      supportPromptTimer = null;
+      if (!el.supportDialog || el.supportDialog.open) return;
+      if (el.supportDontShow) el.supportDontShow.checked = false;
+      if (el.supportFileNote) el.supportFileNote.textContent = `${filename} downloaded locally.`;
+      el.supportDialog.showModal();
+    }, 450);
+  }
+
   function openExportDialog() {
     if (recording) {
       showToast('Stop recording before exporting.');
@@ -4191,6 +5123,7 @@
         : `Downloaded ${format.bitDepth}-bit WAV · ${formatTime(rendered.duration, 1)} · peak ${formatPeak(rendered.peak)}`;
       el.exportFileName.textContent = filename;
       showToast(`${format.kind === 'mp3' ? 'MP3' : 'WAV'} mixdown downloaded · peak ${formatPeak(rendered.peak)}.`, 'ok', 3200);
+      scheduleSupportPrompt(filename);
     } catch (error) {
       console.error('[Studio] export failed', error);
       el.exportStatus.textContent = `Export failed: ${error.message || 'unknown error'}`;
@@ -4230,16 +5163,17 @@
     importBusy = true;
     if (el.importAudioBtn) el.importAudioBtn.disabled = true;
     if (el.modeImportBtn) el.modeImportBtn.disabled = true;
-    showToast(`Decoding ${files.length} file${files.length === 1 ? '' : 's'} locally…`, '', 6000);
+    showToast(`Decoding and scanning ${files.length} file${files.length === 1 ? '' : 's'} locally…`, '', 8000);
     try {
       const decoded = [];
       const failed = [];
       for (const file of files) {
         try {
           const arrayBuffer = await file.arrayBuffer();
+          const scanBytes = new Uint8Array(arrayBuffer);
           const audioBuffer = await audio.ctx.decodeAudioData(arrayBuffer.slice(0));
           if (!audioBuffer || audioBuffer.duration < 0.02) throw new Error('too short');
-          decoded.push({ file, audioBuffer });
+          decoded.push({ file, audioBuffer, bytes: scanBytes });
         } catch (error) {
           failed.push(file.name);
         }
@@ -4247,6 +5181,28 @@
       if (!decoded.length) {
         showToast('The browser could not decode those audio files.', 'error', 6000);
         return;
+      }
+      for (const item of decoded) {
+        try {
+          item.analysis = await analyzeImportedAudio(item.file, item.bytes, item.audioBuffer);
+        } catch (error) {
+          console.warn('[Studio] audio analysis failed', error);
+          item.analysis = {
+            bpm: null,
+            bpmConfidence: null,
+            bpmSource: '',
+            bpmStatus: 'failed',
+            fileInfo: {
+              name: item.file.name || 'Audio',
+              type: item.file.type || '',
+              size: item.file.size || 0,
+              lastModified: item.file.lastModified || 0
+            },
+            scanCtx: null,
+            scanError: String((error && error.message) || error || 'Audio analysis failed.')
+          };
+        }
+        delete item.bytes;
       }
       const start = requestedStart;
       const targetTrackId = options.trackId || null;
@@ -4264,7 +5220,7 @@
             track = makeTrack(trackNameUnique(fileBase(item.file.name)), nextColorIndex());
             project.tracks.push(track);
           }
-          const rec = createBufferRecord(item.audioBuffer, fileBase(item.file.name));
+          const rec = createBufferRecord(item.audioBuffer, fileBase(item.file.name), null, item.analysis || {});
           const clip = createClip(rec, {
             name: fileBase(item.file.name),
             start,
@@ -4452,6 +5408,24 @@
     el.libraryAddTrackBtn.addEventListener('click', addEmptyTrack);
     el.libraryImportBtn.addEventListener('click', requestAudioImport);
     el.libraryDialog.addEventListener('close', stopLoopPreview);
+    el.trackMetaHalfBtn.addEventListener('click', () => nudgeTrackMetaBpm(0.5));
+    el.trackMetaDoubleBtn.addEventListener('click', () => nudgeTrackMetaBpm(2));
+    el.trackMetaUseAnchorBtn.addEventListener('click', useTrackMetaBpmAsAnchor);
+    el.trackMetaDialog.addEventListener('close', () => { trackMetaRenderToken += 1; });
+    el.supportDontShow.addEventListener('change', () => {
+      try {
+        if (el.supportDontShow.checked) localStorage.setItem(SUPPORT_PROMPT_KEY, 'true');
+        else localStorage.removeItem(SUPPORT_PROMPT_KEY);
+      } catch (error) { /* preference only */ }
+    });
+    el.supportDialog.addEventListener('close', () => {
+      if (el.supportDontShow && el.supportDontShow.checked) {
+        try { localStorage.setItem(SUPPORT_PROMPT_KEY, 'true'); } catch (error) { /* preference only */ }
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (el.trackMetaDialog && el.trackMetaDialog.open) drawTrackMetaWave();
+    });
     el.loopGrid.addEventListener('click', (event) => {
       const previewButton = event.target.closest('[data-loop-preview]');
       if (previewButton) {
@@ -4495,25 +5469,19 @@
 
     // Tempo, meter, snap, zoom.
     el.bpmInput.addEventListener('change', () => {
-      if (recording) {
-        el.bpmInput.value = String(project.bpm);
-        showToast('Stop recording before changing tempo.');
-        return;
-      }
-      const raw = Number(el.bpmInput.value);
-      if (!Number.isFinite(raw)) {
-        el.bpmInput.value = String(project.bpm);
-        return;
-      }
-      const next = clamp(Math.round(raw), 40, 240);
-      if (next === project.bpm) {
-        el.bpmInput.value = String(project.bpm);
-        return;
-      }
-      structuralChange('Change tempo', () => {
-        project.bpm = next;
-      });
+      applyProjectTempo(el.bpmInput.value);
       el.bpmInput.value = String(project.bpm);
+      renderBpmPanel();
+    });
+    el.bpmAnchorInput.addEventListener('change', () => {
+      applyProjectTempo(el.bpmAnchorInput.value);
+      el.bpmAnchorInput.value = String(project.bpm);
+      renderBpmPanel();
+    });
+    el.bpmRangeInput.addEventListener('change', () => {
+      applyProjectBpmRange(el.bpmRangeInput.value);
+      el.bpmRangeInput.value = String(project.bpmTolerance);
+      renderBpmPanel();
     });
     el.meterSelect.addEventListener('change', () => {
       if (recording) {
@@ -4534,16 +5502,9 @@
     el.snapSelect.addEventListener('change', () => {
       ui.snap = e2Value(el.snapSelect.value, ['bar', 'beat', 'off'], 'beat');
     });
-    let zoomFrame = 0;
-    el.zoomRange.addEventListener('input', () => {
-      ui.zoom = clampNum(el.zoomRange.value, 32, 160, 60);
-      el.zoomLabel.textContent = String(Math.round(ui.zoom));
-      if (zoomFrame) return;
-      zoomFrame = window.requestAnimationFrame(() => {
-        zoomFrame = 0;
-        renderAll();
-      });
-    });
+    el.zoomRange.addEventListener('input', () => setZoom(el.zoomRange.value));
+    el.zoomOutBtn.addEventListener('click', () => setZoom(ui.zoom / 1.25));
+    el.zoomInBtn.addEventListener('click', () => setZoom(ui.zoom * 1.25));
 
     // Inspector tabs.
     el.channelTab.addEventListener('click', () => {
@@ -4555,6 +5516,12 @@
       ui.panel = 'master';
       updateTabUI();
       updateInspector();
+    });
+    el.bpmTab.addEventListener('click', () => {
+      ui.panel = 'bpm';
+      updateTabUI();
+      updateInspector();
+      renderBpmPanel();
     });
 
     // Channel parameters.
@@ -4792,6 +5759,15 @@
         }
       } else if (event.key === '?') {
         if (!el.helpDialog.open) el.helpDialog.showModal();
+      } else if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        setZoom(ui.zoom * 1.25);
+      } else if (event.key === '-' || event.key === '_') {
+        event.preventDefault();
+        setZoom(ui.zoom / 1.25);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        setZoom(60);
       }
     });
 
@@ -5094,7 +6070,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.3.0',
+        version: '1.4.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
@@ -5122,11 +6098,23 @@
           panel: ui.panel,
           libraryLoops: LOOP_LIBRARY.length,
           loopPreview: loopPreview ? loopPreview.loopId : null,
+          bpmTolerance: project.bpmTolerance,
+          zoom: ui.zoom,
+          bpmBackfillRunning,
+          analyzedBuffers: [...buffers.values()].filter((rec) => Number.isFinite(rec.bpm)).length,
+          metadataScans: [...buffers.values()].filter((rec) => !!rec.scanCtx).length,
+          supportPromptDisabled: supportPromptDisabled(),
+          trackBpms: project.tracks.map((track) => {
+            const info = getTrackBpmInfo(track);
+            return { id: track.id, name: track.name, state: info.state, bpm: info.bpmText, delta: info.deltaText || '' };
+          }),
           history: { undo: history.undo.length, redo: history.redo.length },
           savedBuffers: savedBufferIds.size
         })
       };
       if (remoteSyncPendingAt > localSessionSavedAt) maybeSyncFromRemote();
+      window.setTimeout(() => { getBpmDetector(); getMetaScanner(); }, 900);
+      window.setTimeout(() => { backfillBufferBpms(); }, 1300);
     } catch (error) {
       console.error('[Studio] boot failed', error);
       const failure = String((error && error.message) || '');

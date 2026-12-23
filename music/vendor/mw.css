@@ -1,0 +1,123 @@
+/* LYGO / BPMfinder deep metadata and wave scanner — shared with bpmfinder.ca.
+   Site-owned scanner module; local-only, no network calls. */
+  /* ---- DEEP META WAVE SCANNER ---------------------------------------- */
+  .mw { margin: 26px 0 4px; padding: 18px 16px 14px; text-align: left;
+    border: 1px solid var(--panel-edge); border-radius: 14px;
+    background: linear-gradient(180deg, #16120f 0%, #0f0c0a 100%); }
+  .mw[hidden] { display: none; }
+  .mw [hidden] { display: none !important; }
+  .mw-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+  .mw-eyebrow { margin: 0 0 6px; font: 600 10px/1 'JetBrains Mono', monospace;
+    letter-spacing: 0.22em; text-transform: uppercase; color: var(--teal); }
+  .mw h2 { margin: 0; font-size: 19px; letter-spacing: -0.01em; color: var(--text); }
+  .mw-file { margin: 6px 0 0; font: 400 11px/1.4 'JetBrains Mono', monospace; color: var(--muted); word-break: break-all; }
+  .mw-verdict { display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+    border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 12px; min-width: 108px; }
+  .mw-level { font: 700 10.5px/1 'JetBrains Mono', monospace; letter-spacing: 0.16em; color: var(--muted); }
+  .mw-score { font: 700 22px/1 'JetBrains Mono', monospace; color: var(--text); }
+  .mw-score small { font: 400 11px/1 'JetBrains Mono', monospace; color: var(--muted); }
+  .mw-verdict.is-clear { border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.06); }
+  .mw-verdict.is-clear .mw-level { color: #4ade80; }
+  .mw-verdict.is-review { border-color: rgba(232,161,60,.5); background: rgba(232,161,60,.07); }
+  .mw-verdict.is-review .mw-level { color: var(--amber); }
+  .mw-verdict.is-flagged { border-color: rgba(217,99,74,.55); background: rgba(217,99,74,.08); }
+  .mw-verdict.is-flagged .mw-level { color: var(--warn); }
+  .mw-sub { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .mw-badges { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .mw-badge { font: 600 10px/1 'JetBrains Mono', monospace; letter-spacing: 0.08em;
+    padding: 5px 9px; border-radius: 999px; border: 1px solid var(--panel-edge); color: var(--muted); }
+  .mw-badge.crit { color: #f0a094; border-color: rgba(217,99,74,.5); background: rgba(217,99,74,.1); }
+  .mw-badge.warn { color: var(--amber); border-color: rgba(232,161,60,.4); background: rgba(232,161,60,.08); }
+  .mw-badge.info { color: var(--teal); border-color: rgba(62,168,160,.4); background: rgba(62,168,160,.07); }
+  .mw-badge.clear { color: #4ade80; border-color: rgba(34,197,94,.4); background: rgba(34,197,94,.07); }
+  .mw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .mw-box { border: 1px solid var(--panel-edge); border-radius: 10px; padding: 10px 12px; background: #0d0a09; }
+  .mw-box h3 { margin: 0 0 8px; font: 600 9.5px/1 'JetBrains Mono', monospace;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+  .mw-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0;
+    border-bottom: 1px dashed rgba(47,40,35,.65); }
+  .mw-row:last-child { border-bottom: 0; }
+  .mw-k { font-size: 11px; color: var(--muted); }
+  .mw-v { font-size: 11.5px; color: var(--text); text-align: right; word-break: break-word; }
+  .mw-v.mono { font-family: 'JetBrains Mono', monospace; }
+  .mw-section { margin-top: 18px; }
+  .mw-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px;
+    font: 600 10.5px/1 'JetBrains Mono', monospace; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--teal); }
+  .mw-count { color: var(--muted); font-weight: 400; }
+  .mw-hint { color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 10.5px; }
+  .mw-findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .mw-find { border: 1px solid var(--panel-edge); border-left: 3px solid var(--panel-edge);
+    border-radius: 8px; padding: 9px 11px; background: #0d0a09; }
+  .mw-find.critical { border-left-color: var(--warn); }
+  .mw-find.warn { border-left-color: var(--amber); }
+  .mw-find.info { border-left-color: var(--teal); }
+  .mw-find-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .mw-sev { font: 700 9px/1 'JetBrains Mono', monospace; letter-spacing: 0.1em;
+    padding: 3px 5px; border-radius: 4px; background: #1c1613; color: var(--muted); }
+  .mw-find.critical .mw-sev { color: #f0a094; }
+  .mw-find.warn .mw-sev { color: var(--amber); }
+  .mw-find.info .mw-sev { color: var(--teal); }
+  .mw-find strong { font-size: 12.5px; font-weight: 600; color: var(--text); }
+  .mw-cat { margin-left: auto; font: 400 10px/1 'JetBrains Mono', monospace; color: var(--muted); }
+  .mw-find p { margin: 6px 0 0; font-size: 12px; line-height: 1.55; color: #cfc6bc; }
+  .mw-tools { margin-bottom: 8px; }
+  .mw-tools input { width: 100%; padding: 7px 10px; border-radius: 8px; font-size: 12px;
+    background: #0a0807; border: 1px solid var(--panel-edge); color: var(--text); }
+  .mw-tools input::placeholder { color: #6a625a; }
+  .mw-tags { max-height: 330px; overflow: auto; padding: 6px; border-radius: 8px;
+    border: 1px solid var(--panel-edge); background: #0a0807; }
+  .mw-tag { display: block; padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.05);
+    font: 400 11px/1.45 'JetBrains Mono', monospace; }
+  .mw-tag:last-child { border-bottom: 0; }
+  .mw-tag:nth-child(odd) { background: rgba(255,255,255,.018); }
+  .mw-tag-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .mw-tag-src { padding: 1px 5px; border-radius: 4px; font-size: 9px; letter-spacing: .08em;
+    text-transform: uppercase; color: #a2894f; border: 1px solid #2e2619; background: #15110c; }
+  .mw-tag-key { color: var(--teal); font-weight: 600; }
+  .mw-tag-label { margin-left: auto; font-size: 10.5px; color: var(--muted); }
+  .mw-tag-val { display: block; margin-top: 3px; color: #d8cfc5; word-break: break-word; }
+  .mw-more { margin-top: 8px; width: 100%; padding: 7px; border-radius: 8px; cursor: pointer;
+    background: #171310; border: 1px solid var(--panel-edge); color: var(--muted); font-size: 11.5px; }
+  .mw-more:hover { color: var(--text); border-color: var(--amber-dim); }
+  .mw-coverage { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  .mw-coverage li { display: grid; grid-template-columns: 16px 1fr; gap: 2px 8px; align-items: baseline;
+    font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+  .mw-coverage .ran .mw-check { color: #4ade80; }
+  .mw-coverage .skipped .mw-check { color: var(--warn); }
+  .mw-cov-name { color: #cfc6bc; }
+  .mw-cov-detail { grid-column: 2; font: 400 10.5px/1.45 'JetBrains Mono', monospace; color: #7d746b; }
+  .mw-notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px;
+    font: 400 11px/1.5 'JetBrains Mono', monospace; color: #9d938a; }
+  .mw-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+  .mw-btn { padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600;
+    background: #171310; border: 1px solid var(--panel-edge); color: var(--text); }
+  .mw-btn:hover { border-color: var(--amber-dim); }
+  .mw-btn.primary { background: var(--amber); border-color: var(--amber); color: #171106; }
+  .mw-btn.primary:hover { filter: brightness(1.06); }
+  .mw-copied { font: 500 11px/1 'JetBrains Mono', monospace; color: var(--teal); min-height: 1em; }
+  .mw-caveat { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed rgba(47,40,35,.8);
+    font-size: 11px; line-height: 1.55; color: #7d746b; }
+  @media (max-width: 640px) {
+    .mw-grid { grid-template-columns: 1fr; }
+    .mw-tag-label { display: none; }
+    .mw-cov-detail { font-size: 10px; }
+  }
+
+/* Studio theme bridge for the BPMfinder report panel. */
+.mw {
+  --panel-edge: var(--edge);
+  --amber-dim: var(--amber-deep);
+  --warn: var(--coral);
+  margin: 18px 0 0;
+  padding: 16px 14px 14px;
+  font-family: var(--font-sans);
+  background: linear-gradient(180deg, #0c131a 0%, #080e14 100%);
+}
+.mw-box, .mw-find, .mw-tags, .mw-tools input { background: #080e14; }
+.mw-more, .mw-btn { background: #111a23; }
+.mw-sev { background: #16212c; }
+.mw-find p { color: #c3cfdb; }
+.mw-tag-src { color: #b99d6c; border-color: rgba(228, 174, 97, 0.22); background: rgba(228, 174, 97, 0.05); }
+.mw-tag-val { color: #d8e1ea; }
+.mw-notes, .mw-cov-detail, .mw-caveat { color: #8998a8; }
