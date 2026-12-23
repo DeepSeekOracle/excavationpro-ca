@@ -64,7 +64,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=1.8.0">
+<link rel="stylesheet" href="/music/studio.css?v=1.8.1">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -203,6 +203,11 @@
           "@type": "Question",
           "name": "Can I automate levels and export stems?",
           "acceptedAnswer": { "@type": "Answer", "text": "Yes. The Channel tab edits automation for track volume, pan, reverb send, and delay send; the Master tab edits master volume. Click Edit lane, then click to add points, drag to shape them, right-click a point to remove it, and use Add at playhead. Group tracks through one-level mix groups with a shared fader and mute/solo. Export > Stems ZIP renders each non-empty track as a pre-master 24-bit WAV with a manifest and README; master gain, limiter, master automation, and project-bus add-ons are bypassed." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I hide the side panel to get more track room?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Use the vertical Inspector tab at the right seam of the editor. It slides the side panel out to the right and leaves the tab at the right edge; click it again to bring the panel back. The setting is remembered in this browser. On narrow layouts the panel stacks below the timeline and the tab is hidden." }
         },
         {
           "@type": "Question",
@@ -581,7 +586,7 @@
         </div>
       </div>
 
-      <div class="app-body">
+      <div class="app-body" id="appBody">
         <section class="arranger-col" aria-label="Arrangement">
           <div class="empty-banner" id="emptyBanner" hidden>
             <p><strong>The bench is clear.</strong> Import a song, add a track, browse loops, or generate a part to start.</p>
@@ -991,6 +996,10 @@
             </section>
           </div>
         </aside>
+        <button class="inspector-toggle" id="inspectorToggle" type="button" aria-controls="inspector" aria-expanded="true" aria-label="Hide side panel" title="Hide side panel">
+          <span class="inspector-toggle-label">Inspector</span>
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+        </button>
       </div>
 
     </div>
@@ -1012,7 +1021,7 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
         <h3>Arrange</h3>
-        <p>Multi-track timeline with drag, trim, split, cut/copy/paste, cross-track moves, clip gain, fades, and bar/beat snapping. Mark named sections, drag them on the bar grid, and jump around via the song overview. Bring in your own songs, stems, or clips and splice them together.</p>
+        <p>Multi-track timeline with drag, trim, split, cut/copy/paste, cross-track moves, clip gain, fades, and bar/beat snapping. Mark named sections, drag them on the bar grid, and jump around via the song overview. Slide the Inspector side panel out to the right when you want the whole screen for tracks. Bring in your own songs, stems, or clips and splice them together.</p>
       </article>
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-timer"></use></svg>
@@ -1108,6 +1117,10 @@
         <details class="faq">
           <summary>Can I automate levels and export stems?</summary>
           <p>Yes. The Channel tab edits automation for track volume, pan, reverb send, and delay send; the Master tab edits master volume. Click <strong>Edit lane</strong>, then click to add points, drag to shape them, and right-click a point to remove it. <strong>Mix groups</strong> route tracks through one shared bus fader, mute, and solo. In <strong>Export</strong>, choose <strong>Stems ZIP</strong> for one pre-master 24-bit WAV per non-empty track plus a manifest and README. Stems include track and group processing and shared sends; master gain, limiter, master automation, and project-bus add-ons are bypassed.</p>
+        </details>
+        <details class="faq">
+          <summary>Can I hide the side panel to get more track room?</summary>
+          <p>Yes. Use the vertical <strong>Inspector</strong> tab at the right seam of the editor. It slides the side panel out to the right and leaves the tab at the right edge; click it again to bring the panel back. The setting is remembered in this browser. On narrow layouts the panel stacks below the timeline and the tab is hidden.</p>
         </details>
         <details class="faq">
           <summary>How do I zoom in for micro editing?</summary>
@@ -1682,7 +1695,7 @@
         <div>
           <h3>First pass</h3>
           <ol>
-            <li>Use <strong>Open full editor</strong> or <strong>Pop out</strong> for the dedicated workspace, or stay in this embedded studio. Both use the same local session.</li>
+            <li>Use <strong>Open full editor</strong> or <strong>Pop out</strong> for the dedicated workspace, or stay in this embedded studio. Both use the same local session. The vertical <strong>Inspector</strong> tab at the right seam slides the side panel out and back, so you can give the tracks the full width and bring the panel back when needed.</li>
             <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>.</li>
             <li>Open the <strong>Sounds</strong> tab in the inspector for <strong>Browse loops</strong>, <strong>Add new track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, <strong>Synth Lab</strong>, and <strong>Clip Vault</strong>. Drop an audio file onto the timeline too. Each file gets a track (the selected empty track is used first) and a clip at the import point. BPM Finder measures the tempo locally; the track line shows the estimate plus a <strong>Meta</strong> button for its waveform, tags, and scanner coverage.</li>
             <li>Drag a clip to move it; drag its left or right edge to trim; drag it vertically to another track. <strong>Split</strong> cuts at the playhead; <strong>Cut / Copy / Paste</strong> rearrange pieces. Use the zoom slider, the zoom buttons, or <kbd>+</kbd> / <kbd>-</kbd> for micro edits.</li>
@@ -1743,7 +1756,7 @@
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.8.0 · Music Architect</span>
+      <span class="dialog-note">Version 1.8.1 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1777,7 +1790,7 @@
 </div>
 
 <script src="/music/vendor/jszip.min.js"></script>
-<script src="/music/studio.js?v=1.8.0"></script>
+<script src="/music/studio.js?v=1.8.1"></script>
 <script>
 (function () {
   function grantAds() {

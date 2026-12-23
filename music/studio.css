@@ -527,11 +527,43 @@ img, svg { max-width: 100%; }
 
 /* App body and arranger */
 .app-body {
+  --inspector-w: 332px;
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 332px;
+  grid-template-columns: minmax(0, 1fr) var(--inspector-w);
   height: min(68vh, 690px);
   min-height: 430px;
+  transition: grid-template-columns 0.24s ease;
 }
+.app-body.inspector-collapsed { grid-template-columns: minmax(0, 1fr) 0px; }
+.inspector-toggle {
+  position: absolute;
+  top: 50%;
+  right: var(--inspector-w);
+  z-index: 40;
+  width: 30px;
+  min-height: 112px;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--edge-strong);
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+  background: linear-gradient(180deg, #101a23, #0b1219);
+  color: var(--muted);
+  box-shadow: -8px 0 20px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition: right 0.24s ease, color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.inspector-toggle:hover { color: var(--amber-bright); border-color: rgba(228, 174, 97, 0.42); background: linear-gradient(180deg, #15222d, #0d151e); }
+.inspector-toggle:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.inspector-toggle .icon { width: 15px; height: 15px; flex: none; transition: transform 0.24s ease; }
+.inspector-toggle-label { writing-mode: vertical-rl; font: 700 8px/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; }
+.app-body.inspector-collapsed .inspector-toggle { right: 0; }
+.app-body.inspector-collapsed .inspector-toggle .icon { transform: rotate(180deg); }
 .arranger-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--edge); }
 .empty-banner {
   display: flex;
@@ -1059,7 +1091,22 @@ img, svg { max-width: 100%; }
 .arranger-foot span:last-child { text-align: right; }
 
 /* Inspector */
-.inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: linear-gradient(180deg, #0c131b, #080e14); }
+.inspector {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0c131b, #080e14);
+  transition: transform 0.24s ease, opacity 0.18s ease, visibility 0s linear 0s;
+}
+.app-body.inspector-collapsed .inspector {
+  transform: translateX(100%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.24s ease, opacity 0.18s ease, visibility 0s linear 0.24s;
+}
 .inspector-tabs { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--edge); background: rgba(8, 13, 18, 0.7); }
 .inspector-tabs button {
   flex: 1;
@@ -1815,7 +1862,7 @@ dialog.studio-dialog.wide { width: min(960px, calc(100vw - 28px)); }
   .foot-col:last-child { display: none; }
 }
 @media (max-width: 1040px) {
-  .app-body { grid-template-columns: minmax(0, 1fr) 292px; }
+  .app-body { --inspector-w: 292px; }
   .tool-group.push { margin-left: 0; }
 }
 @media (max-width: 900px) {
@@ -1829,6 +1876,9 @@ dialog.studio-dialog.wide { width: min(960px, calc(100vw - 28px)); }
   .btn, .btn.compact { min-height: 44px; }
   .chip-toggle { height: 40px; }
   .app-body { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .app-body.inspector-collapsed { grid-template-columns: 1fr; }
+  .app-body.inspector-collapsed .inspector { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: none; }
+  .inspector-toggle { display: none; }
   .arranger-col { border-right: 0; border-bottom: 1px solid var(--edge); }
   .arranger { height: min(56vh, 500px); min-height: 300px; flex: none; }
   .inspector-body { max-height: 420px; }
@@ -2036,4 +2086,7 @@ dialog.studio-dialog.wide { width: min(960px, calc(100vw - 28px)); }
 @media (max-width: 420px) {
   #clipSaveDialog .form-grid { grid-template-columns: 1fr; }
   .clips-preview, .clips-fav { width: 38px; height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-body, .inspector, .inspector-toggle, .inspector-toggle .icon { transition: none !important; }
 }

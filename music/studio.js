@@ -8,6 +8,7 @@
   const SESSION_FORMAT = 'excavationpro-studio-session';
   const DB_NAME = 'epstudio';
   const DB_VERSION = 1;
+  const INSPECTOR_PREF_KEY = 'epstudioInspectorCollapsed';
   const VAULT_DB_NAME = 'epstudio-clips';
   const VAULT_DB_VERSION = 1;
   const VAULT_FORMAT = 'excavationpro-studio-clip-vault';
@@ -134,6 +135,8 @@
   // ------------------------------------------------------------
   const el = {
     appLoading: $('appLoading'),
+    appBody: $('appBody'),
+    inspectorToggle: $('inspectorToggle'),
     projectName: $('projectName'),
     saveStatus: $('saveStatus'),
     returnStartBtn: $('returnStartBtn'),
@@ -725,6 +728,7 @@
     panel: 'channel',
     automationTarget: 'volume',
     selectedGroupId: null,
+    inspectorCollapsed: false,
     position: 0
   };
   const buffers = new Map();
@@ -4396,6 +4400,35 @@
     updateAutomationInspectorUI();
   }
 
+  function readInspectorPreference() {
+    try {
+      return window.localStorage.getItem(INSPECTOR_PREF_KEY) === '1';
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function applyInspectorState(collapsed, options = {}) {
+    ui.inspectorCollapsed = !!collapsed;
+    if (el.appBody) el.appBody.classList.toggle('inspector-collapsed', ui.inspectorCollapsed);
+    if (el.inspectorToggle) {
+      el.inspectorToggle.setAttribute('aria-expanded', String(!ui.inspectorCollapsed));
+      el.inspectorToggle.setAttribute('aria-label', ui.inspectorCollapsed ? 'Show side panel' : 'Hide side panel');
+      el.inspectorToggle.title = ui.inspectorCollapsed ? 'Show side panel' : 'Hide side panel';
+    }
+    if (options.persist !== false) {
+      try { window.localStorage.setItem(INSPECTOR_PREF_KEY, ui.inspectorCollapsed ? '1' : '0'); } catch (error) { /* private mode */ }
+    }
+    if (options.render !== false && bootComplete) {
+      scheduleOverviewRender();
+      window.setTimeout(scheduleOverviewRender, 280);
+    }
+  }
+
+  function showInspectorPanel() {
+    if (ui.inspectorCollapsed) applyInspectorState(false);
+  }
+
   function updateTabUI() {
     const activePanel = ['channel', 'master', 'sounds', 'clips', 'bpm', 'modules'].includes(ui.panel) ? ui.panel : 'channel';
     ui.panel = activePanel;
@@ -6724,6 +6757,7 @@
       const selected = selectedClipOnTrack(track.id);
       if (selected) await openClipSaveDialog(track.id, selected.clip.id);
     } else if (action === 'open-vault') {
+      showInspectorPanel();
       ui.panel = 'clips';
       updateTabUI();
       updateInspector();
@@ -8779,6 +8813,7 @@
     el.soundsSynthBtn.addEventListener('click', openSynthDialog);
     if (el.soundsClipsBtn) {
       el.soundsClipsBtn.addEventListener('click', () => {
+        showInspectorPanel();
         ui.panel = 'clips';
         updateTabUI();
         updateInspector();
@@ -9117,6 +9152,16 @@
     el.zoomRange.addEventListener('input', () => setZoom(el.zoomRange.value));
     el.zoomOutBtn.addEventListener('click', () => setZoom(ui.zoom / 1.25));
     el.zoomInBtn.addEventListener('click', () => setZoom(ui.zoom * 1.25));
+
+    if (el.inspectorToggle) {
+      el.inspectorToggle.addEventListener('click', () => {
+        applyInspectorState(!ui.inspectorCollapsed);
+      });
+    }
+    window.addEventListener('storage', (event) => {
+      if (event.key !== INSPECTOR_PREF_KEY) return;
+      applyInspectorState(event.newValue === '1', { persist: false });
+    });
 
     // Inspector tabs.
     el.channelTab.addEventListener('click', () => {
@@ -9792,6 +9837,7 @@
     try {
       try { localStorage.removeItem('epstudioSupportPromptDisabled'); } catch (error) { /* old preference no longer exists */ }
       applyStudioModeChrome();
+      applyInspectorState(readInspectorPreference(), { persist: false, render: false });
       initSessionSync();
       audio.ctx = createLiveContext();
       initLabs();
@@ -9824,7 +9870,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.8.0',
+        version: '1.8.1',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
