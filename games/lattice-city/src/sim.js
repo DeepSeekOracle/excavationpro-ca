@@ -4,7 +4,7 @@
 // Bridge to distant Oil Sands (Fuel), Timber Forest (Housing), Rock Mountain (Roads), and Iron/Coal Islands ->
 // Feed & House citizens via Colony Farms & Settlements -> Citizens crew your heavy equipment & city economy!
 
-import { GRID, TILE, MAT, ZONE } from './terrain.js';
+import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.0e';
 
 export const BUILDINGS = {
   mine_tower: {
@@ -942,7 +942,7 @@ export class LatticeCitySim {
   runDayTick(advanceDay = true) {
     if (advanceDay) {
       this.day++;
-      const greened = this.terrain.stepGrassRegrowth();
+      const greened = typeof this.terrain.stepGrassRegrowth === 'function' ? this.terrain.stepGrassRegrowth() : 0;
       if (greened > 0) this.logEvent(`Natural grass sprouted on ${greened} expanded land tile(s)!`);
     }
     const taxFrac = Math.max(0.01, Math.min(0.25, this.taxRate / 100));

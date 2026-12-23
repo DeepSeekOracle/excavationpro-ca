@@ -3,12 +3,12 @@
 // Delta-Compressed Browser Save (<10KB) + Share Codes + Global Live Leaderboard.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js';
-import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js';
-import { LatticeCitySim, BUILDINGS } from './sim.js';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.0e';
+import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.0e';
+import { LatticeCitySim, BUILDINGS } from './sim.js?v=1.0e';
 import {
   SoundEngine, EnvironmentController, loadOptions, saveOptions,
-} from './audio_env.js';
+} from './audio_env.js?v=1.0e';
 
 export const GAME_VERSION = 'v1.0';
 const SAVE_KEY = 'lc-v10-delta-save';
@@ -270,6 +270,14 @@ class LatticeCityApp {
 
     this._onResize();
     window.addEventListener('resize', () => this._onResize());
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this._webglLost = true;
+    }, false);
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this._webglLost = false;
+      this._onResize();
+    }, false);
   }
 
   _onResize() {
@@ -1539,10 +1547,14 @@ class LatticeCityApp {
       Object.assign(this.terrain.stats, d.stats || {});
       this.sim.reset(false);
       this.sim.day = d.day || 1;
-      if (typeof d.dayTimer === 'number') this.sim.dayTimer = d.dayTimer;
+      if (typeof d.dayTimer === 'number' && Number.isFinite(d.dayTimer)) {
+        this.sim.dayTimer = Math.max(0, Math.min(this.sim.dayLengthSec - 0.01, d.dayTimer));
+      } else if (typeof d.timeHours === 'number' && Number.isFinite(d.timeHours)) {
+        this.sim.dayTimer = (((d.timeHours % 24) + 24) % 24) / 24 * this.sim.dayLengthSec;
+      }
       this.sim.cash = d.cash ?? 15000;
       this.sim.taxRate = d.taxRate ?? 7;
-      if (typeof d.timeHours === 'number') this.env.timeHours = d.timeHours;
+      if (typeof d.timeHours === 'number' && Number.isFinite(d.timeHours)) this.env.timeHours = d.timeHours;
       Object.assign(this.sim.res, d.res || {});
       for (const b of (d.buildings || [])) this.sim.placeBuilding(b[0], b[1], b[2], true);
       for (const v of (d.vehicles || [])) {
@@ -1657,61 +1669,70 @@ class LatticeCityApp {
   // ---- Main 60 FPS Render & Simulation Loop -------------------------------
   _loop() {
     requestAnimationFrame(() => this._loop());
+    if (this._webglLost) return;
     const dt = Math.min(0.05, this.clock.getDelta());
     this.elapsed += dt;
 
-    this._updateCamera(dt);
-    // Exact 1:1 synced 24h Day/Night clock (2 min per full day at 1x speed!)
-    this.env.update(dt, this.inMainMenu ? 0.25 : this.sim.simSpeed, this.options, this.camTarget, this.sound, this.sim.getTimeHours());
-    this.terrain.setStreetLightGlow(this.env.streetGlow);
+    try {
+      this._updateCamera(dt);
+      // Exact 1:1 synced 24h Day/Night clock (2 min per full day at 1x speed!)
+      const simTimeHrs = typeof this.sim.getTimeHours === 'function' ? this.sim.getTimeHours() : null;
+      this.env.update(dt, this.inMainMenu ? 0.25 : this.sim.simSpeed, this.options, this.camTarget, this.sound, simTimeHrs);
+      this.terrain.setStreetLightGlow(this.env.streetGlow);
 
-    // Run real-time excavation/hauling (ZERO annoying repetitive dig/dump banging SFX — crisp floating numbers + visual FX instead!)
-    this.sim.stepRealtime(dt, (x, y, z, kind, label) => {
-      this.fx.burst(x, y, z, kind, kind === 'splash' ? 12 : 8);
-      if (label) this._spawnFloater(x, y, z, label, kind);
-    });
+      // Run real-time excavation/hauling (ZERO annoying repetitive dig/dump banging SFX — crisp floating numbers + visual FX instead!)
+      this.sim.stepRealtime(dt, (x, y, z, kind, label) => {
+        this.fx.burst(x, y, z, kind, kind === 'splash' ? 12 : 8);
+        if (label) this._spawnFloater(x, y, z, label, kind);
+      });
 
-    if (this.terrain.dirty) {
-      this.terrain.rebuildMesh();
-      if (this.modelsReady) this._syncBuildings();
-    }
-    if (this.terrain.overlayDirty) {
-      this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
-    }
-    this.terrain.animateWater(this.elapsed);
+      if (this.terrain.dirty) {
+        this.terrain.rebuildMesh();
+        if (this.modelsReady) this._syncBuildings();
+      }
+      if (this.terrain.overlayDirty) {
+        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+      }
+      this.terrain.animateWater(this.elapsed);
 
-    // Rising smoke puffs from Smelters & Refineries
-    this.smokeTimer += dt * Math.max(0.5, this.sim.simSpeed);
-    if (this.smokeTimer >= 0.44) {
-      this.smokeTimer = 0;
-      for (const b of this.sim.buildings) {
-        if (b.type === 'smelter' || b.type === 'diesel_gen') {
-          const wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
-          const wz = (b.tz + b.size * 0.5) * TILE - HALF_WORLD;
-          this.fx.burst(wx + 0.6, b.y + 6.4, wz - 0.8, 'smoke', 2);
+      // Rising smoke puffs from Smelters & Refineries
+      this.smokeTimer += dt * Math.max(0.5, this.sim.simSpeed);
+      if (this.smokeTimer >= 0.44) {
+        this.smokeTimer = 0;
+        for (const b of this.sim.buildings) {
+          if (b.type === 'smelter' || b.type === 'diesel_gen') {
+            const wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
+            const wz = (b.tz + b.size * 0.5) * TILE - HALF_WORLD;
+            this.fx.burst(wx + 0.6, b.y + 6.4, wz - 0.8, 'smoke', 2);
+          }
         }
       }
-    }
 
-    if (this.modelsReady) this._syncVehicles();
-    this._syncWalkerMeshes();
-    this._updateFloaters(dt);
-    this.fx.update(dt);
+      if (this.modelsReady) this._syncVehicles();
+      this._syncWalkerMeshes();
+      this._updateFloaters(dt);
+      this.fx.update(dt);
 
-    // Memory-safe Auto-Save (only in active play, never spamming localStorage!)
-    const autoMin = Number(this.options.autosaveMin) || 0;
-    if (!this.inMainMenu && autoMin > 0) {
-      this.autosaveTimer += dt;
-      if (this.autosaveTimer >= autoMin * 60) {
-        this.autosaveTimer = 0;
-        this.saveGame(false);
+      // Memory-safe Auto-Save (only in active play, never spamming localStorage!)
+      const autoMin = Number(this.options.autosaveMin) || 0;
+      if (!this.inMainMenu && autoMin > 0) {
+        this.autosaveTimer += dt;
+        if (this.autosaveTimer >= autoMin * 60) {
+          this.autosaveTimer = 0;
+          this.saveGame(false);
+        }
       }
-    }
 
-    this.uiTimer += dt;
-    if (this.uiTimer >= 0.35) {
-      this.uiTimer = 0;
-      this._updateHUD(false);
+      this.uiTimer += dt;
+      if (this.uiTimer >= 0.35) {
+        this.uiTimer = 0;
+        this._updateHUD(false);
+      }
+    } catch (err) {
+      if (!this._lastLoopErrAt || (performance.now() - this._lastLoopErrAt) > 2000) {
+        this._lastLoopErrAt = performance.now();
+        console.error('[LatticeCity loop]', err);
+      }
     }
 
     this.renderer.render(this.scene, this.camera);
