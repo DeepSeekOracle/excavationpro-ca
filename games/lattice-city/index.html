@@ -27,7 +27,7 @@
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.0b" />
+  <link rel="stylesheet" href="./city.css?v=1.0d" />
   <script type="importmap">
     {
       "imports": {
@@ -256,6 +256,7 @@
       </div>
     </div>
 
+    <div id="floaterLayer" class="floater-layer" aria-hidden="true"></div>
     <div id="boxSelectBadge" class="box-badge"></div>
 
     <!-- RIGHT-BOTTOM LIVE OPS & INSPECTOR CARD -->
@@ -345,6 +346,9 @@
           <div class="opt-row opt-check">
             <label><input id="optParticles" type="checkbox" checked /> Enable Dirt Scoops, Ocean Splashes, Smoke &amp; Rain FX</label>
           </div>
+          <div class="opt-row opt-check">
+            <label><input id="optFloatingNums" type="checkbox" checked /> Show Floating Load &amp; Haul Numbers (+Dirt / +Ore / +Land)</label>
+          </div>
         </div>
         <div class="cache-box">
           <div>
@@ -429,7 +433,7 @@
     </div>
   </div>
 
-  <script src="./radio.js?v=1.0c"></script>
-  <script type="module" src="./src/main.js?v=1.0c"></script>
+  <script src="./radio.js?v=1.0d"></script>
+  <script type="module" src="./src/main.js?v=1.0d"></script>
 </body>
 </html>

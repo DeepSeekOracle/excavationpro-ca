@@ -24,6 +24,7 @@ export const DEFAULT_OPTIONS = {
   weatherMode: 'dynamic',
   quality: 'high',
   particles: true,
+  floatingNums: true,
   autosaveMin: 2,
 };
 
@@ -397,13 +398,16 @@ export class EnvironmentController {
     this.scene.add(this.rainMesh);
   }
 
-  update(dt, simSpeed, opts, camTarget, soundEngine) {
+  update(dt, simSpeed, opts, camTarget, soundEngine, simTimeHours = null) {
     const mode = opts.dayNightMode || 'dynamic';
     if (mode === 'day') this.timeHours = 11.2;
     else if (mode === 'golden') this.timeHours = 17.5;
     else if (mode === 'night') this.timeHours = 22.8;
-    else {
-      const rate = (24 / 110) * Math.max(0.35, simSpeed || 0.35);
+    else if (typeof simTimeHours === 'number' && Number.isFinite(simTimeHours)) {
+      // Exact 1:1 lock with the Game Day clock (00:00..24:00 = 1 full Day!)
+      this.timeHours = ((simTimeHours % 24) + 24) % 24;
+    } else {
+      const rate = (24 / 120) * Math.max(0.25, simSpeed || 0.25);
       this.timeHours = (this.timeHours + dt * rate) % 24;
     }
 
@@ -412,10 +416,10 @@ export class EnvironmentController {
     else if (wMode === 'rain') this.weather = 'rain';
     else {
       this.weatherTimer += dt;
-      if (this.weatherTimer >= 42) {
+      if (this.weatherTimer >= 75) {
         this.weatherTimer = 0;
         const r = Math.random();
-        this.weather = r < 0.62 ? 'clear' : (r < 0.82 ? 'overcast' : 'rain');
+        this.weather = r < 0.65 ? 'clear' : (r < 0.84 ? 'overcast' : 'rain');
       }
     }
 

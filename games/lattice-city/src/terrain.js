@@ -99,6 +99,7 @@ export class IslandTerrain {
     this.pits = new Map();
     this.bldg = new Uint16Array(n);
     this.oceanMask = new Uint8Array(n);
+    this.regrowAge = new Uint8Array(n); // Tracks days since dirt landfill reclaimed -> sprouts lush grass!
     this.modified = new Uint8Array(n); // Sparse dirty-tile bitset for <10KB delta-compressed browser saves!
     this.dirty = true;
     this.overlayDirty = true;
@@ -182,6 +183,7 @@ export class IslandTerrain {
     this.bldg.fill(0);
     this.ore.fill(0);
     this.forest.fill(0);
+    this.regrowAge.fill(0);
     this.modified.fill(0);
     this.stats = {
       excavatedVolume: 0, dumpedVolume: 0, landReclaimed: 0,
@@ -1141,6 +1143,7 @@ export class IslandTerrain {
 
     if (this.height[i] >= 0.25) {
       this.mat[i] = MAT.LANDFILL;
+      this.regrowAge[i] = 1; // Starts natural grass regrowth clock on expanded land!
       if (wasOcean) this.stats.landReclaimed++;
     }
     if (this.height[i] >= tgt - 0.08) {
@@ -1295,6 +1298,42 @@ export class IslandTerrain {
       }
     }
     this.dirty = true;
+  }
+
+  // Natural Grass Regrowth on Expanded Dirt/Landfill Areas!
+  // Called once per game day (or after expansion): untouched reclaimed dirt adjacent to grass
+  // gradually greens over 3–5 days so your expanded island turns into lush buildable land!
+  stepGrassRegrowth() {
+    let greened = 0;
+    const toGreen = [];
+    for (let z = 1; z < GRID - 1; z++) {
+      for (let x = 1; x < GRID - 1; x++) {
+        const i = z * GRID + x;
+        if (this.mat[i] !== MAT.LANDFILL) continue;
+        if (this.bldg[i] || this.road[i] || this.gravelRoad[i] || this.mineRoad[i] || this.zone[i] !== ZONE.NONE) continue;
+        if (this.height[i] < 0.25 || this.oceanMask[i]) continue;
+
+        let adjGrass = 0;
+        if (this.mat[i - 1] === MAT.GRASS) adjGrass++;
+        if (this.mat[i + 1] === MAT.GRASS) adjGrass++;
+        if (this.mat[i - GRID] === MAT.GRASS) adjGrass++;
+        if (this.mat[i + GRID] === MAT.GRASS) adjGrass++;
+
+        const step = adjGrass > 0 ? 2 : 1;
+        this.regrowAge[i] = Math.min(20, (this.regrowAge[i] || 1) + step);
+        if (this.regrowAge[i] >= 5) {
+          toGreen.push(i);
+        }
+      }
+    }
+    for (const i of toGreen) {
+      this.mat[i] = MAT.GRASS;
+      this.regrowAge[i] = 0;
+      this.modified[i] = 1;
+      greened++;
+    }
+    if (greened > 0) this.dirty = true;
+    return greened;
   }
 
   animateWater(tSec) {

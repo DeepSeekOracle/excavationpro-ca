@@ -182,6 +182,8 @@ class LatticeCityApp {
 
     this.bldgMeshes = new Map();
     this.vehMeshes = new Map();
+    this.floaters = [];
+    this._projVec = new THREE.Vector3();
     this.smokeTimer = 0;
     this.uiTimer = 0;
     this.autosaveTimer = 0;
@@ -683,6 +685,7 @@ class LatticeCityApp {
     setVal('optQuality', o.quality || 'high');
     setVal('optAutosave', String(o.autosaveMin ?? 2));
     setChk('optParticles', o.particles !== false);
+    setChk('optFloatingNums', o.floatingNums !== false);
 
     const cacheEl = $('optCacheInfo');
     if (cacheEl) {
@@ -1225,6 +1228,7 @@ class LatticeCityApp {
     bindChk('optMenuMusicOn', 'menuMusicOn');
     bindChk('optAmbientBgmOn', 'ambientBgmOn');
     bindChk('optParticles', 'particles');
+    bindChk('optFloatingNums', 'floatingNums');
 
     const bindSel = (id, key, asNum = false) => {
       const el = $(id);
@@ -1499,6 +1503,7 @@ class LatticeCityApp {
         cityName: this.cityName,
         mayorName: this.mayorName,
         day: this.sim.day,
+        dayTimer: +this.sim.dayTimer.toFixed(2),
         cash: Math.round(this.sim.cash),
         taxRate: this.sim.taxRate,
         timeHours: +this.env.timeHours.toFixed(2),
@@ -1533,7 +1538,8 @@ class LatticeCityApp {
       this.terrain.applyDelta(d.deltas);
       Object.assign(this.terrain.stats, d.stats || {});
       this.sim.reset(false);
-      this.sim.day = d.day || 0;
+      this.sim.day = d.day || 1;
+      if (typeof d.dayTimer === 'number') this.sim.dayTimer = d.dayTimer;
       this.sim.cash = d.cash ?? 15000;
       this.sim.taxRate = d.taxRate ?? 7;
       if (typeof d.timeHours === 'number') this.env.timeHours = d.timeHours;
@@ -1603,6 +1609,51 @@ class LatticeCityApp {
     }
   }
 
+  // Subtle Arcade Floating Numbers above Excavators & Dump Trucks (capped & non-overwhelming!)
+  _spawnFloater(x, y, z, label, kind = 'dirt') {
+    if (!label || this.inMainMenu || this.options.floatingNums === false) return;
+    if (this.camDist > 165) return; // Don't clutter wide archipelago overview
+    const layer = $('floaterLayer');
+    if (!layer) return;
+    // Cap active floating tags to 10 so action reads clearly without ever overwhelming the screen
+    if (this.floaters.length >= 10) {
+      const old = this.floaters.shift();
+      old.el.remove();
+    }
+    const el = document.createElement('div');
+    el.className = `floater fl-${kind}`;
+    el.textContent = label;
+    layer.appendChild(el);
+    this.floaters.push({ el, x, y: y + 2.4, z, age: 0, maxAge: 1.55 });
+  }
+
+  _updateFloaters(dt) {
+    if (!this.floaters.length) return;
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const v = this._projVec;
+    for (let i = this.floaters.length - 1; i >= 0; i--) {
+      const f = this.floaters[i];
+      f.age += dt;
+      if (f.age >= f.maxAge || this.inMainMenu) {
+        f.el.remove();
+        this.floaters.splice(i, 1);
+        continue;
+      }
+      f.y += dt * 2.1;
+      v.set(f.x, f.y, f.z).project(this.camera);
+      if (v.z > 1) {
+        f.el.style.opacity = '0';
+        continue;
+      }
+      const sx = (v.x * 0.5 + 0.5) * w;
+      const sy = (-v.y * 0.5 + 0.5) * h;
+      const alpha = f.age < 0.2 ? (f.age / 0.2) : Math.max(0, 1 - (f.age - 0.55) / (f.maxAge - 0.55));
+      f.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      f.el.style.opacity = alpha.toFixed(2);
+    }
+  }
+
   // ---- Main 60 FPS Render & Simulation Loop -------------------------------
   _loop() {
     requestAnimationFrame(() => this._loop());
@@ -1610,16 +1661,14 @@ class LatticeCityApp {
     this.elapsed += dt;
 
     this._updateCamera(dt);
-    this.env.update(dt, this.inMainMenu ? 0.5 : this.sim.simSpeed, this.options, this.camTarget, this.sound);
+    // Exact 1:1 synced 24h Day/Night clock (2 min per full day at 1x speed!)
+    this.env.update(dt, this.inMainMenu ? 0.25 : this.sim.simSpeed, this.options, this.camTarget, this.sound, this.sim.getTimeHours());
     this.terrain.setStreetLightGlow(this.env.streetGlow);
 
-    // Run real-time excavation/hauling (keeps Main Menu live background digging!)
-    this.sim.stepRealtime(dt, (x, y, z, kind) => {
+    // Run real-time excavation/hauling (ZERO annoying repetitive dig/dump banging SFX — crisp floating numbers + visual FX instead!)
+    this.sim.stepRealtime(dt, (x, y, z, kind, label) => {
       this.fx.burst(x, y, z, kind, kind === 'splash' ? 12 : 8);
-      if (!this.inMainMenu) {
-        if (kind === 'splash') this.sound.playDump();
-        else this.sound.playDig();
-      }
+      if (label) this._spawnFloater(x, y, z, label, kind);
     });
 
     if (this.terrain.dirty) {
@@ -1646,6 +1695,7 @@ class LatticeCityApp {
 
     if (this.modelsReady) this._syncVehicles();
     this._syncWalkerMeshes();
+    this._updateFloaters(dt);
     this.fx.update(dt);
 
     // Memory-safe Auto-Save (only in active play, never spamming localStorage!)
@@ -1730,7 +1780,10 @@ class LatticeCityApp {
         const prevSpd = this.sim.simSpeed;
         this.sim.simSpeed = 1;
         for (let k = 0; k < steps; k++) {
-          this.sim.stepRealtime(stepDt, (x, y, z, kind) => this.fx.burst(x, y, z, kind, 4));
+          this.sim.stepRealtime(stepDt, (x, y, z, kind, label) => {
+            this.fx.burst(x, y, z, kind, 4);
+            if (label && k > steps - 25) this._spawnFloater(x, y, z, label, kind);
+          });
         }
         this.sim.simSpeed = prevSpd;
         if (this.terrain.dirty) this.terrain.rebuildMesh();
@@ -1738,6 +1791,7 @@ class LatticeCityApp {
         this._syncBuildings();
         this._syncVehicles();
         this._syncWalkerMeshes();
+        this._updateFloaters(0.18);
         this._updateHUD(true);
         this.renderer.render(this.scene, this.camera);
       },

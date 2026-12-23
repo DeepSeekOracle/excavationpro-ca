@@ -314,6 +314,23 @@ body.menu-active .box-badge {
 .ev span { color: var(--amber-bright); font-weight: 800; margin-right: 4px; }
 .ev.warn { color: #fca5a5; }
 
+/* ARCADE FLOATING LOAD / HAUL NUMBERS */
+.floater-layer {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 16;
+}
+.floater {
+  position: absolute; left: 0; top: 0; will-change: transform, opacity;
+  font: 800 11px/1 var(--ui); letter-spacing: 0.06em; white-space: nowrap;
+  padding: 3px 7px; border-radius: 4px;
+  background: rgba(10, 15, 22, 0.82); border: 1px solid rgba(255, 179, 71, 0.55);
+  color: #fde68a; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.floater.fl-dirt { color: #f6d39c; border-color: rgba(217, 158, 92, 0.6); }
+.floater.fl-iron { color: #fca5a5; border-color: rgba(239, 108, 68, 0.7); }
+.floater.fl-coal, .floater.fl-oilSands { color: #cbd5e1; border-color: rgba(148, 163, 184, 0.6); }
+.floater.fl-splash { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.8); background: rgba(10, 26, 42, 0.9); }
+
 /* TOAST */
 .toast {
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%) translateY(14px);

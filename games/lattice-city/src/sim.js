@@ -86,9 +86,10 @@ export class LatticeCitySim {
   }
 
   reset(plantStarter = true) {
-    this.day = 0;
-    this.simSpeed = 1; // 0=pause, 1 (relaxed slow-medium), 2, 4
-    this.dayTimer = 0;
+    this.day = 1;
+    this.simSpeed = 1;          // 0=pause, 1 (relaxed 2min/day), 2 (1min/day), 4 (30s/day)
+    this.dayLengthSec = 120.0;  // 1 full 24h Day/Night cycle = 120 real seconds at 1x!
+    this.dayTimer = (8.5 / 24) * this.dayLengthSec; // Always begin at cheerful 08:30 AM morning!
     this.taxRate = 7;
 
     this.cash = 15000;
@@ -236,7 +237,7 @@ export class LatticeCitySim {
     // 5. Seed initial 46 citizens + spawn living 3D sidewalk walkers!
     this._syncCitizens(46);
     this._syncWalkers();
-    this.runDayTick();
+    this.runDayTick(false); // Populate initial stats cleanly without advancing Day 1 -> Day 2!
     this.logEvent('Archipelago Colony online — Downtown traffic & emergency services active; heavy iron on Gravel Utility Roads!');
   }
 
@@ -342,13 +343,13 @@ export class LatticeCitySim {
     const w = this.terrain.tileToWorld(tx, tz);
     const isCity = kind === 'police_car' || kind === 'fire_truck' || kind === 'ambulance' || kind === 'city_car';
     const spdMap = {
-      police_car: 12.6,
-      ambulance: 12.2,
-      fire_truck: 11.4,
-      city_car: 10.6,
-      dumptruck: 10.4,
-      bulldozer: 6.8,
-      excavator: 5.8,
+      police_car: 9.8,
+      ambulance: 9.6,
+      fire_truck: 9.0,
+      city_car: 8.6,
+      dumptruck: 8.4,
+      bulldozer: 5.8,
+      excavator: 5.0,
     };
     const v = {
       id: this.vehSeq++,
@@ -377,17 +378,21 @@ export class LatticeCitySim {
     return v;
   }
 
+  getTimeHours() {
+    return (this.dayTimer / this.dayLengthSec) * 24.0;
+  }
+
   // ---- Real-Time 3D Vehicle Kinematics & Island Expansion Loop ------------
   stepRealtime(dt, onFx) {
     const spd = this.simSpeed;
     if (spd <= 0) return;
     const sdt = dt * spd;
 
-    // Slow-to-medium pacing: 1 game day = 5.5s at 1x speed
+    // Synced 24-hour Day/Night clock: 1 full 24h cycle = 120s at 1x -> Day increments cleanly at midnight 00:00!
     this.dayTimer += sdt;
-    while (this.dayTimer >= 5.5) {
-      this.dayTimer -= 5.5;
-      this.runDayTick();
+    while (this.dayTimer >= this.dayLengthSec) {
+      this.dayTimer -= this.dayLengthSec;
+      this.runDayTick(true);
     }
 
     // Equipment speed scales with BOTH Diesel supply AND Citizen Operator Crew Staffing!
@@ -778,14 +783,15 @@ export class LatticeCitySim {
       const phase = (v.workTimer % 1.45) / 1.45;
       v.boomPitch = Math.sin(phase * Math.PI * 2) * 0.46;
       v.houseYaw = Math.sin(phase * Math.PI * 2 - 0.75) * 0.88;
-      if (v.workTimer >= 1.45) {
+      if (v.workTimer >= 1.85) {
         v.workTimer = 0;
         const res = t.excavateTile(v.targetTx, v.targetTz, 0.34);
         if (res) {
           this.res[res.type] = (this.res[res.type] || 0) + res.units;
-          this.res.diesel = Math.max(0, this.res.diesel - 0.28);
-          this.daily.dieselUsed += 0.28;
-          if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.55, w.z, res.type);
+          this.res.diesel = Math.max(0, this.res.diesel - 0.14);
+          this.daily.dieselUsed += 0.14;
+          const lblMap = { dirt: 'DIRT', rock: 'ROCK', iron: 'IRON', coal: 'COAL', oilSands: 'OIL' };
+          if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.55, w.z, res.type, `+${res.units} ${lblMap[res.type] || 'DIRT'}`);
         }
         const i = t.idx(v.targetTx, v.targetTz);
         if (t.zone[i] !== ZONE.DIG || (res && Math.floor(res.depth) > Math.floor(res.depth - res.cut))) {
@@ -851,8 +857,10 @@ export class LatticeCitySim {
         else if (tileOre === MAT.COAL) v.cargoType = 'coal';
         else v.cargoType = 'dirt';
         v.cargoQty = 14;
-        this.res.diesel = Math.max(0, this.res.diesel - 0.22);
-        this.daily.dieselUsed += 0.22;
+        this.res.diesel = Math.max(0, this.res.diesel - 0.10);
+        this.daily.dieselUsed += 0.10;
+        const loadLbl = { dirt: 'DIRT', iron: 'IRON', coal: 'COAL', oilSands: 'OIL' }[v.cargoType] || 'DIRT';
+        if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.7, w.z, v.cargoType, `LOAD +${v.cargoQty} ${loadLbl}`);
         v.state = 'idle';
       }
     } else if (v.state === 'to_dump') {
@@ -863,9 +871,11 @@ export class LatticeCitySim {
     } else if (v.state === 'dumping') {
       v.workTimer += dt;
       v.bedTilt = Math.min(0.75, v.workTimer * 0.9);
-      if (v.workTimer >= 1.35) {
+      if (v.workTimer >= 1.55) {
         const res = t.dumpTile(v.targetTx, v.targetTz, 0.85);
-        if (res && onFx) onFx(w.x, Math.max(0.25, res.newH), w.z, res.reclaimed ? 'splash' : 'dirt');
+        if (res && onFx) {
+          onFx(w.x, Math.max(0.25, res.newH), w.z, res.reclaimed ? 'splash' : 'dirt', res.reclaimed ? '+1 LAND!' : `+${v.cargoQty || 14} FILL`);
+        }
         if (res && res.reclaimed) this.logEvent(`Expanded island shoreline at (${v.targetTx}, ${v.targetTz})!`);
         v.cargoQty = 0; v.cargoType = null;
         v.bedTilt = 0;
@@ -875,7 +885,8 @@ export class LatticeCitySim {
       v.bedTilt *= 0.85;
       if (this._followPath(v, v.speed, dt)) {
         this.res[v.cargoType || 'dirt'] = (this.res[v.cargoType || 'dirt'] || 0) + v.cargoQty;
-        if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.6, w.z, v.cargoType || 'dirt');
+        const dlvLbl = { iron: 'IRON', coal: 'COAL', oilSands: 'OIL', dirt: 'DIRT' }[v.cargoType] || 'ORE';
+        if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.8, w.z, v.cargoType || 'dirt', `+${v.cargoQty} ${dlvLbl}`);
         v.cargoQty = 0; v.cargoType = null;
         v.state = 'idle';
       }
@@ -928,8 +939,12 @@ export class LatticeCitySim {
     return c;
   }
 
-  runDayTick() {
-    this.day++;
+  runDayTick(advanceDay = true) {
+    if (advanceDay) {
+      this.day++;
+      const greened = this.terrain.stepGrassRegrowth();
+      if (greened > 0) this.logEvent(`Natural grass sprouted on ${greened} expanded land tile(s)!`);
+    }
     const taxFrac = Math.max(0.01, Math.min(0.25, this.taxRate / 100));
 
     this.daily.wages = 0;
