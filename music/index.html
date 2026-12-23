@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excavationpro Studio — Free Browser Music Editor</title>
-<meta name="description" content="Free browser studio with loops, BPM fit, Clip Vault, free synth add-ons, full project ZIPs, and WAV/MP3 export. Audio stays local.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
+<meta name="description" content="Free browser studio with loops, BPM fit, Clip Vault, automation, mix groups, stems, add-ons, and full project ZIPs. Audio stays local.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, automation, volume automation, group bus, stems, sections, tap tempo, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
@@ -44,7 +44,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://excavationpro.ca/music/">
 <meta property="og:title" content="Excavationpro Studio — Music Architect">
-<meta property="og:description" content="A free, no-login browser studio: loops, BPM fit, Clip Vault, free synth add-ons, full project ZIPs, recording, mixing, and WAV/MP3 export. Audio stays local.">
+<meta property="og:description" content="A free, no-login browser studio: loops, BPM fit, Clip Vault, automation, mix groups, stems, add-ons, and full project ZIPs. Audio stays local.">
 <meta property="og:site_name" content="Excavationpro">
 <meta property="og:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta property="og:image:url" content="https://excavationpro.ca/assets/og-studio.jpg">
@@ -58,13 +58,13 @@
 <meta name="twitter:creator" content="@Excavationpro">
 <meta name="twitter:url" content="https://excavationpro.ca/music/">
 <meta name="twitter:title" content="Excavationpro Studio — Music Architect">
-<meta name="twitter:description" content="Free browser studio with loops, BPM fit, Clip Vault, free synth add-ons, full project ZIPs, mixing, and WAV/MP3 export. No account. Local audio.">
+<meta name="twitter:description" content="Free browser studio with loops, BPM fit, Clip Vault, automation, mix groups, stems, add-ons, and WAV/MP3 export. No account. Local audio.">
 <meta name="twitter:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta name="twitter:image:alt" content="Excavationpro Studio — Music Architect">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=1.7.0">
+<link rel="stylesheet" href="/music/studio.css?v=1.8.0">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -97,7 +97,7 @@
       "browserRequirements": "Requires JavaScript and the Web Audio API",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CAD" },
-      "description": "A free browser music editor with built-in loops, BPM fit and pitch-preserving time-stretching, a browser-local Clip Vault for reusable intros and snippets, metadata scanning, free add-on synth and mastering modules, arranging, recording, mixing, full project ZIPs, and WAV/MP3 export.",
+      "description": "A free browser music editor with built-in loops, BPM fit and pitch-preserving time-stretching, a browser-local Clip Vault, song sections, automation lanes, group buses, stems export, metadata scanning, free add-on synth and mastering modules, arranging, recording, mixing, full project ZIPs, and WAV/MP3 export.",
       "featureList": [
         "Multi-track audio arrangement",
         "Trim, drag, split, cut, copy, paste, and duplicate clips",
@@ -107,6 +107,11 @@
         "Per-track BPM Finder tempo detection",
         "Project BPM anchor and alignment range",
         "Pitch-preserving Tempo fit time-stretch for tracks and whole projects",
+        "Song sections and an overview mini-map with bar-snapped move and resize",
+        "Automation lanes for track volume, pan, sends, and master volume",
+        "One-level mix groups / bus routing with shared fader and mute/solo",
+        "Per-track stems ZIP export as pre-master 24-bit WAV files",
+        "Tap tempo and 9 free add-ons",
         "Clip Vault for bookmarked clips with folders, tags, favorites, search, and preview",
         "Right-click Save to Clips from any timeline clip, plus cross-project reuse",
         "Full branded .epstudio project ZIP save/open and drag-drop return",
@@ -134,7 +139,7 @@
       "@id": "https://excavationpro.ca/music/#webpage",
       "url": "https://excavationpro.ca/music/",
       "name": "Excavationpro Studio — Free Browser Music Editor",
-      "description": "Free browser studio for loops, BPM fit and time-stretch, a Clip Vault for reusable snippets, add-on synth modules, arranging, recording, mixing, and full project ZIPs. Local audio, full editor mode, and WAV/MP3 export from Excavationpro.",
+      "description": "Free browser studio for loops, BPM fit and time-stretch, a Clip Vault, sections, automation, mix groups, stems, add-on synth modules, arranging, recording, mixing, and full project ZIPs. Local audio, full editor mode, and WAV/MP3/stems export from Excavationpro.",
       "isPartOf": { "@id": "https://excavationpro.ca/#website" },
       "about": { "@id": "https://excavationpro.ca/music/#studio" },
       "primaryImageOfPage": {
@@ -192,7 +197,12 @@
         {
           "@type": "Question",
           "name": "How do I save and reopen a full project?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Use Save ZIP to download a branded .epstudio full-project ZIP. It contains project.json, a manifest, a README, and every audio buffer used by the session, so it restores the multitrack arrangement, mix, BPM, and add-on settings. Drop the .epstudio file back onto the Studio or use Open ZIP. It is a standard ZIP container. Clip Vault bookmarks are separate and have their own export/import." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Use Save ZIP to download a branded .epstudio full-project ZIP. It contains project.json, a manifest, a README, and every audio buffer used by the session, so it restores the multitrack arrangement, mix, BPM, sections, automation, groups, and add-on settings. Drop the .epstudio file back onto the Studio or use Open ZIP. It is a standard ZIP container. Clip Vault bookmarks are separate and have their own export/import." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I automate levels and export stems?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. The Channel tab edits automation for track volume, pan, reverb send, and delay send; the Master tab edits master volume. Click Edit lane, then click to add points, drag to shape them, right-click a point to remove it, and use Add at playhead. Group tracks through one-level mix groups with a shared fader and mute/solo. Export > Stems ZIP renders each non-empty track as a pre-master 24-bit WAV with a manifest and README; master gain, limiter, master automation, and project-bus add-ons are bypassed." }
         },
         {
           "@type": "Question",
@@ -207,7 +217,7 @@
         {
           "@type": "Question",
           "name": "What can I export?",
-          "acceptedAnswer": { "@type": "Answer", "text": "A full-song or loop-region mixdown in 16-bit or 24-bit WAV or 320 kbps MP3. Save ZIP also exports the full project as a branded .epstudio ZIP with session data and source audio; the Clip Vault has its own .epclips export." }
+          "acceptedAnswer": { "@type": "Answer", "text": "A full-song or loop-region mixdown in 16-bit or 24-bit WAV or 320 kbps MP3. Export > Stems ZIP renders each non-empty track as a pre-master 24-bit WAV with a manifest and README. Save ZIP also exports the full project as a branded .epstudio ZIP with session data and source audio; the Clip Vault has its own .epclips export." }
         },
         {
           "@type": "Question",
@@ -436,7 +446,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-line"></span>EXCAVATIONPRO · BROWSER STUDIO</p>
         <h1 id="studioTitle">Music <em>Architect</em></h1>
-        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, fit the tempo with pitch-preserving time-stretch, bookmark intros and cuts in the Clip Vault, extend tracks with free synth and mastering add-ons, shape the clips, save the full project as a branded ZIP, and export the mix. Your audio never leaves this browser.</p>
+        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, fit the tempo with pitch-preserving time-stretch, mark song sections in an overview map, automate levels and sends, route mix groups, bookmark clips in the Clip Vault, add free synth and mastering modules, save the full project as a branded ZIP, and export the mix or per-track stems. Your audio never leaves this browser.</p>
         <div class="hero-actions">
           <a class="btn primary" href="/music/?studio=1">Open full editor <svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg></a>
           <a class="btn" href="#studio">Embedded studio</a>
@@ -550,6 +560,7 @@
         <div class="tool-group">
           <label class="field-inline" for="snapSelect"><span>Snap</span><select id="snapSelect"><option value="bar">Bar</option><option value="beat" selected>Beat</option><option value="off">Off</option></select></label>
           <label class="field-inline" for="bpmInput" title="Project BPM anchor — the tempo base for the whole session"><span>Project BPM</span><input id="bpmInput" type="number" min="40" max="240" step="0.1" value="96"></label>
+          <button class="tool-btn tap-tempo" id="tapTempoBtn" type="button" title="Tap tempo — tap a few beats">Tap</button>
           <label class="field-inline" for="meterSelect"><span>Meter</span><select id="meterSelect"><option value="4" selected>4/4</option><option value="3">3/4</option><option value="5">5/4</option><option value="6">6/4</option></select></label>
         </div>
         <div class="tool-group">
@@ -582,6 +593,13 @@
               <button id="emptySynthBtn" type="button">Synth Lab</button>
             </div>
           </div>
+          <div class="overview-strip" id="overviewStrip">
+            <div class="overview-label"><span>OVERVIEW</span><small>SONG MAP</small></div>
+            <div class="overview-map" id="overviewMap" role="img" aria-label="Song overview. Click or drag to move the timeline.">
+              <canvas id="overviewCanvas"></canvas>
+              <span class="overview-window" id="overviewWindow"></span>
+            </div>
+          </div>
           <div class="arranger" id="arranger" tabindex="0" aria-label="Arrangement timeline">
             <div class="arranger-inner" id="arrangerInner">
               <div class="ruler-row">
@@ -591,6 +609,10 @@
                   <div class="ruler-playhead" id="rulerPlayhead"></div>
                   <div class="ruler-labels" id="rulerLabels"></div>
                 </div>
+              </div>
+              <div class="section-row" id="sectionRow">
+                <div class="section-corner"><span>SECTIONS</span><span>DOUBLE-CLICK TO MARK</span></div>
+                <div class="section-lane" id="sectionLane" aria-label="Song sections. Double-click empty space to add a section."></div>
               </div>
               <div class="tracks" id="tracks"></div>
               <div class="playhead" id="playhead"></div>
@@ -644,6 +666,15 @@
                   </div>
                 </section>
                 <section class="control-group">
+                  <h3>Mix group</h3>
+                  <div class="automation-control-row">
+                    <label for="trackGroupSelect">Route</label>
+                    <select id="trackGroupSelect"></select>
+                    <button class="btn compact" id="trackNewGroupBtn" type="button">New</button>
+                  </div>
+                  <p class="info-note" id="trackGroupNote">Grouped tracks share one bus fader, mute and solo. Group rows appear above the track list; new groups are one level.</p>
+                </section>
+                <section class="control-group">
                   <h3>Tone · 3-band</h3>
                   <div class="control-row">
                     <label for="trackLow">Low shelf</label><output id="trackLowVal">0.0 dB</output>
@@ -687,6 +718,24 @@
                     <label for="trackDelay">Delay send</label><output id="trackDelayVal">6%</output>
                     <input id="trackDelay" type="range" min="0" max="1" step="0.01" value="0.06">
                   </div>
+                </section>
+                <section class="control-group">
+                  <h3>Automation</h3>
+                  <div class="automation-control-row">
+                    <label for="trackAutomationTarget">Lane</label>
+                    <select id="trackAutomationTarget">
+                      <option value="volume">Track volume</option>
+                      <option value="pan">Track pan</option>
+                      <option value="reverb">Reverb send</option>
+                      <option value="delay">Delay send</option>
+                    </select>
+                    <output id="trackAutomationCount">No points</output>
+                  </div>
+                  <div class="automation-actions">
+                    <button class="btn compact" id="trackAutomationEditBtn" type="button">Edit lane</button>
+                    <button class="btn compact" id="trackAutomationClearBtn" type="button">Clear</button>
+                  </div>
+                  <p class="info-note" id="trackAutomationNote">Automation overrides the matching static control while the transport plays and exports. Click the lane in the editor to add points.</p>
                 </section>
                 <section class="control-group">
                   <h3>Selected clip</h3>
@@ -744,6 +793,15 @@
                 </div>
                 <div class="master-meter" aria-hidden="true"><b id="masterMeterBar"></b></div>
                 <div class="meter-scale"><span>-60</span><span>-24</span><span>-12</span><span>-6</span><span>0 dB</span></div>
+              </section>
+              <section class="control-group">
+                <h3>Automation</h3>
+                <div class="automation-actions">
+                  <button class="btn compact" id="masterAutomationEditBtn" type="button">Edit volume lane</button>
+                  <button class="btn compact" id="masterAutomationClearBtn" type="button">Clear</button>
+                  <output id="masterAutomationCount">No points</output>
+                </div>
+                <p class="info-note">Master volume automation is applied during playback and offline export. The manual fader is used when the lane has no points.</p>
               </section>
               <section class="control-group">
                 <h3>Space</h3>
@@ -954,7 +1012,7 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
         <h3>Arrange</h3>
-        <p>Multi-track timeline with drag, trim, split, cut/copy/paste, cross-track moves, clip gain, fades, and bar/beat snapping. Bring in your own songs, stems, or clips and splice them together.</p>
+        <p>Multi-track timeline with drag, trim, split, cut/copy/paste, cross-track moves, clip gain, fades, and bar/beat snapping. Mark named sections, drag them on the bar grid, and jump around via the song overview. Bring in your own songs, stems, or clips and splice them together.</p>
       </article>
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-timer"></use></svg>
@@ -974,7 +1032,7 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>
         <h3>Mix &amp; bounce</h3>
-        <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, mastering meter, and 16-bit/24-bit WAV or 320 kbps MP3 render of the song or loop region.</p>
+        <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, mastering meter, one-level mix groups, and drawable automation for volume, pan, sends, and master volume. Render 16-bit/24-bit WAV or 320 kbps MP3, or export per-track pre-master stems as a ZIP.</p>
       </article>
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>
@@ -997,6 +1055,7 @@
       <p>Every generator has an ordinary destination: the buffer. A Beat Lab pattern renders at the project tempo and appears as a clip you can move, trim, duplicate, or delete. Nothing is stored as an uneditable magic object, and nothing leaves the browser. That makes the studio a good place to sketch even if you plan to finish elsewhere.</p>
       <p><strong>Free add-ons are separate from the core.</strong> The <strong>Add-ons</strong> tab is a module board that loads whatever is installed under <code>music/modules/</code>: Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, Pulse Synth, Tone Synth, Master Meter, Tuna Chorus, and Tuna Phaser today. Every module can run on a track line or the project bus; the <strong>Whole project</strong> switch and each track-line switch bypass the entire add-on path. Modules are isolated local files, so adding another does not require changing the core editor. They are not VST/AU plugins.</p>
       <p><strong>Bookmarks and backups are separate jobs.</strong> The <strong>Clips</strong> tab is a browser-local <strong>Clip Vault</strong> for intros, one-shots, cuts, and loops. Right-click a clip and choose <strong>Save to Clips</strong> (or use the Channel-tab button), then organize it with folders, tags, favorites, search, and preview. Saved clips survive New sessions and can be added to any project at the playhead. <strong>Save ZIP</strong> downloads the full project as a branded <code>.epstudio</code> ZIP containing session data and every used audio buffer; drop it back onto the Studio or use <strong>Open ZIP</strong> to return. The vault has its own <strong>Export vault ZIP</strong> / <strong>Import vault</strong> so its bookmarks can travel too.</p>
+      <p><strong>Structure, movement, and stems are part of the score.</strong> The <strong>Sections</strong> lane marks named spans on the bar grid; double-click empty lane to add one, double-click a label to rename it, drag it to move, drag its edge to resize, and use the <strong>Overview</strong> map to jump around. The Channel and Master tabs open drawable <strong>automation</strong> lanes for track volume, pan, reverb send, delay send, and master volume. Select <strong>Edit lane</strong>, click to add points, drag to shape them, and right-click a point to remove it. <strong>Mix groups</strong> route tracks through one shared bus fader, mute and solo; create or assign them from the Channel tab. In <strong>Export</strong>, choose <strong>Stems ZIP</strong> to render each non-empty track as a pre-master 24-bit WAV with its own manifest and README. Stems include track and group processing plus shared reverb/delay sends; master gain, limiter, master automation, and project-bus add-ons are bypassed so the stems can be summed.</p>
 
       <h3>Why the interface looks like this</h3>
       <p>A music architect works with constraints. The dark drafting-board surface, gridded lanes, numbered plates, and single amber focus color are there to separate structure from decoration. The timeline is the largest thing on the page because arrangement is the primary decision. The inspector is a column, not a maze, because signal flow should read top-to-bottom: level, tone, dynamics, space. The transport stays above everything because time is the one resource you should never have to look for.</p>
@@ -1013,7 +1072,7 @@
       <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The tone stage is a low shelf, a mid presence filter, and a high shelf. Dynamics use a compressor with threshold, ratio, attack, and release. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
 
       <h2>What the studio does not pretend to be</h2>
-      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input, VST/AU plugin loading, automatic beat mapping of mixed-tempo material, automatic stem separation, or cloud project sync. Tempo fit works on tracks with one known tempo and skips mixed-tempo tracks. Its add-ons are separate local browser modules rather than native plugins. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
+      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input or piano-roll note editing, VST/AU plugin loading, automatic beat mapping of mixed-tempo material, automatic stem separation, or cloud project sync. Tempo fit works on tracks with one known tempo and skips mixed-tempo tracks. Its add-ons are separate local browser modules rather than native plugins. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
       <p>Those limits are deliberate. A smaller surface means fewer hidden behaviours. If the tool says a clip is split or a fader moved, you can see the change in the session state and hear it in the next pass. The goal is not to replace a full studio; it is to make the first honest version of an idea possible, free, in a browser, with the structural tools intact.</p>
 
       <h2>Questions from the bench</h2>
@@ -1044,7 +1103,11 @@
         </details>
         <details class="faq">
           <summary>How do I save and reopen a full project?</summary>
-          <p><strong>Save ZIP</strong> downloads a branded <code>.epstudio</code> full-project ZIP. It contains <code>project.json</code>, a manifest, a README, and every audio buffer used by the session, so it restores the multitrack arrangement, mix, BPM, modules, and add-on settings. Drop the <code>.epstudio</code> file back onto this Studio or use <strong>Open ZIP</strong>. It is a standard ZIP container with a branded extension. Clip Vault bookmarks are separate and use their own <code>.epclips</code> export/import.</p>
+          <p><strong>Save ZIP</strong> downloads a branded <code>.epstudio</code> full-project ZIP. It contains <code>project.json</code>, a manifest, a README, and every audio buffer used by the session, so it restores the multitrack arrangement, mix, BPM, sections, automation, groups, modules, and add-on settings. Drop the <code>.epstudio</code> file back onto this Studio or use <strong>Open ZIP</strong>. It is a standard ZIP container with a branded extension. Clip Vault bookmarks are separate and use their own <code>.epclips</code> export/import.</p>
+        </details>
+        <details class="faq">
+          <summary>Can I automate levels and export stems?</summary>
+          <p>Yes. The Channel tab edits automation for track volume, pan, reverb send, and delay send; the Master tab edits master volume. Click <strong>Edit lane</strong>, then click to add points, drag to shape them, and right-click a point to remove it. <strong>Mix groups</strong> route tracks through one shared bus fader, mute, and solo. In <strong>Export</strong>, choose <strong>Stems ZIP</strong> for one pre-master 24-bit WAV per non-empty track plus a manifest and README. Stems include track and group processing and shared sends; master gain, limiter, master automation, and project-bus add-ons are bypassed.</p>
         </details>
         <details class="faq">
           <summary>How do I zoom in for micro editing?</summary>
@@ -1056,7 +1119,7 @@
         </details>
         <details class="faq">
           <summary>What can I export?</summary>
-          <p>A full-song or loop-region mixdown as 16-bit or 24-bit WAV or 320 kbps MP3, with an optional two-second tail for reverb and delay. <strong>Save ZIP</strong> also exports the full project as a branded <code>.epstudio</code> ZIP with session data and source audio; the Clip Vault has its own <code>.epclips</code> export.</p>
+          <p>A full-song or loop-region mixdown as 16-bit or 24-bit WAV or 320 kbps MP3, with an optional two-second tail for reverb and delay. <strong>Stems ZIP</strong> renders each non-empty track as a pre-master 24-bit WAV with a manifest and README. <strong>Save ZIP</strong> also exports the full project as a branded <code>.epstudio</code> ZIP with session data and source audio; the Clip Vault has its own <code>.epclips</code> export.</p>
         </details>
         <details class="faq">
           <summary>Can I record vocals or an instrument?</summary>
@@ -1064,7 +1127,7 @@
         </details>
         <details class="faq">
           <summary>Do the effects appear in the exported mix?</summary>
-          <p>Yes. Track tone, compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure.</p>
+          <p>Yes. Track tone, compression, reverb and delay sends, clip gain and fades, group buses, automation, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure. Stems ZIP uses the same graph per track with master gain/limiter, master automation, and project-bus add-ons bypassed.</p>
         </details>
         <details class="faq">
           <summary>Does it work on a phone?</summary>
@@ -1355,7 +1418,7 @@
     <header class="dialog-head">
       <p class="dialog-kicker">BOUNCE / OUTPUT</p>
       <h2 id="exportTitle">Export the mix</h2>
-      <p>Render the current session offline, with tone, compression, sends, clip fades, and the master limiter included. Export WAV or 320 kbps MP3.</p>
+      <p>Render the current session offline, with tone, compression, sends, clip fades, groups, automation, and the master limiter included. Export WAV or 320 kbps MP3, or choose Stems ZIP for one pre-master WAV per track.</p>
       <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close export dialog"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
     </header>
     <div class="dialog-body">
@@ -1377,6 +1440,7 @@
             <option value="24" selected>24-bit WAV</option>
             <option value="16">16-bit WAV</option>
             <option value="mp3-320">MP3 320 kbps</option>
+            <option value="stems">Stems ZIP (24-bit WAV)</option>
           </select>
         </div>
         <div class="form-field">
@@ -1418,6 +1482,35 @@
     </div>
     <footer class="dialog-foot">
       <span class="dialog-note">Local only · no upload · wait for the fit to finish</span>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog" id="automationDialog" aria-labelledby="automationTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">MIX / AUTOMATION LANE</p>
+      <h2 id="automationTitle">Automation</h2>
+      <p id="automationNote">Draw a time-based curve for the selected parameter. The curve is followed in playback and offline export.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close automation editor"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body">
+      <div class="automation-head">
+        <span class="automation-scope" id="automationScope"></span>
+        <span class="automation-count" id="automationCount"></span>
+        <button class="btn compact" id="automationAddPointBtn" type="button">Add at playhead</button>
+        <button class="btn compact" id="automationClearAllBtn" type="button">Clear lane</button>
+      </div>
+      <div class="automation-canvas-wrap">
+        <canvas id="automationCanvas" aria-label="Automation curve editor"></canvas>
+      </div>
+      <p class="info-note" id="automationHelp">Click empty space to add a point. Drag points to move them. Right-click a point to remove it. Time snaps to the current grid; hold Alt for a free time position.</p>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note" id="automationFooter">Local automation · one undo step per gesture</span>
+      <div class="dialog-actions">
+        <button class="btn primary compact" type="button" data-close-dialog>Done</button>
+      </div>
     </footer>
   </div>
 </dialog>
@@ -1594,7 +1687,7 @@
             <li>Open the <strong>Sounds</strong> tab in the inspector for <strong>Browse loops</strong>, <strong>Add new track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, <strong>Synth Lab</strong>, and <strong>Clip Vault</strong>. Drop an audio file onto the timeline too. Each file gets a track (the selected empty track is used first) and a clip at the import point. BPM Finder measures the tempo locally; the track line shows the estimate plus a <strong>Meta</strong> button for its waveform, tags, and scanner coverage.</li>
             <li>Drag a clip to move it; drag its left or right edge to trim; drag it vertically to another track. <strong>Split</strong> cuts at the playhead; <strong>Cut / Copy / Paste</strong> rearrange pieces. Use the zoom slider, the zoom buttons, or <kbd>+</kbd> / <kbd>-</kbd> for micro edits.</li>
             <li>Use <strong>Browse loops</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong> for generated parts, then mix the tracks in the Channel tab. Loops and imports layer together at the current bar.</li>
-            <li>Use <strong>Export</strong> for the stereo mix (WAV or MP3). Use <strong>Save ZIP</strong> for the full branded <code>.epstudio</code> project. Use <strong>Open ZIP</strong>, or drop an <code>.epstudio</code> file onto the Studio, to return to it.</li>
+            <li>Double-click the <strong>Sections</strong> lane to mark Intro/Verse/Chorus spans; drag them on the bar grid, rename by double-clicking, and use the <strong>Overview</strong> map to move around. Use <strong>Export</strong> for a WAV/MP3 mix or a <strong>Stems ZIP</strong>. Use <strong>Save ZIP</strong> for the full branded <code>.epstudio</code> project, and <strong>Open ZIP</strong> or drop it back onto the Studio to return.</li>
           </ol>
         </div>
         <div>
@@ -1631,12 +1724,16 @@
           <p>Right-click any clip on the timeline and choose <strong>Save to Clips</strong>, or select it and use <strong>Save to Clips</strong> in the Channel tab or Clips tab. The <strong>Clips</strong> tab is a browser-local vault with folders, tags, favorites, search, preview, edit, delete, and <strong>Add to project</strong>. Saved snippets survive New sessions and can be reused in other songs. Track effects and the mix are not baked into the saved audio. Use <strong>Export vault ZIP</strong> / <strong>Import vault</strong> to carry the vault between browsers as an <code>.epclips</code> file. <strong>Save ZIP</strong> writes the full project as a branded <code>.epstudio</code> ZIP containing project settings, add-on state, BPM data, and all used audio; drop it back in or use <strong>Open ZIP</strong>.</p>
         </div>
         <div>
+          <h3>Sections, automation &amp; groups</h3>
+          <p>Double-click an empty <strong>Sections</strong> lane to add a named span, drag it on the bar grid, drag its edge to resize, double-click its label to rename, and use the <strong>Overview</strong> strip to jump around. In the Channel tab choose <strong>Edit lane</strong> for track volume, pan, reverb send, or delay send; in the Master tab edit the master volume lane. Click to add a point, drag to shape it, right-click a point to remove it, or use <strong>Add at playhead</strong>. <strong>Mix groups</strong> route selected tracks through one bus fader, mute, and solo; create one from the Channel tab and assign any track through its Route select. <strong>Export → Stems ZIP</strong> renders each non-empty track as a pre-master 24-bit WAV with a manifest and README; master gain, limiter, master automation, and project-bus add-ons are bypassed. Automation and groups are saved in the project and <code>.epstudio</code> archive.</p>
+        </div>
+        <div>
           <h3>Recording</h3>
           <p>Click the red arm button on a track, press Record, and allow microphone access. The transport runs so you can record against the session. Use headphones: speakers will bleed into the microphone. Stop recording from the red pill at the bottom of the page. If the loop is enabled, recording ignores it and the take runs until you stop it.</p>
         </div>
         <div>
           <h3>Storage &amp; honesty</h3>
-          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. <strong>Save ZIP</strong> downloads a branded <code>.epstudio</code> full-project ZIP containing <code>project.json</code>, source audio, a manifest, and a README; WAV or MP3 export contains the finished mix. The Clip Vault uses its own local IndexedDB store and separate <code>.epclips</code> export. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies. When two studio windows are open, idle windows reload the latest local save; avoid editing two windows at once.</p>
+          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. <strong>Save ZIP</strong> downloads a branded <code>.epstudio</code> full-project ZIP containing <code>project.json</code> (tracks, clips, sections, automation, groups, BPM, modules, mix), source audio, a manifest, and a README; WAV or MP3 export contains the finished mix and Stems ZIP contains one pre-master WAV per non-empty track. The Clip Vault uses its own local IndexedDB store and separate <code>.epclips</code> export. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies. When two studio windows are open, idle windows reload the latest local save; avoid editing two windows at once.</p>
         </div>
         <div>
           <h3>Support the studio</h3>
@@ -1646,7 +1743,7 @@
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.7.0 · Music Architect</span>
+      <span class="dialog-note">Version 1.8.0 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1680,7 +1777,7 @@
 </div>
 
 <script src="/music/vendor/jszip.min.js"></script>
-<script src="/music/studio.js?v=1.7.0"></script>
+<script src="/music/studio.js?v=1.8.0"></script>
 <script>
 (function () {
   function grantAds() {

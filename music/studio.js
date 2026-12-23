@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const PROJECT_VERSION = 1;
+  const PROJECT_VERSION = 2;
   const SESSION_FORMAT = 'excavationpro-studio-session';
   const DB_NAME = 'epstudio';
   const DB_VERSION = 1;
@@ -36,6 +36,15 @@
     morph: 'Morph',
     utility: 'Utility'
   };
+  const AUTOMATION_TARGETS = {
+    volume: { scope: 'track', label: 'Volume', min: 0, max: 1.2, fallback: 0.8, unit: 'gain', color: '#e4ae61' },
+    pan: { scope: 'track', label: 'Pan', min: -1, max: 1, fallback: 0, unit: 'pan', color: '#61d5ce' },
+    reverb: { scope: 'track', label: 'Reverb send', min: 0, max: 1, fallback: 0.12, unit: 'percent', color: '#8aa2e6' },
+    delay: { scope: 'track', label: 'Delay send', min: 0, max: 1, fallback: 0.06, unit: 'percent', color: '#e38278' },
+    masterVolume: { scope: 'master', label: 'Master volume', min: 0, max: 1.2, fallback: 0.82, unit: 'gain', color: '#e4ae61' }
+  };
+  const AUTOMATION_TRACK_TARGETS = ['volume', 'pan', 'reverb', 'delay'];
+  const MAX_AUTOMATION_POINTS = 512;
 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -181,6 +190,13 @@
     loopOverlay: $('loopOverlay'),
     rulerPlayhead: $('rulerPlayhead'),
     rulerLabels: $('rulerLabels'),
+    sectionLane: $('sectionLane'),
+    sectionRow: $('sectionRow'),
+    overviewStrip: $('overviewStrip'),
+    overviewMap: $('overviewMap'),
+    overviewCanvas: $('overviewCanvas'),
+    overviewWindow: $('overviewWindow'),
+    tapTempoBtn: $('tapTempoBtn'),
     tracks: $('tracks'),
     playhead: $('playhead'),
     arrangerEmpty: $('arrangerEmpty'),
@@ -284,6 +300,25 @@
     trackReverbVal: $('trackReverbVal'),
     trackDelay: $('trackDelay'),
     trackDelayVal: $('trackDelayVal'),
+    trackGroupSelect: $('trackGroupSelect'),
+    trackNewGroupBtn: $('trackNewGroupBtn'),
+    trackGroupNote: $('trackGroupNote'),
+    trackAutomationTarget: $('trackAutomationTarget'),
+    trackAutomationCount: $('trackAutomationCount'),
+    trackAutomationEditBtn: $('trackAutomationEditBtn'),
+    trackAutomationClearBtn: $('trackAutomationClearBtn'),
+    masterAutomationEditBtn: $('masterAutomationEditBtn'),
+    masterAutomationClearBtn: $('masterAutomationClearBtn'),
+    masterAutomationCount: $('masterAutomationCount'),
+    automationDialog: $('automationDialog'),
+    automationTitle: $('automationTitle'),
+    automationNote: $('automationNote'),
+    automationScope: $('automationScope'),
+    automationCount: $('automationCount'),
+    automationAddPointBtn: $('automationAddPointBtn'),
+    automationClearAllBtn: $('automationClearAllBtn'),
+    automationCanvas: $('automationCanvas'),
+    automationFooter: $('automationFooter'),
     clipSummary: $('clipSummary'),
     clipControls: $('clipControls'),
     clipGain: $('clipGain'),
@@ -392,8 +427,95 @@
   // ------------------------------------------------------------
   // Project state
   // ------------------------------------------------------------
+  function defaultAutomationPoints() {
+    return { volume: [], pan: [], reverb: [], delay: [] };
+  }
+
+  function normalizeAutomationPoints(raw, spec) {
+    const list = Array.isArray(raw) ? raw : [];
+    const points = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const t = Number(item.t);
+      const v = Number(item.v);
+      if (!Number.isFinite(t) || !Number.isFinite(v)) continue;
+      points.push({
+        t: clamp(t, 0, 1e7),
+        v: clamp(v, spec.min, spec.max)
+      });
+    }
+    points.sort((a, b) => a.t - b.t);
+    const unique = [];
+    for (const point of points) {
+      const last = unique[unique.length - 1];
+      if (last && Math.abs(last.t - point.t) < 0.0001) last.v = point.v;
+      else unique.push(point);
+    }
+    return unique.slice(0, MAX_AUTOMATION_POINTS);
+  }
+
+  function normalizeTrackAutomation(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = defaultAutomationPoints();
+    for (const target of AUTOMATION_TRACK_TARGETS) {
+      out[target] = normalizeAutomationPoints(src[target], AUTOMATION_TARGETS[target]);
+    }
+    return out;
+  }
+
+  function normalizeMasterAutomation(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return { volume: normalizeAutomationPoints(src.volume, AUTOMATION_TARGETS.masterVolume) };
+  }
+
+  function normalizeGroups(raw, usedIds) {
+    const list = Array.isArray(raw) ? raw : [];
+    const groups = [];
+    for (const item of list.slice(0, 64)) {
+      if (!item || typeof item !== 'object') continue;
+      const group = {
+        id: safeId(item.id, 'grp'),
+        name: String(item.name || `Group ${groups.length + 1}`).trim().slice(0, 48) || `Group ${groups.length + 1}`,
+        color: /^#[0-9a-f]{6}$/i.test(String(item.color || '')) ? String(item.color) : TRACK_COLORS[groups.length % TRACK_COLORS.length],
+        gain: clampNum(item.gain, 0, 1.2, 1),
+        pan: clampNum(item.pan, -1, 1, 0),
+        mute: !!item.mute,
+        solo: !!item.solo,
+        sends: {
+          reverb: clampNum(item.sends && item.sends.reverb, 0, 1, 0),
+          delay: clampNum(item.sends && item.sends.delay, 0, 1, 0)
+        }
+      };
+      while (usedIds.has(group.id)) group.id = newId('grp');
+      usedIds.add(group.id);
+      groups.push(group);
+    }
+    return groups;
+  }
+
+  function normalizeSections(raw, usedIds) {
+    const list = Array.isArray(raw) ? raw : [];
+    const sections = [];
+    for (const item of list.slice(0, 128)) {
+      if (!item || typeof item !== 'object') continue;
+      const start = clampNum(item.start, 0, 1e7, 0);
+      const end = clampNum(item.end, start + 0.05, 1e7, start + 4);
+      const section = {
+        id: safeId(item.id, 'sec'),
+        name: String(item.name || `Section ${sections.length + 1}`).trim().slice(0, 48) || `Section ${sections.length + 1}`,
+        color: /^#[0-9a-f]{6}$/i.test(String(item.color || '')) ? String(item.color) : TRACK_COLORS[sections.length % TRACK_COLORS.length],
+        start,
+        end: Math.max(start + 0.05, end)
+      };
+      while (usedIds.has(section.id)) section.id = newId('sec');
+      usedIds.add(section.id);
+      sections.push(section);
+    }
+    return sections.sort((a, b) => a.start - b.start);
+  }
+
   function defaultMaster() {
-    return { gain: 0.82, limiter: true, reverbDecay: 2.6, delayFeedback: 0.32 };
+    return { gain: 0.82, limiter: true, reverbDecay: 2.6, delayFeedback: 0.32, automation: { volume: [] } };
   }
 
   function makeTrack(name, colorIndex) {
@@ -401,6 +523,7 @@
       id: newId('trk'),
       name: name || 'Audio',
       color: TRACK_COLORS[Math.abs(colorIndex || 0) % TRACK_COLORS.length],
+      groupId: '',
       gain: 0.8,
       pan: 0,
       mute: false,
@@ -408,6 +531,7 @@
       eq: { low: 0, mid: 0, high: 0 },
       comp: { threshold: -18, ratio: 3, attack: 0.02, release: 0.2 },
       sends: { reverb: 0.12, delay: 0.06 },
+      automation: defaultAutomationPoints(),
       clips: []
     };
   }
@@ -452,6 +576,7 @@
       id: safeId(src.id, 'trk'),
       name: String(src.name || `Audio ${index + 1}`).slice(0, 60),
       color: /^#[0-9a-f]{6}$/i.test(String(src.color || '')) ? String(src.color) : TRACK_COLORS[index % TRACK_COLORS.length],
+      groupId: src.groupId ? String(src.groupId).slice(0, 96) : '',
       gain: clampNum(src.gain, 0, 1.2, 0.8),
       pan: clampNum(src.pan, -1, 1, 0),
       mute: !!src.mute,
@@ -471,6 +596,7 @@
         reverb: clampNum(sends.reverb, 0, 1, 0.12),
         delay: clampNum(sends.delay, 0, 1, 0.06)
       },
+      automation: normalizeTrackAutomation(src.automation),
       clips: Array.isArray(src.clips) ? src.clips.map(normalizeClip) : []
     };
   }
@@ -509,7 +635,8 @@
       gain: clampNum(masterSrc.gain, 0, 1.2, 0.82),
       limiter: masterSrc.limiter !== false,
       reverbDecay: clampNum(masterSrc.reverbDecay, 0.4, 6, 2.6),
-      delayFeedback: clampNum(masterSrc.delayFeedback, 0, 0.85, 0.32)
+      delayFeedback: clampNum(masterSrc.delayFeedback, 0, 0.85, 0.32),
+      automation: normalizeMasterAutomation(masterSrc.automation)
     };
     const loopSrc = src.loop || {};
     let loopStart = clampNum(loopSrc.start, 0, 1e7, 0);
@@ -520,11 +647,17 @@
     }
     const usedTrackIds = new Set();
     const usedClipIds = new Set();
+    const usedGroupIds = new Set();
+    const usedSectionIds = new Set();
+    const groups = normalizeGroups(src.groups, usedGroupIds);
+    const sections = normalizeSections(src.sections, usedSectionIds);
+    const groupIds = new Set(groups.map((group) => group.id));
     const tracks = Array.isArray(src.tracks)
       ? src.tracks.map((track, index) => {
         const nextTrack = normalizeTrack(track, index);
         while (usedTrackIds.has(nextTrack.id)) nextTrack.id = newId('trk');
         usedTrackIds.add(nextTrack.id);
+        if (!groupIds.has(nextTrack.groupId)) nextTrack.groupId = '';
         for (const clip of nextTrack.clips) {
           while (usedClipIds.has(clip.id)) clip.id = newId('clip');
           usedClipIds.add(clip.id);
@@ -542,6 +675,8 @@
       loop: { enabled: !!loopSrc.enabled, start: loopStart, end: loopEnd },
       master,
       modules: normalizeModules(src.modules, tracks.map((track) => track.id)),
+      groups,
+      sections,
       tracks
     };
   }
@@ -556,12 +691,15 @@
       beatsPerBar: project.beatsPerBar,
       metronome: project.metronome,
       loop: { ...project.loop },
-      master: { ...project.master },
+      master: deepClone(project.master),
       modules: deepClone(project.modules || defaultModulesState()),
+      groups: (project.groups || []).map((group) => deepClone(group)),
+      sections: (project.sections || []).map((section) => deepClone(section)),
       tracks: project.tracks.map((t) => ({
         id: t.id,
         name: t.name,
         color: t.color,
+        groupId: t.groupId || '',
         gain: t.gain,
         pan: t.pan,
         mute: t.mute,
@@ -569,6 +707,7 @@
         eq: { ...t.eq },
         comp: { ...t.comp },
         sends: { ...t.sends },
+        automation: deepClone(t.automation || defaultAutomationPoints()),
         clips: t.clips.map((c) => ({ ...c }))
       }))
     };
@@ -584,6 +723,8 @@
     zoom: 60,
     snap: 'beat',
     panel: 'channel',
+    automationTarget: 'volume',
+    selectedGroupId: null,
     position: 0
   };
   const buffers = new Map();
@@ -657,12 +798,34 @@
   let sessionSyncReloading = false;
   let lastRemoteNoticeAt = 0;
   let leavingFullEditor = false;
+  let tapTempoTimes = [];
+  let automationScheduled = false;
+  let automationEditor = { scope: 'track', trackId: null, target: 'volume', drag: null };
+  let overviewFrame = 0;
+  let overviewPointer = null;
+  let sectionDrag = null;
+  let suppressSectionClickUntil = 0;
 
   // ------------------------------------------------------------
   // Small state helpers
   // ------------------------------------------------------------
   function getTrack(trackId) {
     return project.tracks.find((t) => t.id === trackId) || null;
+  }
+
+  function getGroup(groupId) {
+    return (project.groups || []).find((group) => group.id === groupId) || null;
+  }
+
+  function groupNameUnique() {
+    const names = new Set((project.groups || []).map((group) => group.name));
+    let n = 1;
+    while (names.has(`Group ${n}`)) n += 1;
+    return `Group ${n}`;
+  }
+
+  function groupMemberTracks(groupId) {
+    return project.tracks.filter((track) => track.groupId === groupId);
   }
 
   function findClipById(clipId) {
@@ -711,14 +874,11 @@
   }
 
   function trackAnySolo() {
-    return project.tracks.some((t) => t.solo);
+    return project.tracks.some((t) => t.solo) || (project.groups || []).some((group) => group.solo);
   }
 
   function trackEffectiveGain(track) {
-    const anySolo = trackAnySolo();
-    if (track.mute) return 0;
-    if (anySolo && !track.solo) return 0;
-    return track.gain;
+    return trackAudibleFactor(track) * track.gain;
   }
 
   function beatSec() {
@@ -744,7 +904,8 @@
   function timelineDuration() {
     const minBars = 12;
     const bar = barSec();
-    return Math.max(minBars * bar, projectEnd() + 4 * bar, project.loop.end + 2 * bar);
+    const sectionEnd = (project.sections || []).reduce((end, section) => Math.max(end, section.end || 0), 0);
+    return Math.max(minBars * bar, projectEnd() + 4 * bar, project.loop.end + 2 * bar, sectionEnd + bar);
   }
 
   function collectUsedBufferIds() {
@@ -1499,6 +1660,115 @@
     }
   }
 
+  function trackAudibleFactor(track) {
+    const anySolo = project.tracks.some((t) => t.solo) || (project.groups || []).some((group) => group.solo);
+    if (track.mute) return 0;
+    const group = track.groupId ? (project.groups || []).find((item) => item.id === track.groupId) : null;
+    if (group && group.mute) return 0;
+    if (anySolo) {
+      const groupSolo = !!(group && group.solo);
+      if (!track.solo && !groupSolo) return 0;
+    }
+    return 1;
+  }
+
+  function hasTrackAutomation(track) {
+    if (!track || !track.automation) return false;
+    return AUTOMATION_TRACK_TARGETS.some((target) => (track.automation[target] || []).length > 0);
+  }
+
+  function hasAnyAutomation() {
+    if (project.tracks.some((track) => hasTrackAutomation(track))) return true;
+    return !!(project.master && project.master.automation && project.master.automation.volume && project.master.automation.volume.length);
+  }
+
+  function automationValueAt(points, time, fallback = 0) {
+    if (!Array.isArray(points) || !points.length) return fallback;
+    if (time <= points[0].t) return points[0].v;
+    for (let i = 1; i < points.length; i += 1) {
+      if (time <= points[i].t) {
+        const prev = points[i - 1];
+        const span = points[i].t - prev.t;
+        if (span <= 0.00001) return points[i].v;
+        const ratio = (time - prev.t) / span;
+        return prev.v + (points[i].v - prev.v) * ratio;
+      }
+    }
+    return points[points.length - 1].v;
+  }
+
+  function automationParamEntries(graph) {
+    const entries = [];
+    if (!graph) return entries;
+    for (const track of project.tracks) {
+      const nodes = graph.tracks.get(track.id);
+      if (!nodes) continue;
+      const automation = track.automation || defaultAutomationPoints();
+      entries.push({ param: nodes.automationGain.gain, points: automation.volume || [] });
+      entries.push({ param: nodes.pan.pan, points: automation.pan || [] });
+      entries.push({ param: nodes.reverbSend.gain, points: automation.reverb || [] });
+      entries.push({ param: nodes.delaySend.gain, points: automation.delay || [] });
+    }
+    if (graph.master && graph.master.volume && !graph.stemMode) {
+      const masterAutomation = project.master && project.master.automation ? project.master.automation : {};
+      entries.push({ param: graph.master.volume.gain, points: masterAutomation.volume || [] });
+    }
+    return entries;
+  }
+
+  function scheduleAutomationCurve(param, points, startPos, startCtx, endPos) {
+    if (!param || !Array.isArray(points) || !points.length || !(endPos > startPos + 0.0001)) return;
+    const when0 = Math.max(startCtx, 0);
+    param.setValueAtTime(automationValueAt(points, startPos), when0);
+    for (const point of points) {
+      if (point.t <= startPos + 0.0001) continue;
+      if (point.t >= endPos - 0.0001) break;
+      param.linearRampToValueAtTime(point.v, when0 + (point.t - startPos));
+    }
+    param.linearRampToValueAtTime(automationValueAt(points, endPos), when0 + (endPos - startPos));
+  }
+
+  function resetAutomationSchedules(graph) {
+    if (!graph) return;
+    for (const entry of automationParamEntries(graph)) {
+      try { entry.param.cancelScheduledValues(0); } catch (error) { /* no-op */ }
+    }
+    automationScheduled = false;
+    applyGraphParameters(graph, true, true);
+  }
+
+  function scheduleAutomationForRange(ctx, graph, startPos, startCtx, endPos) {
+    if (!graph || !(endPos > startPos + 0.0001)) return;
+    let scheduled = false;
+    for (const entry of automationParamEntries(graph)) {
+      if (!entry.points.length) continue;
+      scheduleAutomationCurve(entry.param, entry.points, startPos, startCtx, endPos);
+      scheduled = true;
+    }
+    if (scheduled && graph === audio.graph) automationScheduled = true;
+  }
+
+  function createGroupChain(graph, group) {
+    const ctx = graph.ctx;
+    const input = ctx.createGain();
+    const pan = ctx.createStereoPanner();
+    const fader = ctx.createGain();
+    const dry = ctx.createGain();
+    const reverbSend = ctx.createGain();
+    const delaySend = ctx.createGain();
+    input.connect(pan);
+    pan.connect(fader);
+    fader.connect(dry);
+    dry.connect(graph.master.input);
+    fader.connect(reverbSend);
+    reverbSend.connect(graph.master.reverbInput);
+    fader.connect(delaySend);
+    delaySend.connect(graph.master.delayInput);
+    const nodes = { input, pan, fader, dry, reverbSend, delaySend };
+    graph.groups.set(group.id, nodes);
+    return nodes;
+  }
+
   function createTrackChain(graph, track) {
     const ctx = graph.ctx;
     const input = ctx.createGain();
@@ -1511,6 +1781,8 @@
     const dry = ctx.createGain();
     const reverbSend = ctx.createGain();
     const delaySend = ctx.createGain();
+    const automationGain = ctx.createGain();
+    automationGain.gain.value = 1;
     const analyser = graph.offline ? null : ctx.createAnalyser();
     eqLow.type = 'lowshelf';
     eqLow.frequency.value = 110;
@@ -1531,11 +1803,13 @@
     eqHigh.connect(comp);
     comp.connect(pan);
     pan.connect(fader);
+    fader.connect(automationGain);
     const moduleChain = createModuleChain(graph, 'track', track.id);
-    const tail = moduleChain ? moduleChain.output : fader;
-    if (moduleChain) fader.connect(moduleChain.input);
+    const tail = moduleChain ? moduleChain.output : automationGain;
+    if (moduleChain) automationGain.connect(moduleChain.input);
     tail.connect(dry);
-    dry.connect(graph.master.input);
+    const group = track.groupId ? graph.groups.get(track.groupId) : null;
+    dry.connect(group ? group.input : graph.master.input);
     tail.connect(reverbSend);
     reverbSend.connect(graph.master.reverbInput);
     tail.connect(delaySend);
@@ -1549,6 +1823,7 @@
       comp,
       pan,
       fader,
+      automationGain,
       dry,
       reverbSend,
       delaySend,
@@ -1580,11 +1855,16 @@
     graph.limiterOn = on;
   }
 
-  function buildGraph(ctx, offline) {
+  function buildGraph(ctx, offline, options = {}) {
+    const stemMode = !!options.stemMode;
+    const onlyTrackId = options.onlyTrackId || null;
     const graph = {
       ctx,
       offline: !!offline,
+      stemMode,
+      onlyTrackId,
       tracks: new Map(),
+      groups: new Map(),
       moduleInstances: [],
       limiterOn: true,
       reverbDecay: null,
@@ -1617,15 +1897,22 @@
       master.analyser.fftSize = 256;
       master.analyser.smoothingTimeConstant = 0.62;
     }
-    const projectModuleChain = createModuleChain(graph, 'project', null);
-    if (projectModuleChain) {
-      master.input.connect(projectModuleChain.input);
-      projectModuleChain.output.connect(master.volume);
-    } else {
+    if (stemMode) {
       master.input.connect(master.volume);
+      master.volume.gain.value = 1;
+      master.volume.connect(ctx.destination);
+      graph.limiterOn = false;
+    } else {
+      const projectModuleChain = createModuleChain(graph, 'project', null);
+      if (projectModuleChain) {
+        master.input.connect(projectModuleChain.input);
+        projectModuleChain.output.connect(master.volume);
+      } else {
+        master.input.connect(master.volume);
+      }
+      master.volume.connect(master.limiter);
+      master.limiter.connect(ctx.destination);
     }
-    master.volume.connect(master.limiter);
-    master.limiter.connect(ctx.destination);
     if (master.analyser) master.volume.connect(master.analyser);
     master.reverbInput.connect(master.convolver);
     master.convolver.connect(master.reverbReturn);
@@ -1636,23 +1923,30 @@
     master.delayFeedback.connect(master.delay);
     master.delayTone.connect(master.delayReturn);
     master.delayReturn.connect(master.input);
-    for (const track of project.tracks) createTrackChain(graph, track);
+    for (const group of project.groups || []) createGroupChain(graph, group);
+    for (const track of project.tracks) {
+      if (onlyTrackId && track.id !== onlyTrackId) continue;
+      createTrackChain(graph, track);
+    }
     applyGraphParameters(graph, true);
     return graph;
   }
 
-  function applyGraphParameters(graph, immediate) {
+  function applyGraphParameters(graph, immediate, forceAll = false) {
     if (!graph) return;
     const ctx = graph.ctx;
     const m = graph.master;
-    setParam(m.volume.gain, project.master.gain, immediate);
+    const masterVolumePoints = project.master && project.master.automation ? project.master.automation.volume : [];
+    if (!graph.stemMode) {
+      if (forceAll || !masterVolumePoints.length) setParam(m.volume.gain, project.master.gain, immediate);
+    }
     if (graph.reverbDecay !== project.master.reverbDecay) {
       m.convolver.buffer = createImpulse(ctx, project.master.reverbDecay);
       graph.reverbDecay = project.master.reverbDecay;
     }
     setParam(m.delay.delayTime, Math.max(0.02, beatSec() * 0.75), immediate);
     setParam(m.delayFeedback.gain, project.master.delayFeedback, immediate);
-    setLimiterRouting(graph, project.master.limiter);
+    if (!graph.stemMode) setLimiterRouting(graph, project.master.limiter);
     for (const track of project.tracks) {
       const nodes = graph.tracks.get(track.id);
       if (!nodes) continue;
@@ -1663,10 +1957,21 @@
       setParam(nodes.comp.ratio, track.comp.ratio, immediate);
       setParam(nodes.comp.attack, track.comp.attack, immediate);
       setParam(nodes.comp.release, track.comp.release, immediate);
-      setParam(nodes.pan.pan, track.pan, immediate);
-      setParam(nodes.fader.gain, trackEffectiveGain(track), immediate);
-      setParam(nodes.reverbSend.gain, track.sends.reverb, immediate);
-      setParam(nodes.delaySend.gain, track.sends.delay, immediate);
+      const automation = track.automation || defaultAutomationPoints();
+      const volumeAutomated = !!(automation.volume && automation.volume.length);
+      if (forceAll || !volumeAutomated) setParam(nodes.automationGain.gain, 1, immediate);
+      setParam(nodes.fader.gain, volumeAutomated ? trackAudibleFactor(track) : trackEffectiveGain(track), immediate);
+      if (forceAll || !(automation.pan && automation.pan.length)) setParam(nodes.pan.pan, track.pan, immediate);
+      if (forceAll || !(automation.reverb && automation.reverb.length)) setParam(nodes.reverbSend.gain, track.sends.reverb, immediate);
+      if (forceAll || !(automation.delay && automation.delay.length)) setParam(nodes.delaySend.gain, track.sends.delay, immediate);
+    }
+    for (const group of project.groups || []) {
+      const nodes = graph.groups.get(group.id);
+      if (!nodes) continue;
+      setParam(nodes.pan.pan, group.pan, immediate);
+      setParam(nodes.fader.gain, group.gain, immediate);
+      setParam(nodes.reverbSend.gain, group.sends.reverb, immediate);
+      setParam(nodes.delaySend.gain, group.sends.delay, immediate);
     }
   }
 
@@ -1682,6 +1987,7 @@
     const all = [];
     if (graph.master) all.push(...Object.values(graph.master));
     for (const nodes of graph.tracks.values()) all.push(...Object.values(nodes));
+    for (const nodes of graph.groups.values()) all.push(...Object.values(nodes));
     for (const node of all) {
       if (node && typeof node.disconnect === 'function') {
         try { node.disconnect(); } catch (error) { /* already gone */ }
@@ -1710,7 +2016,7 @@
   }
 
   function syncLiveGraph() {
-    if (audio.graph) applyGraphParameters(audio.graph, false);
+    if (audio.graph) applyGraphParameters(audio.graph, false, !audio.transport.playing);
   }
 
   // ------------------------------------------------------------
@@ -1825,6 +2131,7 @@
   function scheduleRange(startPos, startCtx, endPos) {
     if (!audio.graph) return;
     scheduleRangeToGraph(audio.ctx, audio.graph, startPos, startCtx, endPos, trackScheduledItem);
+    scheduleAutomationForRange(audio.ctx, audio.graph, startPos, startCtx, endPos);
     scheduleClicks(startPos, startCtx, endPos);
   }
 
@@ -1858,6 +2165,7 @@
     t.loop = false;
     t.recordMode = false;
     stopAllSources();
+    if (automationScheduled && audio.graph) resetAutomationSchedules(audio.graph);
     ui.position = clamp(num(position, 0), 0, Math.max(timelineDuration(), 0));
     updatePlayheadUI(ui.position);
     updateReadout(ui.position);
@@ -2119,6 +2427,708 @@
       }
       zoomAnchorTime = null;
     });
+  }
+
+  function sectionNameUnique() {
+    const names = new Set((project.sections || []).map((section) => section.name));
+    let n = 1;
+    while (names.has(`Section ${n}`)) n += 1;
+    return `Section ${n}`;
+  }
+
+  function addSectionAt(time) {
+    if (recording) {
+      showToast('Stop recording before adding a section.');
+      return;
+    }
+    const bar = barSec();
+    const start = Math.max(0, Math.round(num(time, 0) / bar) * bar);
+    const end = start + 4 * bar;
+    structuralChange('Add section', () => {
+      project.sections.push({
+        id: newId('sec'),
+        name: sectionNameUnique(),
+        color: TRACK_COLORS[(project.sections.length + 1) % TRACK_COLORS.length],
+        start,
+        end
+      });
+    });
+    showToast('Section added. Double-click its label to rename.', 'ok', 2200);
+  }
+
+  function deleteSection(sectionId) {
+    const index = (project.sections || []).findIndex((section) => section.id === sectionId);
+    if (index < 0) return;
+    structuralChange('Delete section', () => project.sections.splice(index, 1));
+  }
+
+  function startSectionRename(section, span) {
+    if (recording) {
+      showToast('Stop recording before renaming a section.');
+      return;
+    }
+    const label = span.querySelector('.section-span-label');
+    if (!label) return;
+    const input = document.createElement('input');
+    input.className = 'section-name-input';
+    input.type = 'text';
+    input.maxLength = 48;
+    input.value = section.name;
+    input.setAttribute('aria-label', 'Section name');
+    label.replaceWith(input);
+    input.focus();
+    input.select();
+    let finished = false;
+    const finish = (commit) => {
+      if (finished) return;
+      finished = true;
+      const next = input.value.trim().slice(0, 48);
+      if (commit && next && next !== section.name) {
+        beginEdit();
+        section.name = next;
+        endEdit('Rename section');
+      }
+      renderSections();
+      renderOverview();
+    };
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener('blur', () => finish(true));
+    input.addEventListener('pointerdown', (event) => event.stopPropagation());
+    input.addEventListener('click', (event) => event.stopPropagation());
+  }
+
+  function beginSectionDrag(event, section, span, mode) {
+    if (recording) {
+      showToast('Stop recording before moving sections.');
+      return;
+    }
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    flushPendingEdit();
+    beginEdit();
+    const startX = event.clientX;
+    const start = section.start;
+    const end = section.end;
+    const bar = barSec();
+    let moved = false;
+    sectionDrag = { section, mode };
+    span.classList.add('dragging');
+    const onMove = (moveEvent) => {
+      const delta = (moveEvent.clientX - startX) / ui.zoom;
+      if (Math.abs(moveEvent.clientX - startX) > 2) moved = true;
+      if (mode === 'move') {
+        const nextStart = Math.max(0, Math.round((start + delta) / bar) * bar);
+        section.start = nextStart;
+        section.end = nextStart + (end - start);
+      } else if (mode === 'resize-left') {
+        section.start = clamp(Math.round((start + delta) / bar) * bar, 0, end - bar * 0.25);
+      } else if (mode === 'resize-right') {
+        section.end = Math.max(section.start + bar * 0.25, Math.round((end + delta) / bar) * bar);
+      }
+      span.style.left = `${section.start * ui.zoom}px`;
+      span.style.width = `${Math.max(12, (section.end - section.start) * ui.zoom)}px`;
+      if (mode !== 'move') span.classList.remove('dragging');
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      span.classList.remove('dragging');
+      sectionDrag = null;
+      endEdit('Edit section');
+      if (moved) {
+        suppressSectionClickUntil = performance.now() + 250;
+        renderSections();
+        renderOverview();
+        renderAll();
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  function renderSections() {
+    if (!el.sectionLane) return;
+    const lane = el.sectionLane;
+    const width = Math.max(640, timelineDuration() * ui.zoom);
+    lane.style.width = `${width}px`;
+    const fragment = document.createDocumentFragment();
+    for (const section of project.sections || []) {
+      const span = document.createElement('div');
+      span.className = 'section-span';
+      span.dataset.sectionId = section.id;
+      span.style.left = `${section.start * ui.zoom}px`;
+      span.style.width = `${Math.max(12, (section.end - section.start) * ui.zoom)}px`;
+      span.style.setProperty('--sc', section.color);
+      span.title = `${section.name} · ${formatTime(section.start, 1)} → ${formatTime(section.end, 1)}`;
+      const handleLeft = document.createElement('span');
+      handleLeft.className = 'section-handle left';
+      const label = document.createElement('span');
+      label.className = 'section-span-label';
+      label.textContent = section.name;
+      const handleRight = document.createElement('span');
+      handleRight.className = 'section-handle right';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'section-delete';
+      remove.title = 'Delete section';
+      remove.setAttribute('aria-label', `Delete section ${section.name}`);
+      remove.textContent = '×';
+      span.append(handleLeft, label, handleRight, remove);
+
+      span.addEventListener('pointerdown', (event) => {
+        if (event.target.closest('.section-delete, input')) return;
+        const mode = event.target.closest('.section-handle.left') ? 'resize-left'
+          : event.target.closest('.section-handle.right') ? 'resize-right' : 'move';
+        beginSectionDrag(event, section, span, mode);
+      });
+      span.addEventListener('click', (event) => {
+        if (event.target.closest('.section-delete, input')) return;
+        if (performance.now() < suppressSectionClickUntil) return;
+        seekTo(section.start);
+      });
+      span.addEventListener('dblclick', (event) => {
+        if (event.target.closest('.section-delete, input')) return;
+        event.preventDefault();
+        startSectionRename(section, span);
+      });
+      remove.addEventListener('click', (event) => {
+        event.stopPropagation();
+        deleteSection(section.id);
+      });
+      fragment.appendChild(span);
+    }
+    lane.replaceChildren(fragment);
+  }
+
+  function updateOverviewWindow() {
+    if (!el.overviewMap || !el.overviewWindow || !el.arranger) return;
+    const total = Math.max(timelineDuration(), 1);
+    const head = el.arrangerInner && el.arrangerInner.querySelector('.ruler-corner');
+    const headWidth = head ? head.offsetWidth : 250;
+    const usableWidth = Math.max(1, el.arranger.clientWidth - headWidth);
+    const viewStart = clamp(el.arranger.scrollLeft / ui.zoom, 0, total);
+    const viewEnd = clamp((el.arranger.scrollLeft + usableWidth) / ui.zoom, viewStart, total);
+    el.overviewWindow.style.left = `${(viewStart / total) * 100}%`;
+    el.overviewWindow.style.width = `${Math.max(0.8, ((viewEnd - viewStart) / total) * 100)}%`;
+  }
+
+  function renderOverview() {
+    if (!el.overviewCanvas || !el.overviewMap) return;
+    const map = el.overviewMap;
+    const width = map.clientWidth;
+    const height = map.clientHeight;
+    if (width < 2 || height < 2) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = el.overviewCanvas;
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const total = Math.max(timelineDuration(), 1);
+    const x = (time) => (clamp(time, 0, total) / total) * width;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#070c11';
+    ctx.fillRect(0, 0, width, height);
+    const loop = project.loop;
+    if (loop.end > loop.start + 0.01) {
+      ctx.fillStyle = loop.enabled ? 'rgba(228, 174, 97, 0.09)' : 'rgba(228, 174, 97, 0.04)';
+      ctx.fillRect(x(loop.start), 0, Math.max(1, x(loop.end) - x(loop.start)), height);
+    }
+    for (const section of project.sections || []) {
+      const sx = x(section.start);
+      const sw = Math.max(1, x(section.end) - sx);
+      ctx.globalAlpha = 0.13;
+      ctx.fillStyle = section.color;
+      ctx.fillRect(sx, 0, sw, height);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = section.color;
+      ctx.fillRect(sx, 0, sw, 2);
+    }
+    const tracks = project.tracks;
+    const pad = 4;
+    const trackTop = 5;
+    const rowH = Math.max(1.5, (height - trackTop - pad) / Math.max(tracks.length, 1));
+    for (let i = 0; i < tracks.length; i += 1) {
+      const track = tracks[i];
+      const y = trackTop + i * rowH;
+      ctx.fillStyle = 'rgba(255,255,255,0.025)';
+      ctx.fillRect(0, y, width, Math.max(1, rowH - 1));
+      for (const clip of track.clips) {
+        const cx = x(clip.start);
+        const cw = Math.max(2, x(clip.start + clip.duration) - cx);
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = track.color;
+        ctx.fillRect(cx, y + 1, cw, Math.max(1, rowH - 2));
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.fillStyle = 'rgba(255, 209, 143, 0.65)';
+    const playX = x(ui.position);
+    ctx.fillRect(playX, 0, 1, height);
+    updateOverviewWindow();
+  }
+
+  function scheduleOverviewRender() {
+    if (overviewFrame) return;
+    overviewFrame = window.requestAnimationFrame(() => {
+      overviewFrame = 0;
+      renderOverview();
+    });
+  }
+
+  function jumpToOverviewPoint(event) {
+    if (!el.overviewMap || !el.arranger) return;
+    const rect = el.overviewMap.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const total = Math.max(timelineDuration(), 1);
+    const time = clamp((event.clientX - rect.left) / rect.width, 0, 1) * total;
+    const head = el.arrangerInner && el.arrangerInner.querySelector('.ruler-corner');
+    const headWidth = head ? head.offsetWidth : 250;
+    const usableWidth = Math.max(1, el.arranger.clientWidth - headWidth);
+    el.arranger.scrollLeft = Math.max(0, time * ui.zoom - usableWidth / 2);
+    scheduleOverviewRender();
+  }
+
+  function handleTapTempo() {
+    if (recording) {
+      showToast('Stop recording before using tap tempo.');
+      return;
+    }
+    const now = performance.now();
+    if (!tapTempoTimes.length || now - tapTempoTimes[tapTempoTimes.length - 1] > 2500) tapTempoTimes = [now];
+    else tapTempoTimes.push(now);
+    if (tapTempoTimes.length > 7) tapTempoTimes.shift();
+    if (tapTempoTimes.length < 2) return;
+    let total = 0;
+    for (let i = 1; i < tapTempoTimes.length; i += 1) total += tapTempoTimes[i] - tapTempoTimes[i - 1];
+    const avg = total / (tapTempoTimes.length - 1);
+    if (avg < 180 || avg > 1800) return;
+    const bpm = 60 / (avg / 1000);
+    if (applyProjectTempo(bpm)) {
+      if (el.bpmInput) el.bpmInput.value = String(project.bpm);
+      renderBpmPanel();
+    }
+  }
+
+  function updateGroupInspectorUI() {
+    if (!el.trackGroupSelect) return;
+    const track = getSelectedTrack();
+    const groups = project.groups || [];
+    const signature = groups.map((group) => `${group.id}:${group.name}`).join('|');
+    if (el.trackGroupSelect.dataset.signature !== signature) {
+      const options = ['<option value="">No group</option>'];
+      for (const group of groups) options.push(`<option value="${escapeHtml(group.id)}">${escapeHtml(group.name)}</option>`);
+      el.trackGroupSelect.innerHTML = options.join('');
+      el.trackGroupSelect.dataset.signature = signature;
+    }
+    el.trackGroupSelect.value = track ? (track.groupId || '') : '';
+    el.trackGroupSelect.disabled = !track;
+    if (el.trackNewGroupBtn) el.trackNewGroupBtn.disabled = !track;
+    if (el.trackGroupNote) {
+      const group = track && track.groupId ? getGroup(track.groupId) : null;
+      el.trackGroupNote.textContent = group
+        ? `${groupMemberTracks(group.id).length} track${groupMemberTracks(group.id).length === 1 ? '' : 's'} share the ${group.name} bus.`
+        : 'Grouped tracks share one bus fader, mute and solo. Group rows appear above the track list; new groups are one level.';
+    }
+  }
+
+  function automationPointsFor(scope, trackId, target) {
+    if (scope === 'master') {
+      return project.master && project.master.automation ? (project.master.automation[target] || []) : [];
+    }
+    const track = getTrack(trackId);
+    return track && track.automation ? (track.automation[target] || []) : [];
+  }
+
+  function automationSpecFor(scope, target) {
+    if (scope === 'master') return AUTOMATION_TARGETS[target === 'volume' ? 'masterVolume' : target];
+    return AUTOMATION_TARGETS[target];
+  }
+
+  function formatAutomationValue(target, value) {
+    const spec = target === 'masterVolume' ? AUTOMATION_TARGETS.masterVolume : AUTOMATION_TARGETS[target];
+    if (!spec) return String(value);
+    if (spec.unit === 'pan') return formatPan(value);
+    if (spec.unit === 'percent') return formatPercent(value);
+    return formatDb(value);
+  }
+
+  function automationStaticValue(scope, trackId, target) {
+    if (scope === 'master') return project.master.gain;
+    const track = getTrack(trackId);
+    if (!track) return 0;
+    if (target === 'volume') return track.gain;
+    if (target === 'pan') return track.pan;
+    if (target === 'reverb') return track.sends.reverb;
+    if (target === 'delay') return track.sends.delay;
+    return 0;
+  }
+
+  function automationEditorLabel() {
+    const target = automationEditor.target === 'masterVolume' ? 'masterVolume' : automationEditor.target;
+    const spec = automationSpecFor(automationEditor.scope, target);
+    if (automationEditor.scope === 'master') return `Master · ${spec ? spec.label : 'Volume'}`;
+    const track = getTrack(automationEditor.trackId);
+    return `${track ? track.name : 'Track'} · ${spec ? spec.label : target}`;
+  }
+
+  function updateAutomationInspectorUI() {
+    const track = getSelectedTrack();
+    const target = AUTOMATION_TRACK_TARGETS.includes(ui.automationTarget) ? ui.automationTarget : 'volume';
+    if (el.trackAutomationTarget) el.trackAutomationTarget.value = target;
+    const points = track ? automationPointsFor('track', track.id, target) : [];
+    if (el.trackAutomationCount) el.trackAutomationCount.textContent = points.length ? `${points.length} point${points.length === 1 ? '' : 's'}` : 'No points';
+    if (el.trackAutomationEditBtn) el.trackAutomationEditBtn.disabled = !track;
+    if (el.trackAutomationClearBtn) el.trackAutomationClearBtn.disabled = !track || points.length === 0;
+    const masterPoints = automationPointsFor('master', null, 'volume');
+    if (el.masterAutomationCount) el.masterAutomationCount.textContent = masterPoints.length ? `${masterPoints.length} point${masterPoints.length === 1 ? '' : 's'}` : 'No points';
+    if (el.masterAutomationClearBtn) el.masterAutomationClearBtn.disabled = masterPoints.length === 0;
+  }
+
+  function automationGraphMetrics() {
+    const canvas = el.automationCanvas;
+    if (!canvas) return null;
+    const spec = automationSpecFor(automationEditor.scope, automationEditor.target);
+    const rect = canvas.getBoundingClientRect();
+    if (!spec || rect.width < 2 || rect.height < 2) return null;
+    return {
+      spec,
+      rect,
+      total: Math.max(timelineDuration(), 1),
+      padLeft: 56,
+      padRight: 16,
+      padTop: 16,
+      padBottom: 26
+    };
+  }
+
+  function automationCanvasPoint(event, allowFreeTime = false) {
+    const metrics = automationGraphMetrics();
+    if (!metrics) return null;
+    const { spec, rect, total, padLeft, padRight, padTop, padBottom } = metrics;
+    const usableW = Math.max(1, rect.width - padLeft - padRight);
+    const usableH = Math.max(1, rect.height - padTop - padBottom);
+    const ratioX = clamp((event.clientX - rect.left - padLeft) / usableW, 0, 1);
+    const ratioY = clamp(1 - (event.clientY - rect.top - padTop) / usableH, 0, 1);
+    const rawTime = ratioX * total;
+    const time = allowFreeTime ? rawTime : snapValue(rawTime);
+    return {
+      t: clamp(time, 0, total),
+      v: clamp(spec.min + ratioY * (spec.max - spec.min), spec.min, spec.max)
+    };
+  }
+
+  function automationPointPixels(point) {
+    const metrics = automationGraphMetrics();
+    if (!metrics) return null;
+    const { spec, rect, total, padLeft, padRight, padTop, padBottom } = metrics;
+    const usableW = Math.max(1, rect.width - padLeft - padRight);
+    const usableH = Math.max(1, rect.height - padTop - padBottom);
+    return {
+      x: padLeft + (clamp(point.t, 0, total) / total) * usableW,
+      y: padTop + (1 - ((clamp(point.v, spec.min, spec.max) - spec.min) / (spec.max - spec.min))) * usableH,
+      padLeft
+    };
+  }
+
+  function nearestAutomationPoint(event, radius = 12) {
+    const points = automationPointsFor(automationEditor.scope, automationEditor.trackId, automationEditor.target);
+    let best = null;
+    let bestDistance = radius;
+    for (const point of points) {
+      const px = automationPointPixels(point);
+      if (!px) continue;
+      const distance = Math.hypot(event.clientX - automationGraphMetrics().rect.left - px.x, event.clientY - automationGraphMetrics().rect.top - px.y);
+      if (distance <= bestDistance) {
+        best = point;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  function drawAutomationEditor() {
+    if (!el.automationCanvas || !el.automationDialog || !el.automationDialog.open) return;
+    const metrics = automationGraphMetrics();
+    if (!metrics) return;
+    const { spec, rect, total, padLeft, padRight, padTop, padBottom } = metrics;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = el.automationCanvas;
+    const width = Math.max(1, Math.round(rect.width));
+    const height = Math.max(1, Math.round(rect.height));
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const points = automationPointsFor(automationEditor.scope, automationEditor.trackId, automationEditor.target);
+    const usableW = Math.max(1, width - padLeft - padRight);
+    const usableH = Math.max(1, height - padTop - padBottom);
+    const x = (t) => padLeft + (clamp(t, 0, total) / total) * usableW;
+    const y = (v) => padTop + (1 - ((clamp(v, spec.min, spec.max) - spec.min) / (spec.max - spec.min))) * usableH;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#070c11';
+    ctx.fillRect(0, 0, width, height);
+    const bar = barSec();
+    const beat = beatSec();
+    ctx.lineWidth = 1;
+    const firstBar = Math.ceil(0);
+    const lastBar = Math.ceil(total / bar);
+    for (let b = 0; b <= lastBar; b += 1) {
+      const bx = x(b * bar);
+      ctx.strokeStyle = b % 4 === 0 ? 'rgba(207, 226, 245, 0.14)' : 'rgba(207, 226, 245, 0.07)';
+      ctx.beginPath();
+      ctx.moveTo(bx, padTop);
+      ctx.lineTo(bx, height - padBottom);
+      ctx.stroke();
+    }
+    if (bar / 8 > 0.8) {
+      const beats = Math.ceil(total / beat);
+      for (let b = 0; b <= beats; b += 1) {
+        const bx = x(b * beat);
+        ctx.strokeStyle = 'rgba(207, 226, 245, 0.035)';
+        ctx.beginPath();
+        ctx.moveTo(bx, padTop);
+        ctx.lineTo(bx, height - padBottom);
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i <= 4; i += 1) {
+      const value = spec.min + ((spec.max - spec.min) * i) / 4;
+      const gy = y(value);
+      ctx.strokeStyle = i === 2 ? 'rgba(228, 174, 97, 0.14)' : 'rgba(207, 226, 245, 0.07)';
+      ctx.beginPath();
+      ctx.moveTo(padLeft, gy);
+      ctx.lineTo(width - padRight, gy);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(153, 168, 184, 0.78)';
+      ctx.font = '9px ui-monospace, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(formatAutomationValue(automationEditor.target, value), padLeft - 4, gy + 3);
+    }
+    ctx.strokeStyle = 'rgba(228, 174, 97, 0.2)';
+    ctx.beginPath();
+    ctx.moveTo(padLeft, padTop);
+    ctx.lineTo(padLeft, height - padBottom);
+    ctx.moveTo(width - padRight, padTop);
+    ctx.lineTo(width - padRight, height - padBottom);
+    ctx.stroke();
+    if (!points.length) {
+      const staticValue = automationStaticValue(automationEditor.scope, automationEditor.trackId, automationEditor.target);
+      const sy = y(staticValue);
+      ctx.strokeStyle = 'rgba(153, 168, 184, 0.35)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, sy);
+      ctx.lineTo(width - padRight, sy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(153, 168, 184, 0.72)';
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('No points — click the lane to add one', padLeft + usableW / 2, padTop + usableH / 2 - 10);
+    } else {
+      ctx.strokeStyle = spec.color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x(0), y(automationValueAt(points, 0)));
+      for (const point of points) ctx.lineTo(x(point.t), y(point.v));
+      ctx.lineTo(x(total), y(automationValueAt(points, total)));
+      ctx.stroke();
+      for (const point of points) {
+        const px = x(point.t);
+        const py = y(point.v);
+        ctx.fillStyle = '#070c11';
+        ctx.strokeStyle = spec.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    const playX = x(ui.position);
+    ctx.strokeStyle = 'rgba(255, 209, 143, 0.58)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(playX, padTop);
+    ctx.lineTo(playX, height - padBottom);
+    ctx.stroke();
+    if (el.automationScope) el.automationScope.textContent = automationEditorLabel();
+    if (el.automationCount) el.automationCount.textContent = points.length ? `${points.length} point${points.length === 1 ? '' : 's'}` : 'No points';
+    if (el.automationTitle) el.automationTitle.textContent = `Automation · ${spec.label}`;
+    if (el.automationNote) el.automationNote.textContent = `Draw the ${spec.label.toLowerCase()} curve for ${automationEditorLabel().split(' · ')[0]}. The range is ${formatAutomationValue(automationEditor.target, spec.min)} to ${formatAutomationValue(automationEditor.target, spec.max)}.`;
+    if (el.automationFooter) el.automationFooter.textContent = `Snap: ${ui.snap === 'bar' ? 'bar' : ui.snap === 'beat' ? 'beat' : 'free'} · hold Alt for free time`;
+  }
+
+  function openAutomationEditor(scope, trackId, target) {
+    if (recording) {
+      showToast('Stop recording before editing automation.');
+      return;
+    }
+    if (scope === 'track' && !getTrack(trackId)) return;
+    if (audio.transport.playing) pause();
+    automationEditor = { scope, trackId: scope === 'master' ? null : trackId, target: scope === 'master' ? 'volume' : target, drag: null };
+    if (el.automationDialog) {
+      if (!el.automationDialog.open) el.automationDialog.showModal();
+      window.requestAnimationFrame(drawAutomationEditor);
+    }
+  }
+
+  function clearAutomationLane(scope, trackId, target) {
+    if (recording) {
+      showToast('Stop recording before clearing automation.');
+      return;
+    }
+    const points = automationPointsFor(scope, trackId, target);
+    if (!points.length) return;
+    beginEdit();
+    if (scope === 'master') project.master.automation[target] = [];
+    else {
+      const track = getTrack(trackId);
+      if (!track) return;
+      track.automation[target] = [];
+    }
+    endEdit('Clear automation');
+    syncLiveGraph();
+    renderTracks();
+    updateInspector();
+    if (audio.transport.playing) resyncPlayback();
+    if (el.automationDialog && el.automationDialog.open) drawAutomationEditor();
+  }
+
+  function addAutomationAtPlayhead() {
+    if (recording) return;
+    const scope = automationEditor.scope;
+    const target = automationEditor.target;
+    const points = automationPointsFor(scope, automationEditor.trackId, target);
+    const fallback = automationStaticValue(scope, automationEditor.trackId, target === 'masterVolume' ? 'volume' : target);
+    const specs = automationSpecFor(scope, target);
+    let nextValue = automationValueAt(points, ui.position, fallback);
+    if (!points.length) nextValue = fallback;
+    if (!specs) return;
+    const point = { t: clamp(ui.position, 0, 1e7), v: clamp(nextValue, specs.min, specs.max) };
+    beginEdit();
+    points.push(point);
+    points.sort((a, b) => a.t - b.t);
+    endEdit('Add automation point');
+    renderTracks();
+    updateInspector();
+    if (el.automationDialog && el.automationDialog.open) drawAutomationEditor();
+  }
+
+  function beginAutomationPointer(event) {
+    if (!el.automationCanvas || event.button !== 0) return;
+    event.preventDefault();
+    const existing = nearestAutomationPoint(event, 14);
+    const scope = automationEditor.scope;
+    const trackId = automationEditor.trackId;
+    const target = automationEditor.target;
+    const points = automationPointsFor(scope, trackId, target);
+    let point = existing;
+    beginEdit();
+    if (!point) {
+      const created = automationCanvasPoint(event, event.altKey);
+      if (!created) return;
+      point = created;
+      points.push(point);
+    }
+    points.sort((a, b) => a.t - b.t);
+    automationEditor.drag = { point, pointerId: event.pointerId };
+    try { el.automationCanvas.setPointerCapture(event.pointerId); } catch (error) { /* browser may refuse */ }
+    drawAutomationEditor();
+  }
+
+  function moveAutomationPointer(event) {
+    const drag = automationEditor.drag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const next = automationCanvasPoint(event, event.altKey);
+    if (!next) return;
+    drag.point.t = next.t;
+    drag.point.v = next.v;
+    const points = automationPointsFor(automationEditor.scope, automationEditor.trackId, automationEditor.target);
+    points.sort((a, b) => a.t - b.t);
+    drawAutomationEditor();
+  }
+
+  function endAutomationPointer(event) {
+    const drag = automationEditor.drag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    automationEditor.drag = null;
+    try { el.automationCanvas.releasePointerCapture(event.pointerId); } catch (error) { /* picky browsers */ }
+    endEdit('Edit automation');
+    updateAutomationInspectorUI();
+    renderTracks();
+    drawAutomationEditor();
+  }
+
+  function removeAutomationPointAt(event) {
+    const point = nearestAutomationPoint(event, 14);
+    if (!point) return;
+    event.preventDefault();
+    const points = automationPointsFor(automationEditor.scope, automationEditor.trackId, automationEditor.target);
+    const index = points.indexOf(point);
+    if (index < 0) return;
+    beginEdit();
+    points.splice(index, 1);
+    endEdit('Remove automation point');
+    updateAutomationInspectorUI();
+    renderTracks();
+    drawAutomationEditor();
+  }
+
+  function renderTrackAutomationOverlay(lane, track) {
+    const spec = automationSpecFor('track', ui.automationTarget);
+    if (!spec || !track || !track.automation) return;
+    const points = track.automation[ui.automationTarget] || [];
+    if (!points.length) return;
+    const total = Math.max(timelineDuration(), 1);
+    const width = Math.max(1, total * ui.zoom);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'lane-automation');
+    svg.setAttribute('viewBox', `0 0 ${width} 100`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    const x = (time) => (clamp(time, 0, total) / total) * width;
+    const y = (value) => 4 + (1 - ((clamp(value, spec.min, spec.max) - spec.min) / (spec.max - spec.min))) * 92;
+    const poly = document.createElementNS(ns, 'polyline');
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', spec.color);
+    poly.setAttribute('stroke-width', '1.4');
+    poly.setAttribute('opacity', '0.72');
+    poly.setAttribute('vector-effect', 'non-scaling-stroke');
+    const coords = [[0, automationValueAt(points, 0)]];
+    for (const point of points) coords.push([point.t, point.v]);
+    coords.push([total, automationValueAt(points, total)]);
+    poly.setAttribute('points', coords.map(([time, value]) => `${x(time).toFixed(1)},${y(value).toFixed(1)}`).join(' '));
+    svg.appendChild(poly);
+    for (const point of points) {
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', x(point.t).toFixed(1));
+      dot.setAttribute('cy', y(point.v).toFixed(1));
+      dot.setAttribute('r', '2.2');
+      dot.setAttribute('fill', spec.color);
+      dot.setAttribute('opacity', '0.9');
+      svg.appendChild(dot);
+    }
+    lane.appendChild(svg);
   }
 
   function renderRuler() {
@@ -2621,9 +3631,87 @@
     if (row) syncTrackRow(track, row);
   }
 
+  function makeGroupRow(group) {
+    const row = document.createElement('div');
+    row.className = 'group-row';
+    row.classList.toggle('muted', group.mute);
+    row.dataset.groupId = group.id;
+    row.style.setProperty('--tc', group.color);
+    const members = groupMemberTracks(group.id);
+    row.innerHTML = `
+      <div class="group-head">
+        <div class="group-top">
+          <span class="group-dot" aria-hidden="true"></span>
+          <input class="group-name" type="text" maxlength="48" spellcheck="false" autocomplete="off" aria-label="Mix group name">
+          <button class="mini-btn group-mute" type="button" data-group-action="mute" title="Mute group" aria-label="Mute group" aria-pressed="false">M</button>
+          <button class="mini-btn group-solo" type="button" data-group-action="solo" title="Solo group" aria-label="Solo group" aria-pressed="false">S</button>
+          <button class="mini-btn group-delete" type="button" data-group-action="delete" title="Delete group" aria-label="Delete group"><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#i-trash-2"></use></svg></button>
+        </div>
+        <div class="group-mid">
+          <div class="track-vol"><input type="range" data-group-action="volume" min="0" max="1.2" step="0.01" aria-label="Group volume"><span class="group-db"></span></div>
+        </div>
+      </div>
+      <div class="group-lane"><span>${members.length} track${members.length === 1 ? '' : 's'} routed to bus</span></div>
+    `;
+    const nameInput = row.querySelector('.group-name');
+    nameInput.value = group.name;
+    nameInput.addEventListener('focus', () => { if (ui.selectedGroupId !== group.id) ui.selectedGroupId = group.id; });
+    nameInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        nameInput.blur();
+      }
+    });
+    nameInput.addEventListener('change', () => {
+      const next = nameInput.value.trim().slice(0, 48) || groupNameUnique();
+      if (next === group.name) {
+        nameInput.value = group.name;
+        return;
+      }
+      beginEdit();
+      group.name = next;
+      endEdit('Rename group');
+      nameInput.value = next;
+      updateGroupInspectorUI();
+    });
+    const volume = row.querySelector('input[data-group-action="volume"]');
+    const db = row.querySelector('.group-db');
+    volume.value = String(group.gain);
+    db.textContent = formatDb(group.gain);
+    row.querySelector('[data-group-action="mute"]').classList.toggle('on', group.mute);
+    row.querySelector('[data-group-action="solo"]').classList.toggle('on', group.solo);
+    row.querySelector('[data-group-action="mute"]').setAttribute('aria-pressed', String(group.mute));
+    row.querySelector('[data-group-action="solo"]').setAttribute('aria-pressed', String(group.solo));
+    row.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-group-action]');
+      if (!button) return;
+      const action = button.dataset.groupAction;
+      if (action === 'mute' || action === 'solo') {
+        beginEdit();
+        group[action] = !group[action];
+        endEdit(action === 'mute' ? 'Mute group' : 'Solo group');
+        syncLiveGraph();
+        syncAllTrackRows();
+        updateInspector();
+        renderTracks();
+      } else if (action === 'delete') {
+        deleteGroup(group.id);
+      }
+    });
+    volume.addEventListener('input', () => {
+      beginEdit();
+      group.gain = clampNum(volume.value, 0, 1.2, 0.85);
+      db.textContent = formatDb(group.gain);
+      syncLiveGraph();
+    });
+    volume.addEventListener('change', () => endEdit('Adjust group volume'));
+    return row;
+  }
+
   function renderTracks() {
     if (!el.tracks) return;
     const fragment = document.createDocumentFragment();
+    for (const group of project.groups || []) fragment.appendChild(makeGroupRow(group));
     for (const track of project.tracks) {
       const row = document.createElement('div');
       row.className = 'track-row';
@@ -2747,6 +3835,7 @@
       for (const clip of track.clips) {
         lane.appendChild(makeClipElement(track, clip));
       }
+      renderTrackAutomationOverlay(lane, track);
       syncTrackRow(track, row);
       fragment.appendChild(row);
     }
@@ -3303,6 +4392,8 @@
     const totalClips = project.tracks.reduce((sum, t) => sum + t.clips.length, 0);
     el.masterTracksStat.textContent = String(project.tracks.length);
     el.masterClipsStat.textContent = String(totalClips);
+    updateGroupInspectorUI();
+    updateAutomationInspectorUI();
   }
 
   function updateTabUI() {
@@ -3432,6 +4523,7 @@
     const scrollTop = el.arranger ? el.arranger.scrollTop : 0;
     updateTimelineGeometry();
     renderRuler();
+    renderSections();
     renderTracks();
     updateStaticControls();
     updateProjectName();
@@ -3456,6 +4548,7 @@
         el.arranger.scrollTop = scrollTop;
       }
     }
+    renderOverview();
   }
 
   function selectTrack(trackId, options = {}) {
@@ -3632,6 +4725,59 @@
       ui.selectedClipId = null;
     }, { rebuild: true });
     showToast('Track added.', 'ok', 1800);
+  }
+
+  function createGroupForSelectedTrack() {
+    const track = getSelectedTrack();
+    if (!track) return;
+    if (recording) {
+      showToast('Stop recording before creating a mix group.');
+      return;
+    }
+    structuralChange('Create mix group', () => {
+      const group = {
+        id: newId('grp'),
+        name: groupNameUnique(),
+        color: TRACK_COLORS[(project.groups || []).length % TRACK_COLORS.length],
+        gain: 1,
+        pan: 0,
+        mute: false,
+        solo: false,
+        sends: { reverb: 0, delay: 0 }
+      };
+      project.groups = project.groups || [];
+      project.groups.push(group);
+      track.groupId = group.id;
+      ui.selectedGroupId = group.id;
+    }, { rebuild: true });
+    showToast('Mix group created. Route more tracks from the Channel tab.', 'ok', 3200);
+  }
+
+  function assignTrackToGroup(trackId, groupId) {
+    const track = getTrack(trackId);
+    if (!track) return;
+    const next = groupId && getGroup(groupId) ? groupId : '';
+    if ((track.groupId || '') === next) return;
+    structuralChange('Route track to mix group', () => {
+      track.groupId = next;
+    }, { rebuild: true });
+  }
+
+  function deleteGroup(groupId) {
+    const group = getGroup(groupId);
+    if (!group) return;
+    if (recording) {
+      showToast('Stop recording before deleting a mix group.');
+      return;
+    }
+    structuralChange('Delete mix group', () => {
+      for (const track of project.tracks) {
+        if (track.groupId === groupId) track.groupId = '';
+      }
+      project.groups = (project.groups || []).filter((item) => item.id !== groupId);
+      if (ui.selectedGroupId === groupId) ui.selectedGroupId = null;
+    }, { rebuild: true });
+    showToast('Group removed. Its tracks are back on the main bus.', 'ok', 3000);
   }
 
   function deleteTrack(trackId) {
@@ -4289,30 +5435,40 @@
       metronome: false,
       loop: { enabled: false, start: 0, end: total },
       master: { gain: 0.8, limiter: true, reverbDecay: 2.8, delayFeedback: 0.3 },
+      groups: [
+        { id: 'grp_demo_rhythm', name: 'Rhythm', color: '#e4ae61', gain: 1, pan: 0, mute: false, solo: false, sends: { reverb: 0, delay: 0 } },
+        { id: 'grp_demo_keys', name: 'Keys', color: '#8aa2e6', gain: 1, pan: 0, mute: false, solo: false, sends: { reverb: 0, delay: 0 } }
+      ],
+      sections: [
+        { id: 'sec_demo_intro', name: 'Intro', color: '#61d5ce', start: 0, end: bar * 2 },
+        { id: 'sec_demo_groove', name: 'Groove', color: '#e4ae61', start: bar * 2, end: bar * 4 },
+        { id: 'sec_demo_lift', name: 'Lift', color: '#8aa2e6', start: bar * 4, end: bar * 6 },
+        { id: 'sec_demo_outro', name: 'Outro', color: '#e38278', start: bar * 6, end: bar * 8 }
+      ],
       tracks: [
         {
-          id: 'trk_demo_drums', name: 'Drums', color: '#e4ae61', gain: 0.9, pan: 0, mute: false, solo: false,
+          id: 'trk_demo_drums', name: 'Drums', color: '#e4ae61', groupId: 'grp_demo_rhythm', gain: 0.9, pan: 0, mute: false, solo: false,
           eq: { low: 1.5, mid: -1.5, high: 1.5 },
           comp: { threshold: -16, ratio: 3.5, attack: 0.01, release: 0.18 },
           sends: { reverb: 0.05, delay: 0.02 },
           clips: [clip('clip_demo_drums', 'buf_demo_drums', 'Drums · 8 bars')]
         },
         {
-          id: 'trk_demo_bass', name: 'Sub Bass', color: '#61d5ce', gain: 0.8, pan: 0, mute: false, solo: false,
+          id: 'trk_demo_bass', name: 'Sub Bass', color: '#61d5ce', groupId: 'grp_demo_rhythm', gain: 0.8, pan: 0, mute: false, solo: false,
           eq: { low: 1.5, mid: -1, high: -2 },
           comp: { threshold: -20, ratio: 3, attack: 0.02, release: 0.2 },
           sends: { reverb: 0.03, delay: 0.02 },
           clips: [clip('clip_demo_bass', 'buf_demo_bass', 'Bass · 8 bars')]
         },
         {
-          id: 'trk_demo_pad', name: 'Warm Pad', color: '#8aa2e6', gain: 0.7, pan: -0.15, mute: false, solo: false,
+          id: 'trk_demo_pad', name: 'Warm Pad', color: '#8aa2e6', groupId: 'grp_demo_keys', gain: 0.7, pan: -0.15, mute: false, solo: false,
           eq: { low: -1, mid: 0, high: 1.5 },
           comp: { threshold: -20, ratio: 2.2, attack: 0.03, release: 0.3 },
           sends: { reverb: 0.35, delay: 0.05 },
           clips: [clip('clip_demo_pad', 'buf_demo_pad', 'Pad · 8 bars')]
         },
         {
-          id: 'trk_demo_lead', name: 'Lead', color: '#e38278', gain: 0.62, pan: 0.16, mute: false, solo: false,
+          id: 'trk_demo_lead', name: 'Lead', color: '#e38278', groupId: 'grp_demo_keys', gain: 0.62, pan: 0.16, mute: false, solo: false,
           eq: { low: -1, mid: 1, high: 1.5 },
           comp: { threshold: -19, ratio: 2.5, attack: 0.01, release: 0.16 },
           sends: { reverb: 0.22, delay: 0.16 },
@@ -6717,7 +7873,7 @@
         '2. Choose Open ZIP, or drop this file onto the Studio.',
         '',
         'It contains:',
-        '- project.json — tracks, clips, mix, BPM, modules, and project settings',
+        '- project.json — tracks, clips, mix, BPM, automation, groups, sections, modules, and project settings',
         '- audio/*.wav — every audio buffer used by the project',
         '- manifest.json — project identity and version',
         '',
@@ -7119,6 +8275,9 @@
     if (value === 'mp3-320') {
       return { value, kind: 'mp3', extension: 'mp3', bitDepth: null, bitrate: 320, label: 'MP3 320 kbps' };
     }
+    if (value === 'stems') {
+      return { value, kind: 'stems', extension: 'zip', bitDepth: 24, bitrate: null, label: 'Stems ZIP (24-bit WAV)' };
+    }
     const bitDepth = value === '16' ? 16 : 24;
     return { value, kind: 'wav', extension: 'wav', bitDepth, bitrate: null, label: `${bitDepth}-bit WAV` };
   }
@@ -7126,23 +8285,26 @@
   function setExportRenderLabel() {
     if (!el.exportRenderBtn) return;
     const format = getExportFormat();
-    el.exportRenderBtn.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render ${format.kind === 'mp3' ? 'MP3' : 'WAV'}`;
+    const label = format.kind === 'stems' ? 'Stems' : format.kind === 'mp3' ? 'MP3' : 'WAV';
+    el.exportRenderBtn.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render ${label}`;
   }
 
-  async function renderMix(start, end, includeTail) {
+  async function renderMix(start, end, includeTail, options = {}) {
     if (!(end > start + 0.01)) throw new Error('The export range is empty.');
     const rate = audio.ctx.sampleRate;
     const tail = includeTail ? 2 : 0;
     const duration = end - start + tail;
     const context = new OfflineAudioContext(2, Math.max(1, Math.ceil(duration * rate)), rate);
-    const graph = buildGraph(context, true);
+    const graph = buildGraph(context, true, options);
     scheduleRangeToGraph(context, graph, start, 0, end, null);
+    scheduleAutomationForRange(context, graph, start, 0, end);
     const rendered = await context.startRendering();
     let peak = peakOf(rendered);
     // A DynamicsCompressor is not a brickwall limiter. The float offline buffer can
     // legitimately overshoot 0 dBFS on a hot arrangement; trim the whole mix once
-    // before PCM/MP3 conversion so the render never hard-clips.
-    if (peak > 0.98) {
+    // before PCM/MP3 conversion so the render never hard-clips. Stem exports keep
+    // their raw levels so they can be summed and remixed.
+    if (!options.stemMode && peak > 0.98) {
       const trim = 0.98 / peak;
       for (let ch = 0; ch < rendered.numberOfChannels; ch += 1) {
         const data = rendered.getChannelData(ch);
@@ -7151,6 +8313,64 @@
       peak = peakOf(rendered);
     }
     return { buffer: rendered, peak, duration: rendered.duration };
+  }
+
+  async function renderStemsZip(start, end, includeTail, onProgress) {
+    if (typeof window.JSZip === 'undefined') throw new Error('The archive library is not loaded.');
+    const tracks = project.tracks.filter((track) => track.clips.length > 0);
+    if (!tracks.length) throw new Error('There are no tracks with clips to render.');
+    const zip = new window.JSZip();
+    const stems = [];
+    for (let index = 0; index < tracks.length; index += 1) {
+      const track = tracks[index];
+      if (onProgress) onProgress(index, tracks.length, track.name, 'render');
+      const rendered = await renderMix(start, end, includeTail, { stemMode: true, onlyTrackId: track.id });
+      const fileName = `${String(index + 1).padStart(2, '0')}-${slugify(track.name)}.wav`;
+      const wav = encodeWav(rendered.buffer, 24);
+      zip.file(`stems/${fileName}`, wav, { compression: 'STORE' });
+      stems.push({
+        file: `stems/${fileName}`,
+        trackId: track.id,
+        trackName: track.name,
+        groupId: track.groupId || '',
+        sampleRate: rendered.buffer.sampleRate,
+        channels: rendered.buffer.numberOfChannels,
+        duration: rendered.buffer.duration,
+        peak: rendered.peak
+      });
+      if (onProgress) onProgress(index + 1, tracks.length, track.name, 'done');
+      await new Promise((resolve) => window.requestAnimationFrame(() => window.setTimeout(resolve, 0)));
+    }
+    zip.file('stems/manifest.json', JSON.stringify({
+      brand: 'Excavationpro Studio',
+      product: 'Music Architect',
+      format: 'excavationpro-studio-stems',
+      version: 1,
+      projectName: project.name,
+      exportedAt: new Date().toISOString(),
+      start,
+      end,
+      tailIncluded: !!includeTail,
+      sampleRate: audio.ctx.sampleRate,
+      bitDepth: 24,
+      note: 'Per-track stems are rendered with track and group processing and shared reverb/delay sends. Master gain, master limiter, master volume automation, and project-bus add-ons are bypassed.',
+      stems
+    }, null, 2), { compression: 'DEFLATE' });
+    zip.file('stems/README.txt', [
+      'EXCAVATIONPRO STUDIO — STEMS ZIP',
+      '',
+      'Each WAV is one track of the song, including its clip fades, track tone, compressor,',
+      'track add-ons, group bus, and shared reverb/delay sends where routed.',
+      '',
+      'Master gain, the master limiter, master volume automation, and project-bus add-ons',
+      'are bypassed so the stems can be summed and remixed. Export the full mix for the',
+      'mastered stereo version.',
+      '',
+      'Track mute/solo state is honored — muted or solo-excluded tracks will be silent.',
+      'Clip gain and clip fades are included. The project/branding is in manifest.json.'
+    ].join('\r\n'), { compression: 'DEFLATE' });
+    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
+    return { blob, count: tracks.length };
   }
 
   function scheduleSupportPrompt(filename) {
@@ -7196,7 +8416,11 @@
     el.exportSampleRate.textContent = `${(audio.ctx.sampleRate / 1000).toFixed(1)} kHz`;
     el.exportPeak.textContent = '—';
     el.exportProgressBar.style.width = '0%';
-    el.exportStatus.textContent = format.kind === 'mp3' ? 'Ready to encode MP3 locally.' : 'Ready to render locally.';
+    el.exportStatus.textContent = format.kind === 'mp3'
+      ? 'Ready to encode MP3 locally.'
+      : format.kind === 'stems'
+        ? 'Ready to render per-track 24-bit WAV stems locally.'
+        : 'Ready to render locally.';
     el.exportRenderBtn.disabled = end <= 0;
     setExportRenderLabel();
   }
@@ -7222,6 +8446,25 @@
     el.exportPeak.textContent = '—';
     await new Promise((resolve) => window.requestAnimationFrame(() => window.setTimeout(resolve, 30)));
     try {
+      if (format.kind === 'stems') {
+        el.exportStatus.textContent = 'Rendering per-track stems…';
+        const result = await renderStemsZip(start, stop, tail, (done, total, name, phase) => {
+          el.exportProgressBar.style.width = `${10 + Math.round((done / total) * 82)}%`;
+          el.exportStatus.textContent = phase === 'render'
+            ? `Rendering stem ${done + 1} of ${total}: ${name}`
+            : `Rendered stem ${done} of ${total}: ${name}`;
+          if (el.exportFileName) el.exportFileName.textContent = `${slugify(project.name)}${useLoop ? '-loop' : ''}-stems.zip`;
+        });
+        const filename = `${slugify(project.name)}${useLoop ? '-loop' : ''}-stems.zip`;
+        const stemWord = result.count === 1 ? 'stem' : 'stems';
+        downloadBlob(result.blob, filename);
+        el.exportProgressBar.style.width = '100%';
+        el.exportStatus.textContent = `Downloaded ${result.count} ${stemWord} · 24-bit WAV · pre-master`;
+        el.exportFileName.textContent = filename;
+        showToast(`${result.count} ${stemWord} downloaded as a ZIP · pre-master.`, 'ok', 3600);
+        scheduleSupportPrompt(filename);
+        return;
+      }
       const rendered = await renderMix(start, stop, tail);
       let blob;
       let filename;
@@ -7740,7 +8983,38 @@
     }, true);
     window.addEventListener('resize', () => hideClipMenu());
     window.addEventListener('blur', () => hideClipMenu());
-    if (el.arranger) el.arranger.addEventListener('scroll', () => hideClipMenu(), { passive: true });
+    if (el.arranger) el.arranger.addEventListener('scroll', () => {
+      hideClipMenu();
+      scheduleOverviewRender();
+    }, { passive: true });
+    if (el.overviewMap) {
+      el.overviewMap.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        overviewPointer = event.pointerId;
+        try { el.overviewMap.setPointerCapture(event.pointerId); } catch (error) { /* browser may refuse */ }
+        jumpToOverviewPoint(event);
+      });
+      el.overviewMap.addEventListener('pointermove', (event) => {
+        if (overviewPointer !== event.pointerId) return;
+        jumpToOverviewPoint(event);
+      });
+      const endOverviewDrag = (event) => {
+        if (overviewPointer === event.pointerId) overviewPointer = null;
+      };
+      el.overviewMap.addEventListener('pointerup', endOverviewDrag);
+      el.overviewMap.addEventListener('pointercancel', endOverviewDrag);
+    }
+    if (el.sectionLane) {
+      el.sectionLane.addEventListener('dblclick', (event) => {
+        if (event.target.closest('.section-span, .section-name-input')) return;
+        const rect = el.sectionLane.getBoundingClientRect();
+        const time = clamp((event.clientX - rect.left) / ui.zoom, 0, timelineDuration());
+        addSectionAt(time);
+      });
+    }
+    if (el.tapTempoBtn) el.tapTempoBtn.addEventListener('click', handleTapTempo);
+    window.addEventListener('resize', scheduleOverviewRender);
     initVaultSync();
     el.trackMetaHalfBtn.addEventListener('click', () => nudgeTrackMetaBpm(0.5));
     el.trackMetaDoubleBtn.addEventListener('click', () => nudgeTrackMetaBpm(2));
@@ -7994,6 +9268,64 @@
       ui.armedTrackId = ui.armedTrackId === track.id ? null : track.id;
       syncAllTrackRows();
       updateInspector();
+    });
+
+    if (el.trackGroupSelect) {
+      el.trackGroupSelect.addEventListener('change', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        assignTrackToGroup(track.id, el.trackGroupSelect.value);
+      });
+    }
+    if (el.trackNewGroupBtn) el.trackNewGroupBtn.addEventListener('click', createGroupForSelectedTrack);
+
+    // Automation.
+    if (el.trackAutomationTarget) {
+      el.trackAutomationTarget.addEventListener('change', () => {
+        ui.automationTarget = AUTOMATION_TRACK_TARGETS.includes(el.trackAutomationTarget.value) ? el.trackAutomationTarget.value : 'volume';
+        updateAutomationInspectorUI();
+        renderTracks();
+      });
+    }
+    if (el.trackAutomationEditBtn) {
+      el.trackAutomationEditBtn.addEventListener('click', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        openAutomationEditor('track', track.id, ui.automationTarget);
+      });
+    }
+    if (el.trackAutomationClearBtn) {
+      el.trackAutomationClearBtn.addEventListener('click', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        clearAutomationLane('track', track.id, ui.automationTarget);
+      });
+    }
+    if (el.masterAutomationEditBtn) el.masterAutomationEditBtn.addEventListener('click', () => openAutomationEditor('master', null, 'volume'));
+    if (el.masterAutomationClearBtn) el.masterAutomationClearBtn.addEventListener('click', () => clearAutomationLane('master', null, 'volume'));
+    if (el.automationAddPointBtn) el.automationAddPointBtn.addEventListener('click', addAutomationAtPlayhead);
+    if (el.automationClearAllBtn) el.automationClearAllBtn.addEventListener('click', () => {
+      clearAutomationLane(automationEditor.scope, automationEditor.trackId, automationEditor.target);
+    });
+    if (el.automationCanvas) {
+      el.automationCanvas.addEventListener('pointerdown', beginAutomationPointer);
+      el.automationCanvas.addEventListener('pointermove', moveAutomationPointer);
+      el.automationCanvas.addEventListener('pointerup', endAutomationPointer);
+      el.automationCanvas.addEventListener('pointercancel', endAutomationPointer);
+      el.automationCanvas.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        removeAutomationPointAt(event);
+      });
+    }
+    if (el.automationDialog) {
+      el.automationDialog.addEventListener('close', () => {
+        automationEditor.drag = null;
+        updateAutomationInspectorUI();
+        renderTracks();
+      });
+    }
+    window.addEventListener('resize', () => {
+      if (el.automationDialog && el.automationDialog.open) drawAutomationEditor();
     });
 
     // Clip parameters.
@@ -8492,7 +9824,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.7.0',
+        version: '1.8.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
@@ -8507,6 +9839,9 @@
           timelineDuration: timelineDuration(),
           trackCount: project.tracks.length,
           clipCount: project.tracks.reduce((sum, track) => sum + track.clips.length, 0),
+          groupCount: (project.groups || []).length,
+          sectionCount: (project.sections || []).length,
+          automationPoints: project.tracks.reduce((sum, track) => sum + AUTOMATION_TRACK_TARGETS.reduce((n, target) => n + ((track.automation && track.automation[target]) || []).length, 0), 0) + ((project.master && project.master.automation && project.master.automation.volume) || []).length,
           bufferCount: buffers.size,
           selectedTrackId: ui.selectedTrackId,
           selectedClipId: ui.selectedClipId,
