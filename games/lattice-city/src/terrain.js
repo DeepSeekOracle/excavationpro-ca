@@ -6,7 +6,7 @@
 import * as THREE from '../vendor/three.module.js';
 
 export const GRID = 96;
-export const TILE = 4.0;
+export const TILE = 5.2; // Wide 2-lane city streets (sidewalks + 2 full lanes + high-clearance streetlights!)
 export const WORLD_SIZE = GRID * TILE;
 export const HALF_WORLD = WORLD_SIZE * 0.5;
 export const SEA_LEVEL = 0.0;
@@ -24,6 +24,7 @@ export const MAT = {
   DEEP_ROCK: 9,
   CLAY: 10,
   OIL_SANDS: 11,
+  GRAVEL_ROAD: 12,
 };
 
 export const ZONE = {
@@ -33,18 +34,19 @@ export const ZONE = {
 };
 
 const MAT_COLORS = {
-  [MAT.SAND]:      new THREE.Color(0xdcc686),
-  [MAT.GRASS]:     new THREE.Color(0x528842),
-  [MAT.DIRT]:      new THREE.Color(0x8d6239),
-  [MAT.CLAY]:      new THREE.Color(0xa67342),
-  [MAT.ROCK]:      new THREE.Color(0x7c8490),
-  [MAT.DEEP_ROCK]: new THREE.Color(0x4c5462),
-  [MAT.IRON]:      new THREE.Color(0xb85232),
-  [MAT.COAL]:      new THREE.Color(0x282d36),
-  [MAT.LANDFILL]:  new THREE.Color(0xb4a07c),
-  [MAT.ROAD]:      new THREE.Color(0x363b44),
-  [MAT.MINE_ROAD]: new THREE.Color(0xba9662),
-  [MAT.OIL_SANDS]: new THREE.Color(0x423124),
+  [MAT.SAND]:        new THREE.Color(0xdcc686),
+  [MAT.GRASS]:       new THREE.Color(0x528842),
+  [MAT.DIRT]:        new THREE.Color(0x8d6239),
+  [MAT.CLAY]:        new THREE.Color(0xa67342),
+  [MAT.ROCK]:        new THREE.Color(0x7c8490),
+  [MAT.DEEP_ROCK]:   new THREE.Color(0x4c5462),
+  [MAT.IRON]:        new THREE.Color(0xb85232),
+  [MAT.COAL]:        new THREE.Color(0x282d36),
+  [MAT.LANDFILL]:    new THREE.Color(0xb4a07c),
+  [MAT.ROAD]:        new THREE.Color(0x323740),
+  [MAT.MINE_ROAD]:   new THREE.Color(0xba9662),
+  [MAT.OIL_SANDS]:   new THREE.Color(0x423124),
+  [MAT.GRAVEL_ROAD]: new THREE.Color(0x9b8b72),
 };
 
 function mulberry32(seed) {
@@ -88,7 +90,8 @@ export class IslandTerrain {
     this.forest = new Uint8Array(n);       // 1 = rich timber forest tile
     this.zone = new Uint8Array(n);         // ZONE.NONE | DIG | DUMP
     this.targetH = new Float32Array(n);
-    this.road = new Uint8Array(n);
+    this.road = new Uint8Array(n);         // Paved 2-lane City Street (sidewalks + 5.4m street lights)
+    this.gravelRoad = new Uint8Array(n);   // Dedicated Heavy Equipment Gravel Utility Road (keeps iron off city streets!)
     this.mineRoad = new Uint8Array(n);     // auto-carved 1-tile-wide gravel haul ramp winding down into pits!
     this.mineRoadAxis = new Uint8Array(n); // 1=EW, 2=NS, 3=corner
     this.pitId = new Uint16Array(n);
@@ -118,9 +121,14 @@ export class IslandTerrain {
     this.waterOuterMesh = null;
     this.overlayMesh = null;
     this.roadStripeMesh = null;
+    this.sidewalkMesh = null;
     this.mineTrackMesh = null;
     this.treeGroup = new THREE.Group();
-    this.group.add(this.treeGroup);
+    this.streetLightGroup = new THREE.Group();
+    this.streetLightLampMat = null;
+    this.streetLightPoolMat = null;
+    this.streetLightSpots = [];
+    this.group.add(this.treeGroup, this.streetLightGroup);
 
     this.generate(seed);
     this._initMeshes();
@@ -165,6 +173,7 @@ export class IslandTerrain {
     this.seed = seed;
     this.zone.fill(0);
     this.road.fill(0);
+    this.gravelRoad.fill(0);
     this.mineRoad.fill(0);
     this.mineRoadAxis.fill(0);
     this.pitId.fill(0);
@@ -381,6 +390,29 @@ export class IslandTerrain {
     this.roadStripeMesh.renderOrder = 3;
     this.group.add(this.roadStripeMesh);
 
+    // Concrete Sidewalk curbs along outer edges of City Paved Streets (for walking citizens!)
+    const swGeo = new THREE.BufferGeometry();
+    const swMat = new THREE.MeshStandardMaterial({
+      color: 0xbac2cc,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    });
+    this.sidewalkMesh = new THREE.Mesh(swGeo, swMat);
+    this.sidewalkMesh.receiveShadow = true;
+    this.sidewalkMesh.renderOrder = 2;
+    this.group.add(this.sidewalkMesh);
+
+    // Shared materials for 5.4m High-Clearance Street Lights (glows warmly at Dusk/Night/Rain!)
+    this.streetLightLampMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+    this.streetLightPoolMat = new THREE.MeshBasicMaterial({
+      color: 0xffb84d,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
     const mtGeo = new THREE.BufferGeometry();
     const mtMat = new THREE.MeshBasicMaterial({
       color: 0x5c4226,
@@ -402,6 +434,7 @@ export class IslandTerrain {
     const positions = new Float32Array(tileCount * 6 * 3);
     const colors = new Float32Array(tileCount * 6 * 3);
     const stripePos = [];
+    const sidewalkPos = [];
     const mineTrackPos = [];
     const waterPos = [];
 
@@ -442,13 +475,14 @@ export class IslandTerrain {
         const y11 = vH[(z + 1) * vw + (x + 1)];
 
         const isRoad = this.road[i] === 1;
-        const isMineRoad = !isRoad && this.mineRoad[i] === 1;
-        const m = isRoad ? MAT.ROAD : (isMineRoad ? MAT.MINE_ROAD : this.mat[i]);
+        const isGravel = !isRoad && this.gravelRoad[i] === 1;
+        const isMineRoad = !isRoad && !isGravel && this.mineRoad[i] === 1;
+        const m = isRoad ? MAT.ROAD : (isGravel ? MAT.GRAVEL_ROAD : (isMineRoad ? MAT.MINE_ROAD : this.mat[i]));
         tmpCol.copy(MAT_COLORS[m] || MAT_COLORS[MAT.GRASS]);
         const h = this.height[i];
         const carvedDepth = Math.max(0, this.origH[i] - h);
 
-        if (!isRoad) {
+        if (!isRoad && !isGravel) {
           if (this.oceanMask[i] && h < -0.15) {
             tmpCol.lerp(new THREE.Color(0x1b4c6b), Math.min(0.72, -h * 0.32));
           } else if (isMineRoad) {
@@ -498,48 +532,56 @@ export class IslandTerrain {
         const cx = (x0 + x1) * 0.5;
         const cz = (z0 + z1) * 0.5;
 
+        const hAt = (wx, wz) => {
+          const fx = Math.max(0, Math.min(1, (wx - x0) / TILE));
+          const fz = Math.max(0, Math.min(1, (wz - z0) / TILE));
+          return (y00 * (1 - fx) + y10 * fx) * (1 - fz) + (y01 * (1 - fx) + y11 * fx) * fz;
+        };
+        const pushFlat = (arr, ax0, az0, ax1, az1, lift) => {
+          const ha = hAt(ax0, az0) + lift, hb = hAt(ax0, az1) + lift;
+          const hc = hAt(ax1, az0) + lift, hd = hAt(ax1, az1) + lift;
+          arr.push(ax0, ha, az0, ax0, hb, az1, ax1, hc, az0, ax1, hc, az0, ax0, hb, az1, ax1, hd, az1);
+        };
+
         if (isRoad) {
-          const hasE = x + 1 < GRID && (this.road[i + 1] || this.mineRoad[i + 1]);
-          const hasW = x - 1 >= 0 && (this.road[i - 1] || this.mineRoad[i - 1]);
-          const hasS = z + 1 < GRID && (this.road[i + GRID] || this.mineRoad[i + GRID]);
-          const hasN = z - 1 >= 0 && (this.road[i - GRID] || this.mineRoad[i - GRID]);
-          const w = 0.16;
+          const hasE = x + 1 < GRID && (this.road[i + 1] || this.gravelRoad[i + 1] || this.mineRoad[i + 1]);
+          const hasW = x - 1 >= 0 && (this.road[i - 1] || this.gravelRoad[i - 1] || this.mineRoad[i - 1]);
+          const hasS = z + 1 < GRID && (this.road[i + GRID] || this.gravelRoad[i + GRID] || this.mineRoad[i + GRID]);
+          const hasN = z - 1 >= 0 && (this.road[i - GRID] || this.gravelRoad[i - GRID] || this.mineRoad[i - GRID]);
+          // Crisp dashed amber centerline dividing left & right lanes
+          const w = 0.14;
           if (hasE || hasW || (!hasN && !hasS)) {
-            const lx0 = cx - 0.9, lx1 = cx + 0.9;
-            stripePos.push(lx0, ym, cz - w, lx0, ym, cz + w, lx1, ym, cz - w, lx1, ym, cz - w, lx0, ym, cz + w, lx1, ym, cz + w);
+            pushFlat(stripePos, cx - 1.15, cz - w, cx + 1.15, cz + w, 0.08);
           }
           if (hasN || hasS) {
-            const lz0 = cz - 0.9, lz1 = cz + 0.9;
-            stripePos.push(cx - w, ym, lz0, cx - w, ym, lz1, cx + w, ym, lz0, cx + w, ym, lz0, cx - w, ym, lz1, cx + w, ym, lz1);
+            pushFlat(stripePos, cx - w, cz - 1.15, cx + w, cz + 1.15, 0.08);
           }
+          // Concrete Pedestrian Sidewalks (0.72m wide) along non-connected edges of City Streets!
+          const sw = 0.72;
+          if (!hasN) pushFlat(sidewalkPos, x0, z0, x1, z0 + sw, 0.09);
+          if (!hasS) pushFlat(sidewalkPos, x0, z1 - sw, x1, z1, 0.09);
+          if (!hasW) pushFlat(sidewalkPos, x0, z0, x0 + sw, z1, 0.09);
+          if (!hasE) pushFlat(sidewalkPos, x1 - sw, z0, x1, z1, 0.09);
         }
 
-        if (isMineRoad) {
-          const axis = this.mineRoadAxis[i];
-          const hasE = x + 1 < GRID && (this.mineRoad[i + 1] || this.road[i + 1]);
-          const hasW = x - 1 >= 0 && (this.mineRoad[i - 1] || this.road[i - 1]);
-          const hasS = z + 1 < GRID && (this.mineRoad[i + GRID] || this.road[i + GRID]);
-          const hasN = z - 1 >= 0 && (this.mineRoad[i - GRID] || this.road[i - GRID]);
-          const rw = 0.16;
-          const off = 0.68;
-          const pushRut = (ax0, az0, ax1, az1) => {
-            const hAt = (wx, wz) => {
-              const fx = Math.max(0, Math.min(1, (wx - x0) / TILE));
-              const fz = Math.max(0, Math.min(1, (wz - z0) / TILE));
-              return (y00 * (1 - fx) + y10 * fx) * (1 - fz) + (y01 * (1 - fx) + y11 * fx) * fz + 0.08;
-            };
-            const ha = hAt(ax0, az0), hb = hAt(ax0, az1), hc = hAt(ax1, az0), hd = hAt(ax1, az1);
-            mineTrackPos.push(ax0, ha, az0, ax0, hb, az1, ax1, hc, az0, ax1, hc, az0, ax0, hb, az1, ax1, hd, az1);
-          };
+        if (isMineRoad || isGravel) {
+          const axis = isGravel ? 0 : this.mineRoadAxis[i];
+          const isAnyGravel = (idx) => this.mineRoad[idx] || this.gravelRoad[idx] || this.road[idx];
+          const hasE = x + 1 < GRID && isAnyGravel(i + 1);
+          const hasW = x - 1 >= 0 && isAnyGravel(i - 1);
+          const hasS = z + 1 < GRID && isAnyGravel(i + GRID);
+          const hasN = z - 1 >= 0 && isAnyGravel(i - GRID);
+          const rw = 0.18;
+          const off = 0.92;
           const drawEW = axis === 1 || axis === 3 || (axis === 0 && (hasE || hasW || (!hasN && !hasS)));
           const drawNS = axis === 2 || axis === 3 || (axis === 0 && (hasN || hasS));
           if (drawEW) {
-            pushRut(x0 + 0.12, cz - off - rw, x1 - 0.12, cz - off + rw);
-            pushRut(x0 + 0.12, cz + off - rw, x1 - 0.12, cz + off + rw);
+            pushFlat(mineTrackPos, x0 + 0.12, cz - off - rw, x1 - 0.12, cz - off + rw, 0.08);
+            pushFlat(mineTrackPos, x0 + 0.12, cz + off - rw, x1 - 0.12, cz + off + rw, 0.08);
           }
           if (drawNS) {
-            pushRut(cx - off - rw, z0 + 0.12, cx - off + rw, z1 - 0.12);
-            pushRut(cx + off - rw, z0 + 0.12, cx + off + rw, z1 - 0.12);
+            pushFlat(mineTrackPos, cx - off - rw, z0 + 0.12, cx - off + rw, z1 - 0.12, 0.08);
+            pushFlat(mineTrackPos, cx + off - rw, z0 + 0.12, cx + off + rw, z1 - 0.12, 0.08);
           }
         }
       }
@@ -560,6 +602,11 @@ export class IslandTerrain {
     rsGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(stripePos), 3));
     rsGeo.computeBoundingSphere();
 
+    const swGeo = this.sidewalkMesh.geometry;
+    swGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sidewalkPos), 3));
+    swGeo.computeVertexNormals();
+    swGeo.computeBoundingSphere();
+
     const mtGeo = this.mineTrackMesh.geometry;
     mtGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(mineTrackPos), 3));
     mtGeo.computeBoundingSphere();
@@ -567,6 +614,105 @@ export class IslandTerrain {
     this.dirty = false;
     this.overlayDirty = true;
     this._rebuildTrees();
+    this._rebuildStreetLights();
+  }
+
+  // High-Clearance 5.4m Street Lights placed ONLY on outer sidewalk curbs of City Streets
+  // (Clears tallest trucks/fire engines by +3.0m — ZERO clipping!)
+  _rebuildStreetLights() {
+    while (this.streetLightGroup.children.length) {
+      const c = this.streetLightGroup.children.pop();
+      if (c.geometry) c.geometry.dispose();
+      if (c.material && c.material !== this.streetLightLampMat && c.material !== this.streetLightPoolMat) c.material.dispose();
+    }
+    const lamps = [];
+    for (let z = 1; z < GRID - 1; z++) {
+      for (let x = 1; x < GRID - 1; x++) {
+        const i = z * GRID + x;
+        if (!this.road[i]) continue;
+        // Place neatly every 2nd street tile along straight avenues (avoid intersections)
+        const hasE = !!this.road[i + 1], hasW = !!this.road[i - 1];
+        const hasS = !!this.road[i + GRID], hasN = !!this.road[i - GRID];
+        const ewOnly = (hasE || hasW) && !hasN && !hasS;
+        const nsOnly = (hasN || hasS) && !hasE && !hasW;
+        if (!ewOnly && !nsOnly) continue;
+        if (ewOnly && (x % 2 !== 0)) continue;
+        if (nsOnly && (z % 2 !== 0)) continue;
+
+        const w = this.tileToWorld(x, z);
+        const h = this.height[i];
+        const curbOff = TILE * 0.5 - 0.34; // Mounted cleanly on outer concrete sidewalk curb!
+        if (ewOnly) {
+          lamps.push({ x: w.x, y: h, z: w.z - curbOff, armX: 0, armZ: 0.95, poolX: w.x, poolZ: w.z - 0.5 });
+        } else {
+          lamps.push({ x: w.x - curbOff, y: h, z: w.z, armX: 0.95, armZ: 0, poolX: w.x - 0.5, poolZ: w.z });
+        }
+      }
+    }
+    this.streetLightSpots = lamps;
+    if (!lamps.length) return;
+
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.13, 5.4, 6);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x262e3a, roughness: 0.6, metalness: 0.5 });
+    const armGeo = new THREE.BoxGeometry(0.14, 0.14, 1.15);
+    const bulbGeo = new THREE.BoxGeometry(0.42, 0.18, 0.58);
+    const poolGeo = new THREE.CircleGeometry(3.8, 12);
+    poolGeo.rotateX(-Math.PI / 2);
+
+    const poles = new THREE.InstancedMesh(poleGeo, poleMat, lamps.length);
+    const arms = new THREE.InstancedMesh(armGeo, poleMat, lamps.length);
+    const bulbs = new THREE.InstancedMesh(bulbGeo, this.streetLightLampMat, lamps.length);
+    const pools = new THREE.InstancedMesh(poolGeo, this.streetLightPoolMat, lamps.length);
+    poles.castShadow = true;
+    pools.renderOrder = 4;
+
+    const dummy = new THREE.Object3D();
+    lamps.forEach((l, idx) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      // 5.4m tall pole on outer sidewalk curb
+      dummy.position.set(l.x, l.y + 2.7, l.z);
+      dummy.updateMatrix();
+      poles.setMatrixAt(idx, dummy.matrix);
+
+      // Overhanging cobra arm at Y = +5.35m (clears even tallest trucks by ~3.0m!)
+      const yaw = l.armX !== 0 ? Math.PI * 0.5 : 0;
+      dummy.rotation.set(0, yaw, 0);
+      dummy.position.set(l.x + l.armX * 0.52, l.y + 5.35, l.z + l.armZ * 0.52);
+      dummy.updateMatrix();
+      arms.setMatrixAt(idx, dummy.matrix);
+
+      // Warm glowing luminaire head at Y = +5.22m
+      dummy.position.set(l.x + l.armX * 0.98, l.y + 5.22, l.z + l.armZ * 0.98);
+      dummy.updateMatrix();
+      bulbs.setMatrixAt(idx, dummy.matrix);
+
+      // Soft warm ground light pool on asphalt street
+      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(l.poolX, l.y + 0.11, l.poolZ);
+      dummy.updateMatrix();
+      pools.setMatrixAt(idx, dummy.matrix);
+    });
+    poles.instanceMatrix.needsUpdate = true;
+    arms.instanceMatrix.needsUpdate = true;
+    bulbs.instanceMatrix.needsUpdate = true;
+    pools.instanceMatrix.needsUpdate = true;
+    this.streetLightGroup.add(poles, arms, bulbs, pools);
+  }
+
+  setStreetLightGlow(intensity01) {
+    const g = Math.max(0, Math.min(1, intensity01));
+    if (this.streetLightLampMat) {
+      // Soft off-white glass in daylight -> vibrant golden-amber glow at dusk/night/rain!
+      this.streetLightLampMat.color.setRGB(
+        0.78 + g * 0.22,
+        0.82 + g * 0.05,
+        0.88 - g * 0.42,
+      );
+    }
+    if (this.streetLightPoolMat) {
+      this.streetLightPoolMat.opacity = g * 0.28;
+    }
   }
 
   _rebuildTrees() {
@@ -579,7 +725,7 @@ export class IslandTerrain {
     for (let z = 3; z < GRID - 3; z++) {
       for (let x = 3; x < GRID - 3; x++) {
         const i = z * GRID + x;
-        if (this.mat[i] !== MAT.GRASS || this.road[i] || this.mineRoad[i] || this.bldg[i] || this.zone[i]) continue;
+        if (this.mat[i] !== MAT.GRASS || this.road[i] || this.gravelRoad[i] || this.mineRoad[i] || this.bldg[i] || this.zone[i]) continue;
         if (this.height[i] < 0.7 || this.height[i] > 4.6) continue;
         const h = ((x * 374761393 + z * 668265263) ^ ((x * 17) << 13)) >>> 0;
         const density = this.forest[i] ? 52 : 11; // Dense timber forests on Timber Island & groves!
@@ -1010,12 +1156,36 @@ export class IslandTerrain {
     const i = this.idx(x, z);
     if (this.bldg[i] || this.oceanMask[i] || this.height[i] < 0.2) return false;
     this.road[i] = 1;
+    this.gravelRoad[i] = 0;
     this.mineRoad[i] = 0;
     this.forest[i] = 0;
     let sum = this.height[i], cnt = 1;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, nz = z + dz;
-      if (this.inBounds(nx, nz) && (this.road[this.idx(nx, nz)] || this.mineRoad[this.idx(nx, nz)])) {
+      if (this.inBounds(nx, nz) && (this.road[this.idx(nx, nz)] || this.gravelRoad[this.idx(nx, nz)] || this.mineRoad[this.idx(nx, nz)])) {
+        sum += this.height[this.idx(nx, nz)];
+        cnt++;
+      }
+    }
+    if (cnt > 1) this.height[i] = this.height[i] * 0.65 + (sum / cnt) * 0.35;
+    this.modified[i] = 1;
+    this.dirty = true;
+    return true;
+  }
+
+  // Dedicated Heavy Equipment Gravel Utility Road (keeps yellow trucks/excavators off downtown city streets!)
+  layGravelRoad(x, z) {
+    if (!this.inBounds(x, z)) return false;
+    const i = this.idx(x, z);
+    if (this.bldg[i] || this.oceanMask[i] || this.height[i] < 0.2) return false;
+    this.gravelRoad[i] = 1;
+    this.road[i] = 0;
+    this.mineRoad[i] = 0;
+    this.forest[i] = 0;
+    let sum = this.height[i], cnt = 1;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz;
+      if (this.inBounds(nx, nz) && (this.gravelRoad[this.idx(nx, nz)] || this.mineRoad[this.idx(nx, nz)] || this.road[this.idx(nx, nz)])) {
         sum += this.height[this.idx(nx, nz)];
         cnt++;
       }
@@ -1033,7 +1203,7 @@ export class IslandTerrain {
         const tx = x + dx, tz = z + dz;
         if (!this.inBounds(tx, tz)) return false;
         const i = this.idx(tx, tz);
-        if (this.bldg[i] || this.road[i]) return false;
+        if (this.bldg[i] || this.road[i] || this.gravelRoad[i]) return false;
         const h = this.height[i];
         if (!allowCoast && (this.oceanMask[i] || h < 0.25)) return false;
         if (allowCoast && h < -1.4) return false;
@@ -1070,6 +1240,7 @@ export class IslandTerrain {
         this.bldg[i] = bldgId;
         this.zone[i] = ZONE.NONE;
         this.mineRoad[i] = 0;
+        this.gravelRoad[i] = 0;
         this.forest[i] = 0;
         this.mat[i] = MAT.LANDFILL;
         this.modified[i] = 1;
@@ -1084,11 +1255,12 @@ export class IslandTerrain {
     const out = [];
     for (let i = 0; i < this.modified.length; i++) {
       if (!this.modified[i]) continue;
-      // Pack flags: bit 0=road, bit 1=mineRoad, bits 2-3=zone, bits 4-5=mineRoadAxis
+      // Pack flags: bit 0=road, bit 1=mineRoad, bits 2-3=zone, bits 4-5=mineRoadAxis, bit 6=gravelRoad
       const flags = (this.road[i] ? 1 : 0)
         | (this.mineRoad[i] ? 2 : 0)
         | ((this.zone[i] & 3) << 2)
-        | ((this.mineRoadAxis[i] & 3) << 4);
+        | ((this.mineRoadAxis[i] & 3) << 4)
+        | (this.gravelRoad[i] ? 64 : 0);
       out.push([i, Math.round(this.height[i] * 4), this.mat[i], flags, Math.round(this.targetH[i] * 4)]);
     }
     return out;
@@ -1105,6 +1277,7 @@ export class IslandTerrain {
       this.mineRoad[i] = (flags & 2) ? 1 : 0;
       this.zone[i] = (flags >> 2) & 3;
       this.mineRoadAxis[i] = (flags >> 4) & 3;
+      this.gravelRoad[i] = (flags & 64) ? 1 : 0;
       this.targetH[i] = (th4 || 0) / 4;
       this.forest[i] = 0;
       this.modified[i] = 1;

@@ -171,7 +171,8 @@
         <div class="tool-grid">
           <button class="tool-btn active" data-tool="dig"><strong>⛏ Drag Mine Box</strong><small>Mine Dirt, Oil, Iron, Rock</small></button>
           <button class="tool-btn" data-tool="dump"><strong>🌊 Expand Island</strong><small>Dump Dirt on ocean border</small></button>
-          <button class="tool-btn" data-tool="road"><strong>🛣 Haul Road</strong><small>$10 · 2 Rock · ramps</small></button>
+          <button class="tool-btn" data-tool="road"><strong>🛣 City Street</strong><small>$12 · Lights + Sidewalks</small></button>
+          <button class="tool-btn" data-tool="gravel"><strong>🪨 Gravel Utility</strong><small>$6 · Heavy Truck Bypass</small></button>
           <button class="tool-btn" data-tool="clear"><strong>🧹 Clear Zone</strong><small>Drag box to unmark</small></button>
           <button class="tool-btn" data-tool="bulldoze"><strong>💥 Bulldoze</strong><small>Demolish building/road</small></button>
           <button class="tool-btn" data-tool="inspect"><strong>🔍 Inspect</strong><small>Strata, depth &amp; crime</small></button>
@@ -191,7 +192,7 @@
         <div class="sec-head"><span>INDUSTRY, TIMBER &amp; FUEL</span></div>
         <div class="tool-grid">
           <button class="tool-btn" data-tool="mine_tower"><strong>Mine Tower</strong><small>$450 · 6P · 4W · 4R</small></button>
-          <button class="tool-btn" data-tool="diesel_gen"><strong>Oil Refinery</strong><small>$950 · Oil→Diesel+55MW</small></button>
+          <button class="tool-btn" data-tool="diesel_gen"><strong>Oil Refinery</strong><small>$950 · Oil→Diesel+85MW</small></button>
           <button class="tool-btn" data-tool="smelter"><strong>Ore Smelter</strong><small>$1100 · Iron+Coal→Parts</small></button>
           <button class="tool-btn" data-tool="timber_mill"><strong>Timber Mill</strong><small>$650 · Forests→Timber</small></button>
           <button class="tool-btn" data-tool="depot"><strong>Vehicle Depot</strong><small>$1200 · Heavy Fleet</small></button>
@@ -200,12 +201,14 @@
       </section>
 
       <section class="dock-sec">
-        <div class="sec-head"><span>CITY, FOOD &amp; CITIZENS</span></div>
+        <div class="sec-head"><span>CITY, SERVICES &amp; FOOD</span></div>
         <div class="tool-grid">
           <button class="tool-btn" data-tool="settlement"><strong>Settlement</strong><small>$700 · 14W · 24 Homes</small></button>
           <button class="tool-btn" data-tool="farm"><strong>Colony Farm</strong><small>$600 · 10W · +62 Food</small></button>
           <button class="tool-btn" data-tool="market_rec"><strong>Market &amp; Rec</strong><small>$850 · 46 Rec + Shops</small></button>
-          <button class="tool-btn" data-tool="police_hq"><strong>Police HQ</strong><small>$900 · -Crime</small></button>
+          <button class="tool-btn" data-tool="police_hq"><strong>Police HQ</strong><small>$900 · Police Cruiser</small></button>
+          <button class="tool-btn" data-tool="fire_depot"><strong>Fire Depot</strong><small>$1050 · Fire Engine</small></button>
+          <button class="tool-btn" data-tool="hospital"><strong>City Hospital</strong><small>$1200 · Ambulance</small></button>
         </div>
       </section>
 
@@ -241,10 +244,10 @@
     <div class="cam-bar" id="gameCamBar">
       <div class="seg" title="Camera Presets">
         <button data-view="overview">Archipelago</button>
+        <button data-view="colony">Downtown</button>
         <button data-view="pit">Dirt Pit</button>
         <button data-view="mine">Iron Mine</button>
         <button data-view="harbor">Shore Expand</button>
-        <button data-view="colony">Colony</button>
       </div>
       <div class="seg" title="Map Overlays">
         <button data-overlay="zones" class="active">Zones</button>
@@ -426,7 +429,7 @@
     </div>
   </div>
 
-  <script src="./radio.js?v=1.0b"></script>
-  <script type="module" src="./src/main.js?v=1.0b"></script>
+  <script src="./radio.js?v=1.0c"></script>
+  <script type="module" src="./src/main.js?v=1.0c"></script>
 </body>
 </html>

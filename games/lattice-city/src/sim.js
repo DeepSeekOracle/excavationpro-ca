@@ -19,8 +19,8 @@ export const BUILDINGS = {
   },
   diesel_gen: {
     id: 'diesel_gen', name: 'Oil Refinery & Power', size: 2, costCash: 950, costParts: 10, costTimber: 4, costRock: 8,
-    jobs: 10, powerGen: 55, dieselGen: 32, upkeep: 16, category: 'power',
-    hint: 'Refines mined Oil Sands into Diesel Fuel & generates 55MW Power',
+    jobs: 10, powerGen: 85, dieselGen: 32, upkeep: 16, category: 'power',
+    hint: 'Refines mined Oil Sands into Diesel Fuel & generates 85MW Power',
   },
   depot: {
     id: 'depot', name: 'Vehicle Depot', size: 2, costCash: 1200, costParts: 14, costTimber: 8, costRock: 6,
@@ -49,8 +49,18 @@ export const BUILDINGS = {
   },
   police_hq: {
     id: 'police_hq', name: 'Security & Police HQ', size: 1, costCash: 900, costParts: 8, costTimber: 6, costRock: 6,
-    jobs: 8, powerDraw: 4, upkeep: 20, crimeRadius: 18, category: 'city',
-    hint: 'Suppresses crime from unemployment, homelessness & food shortages',
+    jobs: 8, powerDraw: 4, upkeep: 20, crimeRadius: 18, spawns: 'police_car', category: 'city',
+    hint: 'Dispatches Police Cruisers on city streets & suppresses island crime',
+  },
+  fire_depot: {
+    id: 'fire_depot', name: 'Fire Station & Depot', size: 2, costCash: 1050, costParts: 10, costTimber: 8, costRock: 8,
+    jobs: 8, powerDraw: 5, upkeep: 20, fireRadius: 20, spawns: 'fire_truck', category: 'city',
+    hint: 'Dispatches Fire Trucks on city streets & protects industrial districts',
+  },
+  hospital: {
+    id: 'hospital', name: 'City Hospital & Clinic', size: 2, costCash: 1200, costParts: 10, costTimber: 10, costRock: 8,
+    jobs: 10, powerDraw: 6, upkeep: 24, healthBonus: 10, spawns: 'ambulance', category: 'city',
+    hint: 'Dispatches Ambulances on city streets & boosts citizen health & mood',
   },
   export_dock: {
     id: 'export_dock', name: 'Harbor Export Dock', size: 2, costCash: 1500, costParts: 16, costTimber: 12, costRock: 10,
@@ -100,6 +110,7 @@ export class LatticeCitySim {
     this.bldgSeq = 1;
     this.vehicles = [];
     this.vehSeq = 1;
+    this.walkers = []; // Living 3D sidewalk pedestrians walking through the city!
     this.citizens = [];
     this.citSeq = 1;
     this.crimeField = new Float32Array(GRID * GRID);
@@ -135,28 +146,47 @@ export class LatticeCitySim {
     const cx = (GRID >> 1) - 1; // 47
     const cz = (GRID >> 1) + 1; // 49
 
-    // 1. Starter industrial highway on the compact center island
-    for (let x = cx - 7; x <= cx + 9; x++) t.layRoad(x, cz);
-    for (let z = cz - 7; z <= cz + 6; z++) t.layRoad(cx, z);
-    for (let x = cx - 7; x <= cx + 6; x++) t.layRoad(x, cz - 5);
+    // 1A. Illuminated Downtown City Avenue Loop (Paved Streets with Sidewalks & 5.4m High-Clearance Street Lights!)
+    //     Dedicated to Walking Citizens, Commuter Cars, Police Cruisers, Fire Trucks & Ambulances!
+    for (let x = cx - 6; x <= cx + 6; x++) {
+      t.layRoad(x, cz + 1);
+      t.layRoad(x, cz + 7);
+    }
+    for (let z = cz + 1; z <= cz + 7; z++) {
+      t.layRoad(cx - 6, z);
+      t.layRoad(cx, z);
+      t.layRoad(cx + 6, z);
+    }
 
-    // 2. Starter Colony Core: Settlements + Colony Farm + Timber Mill + Market + Industry + Export Dock
-    this.placeBuilding('settlement', cx - 6, cz + 1, true);
-    this.placeBuilding('settlement', cx - 3, cz + 1, true);
-    this.placeBuilding('farm', cx - 3, cz + 4, true);
-    this.placeBuilding('timber_mill', cx - 6, cz + 4, true);
-    this.placeBuilding('market_rec', cx + 1, cz + 1, true);
+    // 1B. Dedicated Industrial Gravel Utility Bypass (keeps heavy yellow Excavators & Dump Trucks OFF city streets!)
+    for (let x = cx - 9; x <= cx + 10; x++) t.layGravelRoad(x, cz - 4);
+    for (let z = cz - 7; z <= cz + 1; z++) {
+      t.layGravelRoad(cx - 7, z);
+      t.layGravelRoad(cx + 9, z);
+    }
+
+    // 2A. Downtown Civic & Residential Core (around the illuminated city street loop!)
+    this.placeBuilding('settlement', cx - 5, cz + 2, true);
+    this.placeBuilding('settlement', cx - 2, cz + 2, true);
+    this.placeBuilding('market_rec', cx + 1, cz + 2, true);
+    this.placeBuilding('police_hq', cx + 4, cz + 2, true);
+    this.placeBuilding('fire_depot', cx + 1, cz + 5, true);
+    this.placeBuilding('hospital', cx + 4, cz + 5, true);
+    this.placeBuilding('farm', cx - 2, cz + 5, true);
+    this.placeBuilding('timber_mill', cx - 5, cz + 5, true);
+
+    // 2B. Heavy Industry Belt (connected cleanly to the Gravel Utility Bypass!)
     this.placeBuilding('diesel_gen', cx - 6, cz - 3, true);
     this.placeBuilding('smelter', cx - 3, cz - 3, true);
     this.placeBuilding('depot', cx + 1, cz - 3, true);
-    this.placeBuilding('mine_tower', cx - 4, cz - 7, true);
+    this.placeBuilding('mine_tower', cx - 4, cz - 6, true);
 
-    // Place Harbor Export Dock on the SE coast of the starter island
+    // Place Harbor Export Dock on the SE coast + connect with Gravel Utility Road!
     let dockRef = null;
     for (let r = 0; r < 24 && !dockRef; r++) {
       for (let dz = -r; dz <= r && !dockRef; dz++) {
         for (let dx = -r; dx <= r && !dockRef; dx++) {
-          const bx = cx + 8 + dx, bz = cz + 5 + dz;
+          const bx = cx + 8 + dx, bz = cz + 4 + dz;
           if (t.canBuildFootprint(bx, bz, 2, true)) {
             const res = this.placeBuilding('export_dock', bx, bz, true);
             dockRef = res.building;
@@ -165,21 +195,15 @@ export class LatticeCitySim {
       }
     }
     if (dockRef) {
-      for (let x = Math.min(cx + 9, dockRef.tx); x <= Math.max(cx + 9, dockRef.tx); x++) t.layRoad(x, cz);
-      for (let z = Math.min(cz, dockRef.tz - 1); z <= Math.max(cz, dockRef.tz - 1); z++) t.layRoad(dockRef.tx, z);
+      for (let x = Math.min(cx + 9, dockRef.tx); x <= Math.max(cx + 9, dockRef.tx); x++) t.layGravelRoad(x, cz + 1);
+      for (let z = Math.min(cz + 1, dockRef.tz - 1); z <= Math.max(cz + 1, dockRef.tz - 1); z++) t.layGravelRoad(dockRef.tx, z);
     }
 
     // 3. Starter Rectangular Open-Pit Mines + Shoreline Island Expansion Zone!
-    // (A) Starter Dirt & Clay Quarry (4x4, 3 layers deep) -> Dirt feeds Island Expansion!
-    t.setDigRect(cx - 11, cz - 2, cx - 8, cz + 1, 3);
+    t.setDigRect(cx - 11, cz - 3, cx - 8, cz, 3);      // Valley Dirt & Clay Pit (right on Gravel Bypass!)
+    t.setDigRect(cx - 8, cz - 10, cx - 5, cz - 8, 3);  // Iron Ridge Pit
+    t.setDigRect(cx + 6, cz - 8, cx + 8, cz - 6, 2);   // Coal & Oil Sands Pit
 
-    // (B) Starter Iron Ridge Quarry (4x3, 3 layers deep)
-    t.setDigRect(cx - 8, cz - 10, cx - 5, cz - 8, 3);
-
-    // (C) Starter Coal & Oil Sands Pit (3x3, 2 layers deep) on NE edge of starter island
-    t.setDigRect(cx + 6, cz - 8, cx + 8, cz - 6, 2);
-
-    // (D) Starter Island Border Expansion Zone (ocean strip on E/SE coast heading toward Rock & Oil Islands!)
     let dumpMarked = 0;
     const baseX = dockRef ? dockRef.tx + 2 : cx + 12;
     const baseZ = dockRef ? dockRef.tz : cz + 1;
@@ -194,20 +218,26 @@ export class LatticeCitySim {
       }
     }
 
-    // 4. Spawn starter ExcavationPro Heavy Iron Fleet (operated by your citizen workforce!)
-    this.spawnVehicle('excavator', cx - 8, cz);      // Valley Dirt Quarry
-    this.spawnVehicle('excavator', cx - 6, cz - 8);  // Iron Ridge Quarry
-    this.spawnVehicle('excavator', cx + 6, cz - 6);  // Coal & Oil Sands Quarry
-    this.spawnVehicle('dumptruck', cx - 6, cz);      // Hauls Dirt -> Island Border Expansion!
-    this.spawnVehicle('dumptruck', cx - 3, cz);      // Hauls Dirt -> Island Border Expansion!
-    this.spawnVehicle('dumptruck', cx - 4, cz - 5);  // Hauls Iron -> Smelter
-    this.spawnVehicle('dumptruck', cx + 4, cz - 5);  // Hauls Oil Sands/Coal -> Refinery & Smelter
-    this.spawnVehicle('bulldozer', cx + 3, cz);
+    // 4A. Spawn ExcavationPro Heavy Iron Fleet (routed on Gravel Utility Roads & Mine Ramps!)
+    this.spawnVehicle('excavator', cx - 8, cz - 1);
+    this.spawnVehicle('excavator', cx - 6, cz - 8);
+    this.spawnVehicle('excavator', cx + 6, cz - 6);
+    this.spawnVehicle('dumptruck', cx - 7, cz - 4);
+    this.spawnVehicle('dumptruck', cx - 2, cz - 4);
+    this.spawnVehicle('dumptruck', cx + 3, cz - 4);
+    this.spawnVehicle('dumptruck', cx + 8, cz - 4);
+    this.spawnVehicle('bulldozer', cx + 5, cz - 4);
 
-    // 5. Seed initial 42 citizens (enough to crew fleet + farm + timber mill + industry!)
-    this._syncCitizens(42);
+    // 4B. Spawn City Commuter Traffic on Downtown Paved Streets (Police/Fire/Ambulance auto-spawned above!)
+    this.spawnVehicle('city_car', cx - 4, cz + 1);
+    this.spawnVehicle('city_car', cx + 3, cz + 7);
+    this.spawnVehicle('city_car', cx, cz + 4);
+
+    // 5. Seed initial 46 citizens + spawn living 3D sidewalk walkers!
+    this._syncCitizens(46);
+    this._syncWalkers();
     this.runDayTick();
-    this.logEvent('Archipelago Colony online — Dig Dirt to expand your island toward Oil Sands, Timber & Rock islands!');
+    this.logEvent('Archipelago Colony online — Downtown traffic & emergency services active; heavy iron on Gravel Utility Roads!');
   }
 
   placeBuilding(typeId, tx, tz, free = false) {
@@ -230,14 +260,34 @@ export class LatticeCitySim {
       balance: 600, daysNeg: 0, status: 'operating',
     };
     this.buildings.push(b);
+    // Auto-dispatch Police Cruiser, Fire Truck, or Ambulance when placing Police HQ / Fire Depot / Hospital!
+    if (def.spawns) {
+      const roadTile = this._nearestRoadTile(tx, tz, 5);
+      const sx = roadTile ? roadTile.x : Math.max(1, tx);
+      const sz = roadTile ? roadTile.z : Math.max(1, tz - 1);
+      this.spawnVehicle(def.spawns, sx, sz, b.id);
+    }
     if (!free) {
       this.cash -= def.costCash;
       this.res.parts -= (def.costParts || 0);
       this.res.timber -= (def.costTimber || 0);
       this.res.rock -= (def.costRock || 0);
-      this.logEvent(`Built ${def.name} at (${tx}, ${tz})`);
+      this.logEvent(`Built ${def.name} at (${tx}, ${tz})${def.spawns ? ' — dispatched response vehicle!' : ''}`);
     }
     return { ok: true, building: b };
+  }
+
+  _nearestRoadTile(tx, tz, maxR = 6) {
+    const t = this.terrain;
+    for (let r = 0; r <= maxR; r++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const x = tx + dx, z = tz + dz;
+          if (t.inBounds(x, z) && t.road[t.idx(x, z)]) return { x, z };
+        }
+      }
+    }
+    return null;
   }
 
   demolishAt(tx, tz) {
@@ -250,12 +300,15 @@ export class LatticeCitySim {
         const b = this.buildings[idx];
         this.terrain.clearFootprint(b.tx, b.tz, b.size);
         this.buildings.splice(idx, 1);
+        // Remove emergency vehicle linked to demolished station
+        this.vehicles = this.vehicles.filter((v) => v.homeBldgId !== b.id);
         this.logEvent(`Demolished ${BUILDINGS[b.type].name}`);
         return true;
       }
     }
-    if (this.terrain.road[i]) {
+    if (this.terrain.road[i] || this.terrain.gravelRoad[i]) {
       this.terrain.road[i] = 0;
+      this.terrain.gravelRoad[i] = 0;
       this.terrain.dirty = true;
       return true;
     }
@@ -285,13 +338,27 @@ export class LatticeCitySim {
     return { ok: true, vehicle: v };
   }
 
-  spawnVehicle(kind, tx, tz) {
+  spawnVehicle(kind, tx, tz, homeBldgId = 0) {
     const w = this.terrain.tileToWorld(tx, tz);
+    const isCity = kind === 'police_car' || kind === 'fire_truck' || kind === 'ambulance' || kind === 'city_car';
+    const spdMap = {
+      police_car: 12.6,
+      ambulance: 12.2,
+      fire_truck: 11.4,
+      city_car: 10.6,
+      dumptruck: 10.4,
+      bulldozer: 6.8,
+      excavator: 5.8,
+    };
     const v = {
       id: this.vehSeq++,
       kind,
+      isCity,
+      homeBldgId,
       x: w.x,
       z: w.z,
+      rx: w.x, // right-hand lane rendered X
+      rz: w.z, // right-hand lane rendered Z
       yaw: 0,
       houseYaw: 0,
       boomPitch: 0,
@@ -303,8 +370,8 @@ export class LatticeCitySim {
       cargoType: null,
       cargoQty: 0,
       workTimer: 0,
-      // Relaxed slow-to-medium contemplative pacing at 1x!
-      speed: kind === 'dumptruck' ? 9.6 : kind === 'bulldozer' ? 6.2 : 5.2,
+      waitTimer: 0,
+      speed: spdMap[kind] || 9.0,
     };
     this.vehicles.push(v);
     return v;
@@ -340,27 +407,75 @@ export class LatticeCitySim {
     }
     const smelters = this.buildings.filter((b) => b.type === 'smelter');
     const refineries = this.buildings.filter((b) => b.type === 'diesel_gen');
+    const cityRoads = [];
+    for (let z = 1; z < GRID - 1; z++) {
+      for (let x = 1; x < GRID - 1; x++) {
+        if (this.terrain.road[z * GRID + x]) cityRoads.push({ x, z });
+      }
+    }
 
     for (const v of this.vehicles) {
-      if (v.kind === 'excavator') {
+      if (v.isCity) {
+        this._stepCityVehicle(v, sdt, cityRoads);
+      } else if (v.kind === 'excavator') {
         this._stepExcavator(v, effDt, digTiles, onFx);
       } else if (v.kind === 'dumptruck') {
         this._stepDumpTruck(v, effDt, digTiles, dumpTiles, smelters, refineries, onFx);
       } else if (v.kind === 'bulldozer') {
         this._stepBulldozer(v, effDt, digTiles, dumpTiles, onFx);
       }
+      // Update clean right-hand lane position so oncoming vehicles pass door-to-door with ZERO clipping!
+      const laneOff = v.isCity ? 0.96 : (v.kind === 'dumptruck' ? 0.88 : 0.0);
+      const curT = this.terrain.worldToTile(v.x, v.z);
+      const onRoad = this.terrain.inBounds(curT.x, curT.z) && (
+        this.terrain.road[this.terrain.idx(curT.x, curT.z)] || this.terrain.gravelRoad[this.terrain.idx(curT.x, curT.z)]
+      );
+      const effOff = onRoad ? laneOff : 0;
+      const rightX = Math.cos(v.yaw) * effOff;
+      const rightZ = -Math.sin(v.yaw) * effOff;
+      v.rx = v.x + rightX;
+      v.rz = v.z + rightZ;
     }
+
+    // Step living 3D sidewalk pedestrians!
+    this._stepWalkers(sdt, cityRoads);
+  }
+
+  // Forward Same-Lane Yielding: prevents vehicles from driving over or clipping through each other!
+  _shouldYield(v) {
+    const fwdX = Math.sin(v.yaw), fwdZ = Math.cos(v.yaw);
+    for (const o of this.vehicles) {
+      if (o === v) continue;
+      // Ignore off-road parked excavators when comparing against city cars
+      if (v.isCity !== o.isCity && Math.hypot(o.rx - v.rx, o.rz - v.rz) > 3.2) continue;
+      const dx = o.rx - v.rx, dz = o.rz - v.rz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > 22.0 || d2 < 0.01) continue;
+      const d = Math.sqrt(d2);
+      const ahead = (dx * fwdX + dz * fwdZ) / d;
+      if (ahead < 0.68) continue;
+      const lateral = Math.abs(dx * fwdZ - dz * fwdX);
+      if (lateral < 1.55 && d < 4.4) return true;
+    }
+    return false;
   }
 
   _moveToward(v, wx, wz, speed, dt) {
     const dx = wx - v.x, dz = wz - v.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 0.35) return true;
+    if (dist < 0.42) return true;
     const targetYaw = Math.atan2(dx, dz);
     let diff = targetYaw - v.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    v.yaw += diff * Math.min(1, dt * 6.0);
+    v.yaw += diff * Math.min(1, dt * 7.5);
+    // Smooth traffic yielding so vehicles queue politely instead of driving through each other!
+    if (this._shouldYield(v)) {
+      v.waitTimer = (v.waitTimer || 0) + dt;
+      if (v.waitTimer < 1.8) return false; // brief timeout prevents permanent gridlock
+    } else {
+      v.waitTimer = 0;
+    }
     const step = Math.min(dist, speed * dt);
     v.x += (dx / dist) * step;
     v.z += (dz / dist) * step;
@@ -378,7 +493,7 @@ export class LatticeCitySim {
     return best;
   }
 
-  _findHaulPath(sx, sz, gx, gz) {
+  _findHaulPath(sx, sz, gx, gz, mode = 'heavy') {
     const t = this.terrain;
     sx = Math.max(0, Math.min(GRID - 1, sx));
     sz = Math.max(0, Math.min(GRID - 1, sz));
@@ -389,11 +504,17 @@ export class LatticeCitySim {
     if (startI === goalI) return [{ x: gx, z: gz }];
 
     const n = GRID * GRID;
-    const dist = new Float32Array(n);
+    if (!this._pfDist || this._pfDist.length !== n) {
+      this._pfDist = new Float32Array(n);
+      this._pfPrev = new Int32Array(n);
+      this._pfVis = new Uint8Array(n);
+    }
+    const dist = this._pfDist;
+    const prev = this._pfPrev;
+    const vis = this._pfVis;
     dist.fill(1e9);
-    const prev = new Int32Array(n);
     prev.fill(-1);
-    const vis = new Uint8Array(n);
+    vis.fill(0);
 
     const heapI = [startI];
     const heapD = [0];
@@ -449,7 +570,14 @@ export class LatticeCitySim {
         if (vis[ni]) continue;
         if (ni !== goalI && (t.bldg[ni] || t.oceanMask[ni])) continue;
 
-        let stepCost = t.road[ni] ? 1.0 : (t.mineRoad[ni] ? 1.15 : 3.4);
+        let stepCost;
+        if (mode === 'city') {
+          // City & emergency vehicles stay strictly on illuminated Paved City Streets!
+          stepCost = t.road[ni] ? 0.8 : (t.gravelRoad[ni] ? 6.5 : 22.0);
+        } else {
+          // Heavy Yellow Mining Equipment strongly prefers Gravel Utility Roads & Mine Ramps, staying OFF city streets!
+          stepCost = t.gravelRoad[ni] ? 0.85 : (t.mineRoad[ni] ? 1.0 : (t.road[ni] ? 4.8 : 3.2));
+        }
         const dh = Math.abs(t.height[ni] - curH);
         if (dh > 0.9) stepCost += dh * 9.0;
         const nd = curD + stepCost;
@@ -478,7 +606,7 @@ export class LatticeCitySim {
     v.targetTx = gx;
     v.targetTz = gz;
     const cur = this.terrain.worldToTile(v.x, v.z);
-    v.path = this._findHaulPath(cur.x, cur.z, gx, gz);
+    v.path = this._findHaulPath(cur.x, cur.z, gx, gz, v.isCity ? 'city' : 'heavy');
   }
 
   _followPath(v, speed, dt) {
@@ -491,12 +619,94 @@ export class LatticeCitySim {
     const w = t.tileToWorld(wp.x, wp.z);
     const cur = t.worldToTile(v.x, v.z);
     const ci = t.inBounds(cur.x, cur.z) ? t.idx(cur.x, cur.z) : 0;
-    const roadMult = t.road[ci] ? 1.25 : (t.mineRoad[ci] ? 1.12 : 0.85);
+    const roadMult = t.road[ci] ? 1.25 : (t.gravelRoad[ci] ? 1.22 : (t.mineRoad[ci] ? 1.10 : 0.85));
     if (this._moveToward(v, w.x, w.z, speed * roadMult, dt)) {
       v.path.shift();
       return v.path.length === 0;
     }
     return false;
+  }
+
+  // City Emergency & Commuter Vehicle Patrol AI (Police Cruiser, Fire Truck, Ambulance, City Car)
+  _stepCityVehicle(v, dt, cityRoads) {
+    if (!cityRoads.length) return;
+    if (v.state === 'idle' || !v.path || !v.path.length) {
+      const pick = cityRoads[(v.id * 7 + this.day * 3 + Math.floor(Math.random() * cityRoads.length)) % cityRoads.length];
+      this._setVehicleGoal(v, pick.x, pick.z);
+      v.state = 'patrol';
+      return;
+    }
+    if (this._followPath(v, v.speed, dt)) {
+      v.state = 'idle';
+    }
+  }
+
+  // Living 3D Citizens strolling cleanly on City Sidewalks — O(1) neighbor stepping, zero GC!
+  _syncWalkers() {
+    const t = this.terrain;
+    const roads = [];
+    for (let z = 1; z < GRID - 1; z++) {
+      for (let x = 1; x < GRID - 1; x++) {
+        if (t.road[z * GRID + x]) roads.push({ x, z });
+      }
+    }
+    if (!roads.length) return;
+    const want = Math.min(44, Math.max(14, Math.round(this.citizens.length * 0.72)));
+    while (this.walkers.length < want) {
+      const idx = this.walkers.length;
+      const start = roads[idx % roads.length];
+      const w = t.tileToWorld(start.x, start.z);
+      this.walkers.push({
+        id: idx + 1,
+        x: w.x, z: w.z,
+        rx: w.x, rz: w.z,
+        tx: start.x, tz: start.z,
+        prevTx: start.x, prevTz: start.z,
+        yaw: (idx % 4) * (Math.PI * 0.5),
+        side: (idx % 2 === 0) ? 1 : -1,
+        speed: 1.85 + (idx % 5) * 0.22,
+        phase: idx * 1.1,
+        colorIdx: idx % 6,
+        isWorker: idx % 4 === 0,
+      });
+    }
+    if (this.walkers.length > want) this.walkers.length = want;
+  }
+
+  _stepWalkers(dt, cityRoads) {
+    if (!cityRoads.length) return;
+    const t = this.terrain;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const p of this.walkers) {
+      const w = t.tileToWorld(p.tx, p.tz);
+      const dx = w.x - p.x, dz = w.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.35) {
+        // Pick next connected city street tile in O(1) (avoid immediate U-turn unless at a corner dead-end)
+        const cands = [];
+        for (const [ox, oz] of dirs) {
+          const nx = p.tx + ox, nz = p.tz + oz;
+          if (t.inBounds(nx, nz) && t.road[t.idx(nx, nz)]) cands.push({ x: nx, z: nz });
+        }
+        if (cands.length) {
+          const fwd = cands.filter((c) => c.x !== p.prevTx || c.z !== p.prevTz);
+          const pool = fwd.length ? fwd : cands;
+          const pick = pool[(p.id + Math.floor(Math.random() * pool.length)) % pool.length];
+          p.prevTx = p.tx; p.prevTz = p.tz;
+          p.tx = pick.x; p.tz = pick.z;
+        }
+      } else {
+        p.yaw = Math.atan2(dx, dz);
+        const step = Math.min(dist, p.speed * dt);
+        p.x += (dx / dist) * step;
+        p.z += (dz / dist) * step;
+        p.phase += dt * 7.5;
+      }
+      // Keep pedestrians cleanly on the outer concrete sidewalk curb (±2.15m from road center — NEVER in traffic!)
+      const swOff = 2.15 * p.side;
+      p.rx = p.x + Math.cos(p.yaw) * swOff;
+      p.rz = p.z - Math.sin(p.yaw) * swOff;
+    }
   }
 
   _pickPitBenchTile(v, digTiles) {
@@ -741,13 +951,15 @@ export class LatticeCitySim {
     const recVenues = [];
     const policeList = [];
 
-    // Every Excavator, Dump Truck & Bulldozer creates 3 operator jobs for your citizens!
-    const fleetCrewCap = this.vehicles.length * 3;
+    // Every HEAVY Excavator, Dump Truck & Bulldozer creates 3 operator jobs for your citizens!
+    const heavyCount = this.vehicles.filter((v) => !v.isCity).length;
+    const fleetCrewCap = heavyCount * 3;
     const fleetSlot = { b: { id: -1, workers: [] }, cap: fleetCrewCap, isFleet: true };
     if (fleetCrewCap > 0) {
       jobsCap += fleetCrewCap;
       workplaces.push(fleetSlot);
     }
+    this.daily.fleetUpkeep = heavyCount * 6;
 
     for (const b of this.buildings) {
       const def = BUILDINGS[b.type];
@@ -920,6 +1132,11 @@ export class LatticeCitySim {
     }
     const avgCrime = crimeCnt ? crimeSum / crimeCnt : Math.max(0, Math.min(100, baseCrime));
 
+    // Hospital & Fire Depot health/safety mood boost!
+    const hasHospital = this.buildings.some((b) => b.type === 'hospital');
+    const hasFire = this.buildings.some((b) => b.type === 'fire_depot');
+    const civicMood = (hasHospital ? 6 : 0) + (hasFire ? 4 : 0);
+
     // 6. Mood, Immigration & Collapse Departures
     let moodSum = 0, walletSum = 0;
     const taxMood = this.taxRate <= 6 ? (7 - this.taxRate) * 3 : (this.taxRate > 10 ? -(this.taxRate - 10) * 4.2 : 0);
@@ -933,6 +1150,7 @@ export class LatticeCitySim {
         + (c.money >= 25 ? 8 : (c.money < 12 ? -14 : 0))
         + (powerFactor < 0.8 ? -14 : 4)
         + foodMood
+        + civicMood
         - avgCrime * 0.42
         + taxMood
       ));
@@ -954,6 +1172,7 @@ export class LatticeCitySim {
     if (this.citizens.length < beforeLen) {
       this.logEvent(`${beforeLen - this.citizens.length} citizen(s) left the archipelago (unrest/collapse)`, 'warn');
     }
+    this._syncWalkers();
 
     // 7. Settle City Treasury
     const net = this.daily.tax + this.daily.exportRev - this.daily.upkeep;

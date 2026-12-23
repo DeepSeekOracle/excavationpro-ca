@@ -29,6 +29,8 @@ const MODEL_FILES = [
   'mine_tower', 'smelter', 'diesel_gen', 'depot',
   'settlement', 'market_rec', 'police_hq', 'export_dock',
   'farm', 'timber_mill',
+  'fire_depot', 'hospital',
+  'police_car', 'fire_truck', 'ambulance', 'city_car',
 ];
 
 const CARGO_COLORS = {
@@ -241,7 +243,7 @@ class LatticeCityApp {
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 25;
     sun.shadow.camera.far = 520;
-    const d = 215;
+    const d = 285;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -259,7 +261,9 @@ class LatticeCityApp {
 
     this.bldgGroup = new THREE.Group();
     this.vehGroup = new THREE.Group();
-    this.scene.add(this.bldgGroup, this.vehGroup);
+    this.walkerGroup = new THREE.Group();
+    this.scene.add(this.bldgGroup, this.vehGroup, this.walkerGroup);
+    this._initWalkerMeshes();
     this.fx = new ParticleSystem(this.scene);
 
     this._onResize();
@@ -354,6 +358,72 @@ class LatticeCityApp {
     return inst;
   }
 
+  // Instanced 3D Living Citizens (1.55m tall walking cleanly on City Sidewalks — 1 draw call per part!)
+  _initWalkerMeshes() {
+    this.maxWalkers = 64;
+    const bodyGeo = new THREE.BoxGeometry(0.46, 0.88, 0.34);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, flatShading: true });
+    const headGeo = new THREE.BoxGeometry(0.36, 0.36, 0.36);
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xf4cfa8, roughness: 0.8, flatShading: true });
+    const hatGeo = new THREE.BoxGeometry(0.42, 0.14, 0.42);
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6, flatShading: true });
+
+    this.walkerBodies = new THREE.InstancedMesh(bodyGeo, bodyMat, this.maxWalkers);
+    this.walkerHeads = new THREE.InstancedMesh(headGeo, headMat, this.maxWalkers);
+    this.walkerHats = new THREE.InstancedMesh(hatGeo, hatMat, this.maxWalkers);
+    this.walkerBodies.castShadow = true;
+    this.walkerBodies.frustumCulled = false;
+    this.walkerHeads.frustumCulled = false;
+    this.walkerHats.frustumCulled = false;
+    this.walkerGroup.add(this.walkerBodies, this.walkerHeads, this.walkerHats);
+    this._walkerDummy = new THREE.Object3D();
+    this._walkerColors = [
+      new THREE.Color(0x3b82f6), new THREE.Color(0x14b8a6), new THREE.Color(0xf59e0b),
+      new THREE.Color(0xef4444), new THREE.Color(0x22c55e), new THREE.Color(0xe2e8f0),
+    ];
+  }
+
+  _syncWalkerMeshes() {
+    if (!this.walkerBodies || !this.sim) return;
+    const list = this.sim.walkers || [];
+    const cnt = Math.min(this.maxWalkers, list.length);
+    const d = this._walkerDummy;
+    const t = this.terrain;
+
+    this.walkerBodies.count = cnt;
+    this.walkerHeads.count = cnt;
+    this.walkerHats.count = cnt;
+
+    for (let i = 0; i < cnt; i++) {
+      const p = list[i];
+      const y = t.heightAtWorld(p.rx, p.rz) + 0.08;
+      const bob = Math.abs(Math.sin(p.phase)) * 0.10;
+
+      d.rotation.set(0, p.yaw, 0);
+      d.scale.set(1, 1, 1);
+      d.position.set(p.rx, y + 0.56 + bob, p.rz);
+      d.updateMatrix();
+      this.walkerBodies.setMatrixAt(i, d.matrix);
+      this.walkerBodies.setColorAt(i, this._walkerColors[p.colorIdx % this._walkerColors.length]);
+
+      d.position.set(p.rx, y + 1.20 + bob, p.rz);
+      d.updateMatrix();
+      this.walkerHeads.setMatrixAt(i, d.matrix);
+
+      // Workers wear ExcavationPro amber hard-hats; citizens wear subtle hair/caps
+      d.scale.set(p.isWorker ? 1.05 : 0.85, p.isWorker ? 1.0 : 0.6, p.isWorker ? 1.05 : 0.85);
+      d.position.set(p.rx, y + 1.43 + bob, p.rz);
+      d.updateMatrix();
+      this.walkerHats.setMatrixAt(i, d.matrix);
+      this.walkerHats.setColorAt(i, p.isWorker ? this._walkerColors[2] : new THREE.Color(0x2d3340));
+    }
+    this.walkerBodies.instanceMatrix.needsUpdate = true;
+    this.walkerHeads.instanceMatrix.needsUpdate = true;
+    this.walkerHats.instanceMatrix.needsUpdate = true;
+    if (this.walkerBodies.instanceColor) this.walkerBodies.instanceColor.needsUpdate = true;
+    if (this.walkerHats.instanceColor) this.walkerHats.instanceColor.needsUpdate = true;
+  }
+
   _syncBuildings() {
     const alive = new Set();
     for (const b of this.sim.buildings) {
@@ -361,7 +431,10 @@ class LatticeCityApp {
       let grp = this.bldgMeshes.get(b.id);
       if (!grp) {
         grp = new THREE.Group();
-        grp.add(this._instantiateModel(b.type, 1.1));
+        const mdl = this._instantiateModel(b.type, 1.1);
+        // Scale buildings cleanly to 5.2m parcels (2x2 = 10.4m city blocks)
+        mdl.scale.setScalar(1.22);
+        grp.add(mdl);
         this.bldgGroup.add(grp);
         this.bldgMeshes.set(b.id, grp);
       }
@@ -417,8 +490,33 @@ class LatticeCityApp {
       refs.bedPivot = bedPivot;
       refs.cargoMesh = cargoMesh;
       refs.cargoMat = cargoMat;
+    } else if (v.kind === 'bulldozer') {
+      root.add(this._instantiateModel('bulldozer_hd', 1.15));
+      root.scale.setScalar(0.84);
+    } else if (v.isCity) {
+      // City & Emergency Vehicles (Police Cruiser, Fire Truck, Ambulance, Commuter Car) at exact road scale!
+      root.add(this._instantiateModel(v.kind, 1.0));
+      if (v.kind === 'police_car' || v.kind === 'fire_truck' || v.kind === 'ambulance') {
+        const sGeo = new THREE.SphereGeometry(0.18, 6, 6);
+        const sMatA = new THREE.MeshBasicMaterial({ color: v.kind === 'police_car' ? 0x3b82f6 : 0xef4444 });
+        const sMatB = new THREE.MeshBasicMaterial({ color: v.kind === 'ambulance' ? 0xffffff : 0xef4444 });
+        const beaconA = new THREE.Mesh(sGeo, sMatA);
+        const beaconB = new THREE.Mesh(sGeo, sMatB);
+        const by = v.kind === 'fire_truck' ? 2.04 : (v.kind === 'ambulance' ? 1.92 : 1.32);
+        const bz = v.kind === 'fire_truck' ? 1.52 : (v.kind === 'ambulance' ? 0.55 : -0.05);
+        beaconA.position.set(-0.28, by, bz);
+        beaconB.position.set(0.28, by, bz);
+        root.add(beaconA, beaconB);
+        refs.beaconA = beaconA;
+        refs.beaconB = beaconB;
+      }
     } else {
       root.add(this._instantiateModel('bulldozer_hd', 1.15));
+    }
+
+    if (v.kind === 'excavator' || v.kind === 'dumptruck') {
+      // Crisp heavy-iron scale (~2.05m wide, ~2.1m tall -> +3.2m clearance under 5.4m street lights!)
+      root.scale.setScalar(0.84);
     }
 
     this.vehGroup.add(root);
@@ -427,6 +525,7 @@ class LatticeCityApp {
 
   _syncVehicles() {
     const alive = new Set();
+    const strobe = Math.floor(this.elapsed * 7) % 2 === 0;
     for (const v of this.sim.vehicles) {
       alive.add(v.id);
       let rig = this.vehMeshes.get(v.id);
@@ -435,18 +534,20 @@ class LatticeCityApp {
         this.vehMeshes.set(v.id, rig);
       }
 
-      const hC = this.terrain.heightAtWorld(v.x, v.z);
-      const vt = this.terrain.worldToTile(v.x, v.z);
+      const px = v.rx != null ? v.rx : v.x;
+      const pz = v.rz != null ? v.rz : v.z;
+      const hC = this.terrain.heightAtWorld(px, pz);
+      const vt = this.terrain.worldToTile(px, pz);
       const isOc = this.terrain.inBounds(vt.x, vt.z) && this.terrain.oceanMask[this.terrain.idx(vt.x, vt.z)];
       const y = isOc ? Math.max(SEA_LEVEL + 0.08, hC) : hC;
-      rig.root.position.set(v.x, y, v.z);
+      rig.root.position.set(px, y, pz);
 
       const fwdX = Math.sin(v.yaw), fwdZ = Math.cos(v.yaw);
       const rightX = Math.cos(v.yaw), rightZ = -Math.sin(v.yaw);
-      const hF = this.terrain.heightAtWorld(v.x + fwdX * 1.4, v.z + fwdZ * 1.4);
-      const hB = this.terrain.heightAtWorld(v.x - fwdX * 1.4, v.z - fwdZ * 1.4);
-      const hR = this.terrain.heightAtWorld(v.x + rightX * 1.1, v.z + rightZ * 1.1);
-      const hL = this.terrain.heightAtWorld(v.x - rightX * 1.1, v.z - rightZ * 1.1);
+      const hF = this.terrain.heightAtWorld(px + fwdX * 1.4, pz + fwdZ * 1.4);
+      const hB = this.terrain.heightAtWorld(px - fwdX * 1.4, pz - fwdZ * 1.4);
+      const hR = this.terrain.heightAtWorld(px + rightX * 1.1, pz + rightZ * 1.1);
+      const hL = this.terrain.heightAtWorld(px - rightX * 1.1, pz - rightZ * 1.1);
       const pitch = Math.max(-0.42, Math.min(0.42, Math.atan2(hB - hF, 2.8)));
       const roll = Math.max(-0.35, Math.min(0.35, Math.atan2(hL - hR, 2.2)));
 
@@ -464,6 +565,10 @@ class LatticeCityApp {
         if (hasCargo && v.cargoType && CARGO_COLORS[v.cargoType]) {
           rig.cargoMat.color.setHex(CARGO_COLORS[v.cargoType]);
         }
+      }
+      if (rig.beaconA && rig.beaconB) {
+        rig.beaconA.visible = strobe;
+        rig.beaconB.visible = !strobe;
       }
     }
     for (const [id, rig] of this.vehMeshes.entries()) {
@@ -637,7 +742,7 @@ class LatticeCityApp {
         return;
       }
       this._raycastHover();
-      if (this.painting && this.hoverTile && (this.tool === 'road' || this.tool === 'bulldoze')) {
+      if (this.painting && this.hoverTile && (this.tool === 'road' || this.tool === 'gravel' || this.tool === 'bulldoze')) {
         this._applyToolAt(this.hoverTile.x, this.hoverTile.z, false);
       }
     });
@@ -814,10 +919,19 @@ class LatticeCityApp {
   _applyToolAt(tx, tz, isClick) {
     if (this.tool === 'road') {
       const hasRock = this.sim.res.rock >= 2;
-      const roadCash = hasRock ? 10 : 18;
+      const roadCash = hasRock ? 12 : 20;
       if (this.sim.cash >= roadCash && this.terrain.layRoad(tx, tz)) {
         this.sim.cash -= roadCash;
         if (hasRock) this.sim.res.rock -= 2;
+        this.sound.playRoad();
+        this._updateHUD(true);
+      }
+    } else if (this.tool === 'gravel') {
+      const hasRock = this.sim.res.rock >= 1;
+      const gCash = hasRock ? 6 : 10;
+      if (this.sim.cash >= gCash && this.terrain.layGravelRoad(tx, tz)) {
+        this.sim.cash -= gCash;
+        if (hasRock) this.sim.res.rock -= 1;
         this.sound.playRoad();
         this._updateHUD(true);
       }
@@ -882,36 +996,37 @@ class LatticeCityApp {
     const cx = ((GRID >> 1) - 1 + 0.5) * TILE - HALF_WORLD;
     const cz = ((GRID >> 1) + 1 + 0.5) * TILE - HALF_WORLD;
     if (preset === 'overview') {
-      this.goalTarget.set(cx + 4, 1.5, cz - 2);
+      this.goalTarget.set(cx + 6, 1.5, cz + 4);
       this.goalYaw = Math.PI * 0.24;
       this.goalPitch = 0.62;
-      this.goalDist = 152;
+      this.goalDist = 195;
     } else if (preset === 'mine') {
       const exc = this.sim.vehicles.find((v) => v.kind === 'excavator' && v.id === 2) || this.sim.vehicles.find((v) => v.kind === 'excavator');
-      this.goalTarget.set(exc ? exc.x : cx - 26, 2.4, exc ? exc.z : cz - 34);
+      this.goalTarget.set(exc ? exc.x : cx - 32, 2.4, exc ? exc.z : cz - 42);
       this.goalYaw = Math.PI * 0.24;
       this.goalPitch = 0.44;
-      this.goalDist = 24;
+      this.goalDist = 30;
     } else if (preset === 'harbor') {
       const dock = this.sim.buildings.find((b) => b.type === 'export_dock');
-      const dx = dock ? (dock.tx + 3.0) * TILE - HALF_WORLD : cx + 44;
-      const dz = dock ? (dock.tz + 1.0) * TILE - HALF_WORLD : cz + 14;
+      const dx = dock ? (dock.tx + 3.0) * TILE - HALF_WORLD : cx + 54;
+      const dz = dock ? (dock.tz + 1.0) * TILE - HALF_WORLD : cz + 18;
       this.goalTarget.set(dx, 0.8, dz);
       this.goalYaw = Math.PI * 0.16;
       this.goalPitch = 0.48;
-      this.goalDist = 44;
+      this.goalDist = 52;
     } else if (preset === 'pit') {
       const px = ((GRID >> 1) - 10.5) * TILE - HALF_WORLD;
-      const pz = ((GRID >> 1) + 0.5) * TILE - HALF_WORLD;
+      const pz = ((GRID >> 1) - 0.5) * TILE - HALF_WORLD;
       this.goalTarget.set(px, 0.2, pz);
       this.goalYaw = Math.PI * 0.28;
       this.goalPitch = 0.54;
-      this.goalDist = 34;
+      this.goalDist = 42;
     } else if (preset === 'colony') {
-      this.goalTarget.set(cx - 2, 1.5, cz + 4);
-      this.goalYaw = Math.PI * 0.28;
-      this.goalPitch = 0.54;
-      this.goalDist = 56;
+      // Illuminated Downtown Street Scene: Sidewalks, 5.4m Street Lights, Walking Citizens & Emergency Fleet!
+      this.goalTarget.set(cx + 4, 1.8, cz + 22);
+      this.goalYaw = Math.PI * 0.25;
+      this.goalPitch = 0.44;
+      this.goalDist = 48;
     }
   }
 
@@ -921,12 +1036,11 @@ class LatticeCityApp {
       // Gently orbits the active ExcavationPro Excavator digging the Dirt Pit + Colony on the right 60% of the screen!
       this.menuOrbitAngle += dt * 0.085;
       const pitX = ((GRID >> 1) - 9.5) * TILE - HALF_WORLD;
-      const pitZ = ((GRID >> 1) + 0.5) * TILE - HALF_WORLD;
-      // Offset look target slightly left so the pit & excavator frame gorgeously to the right of the menu panel!
+      const pitZ = ((GRID >> 1) - 0.5) * TILE - HALF_WORLD;
       const yaw = 0.35 + Math.sin(this.menuOrbitAngle) * 0.42;
       const pitch = 0.48;
-      const dist = 36;
-      this.camTarget.set(pitX - 9, 1.4, pitZ + 3);
+      const dist = 46;
+      this.camTarget.set(pitX - 11, 1.4, pitZ + 3);
       this.camYaw = yaw;
       this.camPitch = pitch;
       this.camDist = dist;
@@ -1497,6 +1611,7 @@ class LatticeCityApp {
 
     this._updateCamera(dt);
     this.env.update(dt, this.inMainMenu ? 0.5 : this.sim.simSpeed, this.options, this.camTarget, this.sound);
+    this.terrain.setStreetLightGlow(this.env.streetGlow);
 
     // Run real-time excavation/hauling (keeps Main Menu live background digging!)
     this.sim.stepRealtime(dt, (x, y, z, kind) => {
@@ -1530,6 +1645,7 @@ class LatticeCityApp {
     }
 
     if (this.modelsReady) this._syncVehicles();
+    this._syncWalkerMeshes();
     this.fx.update(dt);
 
     // Memory-safe Auto-Save (only in active play, never spamming localStorage!)
@@ -1568,6 +1684,8 @@ class LatticeCityApp {
         this.options.weatherMode = weather;
         this.env.rainIntensity = weather === 'rain' ? 1.0 : 0.0;
         this.env.update(0.05, 1, this.options, this.camTarget, null);
+        this.terrain.setStreetLightGlow(this.env.streetGlow);
+        this._syncWalkerMeshes();
         this._updateHUD(true);
         this.renderer.render(this.scene, this.camera);
       },
@@ -1619,6 +1737,7 @@ class LatticeCityApp {
         if (this.terrain.overlayDirty) this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
         this._syncBuildings();
         this._syncVehicles();
+        this._syncWalkerMeshes();
         this._updateHUD(true);
         this.renderer.render(this.scene, this.camera);
       },

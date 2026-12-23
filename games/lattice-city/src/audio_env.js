@@ -325,11 +325,17 @@ export class EnvironmentController {
     this.timeHours = 10.5;
     this.weather = 'clear';
     this.rainIntensity = 0;
+    this.streetGlow = 0;
     this.weatherTimer = 0;
 
-    this.colonyGlow = new THREE.PointLight(0xffb454, 0, 140, 1.4);
-    this.colonyGlow.position.set(-4, 16, 4);
-    scene.add(this.colonyGlow);
+    // Warm pooled city avenue lights that softly illuminate downtown buildings & sidewalks at night!
+    this.colonyGlow = new THREE.PointLight(0xffb454, 0, 150, 1.35);
+    this.colonyGlow.position.set(-4, 18, 12);
+    this.avenueGlowE = new THREE.PointLight(0xffc068, 0, 110, 1.45);
+    this.avenueGlowE.position.set(22, 12, 22);
+    this.avenueGlowW = new THREE.PointLight(0xffc068, 0, 110, 1.45);
+    this.avenueGlowW.position.set(-24, 12, 18);
+    scene.add(this.colonyGlow, this.avenueGlowE, this.avenueGlowW);
 
     this._initStars();
     this._initRain();
@@ -459,7 +465,10 @@ export class EnvironmentController {
     this.hemiLight.color.setHex(nightFactor > 0.55 ? 0x3b598a : 0xdff4ff);
     if (this.rimLight) this.rimLight.intensity = 0.45 + nightFactor * 0.35;
 
-    this.colonyGlow.intensity = nightFactor * 4.5;
+    this.streetGlow = Math.max(nightFactor, this.rainIntensity * 0.55);
+    this.colonyGlow.intensity = this.streetGlow * 5.2;
+    this.avenueGlowE.intensity = this.streetGlow * 3.8;
+    this.avenueGlowW.intensity = this.streetGlow * 3.8;
     if (this.stars) this.stars.material.opacity = Math.max(0, (nightFactor - 0.25) * 1.25 * (1 - this.rainIntensity));
 
     const showRain = this.weather === 'rain' && opts.particles !== false && this.rainIntensity > 0.35;
