@@ -1348,10 +1348,11 @@ html.studio-mode #popoutBtn { display: none; }
 
 /* Full editor mode on smaller screens */
 @media (max-width: 900px) {
-  html.studio-mode, html.studio-mode body { height: auto; overflow: auto; }
-  html.studio-mode .app-frame { height: auto; min-height: 100dvh; }
+  html.studio-mode { height: auto; overflow: auto; }
+  html.studio-mode body { height: auto; overflow: visible; }
+  html.studio-mode .app-frame { height: auto; min-height: 100dvh; overflow: visible; }
   html.studio-mode .app-body { flex: none; height: auto; grid-template-rows: auto; }
-  .studio-mode-bar { height: 52px; padding: 0 10px; }
+  .studio-mode-bar { position: sticky; top: 0; z-index: 45; height: 52px; padding: 0 10px; }
   .mode-bar-note { display: none; }
   .mode-bar-btn { height: 44px; }
 }

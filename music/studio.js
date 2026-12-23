@@ -441,6 +441,14 @@
   let lameJsPromise = null;
   let dragCount = 0;
   let bootComplete = false;
+  const studioTabId = newId('tab');
+  let sessionSyncChannel = null;
+  let localSessionSavedAt = 0;
+  let remoteSyncPendingAt = 0;
+  let remoteSyncTimer = null;
+  let sessionSyncReloading = false;
+  let lastRemoteNoticeAt = 0;
+  let leavingFullEditor = false;
 
   // ------------------------------------------------------------
   // Small state helpers
@@ -737,6 +745,7 @@
     saveAgain = false;
     try {
       const database = await ensureDb();
+      const savedAt = Date.now();
       const used = [...collectUsedBufferIds()];
       for (const id of used) {
         if (savedBufferIds.has(id)) continue;
@@ -758,9 +767,11 @@
       await idbPut(database, 'meta', 'current', {
         project: snapshotProject(),
         bufferIds: used,
-        savedAt: Date.now()
+        savedAt
       });
+      localSessionSavedAt = savedAt;
       setSaveStatus('Saved locally');
+      broadcastSessionSave(savedAt);
     } catch (error) {
       console.error('[Studio] autosave failed', error);
       setSaveStatus('Autosave unavailable — use Save', 'error');
@@ -3178,6 +3189,96 @@
     }
   }
 
+  // ------------------------------------------------------------
+  // Cross-window local-session sync
+  // ------------------------------------------------------------
+  function broadcastSessionSave(savedAt) {
+    if (!sessionSyncChannel) return;
+    try {
+      sessionSyncChannel.postMessage({ type: 'studio-saved', tabId: studioTabId, savedAt });
+    } catch (error) { /* a closing tab can lose its channel */ }
+  }
+
+  function initSessionSync() {
+    if (typeof window.BroadcastChannel !== 'function') return;
+    try {
+      sessionSyncChannel = new window.BroadcastChannel('excavationpro-studio-session');
+      sessionSyncChannel.addEventListener('message', (event) => {
+        const message = event.data;
+        if (!message || message.type !== 'studio-saved' || message.tabId === studioTabId) return;
+        noteRemoteSessionSave(Number(message.savedAt));
+      });
+    } catch (error) {
+      sessionSyncChannel = null;
+    }
+  }
+
+  function noteRemoteSessionSave(savedAt) {
+    if (!Number.isFinite(savedAt) || savedAt <= 0 || savedAt <= localSessionSavedAt) return;
+    remoteSyncPendingAt = Math.max(remoteSyncPendingAt, savedAt);
+    if (remoteSyncTimer) return;
+    remoteSyncTimer = window.setTimeout(() => {
+      remoteSyncTimer = null;
+      maybeSyncFromRemote();
+    }, 250);
+  }
+
+  function notifyRemoteSessionConflict() {
+    if (Date.now() - lastRemoteNoticeAt < 4000) return;
+    lastRemoteNoticeAt = Date.now();
+    showToast('Another studio window saved newer changes. Reload here before editing further.', 'error', 5000);
+  }
+
+  async function syncSessionFromDisk() {
+    if (sessionSyncReloading) return;
+    if (remoteSyncPendingAt <= localSessionSavedAt) return;
+    sessionSyncReloading = true;
+    try {
+      const restored = await restoreSavedSession();
+      if (restored) {
+        setSaveStatus('Synced from another window');
+        for (const toast of el.toastStack ? el.toastStack.children : []) toast.remove();
+      }
+    } catch (error) {
+      console.warn('[Studio] cross-window sync failed', error);
+    } finally {
+      sessionSyncReloading = false;
+    }
+    if (remoteSyncPendingAt > localSessionSavedAt && bootComplete) maybeSyncFromRemote();
+  }
+
+  function remoteSyncReady() {
+    if (!bootComplete || !remoteSyncPendingAt || remoteSyncPendingAt <= localSessionSavedAt) return false;
+    if (sessionSyncReloading) return false;
+    if (recording || recordingStarting || transportStarting || exporting || importBusy) return false;
+    if (saveTimer || saveInFlight || history.pending || audio.transport.playing) return false;
+    if (document.querySelector('dialog[open]')) return false;
+    return true;
+  }
+
+  function maybeSyncFromRemote() {
+    if (remoteSyncTimer) return;
+    if (!remoteSyncReady()) return;
+    if (document.hasFocus()) {
+      notifyRemoteSessionConflict();
+      return;
+    }
+    syncSessionFromDisk();
+  }
+
+  function syncRemoteOnFocus() {
+    if (!bootComplete || !remoteSyncPendingAt || remoteSyncPendingAt <= localSessionSavedAt) return;
+    if (remoteSyncTimer) {
+      window.clearTimeout(remoteSyncTimer);
+      remoteSyncTimer = null;
+    }
+    if (!remoteSyncReady()) {
+      notifyRemoteSessionConflict();
+      return;
+    }
+    syncSessionFromDisk();
+  }
+
   async function replaceSessionData(projectData, bufferData, options = {}) {
     if (recording) {
       showToast('Stop recording before replacing the session.');
@@ -3235,6 +3336,11 @@
     }
     if (audio.transport.playing) stopTransportAt(0);
     project = loaded.project;
+    history.undo = [];
+    history.redo = [];
+    history.pending = null;
+    clipClipboard = null;
+    localSessionSavedAt = Number(loaded.meta.savedAt) || localSessionSavedAt;
     buffers.clear();
     savedBufferIds.clear();
     for (const item of loaded.buffers) {
@@ -4429,6 +4535,16 @@
         window.clearTimeout(saveTimer);
         saveTimer = null;
         saveSessionNow();
+      } else if (document.visibilityState === 'visible') {
+        syncRemoteOnFocus();
+      }
+    });
+    window.addEventListener('focus', syncRemoteOnFocus);
+    window.addEventListener('blur', () => {
+      if (saveTimer) {
+        window.clearTimeout(saveTimer);
+        saveTimer = null;
+        saveSessionNow();
       }
     });
     window.addEventListener('pagehide', () => {
@@ -4593,20 +4709,33 @@
     el.modeFullscreenBtn.setAttribute('aria-pressed', String(active));
   }
 
-  function exitFullEditor() {
-    if (recording) {
+  async function exitFullEditor() {
+    if (leavingFullEditor) return;
+    if (recording || recordingStarting) {
       showToast('Stop recording before leaving the full editor.');
       return;
     }
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
+    leavingFullEditor = true;
+    try {
+      flushPendingEdit();
+      if (saveTimer) {
+        window.clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      try { await saveSessionNow(); } catch (error) { /* save reports its own status */ }
+      await waitForSaveIdle();
+      if (document.fullscreenElement && document.exitFullscreen) {
+        try { await document.exitFullscreen(); } catch (error) { /* browser refused */ }
+      }
+      if (window.opener && !window.opener.closed) {
+        try { window.opener.location.reload(); } catch (error) { /* cross-origin opener */ }
+        window.close();
+        return;
+      }
+      window.location.href = '/music/';
+    } finally {
+      leavingFullEditor = false;
     }
-    if (window.opener && !window.opener.closed) {
-      try { window.opener.location.reload(); } catch (error) { /* cross-origin opener */ }
-      window.close();
-      return;
-    }
-    window.location.href = '/music/';
   }
 
   // ------------------------------------------------------------
@@ -4615,6 +4744,7 @@
   async function boot() {
     try {
       applyStudioModeChrome();
+      initSessionSync();
       audio.ctx = createLiveContext();
       initLabs();
       bindEvents();
@@ -4645,7 +4775,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.1.0',
+        version: '1.2.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
@@ -4667,18 +4797,26 @@
           clipboard: !!clipClipboard,
           fullscreen: !!document.fullscreenElement,
           mp3EncoderReady: !!window.lamejs,
+          sessionSavedAt: localSessionSavedAt,
+          syncChannel: !!sessionSyncChannel,
+          remoteSyncPending: remoteSyncPendingAt > localSessionSavedAt,
           history: { undo: history.undo.length, redo: history.redo.length },
           savedBuffers: savedBufferIds.size
         })
       };
+      if (remoteSyncPendingAt > localSessionSavedAt) maybeSyncFromRemote();
     } catch (error) {
       console.error('[Studio] boot failed', error);
+      const failure = String((error && error.message) || '');
+      const message = /Web Audio API/.test(failure)
+        ? 'This browser does not support the Web Audio API. Try a current Chrome, Edge, or Firefox.'
+        : 'The studio could not start. Reload the page or try a current browser.';
       if (el.appLoading) {
         el.appLoading.hidden = false;
         const label = el.appLoading.querySelector('span:last-child');
-        if (label) label.textContent = 'The studio could not start. Reload the page or try a current browser.';
+        if (label) label.textContent = message;
       }
-      showToast('The studio could not start.', 'error', 7000);
+      showToast(message, 'error', 7000);
     }
   }
 

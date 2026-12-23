@@ -99,6 +99,7 @@
         "16-bit and 24-bit WAV mixdown",
         "320 kbps MP3 mixdown",
         "Local autosave and project archive",
+        "Background-window local session sync",
         "No account and no audio upload"
       ],
       "author": { "@id": "https://excavationpro.ca/#person" },
@@ -142,7 +143,7 @@
         {
           "@type": "Question",
           "name": "What is the full editor mode?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode." }
+          "acceptedAnswer": { "@type": "Answer", "text": "The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode. Background studio windows reload the latest local save." }
         },
         {
           "@type": "Question",
@@ -418,7 +419,7 @@
         </div>
       </noscript>
 
-      <div class="studio-mode-bar" id="studioModeBar">
+      <div class="studio-mode-bar" id="studioModeBar" role="region" aria-label="Full editor controls">
         <span class="brand-mark" aria-label="Excavationpro Studio full editor">
           <svg class="brand-glyph" viewBox="0 0 40 40" aria-hidden="true">
             <rect x="1" y="1" width="38" height="38" rx="10" fill="#0b1118" stroke="rgba(228,174,97,.42)"></rect>
@@ -432,7 +433,7 @@
         <span class="mode-bar-note">Same local session · autosaved in this browser</span>
         <div class="mode-bar-actions">
           <button class="mode-bar-btn" id="modeImportBtn" type="button" title="Import your own audio files" aria-label="Import audio"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span>Import audio</span></button>
-          <button class="mode-bar-btn" id="modeFullscreenBtn" type="button" title="Toggle full screen" aria-label="Toggle full screen"><svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg><span>Full screen</span></button>
+          <button class="mode-bar-btn" id="modeFullscreenBtn" type="button" title="Toggle full screen (F)" aria-label="Toggle full screen"><svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg><span>Full screen</span></button>
           <button class="mode-bar-btn" id="exitStudioBtn" type="button" title="Leave the full editor" aria-label="Exit full editor"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg><span>Exit</span></button>
         </div>
       </div>
@@ -785,7 +786,7 @@
         </details>
         <details class="faq">
           <summary>What is the full editor mode?</summary>
-          <p>The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode. Use it for longer sessions; the embedded studio and the full editor share one session, so keep one editor window active at a time.</p>
+          <p>The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode. When another studio window saves, a background window reloads that local session; avoid editing two windows at the same time.</p>
         </details>
         <details class="faq">
           <summary>Where are my recordings stored?</summary>
@@ -1107,13 +1108,13 @@
         </div>
         <div>
           <h3>Storage &amp; honesty</h3>
-          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV or MP3 export contains the finished mix. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies; use one editor window at a time.</p>
+          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV or MP3 export contains the finished mix. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies. When two studio windows are open, the unfocused window reloads the latest local save; avoid editing two windows at once.</p>
         </div>
       </div>
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), and Lucide icons (ISC). No analytics on the editor itself. The site's optional consent-gated AdSense script can load on the page; there are no ad units inside the studio.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.1 · Music Architect</span>
+      <span class="dialog-note">Version 1.2 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
