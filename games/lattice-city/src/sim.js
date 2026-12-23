@@ -4,7 +4,7 @@
 // Bridge to distant Oil Sands (Fuel), Timber Forest (Housing), Rock Mountain (Roads), and Iron/Coal Islands ->
 // Feed & House citizens via Colony Farms & Settlements -> Citizens crew your heavy equipment & city economy!
 
-import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.0e';
+import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.0f';
 
 export const BUILDINGS = {
   mine_tower: {
@@ -87,8 +87,8 @@ export class LatticeCitySim {
 
   reset(plantStarter = true) {
     this.day = 1;
-    this.simSpeed = 1;          // 0=pause, 1 (relaxed 2min/day), 2 (1min/day), 4 (30s/day)
-    this.dayLengthSec = 120.0;  // 1 full 24h Day/Night cycle = 120 real seconds at 1x!
+    this.simSpeed = 1;          // 0=pause, 1 (super-chill 5min/day normal speed), 2 (2.5min/day), 4 (75s/day)
+    this.dayLengthSec = 300.0;  // 1 full 24h Day/Night cycle = 5 relaxed real minutes at 1x!
     this.dayTimer = (8.5 / 24) * this.dayLengthSec; // Always begin at cheerful 08:30 AM morning!
     this.taxRate = 7;
 
@@ -115,6 +115,9 @@ export class LatticeCitySim {
     this.citizens = [];
     this.citSeq = 1;
     this.crimeField = new Float32Array(GRID * GRID);
+    this.trafficField = new Float32Array(GRID * GRID);
+    this.trafficStats = { activeCars: 0, activeWalkers: 0, yielding: 0, peakCongestion: 0 };
+    this._trafficOverlayTimer = 0;
     this.events = [];
 
     this.fleetStaffRatio = 1.0;
@@ -234,11 +237,12 @@ export class LatticeCitySim {
     this.spawnVehicle('city_car', cx + 3, cz + 7);
     this.spawnVehicle('city_car', cx, cz + 4);
 
-    // 5. Seed initial 46 citizens + spawn living 3D sidewalk walkers!
+    // 5. Seed initial 46 citizens, map every Home/Job/Rec slot FIRST, then spawn living citizen-linked walkers & commuters!
     this._syncCitizens(46);
+    this.runDayTick(false); // Populate initial stats & Home/Job/Rec mappings cleanly without advancing Day 1 -> Day 2!
+    this._syncCommuterVehicles();
     this._syncWalkers();
-    this.runDayTick(false); // Populate initial stats cleanly without advancing Day 1 -> Day 2!
-    this.logEvent('Archipelago Colony online — Downtown traffic & emergency services active; heavy iron on Gravel Utility Roads!');
+    this.logEvent('Archipelago Colony online — Citizens commuting between Homes, Jobs & Markets on smooth streets!');
   }
 
   placeBuilding(typeId, tx, tz, free = false) {
@@ -342,14 +346,15 @@ export class LatticeCitySim {
   spawnVehicle(kind, tx, tz, homeBldgId = 0) {
     const w = this.terrain.tileToWorld(tx, tz);
     const isCity = kind === 'police_car' || kind === 'fire_truck' || kind === 'ambulance' || kind === 'city_car';
+    // Super-chill normal cruise speeds (1x feels calm & diorama-smooth; 2x / 4x speeds everything up!)
     const spdMap = {
-      police_car: 9.8,
-      ambulance: 9.6,
-      fire_truck: 9.0,
-      city_car: 8.6,
-      dumptruck: 8.4,
-      bulldozer: 5.8,
-      excavator: 5.0,
+      police_car: 6.4,
+      ambulance: 6.6,
+      fire_truck: 6.0,
+      city_car: 5.8,
+      dumptruck: 5.4,
+      bulldozer: 3.9,
+      excavator: 3.4,
     };
     const v = {
       id: this.vehSeq++,
@@ -358,21 +363,27 @@ export class LatticeCitySim {
       homeBldgId,
       x: w.x,
       z: w.z,
-      rx: w.x, // right-hand lane rendered X
-      rz: w.z, // right-hand lane rendered Z
+      rx: w.x,
+      rz: w.z,
       yaw: 0,
+      curSpeed: 0,
+      curLaneOff: 0,
       houseYaw: 0,
       boomPitch: 0,
       bedTilt: 0,
       state: 'idle',
+      tripKind: isCity ? 'commute' : 'haul',
+      destName: '',
       targetTx: tx,
       targetTz: tz,
       path: [],
+      smoothPath: [],
       cargoType: null,
       cargoQty: 0,
       workTimer: 0,
       waitTimer: 0,
-      speed: spdMap[kind] || 9.0,
+      dwellTimer: 0,
+      speed: spdMap[kind] || 5.8,
     };
     this.vehicles.push(v);
     return v;
@@ -382,13 +393,44 @@ export class LatticeCitySim {
     return (this.dayTimer / this.dayLengthSec) * 24.0;
   }
 
-  // ---- Real-Time 3D Vehicle Kinematics & Island Expansion Loop ------------
+  // Scale city commuter cars dynamically with actual housed/employed population!
+  _syncCommuterVehicles() {
+    const t = this.terrain;
+    const settlements = this.buildings.filter((b) => b.type === 'settlement');
+    const roads = [];
+    for (let z = 1; z < GRID - 1; z++) {
+      for (let x = 1; x < GRID - 1; x++) {
+        if (t.road[z * GRID + x]) roads.push({ x, z });
+      }
+    }
+    if (!roads.length) return;
+    const want = Math.min(14, Math.max(2, Math.floor(this.citizens.length / 10)));
+    const cars = this.vehicles.filter((v) => v.kind === 'city_car');
+    if (cars.length < want) {
+      for (let k = cars.length; k < want; k++) {
+        const home = settlements.length ? settlements[k % settlements.length] : null;
+        const rTile = home ? this._roadNearBuilding(home, 8) : null;
+        const pick = rTile || roads[(k * 5) % roads.length];
+        this.spawnVehicle('city_car', pick.x, pick.z, home ? home.id : 0);
+      }
+    } else if (cars.length > want) {
+      let drop = cars.length - want;
+      for (let i = this.vehicles.length - 1; i >= 0 && drop > 0; i--) {
+        if (this.vehicles[i].kind === 'city_car') {
+          this.vehicles.splice(i, 1);
+          drop--;
+        }
+      }
+    }
+  }
+
+  // ---- Real-Time 3D Smooth Vehicle Kinematics, Citizen Flow & Expansion ----
   stepRealtime(dt, onFx) {
     const spd = this.simSpeed;
     if (spd <= 0) return;
     const sdt = dt * spd;
 
-    // Synced 24-hour Day/Night clock: 1 full 24h cycle = 120s at 1x -> Day increments cleanly at midnight 00:00!
+    // Synced 24-hour Day/Night clock: 1 full 24h cycle = 300s (5 chill minutes) at 1x -> Day increments cleanly at midnight 00:00!
     this.dayTimer += sdt;
     while (this.dayTimer >= this.dayLengthSec) {
       this.dayTimer -= this.dayLengthSec;
@@ -396,7 +438,6 @@ export class LatticeCitySim {
     }
 
     // Equipment speed scales with BOTH Diesel supply AND Citizen Operator Crew Staffing!
-    // More workers -> more equipment moving dirt -> faster island expansion!
     const fuelFactor = this.res.diesel > 1 ? 1.0 : 0.16;
     const crewFactor = 0.35 + 0.65 * this.fleetStaffRatio;
     const effDt = sdt * fuelFactor * crewFactor;
@@ -419,8 +460,26 @@ export class LatticeCitySim {
       }
     }
 
+    // Smoothly decay live traffic/congestion heatmap so flow reflects current movement
+    const decay = Math.exp(-sdt * 0.22);
+    const tf = this.trafficField;
+    let peakCong = 0;
+    for (let i = 0; i < tf.length; i++) {
+      if (tf[i] > 0.1) {
+        tf[i] *= decay;
+        if (tf[i] > peakCong) peakCong = tf[i];
+      } else {
+        tf[i] = 0;
+      }
+    }
+
+    let yieldingCnt = 0;
+    let activeCars = 0;
+    const t = this.terrain;
+
     for (const v of this.vehicles) {
       if (v.isCity) {
+        activeCars++;
         this._stepCityVehicle(v, sdt, cityRoads);
       } else if (v.kind === 'excavator') {
         this._stepExcavator(v, effDt, digTiles, onFx);
@@ -429,61 +488,189 @@ export class LatticeCitySim {
       } else if (v.kind === 'bulldozer') {
         this._stepBulldozer(v, effDt, digTiles, dumpTiles, onFx);
       }
-      // Update clean right-hand lane position so oncoming vehicles pass door-to-door with ZERO clipping!
-      const laneOff = v.isCity ? 0.96 : (v.kind === 'dumptruck' ? 0.88 : 0.0);
-      const curT = this.terrain.worldToTile(v.x, v.z);
-      const onRoad = this.terrain.inBounds(curT.x, curT.z) && (
-        this.terrain.road[this.terrain.idx(curT.x, curT.z)] || this.terrain.gravelRoad[this.terrain.idx(curT.x, curT.z)]
-      );
-      const effOff = onRoad ? laneOff : 0;
-      const rightX = Math.cos(v.yaw) * effOff;
-      const rightZ = -Math.sin(v.yaw) * effOff;
-      v.rx = v.x + rightX;
-      v.rz = v.z + rightZ;
+      // Smooth waypoints already bake right-hand lane offsets cleanly (zero corner pop!)
+      v.rx = v.x;
+      v.rz = v.z;
+
+      const ct = t.worldToTile(v.x, v.z);
+      if (t.inBounds(ct.x, ct.z)) {
+        const ci = t.idx(ct.x, ct.z);
+        if (t.road[ci] || t.gravelRoad[ci]) {
+          const isYield = v.waitTimer > 0.12;
+          if (isYield) yieldingCnt++;
+          const add = (isYield ? 28.0 : (v.curSpeed > 0.5 ? 10.5 : 3.5)) * sdt;
+          tf[ci] = Math.min(100, tf[ci] + add);
+          if (tf[ci] > peakCong) peakCong = tf[ci];
+        }
+      }
     }
 
-    // Step living 3D sidewalk pedestrians!
+    // Step living 3D sidewalk pedestrians tied to real Home / Work / Rec citizen trips!
     this._stepWalkers(sdt, cityRoads);
+
+    this.trafficStats = {
+      activeCars,
+      activeWalkers: this.walkers.length,
+      yielding: yieldingCnt,
+      peakCongestion: Math.round(peakCong),
+    };
   }
 
-  // Forward Same-Lane Yielding: prevents vehicles from driving over or clipping through each other!
-  _shouldYield(v) {
+  // Forward Same-Lane Yielding: returns 0..1 speed multiplier so vehicles brake smoothly into queues!
+  _yieldFactor(v) {
     const fwdX = Math.sin(v.yaw), fwdZ = Math.cos(v.yaw);
+    let minFactor = 1.0;
     for (const o of this.vehicles) {
       if (o === v) continue;
-      // Ignore off-road parked excavators when comparing against city cars
-      if (v.isCity !== o.isCity && Math.hypot(o.rx - v.rx, o.rz - v.rz) > 3.2) continue;
-      const dx = o.rx - v.rx, dz = o.rz - v.rz;
+      const dx = o.x - v.x, dz = o.z - v.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 > 22.0 || d2 < 0.01) continue;
+      if (d2 > 42.0 || d2 < 0.001) continue;
+      if (v.isCity !== o.isCity && d2 > 14.0) continue;
       const d = Math.sqrt(d2);
       const ahead = (dx * fwdX + dz * fwdZ) / d;
-      if (ahead < 0.68) continue;
+      if (ahead < 0.62) continue;
+      // Only yield to vehicles in our lane (or directly across our nose)
       const lateral = Math.abs(dx * fwdZ - dz * fwdX);
-      if (lateral < 1.55 && d < 4.4) return true;
+      if (lateral > 1.48) continue;
+      // Ignore oncoming vehicles travelling in the opposite direction cleanly in the other lane
+      const dirDot = fwdX * Math.sin(o.yaw) + fwdZ * Math.cos(o.yaw);
+      if (dirDot < -0.55 && lateral > 0.72) continue;
+      if (d < 3.5) return 0.0;
+      if (d < 6.4) {
+        const f = Math.max(0, (d - 3.5) / 2.9);
+        if (f < minFactor) minFactor = f;
+      }
     }
-    return false;
+    return minFactor;
   }
 
-  _moveToward(v, wx, wz, speed, dt) {
+  // Convert tile path into smooth right-hand lane waypoints with quadratic-Bezier rounded corners!
+  _buildSmoothWaypoints(tilePath, mode = 'heavy', laneOff = 0.92) {
+    const t = this.terrain;
+    if (!tilePath || !tilePath.length) return [];
+    const pts = tilePath.map((p) => {
+      const w = t.tileToWorld(p.x, p.z);
+      const i = t.idx(p.x, p.z);
+      const onRoad = t.road[i] === 1 || t.gravelRoad[i] === 1;
+      return { x: w.x, z: w.z, tx: p.x, tz: p.z, onRoad };
+    });
+    if (pts.length === 1) return [{ x: pts[0].x, z: pts[0].z, tx: pts[0].tx, tz: pts[0].tz, corner: false }];
+
+    const out = [];
+    const filletR = 1.95; // Corner turn radius inside 5.2m tile -> wide left turns, tight right turns!
+
+    const unitDir = (a, b) => {
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const l = Math.hypot(dx, dz) || 1;
+      return { x: dx / l, z: dz / l };
+    };
+    // True Three.js right-hand normal R = F x U = (-fz, fx) -> North American right-hand traffic!
+    const rightOf = (d) => ({ x: -d.z, z: d.x });
+
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const off = p.onRoad ? laneOff : 0;
+
+      if (i === 0) {
+        const dNext = unitDir(p, pts[1]);
+        const r = rightOf(dNext);
+        out.push({ x: p.x + r.x * off, z: p.z + r.z * off, tx: p.tx, tz: p.tz, corner: false });
+        continue;
+      }
+      if (i === pts.length - 1) {
+        const dPrev = unitDir(pts[i - 1], p);
+        const r = rightOf(dPrev);
+        out.push({ x: p.x + r.x * off, z: p.z + r.z * off, tx: p.tx, tz: p.tz, corner: false });
+        continue;
+      }
+
+      const d1 = unitDir(pts[i - 1], p);
+      const d2 = unitDir(p, pts[i + 1]);
+      const dot = d1.x * d2.x + d1.z * d2.z;
+      const r1 = rightOf(d1);
+      const r2 = rightOf(d2);
+
+      if (dot > 0.95) {
+        // Straight continuation: single clean right-hand lane point
+        out.push({ x: p.x + r1.x * off, z: p.z + r1.z * off, tx: p.tx, tz: p.tz, corner: false });
+      } else if (dot < -0.8) {
+        // Rare U-turn at dead-end: smooth wide semicircular turn around tile center
+        const ax = p.x - d1.x * 1.1 + r1.x * off;
+        const az = p.z - d1.z * 1.1 + r1.z * off;
+        const bx = p.x + d2.x * 1.1 + r2.x * off;
+        const bz = p.z + d2.z * 1.1 + r2.z * off;
+        const cx = p.x + d1.x * 1.15;
+        const cz = p.z + d1.z * 1.15;
+        for (const u of [0.25, 0.5, 0.75, 1.0]) {
+          const mu = 1 - u;
+          out.push({
+            x: mu * mu * ax + 2 * mu * u * cx + u * u * bx,
+            z: mu * mu * az + 2 * mu * u * cz + u * u * bz,
+            tx: p.tx, tz: p.tz, corner: true,
+          });
+        }
+      } else {
+        // 90-degree corner: exact intersection C of incoming & outgoing right-hand lane lines!
+        // Tight right turns, wide sweeping left turns via 3-sample quadratic Bezier arc!
+        const ax = p.x - d1.x * filletR + r1.x * off;
+        const az = p.z - d1.z * filletR + r1.z * off;
+        const bx = p.x + d2.x * filletR + r2.x * off;
+        const bz = p.z + d2.z * filletR + r2.z * off;
+        const cx = p.x + (r1.x + r2.x) * off;
+        const cz = p.z + (r1.z + r2.z) * off;
+        for (const u of [0.0, 0.33, 0.67, 1.0]) {
+          const mu = 1 - u;
+          out.push({
+            x: mu * mu * ax + 2 * mu * u * cx + u * u * bx,
+            z: mu * mu * az + 2 * mu * u * cz + u * u * bz,
+            tx: p.tx, tz: p.tz, corner: true,
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  _moveToward(v, wx, wz, targetSpeed, dt, isCorner = false, isFinal = false) {
     const dx = wx - v.x, dz = wz - v.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 0.42) return true;
+    const arrivalR = isFinal ? 0.48 : 0.78;
+    if (dist < arrivalR) return true;
+
     const targetYaw = Math.atan2(dx, dz);
     let diff = targetYaw - v.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    v.yaw += diff * Math.min(1, dt * 7.5);
-    // Smooth traffic yielding so vehicles queue politely instead of driving through each other!
-    if (this._shouldYield(v)) {
+
+    // Smooth steering rate-limited turn so vehicles carve arcs cleanly instead of snapping!
+    const steerRate = isCorner ? 5.6 : 4.8;
+    const maxStepYaw = steerRate * dt;
+    v.yaw += Math.max(-maxStepYaw, Math.min(maxStepYaw, diff * Math.min(1, dt * 6.5)));
+
+    // Gentle speed modulation around corners, approach to stops, and polite yielding in queues
+    const yFactor = this._yieldFactor(v);
+    if (yFactor < 0.25) {
       v.waitTimer = (v.waitTimer || 0) + dt;
-      if (v.waitTimer < 1.8) return false; // brief timeout prevents permanent gridlock
     } else {
-      v.waitTimer = 0;
+      v.waitTimer = Math.max(0, (v.waitTimer || 0) - dt * 2);
     }
-    const step = Math.min(dist, speed * dt);
-    v.x += (dx / dist) * step;
-    v.z += (dz / dist) * step;
+    // Brief deadlock relief only if stuck > 2.6s behind a permanently stopped vehicle
+    const effYield = v.waitTimer > 2.6 ? Math.max(0.45, yFactor) : yFactor;
+    const angleSlow = Math.max(0.55, 1.0 - Math.abs(diff) * 0.35);
+    const cornerSlow = isCorner ? 0.74 : 1.0;
+    const stopSlow = (isFinal && dist < 2.2) ? Math.max(0.35, dist / 2.2) : 1.0;
+    const desired = targetSpeed * cornerSlow * angleSlow * stopSlow * effYield;
+
+    // Smooth acceleration & braking (no instant jump-start or freeze!)
+    const cur = v.curSpeed || 0;
+    const rate = desired > cur ? 4.2 : 8.5;
+    v.curSpeed = cur + Math.max(-rate * dt, Math.min(rate * dt, desired - cur));
+
+    const step = Math.min(dist, Math.max(0, v.curSpeed) * dt);
+    if (step > 0.0001) {
+      v.x += (dx / dist) * step;
+      v.z += (dz / dist) * step;
+    }
     return false;
   }
 
@@ -496,6 +683,77 @@ export class LatticeCitySim {
       if (d < bestD) { bestD = d; best = p; }
     }
     return best;
+  }
+
+  _roadNearBuilding(b, maxR = 8) {
+    if (!b) return null;
+    const t = this.terrain;
+    const cx = b.tx + (b.size > 1 ? 1 : 0);
+    const cz = b.tz + (b.size > 1 ? 1 : 0);
+    let best = null, bestD = 1e9;
+    for (let dz = -maxR; dz <= maxR; dz++) {
+      for (let dx = -maxR; dx <= maxR; dx++) {
+        const x = cx + dx, z = cz + dz;
+        if (!t.inBounds(x, z) || !t.road[t.idx(x, z)]) continue;
+        const d = dx * dx + dz * dz;
+        if (d < bestD) { bestD = d; best = { x, z }; }
+      }
+    }
+    return best;
+  }
+
+  // Ultra-fast Road-Only BFS for sidewalk pedestrians & city commuters (<0.03ms, zero GC!)
+  _findRoadBFS(sx, sz, gx, gz) {
+    const t = this.terrain;
+    if (!t.inBounds(sx, sz) || !t.inBounds(gx, gz)) return [];
+    const startI = sz * GRID + sx;
+    const goalI = gz * GRID + gx;
+    if (startI === goalI) return [{ x: gx, z: gz }];
+
+    const n = GRID * GRID;
+    if (!this._bfsPrev || this._bfsPrev.length !== n) {
+      this._bfsPrev = new Int32Array(n);
+      this._bfsVis = new Uint8Array(n);
+      this._bfsQueue = new Int32Array(n);
+    }
+    const prev = this._bfsPrev;
+    const vis = this._bfsVis;
+    const q = this._bfsQueue;
+    vis.fill(0);
+
+    let head = 0, tail = 0;
+    q[tail++] = startI;
+    vis[startI] = 1;
+    prev[startI] = -1;
+
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    let found = false;
+    while (head < tail && tail < 1400) {
+      const cur = q[head++];
+      if (cur === goalI) { found = true; break; }
+      const cx = cur % GRID, cz = (cur / GRID) | 0;
+      for (const [dx, dz] of dirs) {
+        const nx = cx + dx, nz = cz + dz;
+        if (nx < 0 || nz < 0 || nx >= GRID || nz >= GRID) continue;
+        const ni = nz * GRID + nx;
+        if (vis[ni] || !t.road[ni]) continue;
+        vis[ni] = 1;
+        prev[ni] = cur;
+        q[tail++] = ni;
+      }
+    }
+    if (!found) return [];
+    const out = [];
+    let c = goalI;
+    let guard = 0;
+    while (c !== -1 && guard < 180) {
+      out.push({ x: c % GRID, z: (c / GRID) | 0 });
+      if (c === startI) break;
+      c = prev[c];
+      guard++;
+    }
+    out.reverse();
+    return out;
   }
 
   _findHaulPath(sx, sz, gx, gz, mode = 'heavy') {
@@ -611,42 +869,129 @@ export class LatticeCitySim {
     v.targetTx = gx;
     v.targetTz = gz;
     const cur = this.terrain.worldToTile(v.x, v.z);
-    v.path = this._findHaulPath(cur.x, cur.z, gx, gz, v.isCity ? 'city' : 'heavy');
+    const mode = v.isCity ? 'city' : 'heavy';
+    let tilePath = null;
+    if (v.isCity && this.terrain.inBounds(cur.x, cur.z) && this.terrain.road[this.terrain.idx(cur.x, cur.z)]
+      && this.terrain.inBounds(gx, gz) && this.terrain.road[this.terrain.idx(gx, gz)]) {
+      tilePath = this._findRoadBFS(cur.x, cur.z, gx, gz);
+    }
+    if (!tilePath || !tilePath.length) {
+      tilePath = [{ x: cur.x, z: cur.z }, ...this._findHaulPath(cur.x, cur.z, gx, gz, mode)];
+    }
+    v.path = tilePath;
+    const laneOff = v.isCity ? 0.96 : (v.kind === 'dumptruck' ? 0.88 : 0.0);
+    v.smoothPath = this._buildSmoothWaypoints(tilePath, mode, laneOff);
+    // Skip redundant point right under the vehicle's wheels
+    while (v.smoothPath.length > 1 && Math.hypot(v.smoothPath[0].x - v.x, v.smoothPath[0].z - v.z) < 1.0) {
+      v.smoothPath.shift();
+    }
   }
 
   _followPath(v, speed, dt) {
     const t = this.terrain;
-    if (!v.path || !v.path.length) {
+    if (!v.smoothPath || !v.smoothPath.length) {
       const w = t.tileToWorld(v.targetTx, v.targetTz);
-      return this._moveToward(v, w.x, w.z, speed, dt);
+      return this._moveToward(v, w.x, w.z, speed, dt, false, true);
     }
-    const wp = v.path[0];
-    const w = t.tileToWorld(wp.x, wp.z);
+    const wp = v.smoothPath[0];
     const cur = t.worldToTile(v.x, v.z);
     const ci = t.inBounds(cur.x, cur.z) ? t.idx(cur.x, cur.z) : 0;
-    const roadMult = t.road[ci] ? 1.25 : (t.gravelRoad[ci] ? 1.22 : (t.mineRoad[ci] ? 1.10 : 0.85));
-    if (this._moveToward(v, w.x, w.z, speed * roadMult, dt)) {
-      v.path.shift();
-      return v.path.length === 0;
+    const roadMult = t.road[ci] ? 1.18 : (t.gravelRoad[ci] ? 1.15 : (t.mineRoad[ci] ? 1.06 : 0.86));
+    const isFinal = v.smoothPath.length === 1;
+    if (this._moveToward(v, wp.x, wp.z, speed * roadMult, dt, !!wp.corner, isFinal)) {
+      v.smoothPath.shift();
+      return v.smoothPath.length === 0;
     }
     return false;
   }
 
-  // City Emergency & Commuter Vehicle Patrol AI (Police Cruiser, Fire Truck, Ambulance, City Car)
+  // City Emergency & Population-Linked Commuter Traffic AI
   _stepCityVehicle(v, dt, cityRoads) {
     if (!cityRoads.length) return;
-    if (v.state === 'idle' || !v.path || !v.path.length) {
-      const pick = cityRoads[(v.id * 7 + this.day * 3 + Math.floor(Math.random() * cityRoads.length)) % cityRoads.length];
-      this._setVehicleGoal(v, pick.x, pick.z);
+    if (v.dwellTimer > 0) {
+      v.dwellTimer -= dt;
+      v.curSpeed = Math.max(0, (v.curSpeed || 0) - dt * 8.0);
+      return;
+    }
+    if (v.state === 'idle' || !v.smoothPath || !v.smoothPath.length) {
+      const hrs = this.getTimeHours();
+      let destBldg = null;
+      let goalTile = null;
+
+      if (v.kind === 'police_car') {
+        // Patrol high-crime roads or loop downtown avenues & Police HQ
+        let hottest = null, maxC = -1;
+        for (let k = 0; k < 8; k++) {
+          const r = cityRoads[(v.id * 11 + this.day * 5 + Math.floor(Math.random() * cityRoads.length)) % cityRoads.length];
+          const c = this.crimeField[r.z * GRID + r.x] || 0;
+          if (c > maxC) { maxC = c; hottest = r; }
+        }
+        goalTile = hottest || cityRoads[0];
+        v.destName = maxC > 12 ? 'Crime Patrol' : 'Downtown Patrol';
+      } else if (v.kind === 'fire_truck') {
+        const ind = this.buildings.filter((b) => b.type === 'smelter' || b.type === 'diesel_gen' || b.type === 'fire_depot' || b.type === 'timber_mill');
+        destBldg = ind.length ? ind[(v.id + Math.floor(Math.random() * ind.length)) % ind.length] : null;
+        v.destName = destBldg ? BUILDINGS[destBldg.type].name : 'Industrial Patrol';
+      } else if (v.kind === 'ambulance') {
+        const med = this.buildings.filter((b) => b.type === 'hospital' || b.type === 'settlement' || b.type === 'market_rec');
+        destBldg = med.length ? med[(v.id + Math.floor(Math.random() * med.length)) % med.length] : null;
+        v.destName = destBldg ? BUILDINGS[destBldg.type].name : 'Medical Response';
+      } else {
+        // Real Commuter Car: alternates Home (Settlement) -> Workplace -> Market/Rec -> Home based on time of day!
+        const homes = this.buildings.filter((b) => b.type === 'settlement');
+        const works = this.buildings.filter((b) => BUILDINGS[b.type]?.jobs > 0);
+        const recs = this.buildings.filter((b) => b.type === 'market_rec');
+        const phase = v.tripKind === 'to_work' ? 'to_rec'
+          : (v.tripKind === 'to_rec' ? 'to_home' : (hrs >= 6 && hrs < 15 ? 'to_work' : (hrs < 21 ? 'to_rec' : 'to_home')));
+        v.tripKind = phase;
+        const pool = phase === 'to_work' ? (works.length ? works : homes)
+          : (phase === 'to_rec' ? (recs.length ? recs : homes) : (homes.length ? homes : cityRoads));
+        if (pool.length && pool[0].tx !== undefined && pool[0].size !== undefined) {
+          destBldg = pool[(v.id + Math.floor(Math.random() * pool.length)) % pool.length];
+          v.destName = BUILDINGS[destBldg.type].name;
+        }
+      }
+
+      if (destBldg) goalTile = this._roadNearBuilding(destBldg, 9);
+      if (!goalTile) goalTile = cityRoads[(v.id * 7 + Math.floor(Math.random() * cityRoads.length)) % cityRoads.length];
+
+      this._setVehicleGoal(v, goalTile.x, goalTile.z);
       v.state = 'patrol';
       return;
     }
     if (this._followPath(v, v.speed, dt)) {
       v.state = 'idle';
+      // Pause peacefully at destination (longer at night for calm nocturnal streets)
+      const hrs = this.getTimeHours();
+      const nightRest = (hrs >= 22 || hrs < 5.5) ? 4.2 : 1.4;
+      v.dwellTimer = nightRest + (v.id % 3) * 0.7;
     }
   }
 
-  // Living 3D Citizens strolling cleanly on City Sidewalks — O(1) neighbor stepping, zero GC!
+  // Living 3D Citizens tied 1:1 to the deep citizen engine (Home <-> Work <-> Rec)
+  _classifyCitizenRole(c) {
+    if (!c) return { role: 'shopper', colorIdx: 0, isWorker: false };
+    if (c.homeId === null || c.jobId === null) {
+      return { role: 'seeking', colorIdx: 5, isWorker: false };
+    }
+    if (c.jobId === -1) {
+      return { role: 'operator', colorIdx: 2, isWorker: true }; // Amber hi-vis + hardhat
+    }
+    const jobB = this.buildings.find((b) => b.id === c.jobId);
+    if (jobB) {
+      if (jobB.type === 'smelter' || jobB.type === 'diesel_gen' || jobB.type === 'mine_tower' || jobB.type === 'depot' || jobB.type === 'export_dock') {
+        return { role: 'industry', colorIdx: 2, isWorker: true }; // Industrial amber hi-vis + hardhat
+      }
+      if (jobB.type === 'farm' || jobB.type === 'timber_mill') {
+        return { role: 'farm', colorIdx: 4, isWorker: false }; // Forest green workwear
+      }
+      if (jobB.type === 'market_rec' || jobB.type === 'hospital' || jobB.type === 'police_hq' || jobB.type === 'fire_depot') {
+        return { role: 'civic', colorIdx: 1, isWorker: false }; // Teal civic uniform
+      }
+    }
+    return { role: 'shopper', colorIdx: 0, isWorker: false };
+  }
+
   _syncWalkers() {
     const t = this.terrain;
     const roads = [];
@@ -656,61 +1001,199 @@ export class LatticeCitySim {
       }
     }
     if (!roads.length) return;
-    const want = Math.min(44, Math.max(14, Math.round(this.citizens.length * 0.72)));
-    while (this.walkers.length < want) {
-      const idx = this.walkers.length;
-      const start = roads[idx % roads.length];
+    // Scale visible sidewalk citizens directly with real city population (up to 76 articulated walkers!)
+    const want = Math.min(76, Math.max(14, Math.round(this.citizens.length * 0.92)));
+    const existingByCid = new Map();
+    for (const p of this.walkers) existingByCid.set(p.citizenId, p);
+
+    const next = [];
+    for (let idx = 0; idx < want; idx++) {
+      const c = this.citizens.length ? this.citizens[idx % this.citizens.length] : null;
+      const cid = c ? c.id : (idx + 1);
+      const cls = this._classifyCitizenRole(c);
+      const prev = existingByCid.get(cid);
+      if (prev) {
+        prev.role = cls.role;
+        prev.colorIdx = cls.colorIdx;
+        prev.isWorker = cls.isWorker;
+        next.push(prev);
+        continue;
+      }
+      // Distribute initial walkers naturally across their actual Home, Work & Market curbs so the whole city feels alive immediately!
+      const homeB = c && c.homeId ? this.buildings.find((b) => b.id === c.homeId) : null;
+      const jobB = c && c.jobId && c.jobId > 0 ? this.buildings.find((b) => b.id === c.jobId) : null;
+      const recB = c && c.recId ? this.buildings.find((b) => b.id === c.recId) : null;
+      const anchorB = (idx % 3 === 0 ? jobB : (idx % 3 === 1 ? recB : homeB)) || homeB || jobB || recB;
+      const start = (anchorB && this._roadNearBuilding(anchorB, 8)) || roads[idx % roads.length];
       const w = t.tileToWorld(start.x, start.z);
-      this.walkers.push({
+      const side = (idx % 2 === 0) ? 1 : -1;
+      const jitter = (((idx * 37) % 11) / 10 - 0.5) * 0.42;
+      const alongOff = (((idx * 53) % 13) / 12 - 0.5) * 2.2;
+      next.push({
         id: idx + 1,
-        x: w.x, z: w.z,
+        citizenId: cid,
+        x: w.x + alongOff * 0.4, z: w.z + alongOff * 0.4,
         rx: w.x, rz: w.z,
         tx: start.x, tz: start.z,
         prevTx: start.x, prevTz: start.z,
+        path: [],
         yaw: (idx % 4) * (Math.PI * 0.5),
-        side: (idx % 2 === 0) ? 1 : -1,
-        speed: 1.85 + (idx % 5) * 0.22,
+        side,
+        jitter,
+        speed: 1.18 + (idx % 5) * 0.11, // Super-chill natural walking stroll (1.18–1.62 m/s)
+        curSpeed: 1.2,
         phase: idx * 1.1,
-        colorIdx: idx % 6,
-        isWorker: idx % 4 === 0,
+        dwellTimer: (idx % 5 === 0) ? (0.6 + (idx % 4) * 0.4) : 0,
+        tripState: idx % 3 === 0 ? 'to_rec' : (idx % 3 === 1 ? 'to_home' : 'to_work'),
+        destName: 'Downtown',
+        role: cls.role,
+        colorIdx: cls.colorIdx,
+        skinIdx: idx % 5,
+        isWorker: cls.isWorker,
       });
     }
-    if (this.walkers.length > want) this.walkers.length = want;
+    this.walkers = next;
+  }
+
+  _pickWalkerDestination(p, c, cityRoads) {
+    const hrs = this.getTimeHours();
+    const byId = (id) => (id && id > 0 ? this.buildings.find((b) => b.id === id) : null);
+    const homeB = c ? byId(c.homeId) : null;
+    const jobB = c ? (c.jobId === -1 ? this.buildings.find((b) => b.type === 'depot' || b.type === 'mine_tower') : byId(c.jobId)) : null;
+    const recB = c ? byId(c.recId) : null;
+
+    // Schedule follows 24h clock + cycles cleanly Home -> Work -> Market/Rec -> Home
+    let nextState = 'wandering';
+    let targetB = null;
+    if (p.role === 'seeking') {
+      nextState = 'wandering';
+      targetB = recB || this.buildings.find((b) => b.type === 'market_rec') || null;
+    } else if (hrs >= 6.0 && hrs < 12.5) {
+      nextState = p.tripState === 'to_work' && recB ? 'to_rec' : (jobB ? 'to_work' : 'to_rec');
+    } else if (hrs >= 12.5 && hrs < 20.5) {
+      nextState = p.tripState === 'to_rec' ? (homeB ? 'to_home' : 'to_work') : (recB ? 'to_rec' : 'to_work');
+    } else {
+      nextState = homeB ? 'to_home' : 'wandering';
+    }
+
+    if (nextState === 'to_work') targetB = jobB || recB || homeB;
+    else if (nextState === 'to_rec') targetB = recB || homeB || jobB;
+    else if (nextState === 'to_home') targetB = homeB || recB;
+
+    p.tripState = nextState;
+    let goalTile = targetB ? this._roadNearBuilding(targetB, 9) : null;
+    if (!goalTile) goalTile = cityRoads[(p.id * 13 + Math.floor(Math.random() * cityRoads.length)) % cityRoads.length];
+
+    const label = targetB ? BUILDINGS[targetB.type].name : 'City Street';
+    p.destName = label;
+    if (c) {
+      if (p.role === 'seeking') c.activity = c.homeId ? 'Seeking Work' : 'Seeking Shelter';
+      else if (c.jobId === -1 && nextState === 'to_work') c.activity = 'Fleet Shift';
+      else if (nextState === 'to_work') c.activity = `To ${label}`;
+      else if (nextState === 'to_rec') c.activity = `At ${label}`;
+      else c.activity = `Home (${label})`;
+    }
+    return goalTile;
   }
 
   _stepWalkers(dt, cityRoads) {
     if (!cityRoads.length) return;
     const t = this.terrain;
-    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const tf = this.trafficField;
+    const citMap = new Map();
+    for (const c of this.citizens) citMap.set(c.id, c);
+
     for (const p of this.walkers) {
+      const c = citMap.get(p.citizenId);
+      if (p.dwellTimer > 0) {
+        p.dwellTimer -= dt;
+        p.curSpeed = Math.max(0, p.curSpeed - dt * 4.0);
+        continue;
+      }
+
+      if (!p.path || !p.path.length) {
+        const cur = t.worldToTile(p.x, p.z);
+        const start = (t.inBounds(cur.x, cur.z) && t.road[t.idx(cur.x, cur.z)])
+          ? cur : (t.inBounds(p.tx, p.tz) && t.road[t.idx(p.tx, p.tz)] ? { x: p.tx, z: p.tz } : cityRoads[p.id % cityRoads.length]);
+        const goal = this._pickWalkerDestination(p, c, cityRoads);
+        const route = this._findRoadBFS(start.x, start.z, goal.x, goal.z);
+        if (route.length > 1) {
+          p.path = route.slice(1);
+        } else {
+          // Fallback: pick an immediate adjacent road neighbor
+          const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+          const cands = [];
+          for (const [ox, oz] of dirs) {
+            const nx = start.x + ox, nz = start.z + oz;
+            if (t.inBounds(nx, nz) && t.road[t.idx(nx, nz)]) cands.push({ x: nx, z: nz });
+          }
+          if (cands.length) p.path = [cands[Math.floor(Math.random() * cands.length)]];
+        }
+        if (p.path.length) {
+          p.tx = p.path[0].x;
+          p.tz = p.path[0].z;
+        }
+      }
+
       const w = t.tileToWorld(p.tx, p.tz);
       const dx = w.x - p.x, dz = w.z - p.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.35) {
-        // Pick next connected city street tile in O(1) (avoid immediate U-turn unless at a corner dead-end)
-        const cands = [];
-        for (const [ox, oz] of dirs) {
-          const nx = p.tx + ox, nz = p.tz + oz;
-          if (t.inBounds(nx, nz) && t.road[t.idx(nx, nz)]) cands.push({ x: nx, z: nz });
-        }
-        if (cands.length) {
-          const fwd = cands.filter((c) => c.x !== p.prevTx || c.z !== p.prevTz);
-          const pool = fwd.length ? fwd : cands;
-          const pick = pool[(p.id + Math.floor(Math.random() * pool.length)) % pool.length];
+      if (dist < 0.48) {
+        if (p.path && p.path.length) p.path.shift();
+        if (p.path && p.path.length) {
           p.prevTx = p.tx; p.prevTz = p.tz;
-          p.tx = pick.x; p.tz = pick.z;
+          p.tx = p.path[0].x; p.tz = p.path[0].z;
+        } else {
+          // Arrived at building curb! Pause briefly (chat/shop/shift change) before next leg
+          const hrs = this.getTimeHours();
+          p.dwellTimer = (hrs >= 22 || hrs < 5.5 ? 5.5 : 2.2) + (p.id % 4) * 0.6;
         }
       } else {
-        p.yaw = Math.atan2(dx, dz);
-        const step = Math.min(dist, p.speed * dt);
+        // Smooth yaw turning so pedestrians round corners naturally instead of snapping 90 degrees!
+        const targetYaw = Math.atan2(dx, dz);
+        let diff = targetYaw - p.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        p.yaw += diff * Math.min(1, dt * 6.5);
+
+        // Smooth stroll acceleration + sidewalk foot-traffic flow contribution
+        p.curSpeed = Math.min(p.speed, p.curSpeed + dt * 3.5);
+        const step = Math.min(dist, p.curSpeed * dt);
         p.x += (dx / dist) * step;
         p.z += (dz / dist) * step;
-        p.phase += dt * 7.5;
+        p.phase += dt * (4.6 * (p.curSpeed / 1.25));
+
+        if (t.inBounds(p.tx, p.tz)) {
+          const ci = t.idx(p.tx, p.tz);
+          tf[ci] = Math.min(100, tf[ci] + 1.8 * dt);
+        }
       }
-      // Keep pedestrians cleanly on the outer concrete sidewalk curb (±2.15m from road center — NEVER in traffic!)
-      const swOff = 2.15 * p.side;
-      p.rx = p.x + Math.cos(p.yaw) * swOff;
-      p.rz = p.z - Math.sin(p.yaw) * swOff;
+
+      // Position smoothly on the concrete sidewalk curb (±2.12m ± organic personal offset) — NEVER in traffic lanes!
+      const swOff = (2.12 + p.jitter) * p.side;
+      const rxOff = -Math.cos(p.yaw) * swOff;
+      const rzOff = Math.sin(p.yaw) * swOff;
+      // Smoothly ease visual position so corner transitions never pop across the curb
+      p.rx += ((p.x + rxOff) - p.rx) * Math.min(1, dt * 8.5);
+      p.rz += ((p.z + rzOff) - p.rz) * Math.min(1, dt * 8.5);
+    }
+
+    // Gentle personal-space separation so pedestrians spread naturally on sidewalks instead of stacking!
+    const wList = this.walkers;
+    for (let i = 0; i < wList.length; i++) {
+      const a = wList[i];
+      for (let j = i + 1; j < wList.length; j++) {
+        const b = wList[j];
+        const sdx = b.rx - a.rx, sdz = b.rz - a.rz;
+        const d2 = sdx * sdx + sdz * sdz;
+        if (d2 < 0.42 && d2 > 0.0001) {
+          const d = Math.sqrt(d2);
+          const push = (0.65 - d) * 0.25;
+          const nx = sdx / d, nz = sdz / d;
+          a.rx -= nx * push; a.rz -= nz * push;
+          b.rx += nx * push; b.rz += nz * push;
+        }
+      }
     }
   }
 
@@ -783,7 +1266,7 @@ export class LatticeCitySim {
       const phase = (v.workTimer % 1.45) / 1.45;
       v.boomPitch = Math.sin(phase * Math.PI * 2) * 0.46;
       v.houseYaw = Math.sin(phase * Math.PI * 2 - 0.75) * 0.88;
-      if (v.workTimer >= 1.85) {
+      if (v.workTimer >= 2.25) {
         v.workTimer = 0;
         const res = t.excavateTile(v.targetTx, v.targetTz, 0.34);
         if (res) {
@@ -871,7 +1354,7 @@ export class LatticeCitySim {
     } else if (v.state === 'dumping') {
       v.workTimer += dt;
       v.bedTilt = Math.min(0.75, v.workTimer * 0.9);
-      if (v.workTimer >= 1.55) {
+      if (v.workTimer >= 1.95) {
         const res = t.dumpTile(v.targetTx, v.targetTz, 0.85);
         if (res && onFx) {
           onFx(w.x, Math.max(0.25, res.newH), w.z, res.reclaimed ? 'splash' : 'dirt', res.reclaimed ? '+1 LAND!' : `+${v.cargoQty || 14} FILL`);
@@ -1187,6 +1670,7 @@ export class LatticeCitySim {
     if (this.citizens.length < beforeLen) {
       this.logEvent(`${beforeLen - this.citizens.length} citizen(s) left the archipelago (unrest/collapse)`, 'warn');
     }
+    this._syncCommuterVehicles();
     this._syncWalkers();
 
     // 7. Settle City Treasury

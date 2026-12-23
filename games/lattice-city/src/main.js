@@ -3,12 +3,12 @@
 // Delta-Compressed Browser Save (<10KB) + Share Codes + Global Live Leaderboard.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.0e';
-import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.0e';
-import { LatticeCitySim, BUILDINGS } from './sim.js?v=1.0e';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.0f';
+import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.0f';
+import { LatticeCitySim, BUILDINGS } from './sim.js?v=1.0f';
 import {
   SoundEngine, EnvironmentController, loadOptions, saveOptions,
-} from './audio_env.js?v=1.0e';
+} from './audio_env.js?v=1.0f';
 
 export const GAME_VERSION = 'v1.0';
 const SAVE_KEY = 'lc-v10-delta-save';
@@ -304,7 +304,7 @@ class LatticeCityApp {
     this.sim = new LatticeCitySim(this.terrain);
     if (loadSave) this._tryLoadSave();
     this.terrain.rebuildMesh();
-    this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+    this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField);
   }
 
   _initCursor() {
@@ -368,29 +368,58 @@ class LatticeCityApp {
     return inst;
   }
 
-  // Instanced 3D Living Citizens (1.55m tall walking cleanly on City Sidewalks — 1 draw call per part!)
+  // Instanced 7-Part Articulated 3D Living Citizens (legs, arms, jacket, head, hardhat/hair — 7 draw calls total!)
   _initWalkerMeshes() {
-    this.maxWalkers = 64;
-    const bodyGeo = new THREE.BoxGeometry(0.46, 0.88, 0.34);
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, flatShading: true });
-    const headGeo = new THREE.BoxGeometry(0.36, 0.36, 0.36);
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xf4cfa8, roughness: 0.8, flatShading: true });
-    const hatGeo = new THREE.BoxGeometry(0.42, 0.14, 0.42);
-    const hatMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6, flatShading: true });
+    this.maxWalkers = 80;
+    const legGeo = new THREE.BoxGeometry(0.16, 0.56, 0.18);
+    legGeo.translate(0, -0.28, 0); // Pivot at hip for smooth natural leg swing!
+    const armGeo = new THREE.BoxGeometry(0.13, 0.48, 0.14);
+    armGeo.translate(0, -0.24, 0); // Pivot at shoulder for natural arm swing!
+    const torsoGeo = new THREE.BoxGeometry(0.44, 0.56, 0.26);
+    const headGeo = new THREE.BoxGeometry(0.32, 0.32, 0.32);
+    const hatGeo = new THREE.BoxGeometry(0.38, 0.14, 0.38);
 
-    this.walkerBodies = new THREE.InstancedMesh(bodyGeo, bodyMat, this.maxWalkers);
-    this.walkerHeads = new THREE.InstancedMesh(headGeo, headMat, this.maxWalkers);
-    this.walkerHats = new THREE.InstancedMesh(hatGeo, hatMat, this.maxWalkers);
-    this.walkerBodies.castShadow = true;
-    this.walkerBodies.frustumCulled = false;
-    this.walkerHeads.frustumCulled = false;
-    this.walkerHats.frustumCulled = false;
-    this.walkerGroup.add(this.walkerBodies, this.walkerHeads, this.walkerHats);
+    const legMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true });
+    const torsoMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, flatShading: true });
+    const armMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, flatShading: true });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.80, flatShading: true });
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58, flatShading: true });
+
+    const mk = (geo, mat, cast = false) => {
+      const m = new THREE.InstancedMesh(geo, mat, this.maxWalkers);
+      m.castShadow = cast;
+      m.frustumCulled = false;
+      this.walkerGroup.add(m);
+      return m;
+    };
+    this.walkerLegL = mk(legGeo, legMat, true);
+    this.walkerLegR = mk(legGeo, legMat, true);
+    this.walkerBodies = mk(torsoGeo, torsoMat, true);
+    this.walkerArmL = mk(armGeo, armMat, false);
+    this.walkerArmR = mk(armGeo, armMat, false);
+    this.walkerHeads = mk(headGeo, headMat, false);
+    this.walkerHats = mk(hatGeo, hatMat, false);
+
     this._walkerDummy = new THREE.Object3D();
+    // Role-coded jacket palette: 0=Blue Commuter/Shopper, 1=Teal Civic/Market, 2=Amber Hi-Vis Industry/Fleet,
+    // 3=Crimson Accent, 4=Forest Farm/Timber, 5=Slate Unemployed/Seeking
     this._walkerColors = [
       new THREE.Color(0x3b82f6), new THREE.Color(0x14b8a6), new THREE.Color(0xf59e0b),
-      new THREE.Color(0xef4444), new THREE.Color(0x22c55e), new THREE.Color(0xe2e8f0),
+      new THREE.Color(0xef4444), new THREE.Color(0x22c55e), new THREE.Color(0x64748b),
     ];
+    this._walkerPants = [
+      new THREE.Color(0x1e293b), new THREE.Color(0x334155), new THREE.Color(0x3b4963),
+      new THREE.Color(0x475569), new THREE.Color(0x4b5563),
+    ];
+    this._walkerSkins = [
+      new THREE.Color(0xf4cfa8), new THREE.Color(0xe6b892), new THREE.Color(0xc99268),
+      new THREE.Color(0x9a6544), new THREE.Color(0xf9dcc4),
+    ];
+    this._walkerHair = [
+      new THREE.Color(0x1e222b), new THREE.Color(0x4a3525), new THREE.Color(0x8c5a32),
+      new THREE.Color(0x2d3340), new THREE.Color(0x523c28),
+    ];
+    this._hardhatCol = new THREE.Color(0xfbbf24);
   }
 
   _syncWalkerMeshes() {
@@ -400,38 +429,86 @@ class LatticeCityApp {
     const d = this._walkerDummy;
     const t = this.terrain;
 
+    this.walkerLegL.count = cnt;
+    this.walkerLegR.count = cnt;
     this.walkerBodies.count = cnt;
+    this.walkerArmL.count = cnt;
+    this.walkerArmR.count = cnt;
     this.walkerHeads.count = cnt;
     this.walkerHats.count = cnt;
 
     for (let i = 0; i < cnt; i++) {
       const p = list[i];
       const y = t.heightAtWorld(p.rx, p.rz) + 0.08;
-      const bob = Math.abs(Math.sin(p.phase)) * 0.10;
+      const moving = !(p.dwellTimer > 0) && (p.curSpeed || 0) > 0.15;
+      const swing = moving ? Math.sin(p.phase) * 0.56 : 0.0;
+      const bob = moving ? Math.abs(Math.sin(p.phase)) * 0.07 : 0.0;
+      const sinY = Math.sin(p.yaw), cosY = Math.cos(p.yaw);
+      // Right vector in world XZ for placing left/right hips & shoulders accurately
+      const rightX = cosY, rightZ = -sinY;
 
-      d.rotation.set(0, p.yaw, 0);
+      const jacketCol = this._walkerColors[(p.colorIdx || 0) % this._walkerColors.length];
+      const pantsCol = this._walkerPants[p.id % this._walkerPants.length];
+      const skinCol = this._walkerSkins[(p.skinIdx || 0) % this._walkerSkins.length];
+      const hatCol = p.isWorker ? this._hardhatCol : this._walkerHair[p.id % this._walkerHair.length];
+
+      d.rotation.order = 'YXZ';
       d.scale.set(1, 1, 1);
-      d.position.set(p.rx, y + 0.56 + bob, p.rz);
+
+      // Left & Right Legs (counter-swinging smoothly from hips at y + 0.58)
+      const hipY = y + 0.58 + bob * 0.4;
+      d.position.set(p.rx - rightX * 0.11, hipY, p.rz - rightZ * 0.11);
+      d.rotation.set(swing, p.yaw, 0);
+      d.updateMatrix();
+      this.walkerLegL.setMatrixAt(i, d.matrix);
+      this.walkerLegL.setColorAt(i, pantsCol);
+
+      d.position.set(p.rx + rightX * 0.11, hipY, p.rz + rightZ * 0.11);
+      d.rotation.set(-swing, p.yaw, 0);
+      d.updateMatrix();
+      this.walkerLegR.setMatrixAt(i, d.matrix);
+      this.walkerLegR.setColorAt(i, pantsCol);
+
+      // Torso / Role Jacket
+      d.position.set(p.rx, y + 0.86 + bob, p.rz);
+      d.rotation.set(moving ? 0.05 : 0, p.yaw, 0);
       d.updateMatrix();
       this.walkerBodies.setMatrixAt(i, d.matrix);
-      this.walkerBodies.setColorAt(i, this._walkerColors[p.colorIdx % this._walkerColors.length]);
+      this.walkerBodies.setColorAt(i, jacketCol);
 
-      d.position.set(p.rx, y + 1.20 + bob, p.rz);
+      // Left & Right Arms (natural opposite swing to legs from shoulders at y + 1.10)
+      const shY = y + 1.10 + bob;
+      d.position.set(p.rx - rightX * 0.28, shY, p.rz - rightZ * 0.28);
+      d.rotation.set(-swing * 0.85, p.yaw, 0.06);
+      d.updateMatrix();
+      this.walkerArmL.setMatrixAt(i, d.matrix);
+      this.walkerArmL.setColorAt(i, jacketCol);
+
+      d.position.set(p.rx + rightX * 0.28, shY, p.rz + rightZ * 0.28);
+      d.rotation.set(swing * 0.85, p.yaw, -0.06);
+      d.updateMatrix();
+      this.walkerArmR.setMatrixAt(i, d.matrix);
+      this.walkerArmR.setColorAt(i, jacketCol);
+
+      // Head
+      d.position.set(p.rx, y + 1.30 + bob, p.rz);
+      d.rotation.set(0, p.yaw, 0);
       d.updateMatrix();
       this.walkerHeads.setMatrixAt(i, d.matrix);
+      this.walkerHeads.setColorAt(i, skinCol);
 
-      // Workers wear ExcavationPro amber hard-hats; citizens wear subtle hair/caps
-      d.scale.set(p.isWorker ? 1.05 : 0.85, p.isWorker ? 1.0 : 0.6, p.isWorker ? 1.05 : 0.85);
-      d.position.set(p.rx, y + 1.43 + bob, p.rz);
+      // Safety Hardhat (Industry / Fleet Operators) or Hair/Cap (Citizens)
+      d.scale.set(p.isWorker ? 1.08 : 0.92, p.isWorker ? 1.05 : 0.68, p.isWorker ? 1.08 : 0.92);
+      d.position.set(p.rx, y + 1.50 + bob, p.rz);
       d.updateMatrix();
       this.walkerHats.setMatrixAt(i, d.matrix);
-      this.walkerHats.setColorAt(i, p.isWorker ? this._walkerColors[2] : new THREE.Color(0x2d3340));
+      this.walkerHats.setColorAt(i, hatCol);
     }
-    this.walkerBodies.instanceMatrix.needsUpdate = true;
-    this.walkerHeads.instanceMatrix.needsUpdate = true;
-    this.walkerHats.instanceMatrix.needsUpdate = true;
-    if (this.walkerBodies.instanceColor) this.walkerBodies.instanceColor.needsUpdate = true;
-    if (this.walkerHats.instanceColor) this.walkerHats.instanceColor.needsUpdate = true;
+
+    for (const m of [this.walkerLegL, this.walkerLegR, this.walkerBodies, this.walkerArmL, this.walkerArmR, this.walkerHeads, this.walkerHats]) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
   }
 
   _syncBuildings() {
@@ -985,8 +1062,14 @@ class LatticeCityApp {
       : this.terrain.ore[i] === MAT.ROCK ? 'Granite Rock'
       : this.terrain.forest[i] ? 'Timber Forest' : 'Dirt / Clay';
     const crime = this.sim.crimeField[i] || 0;
+    const flow = Math.round(this.sim.trafficField ? (this.sim.trafficField[i] || 0) : 0);
+    const isStreet = this.terrain.road[i] === 1 || this.terrain.gravelRoad[i] === 1;
+    const flowLabel = flow >= 60 ? 'Congested' : (flow >= 28 ? 'Busy' : 'Smooth');
     const bid = this.terrain.bldg[i];
     let html = `<strong>Tile (${tx}, ${tz})</strong> · Elev ${h}m (Dug ${carved}m)<br>Surface: ${mName} · Resource: ${oreName} · Crime: ${crime}%`;
+    if (isStreet) {
+      html += `<br><strong>Road Flow:</strong> ${flow}% (${flowLabel}) · ${this.sim.trafficStats?.activeCars || 0} city vehicles · ${this.sim.walkers.length} pedestrians`;
+    }
     if (bid) {
       const b = this.sim.buildings.find((x) => x.id === bid);
       if (b) {
@@ -1128,7 +1211,7 @@ class LatticeCityApp {
   setOverlay(mode) {
     this.overlayMode = mode;
     this.sound.playClick();
-    this.terrain.rebuildOverlay(mode, this.sim.crimeField);
+    this.terrain.rebuildOverlay(mode, this.sim.crimeField, this.sim.trafficField);
     document.querySelectorAll('[data-overlay]').forEach((el) => {
       el.classList.toggle('active', el.dataset.overlay === mode);
     });
@@ -1301,6 +1384,7 @@ class LatticeCityApp {
 
   _renderPopModal() {
     const s = this.sim.summary;
+    const ts = this.sim.trafficStats || {};
     const el = $('popModalBody');
     if (!el) return;
     const rows = this.sim.citizens.slice(0, 60).map((c) => `
@@ -1309,6 +1393,7 @@ class LatticeCityApp {
         <td>${c.homeId ? '<span class="ok">Housed</span>' : '<span class="bad">Homeless</span>'}</td>
         <td>${c.jobId !== null ? (c.jobId === -1 ? '<span class="amber">Operator</span>' : '<span class="ok">Employed</span>') : '<span class="bad">Unemployed</span>'}</td>
         <td>${c.recId ? '<span class="ok">Active</span>' : '<span class="warn">None</span>'}</td>
+        <td>${escapeHtml(c.activity || (c.jobId !== null ? 'Commuting' : 'Seeking Work'))}</td>
         <td>$${Math.round(c.money)}</td>
         <td>${Math.round(c.mood)}%</td>
       </tr>
@@ -1320,13 +1405,13 @@ class LatticeCityApp {
         <div class="stat-box"><span>Homes Mapped</span><strong>${s.housed} / ${s.housingCap}</strong></div>
         <div class="stat-box"><span>Jobs &amp; Operators</span><strong>${s.employed} / ${s.jobsCap}</strong></div>
         <div class="stat-box"><span>Recreation Mapped</span><strong>${s.recMapped} / ${s.recCap}</strong></div>
-        <div class="stat-box"><span>Avg Citizen Wallet</span><strong>$${s.avgWallet.toFixed(0)}</strong></div>
+        <div class="stat-box"><span>Live Foot / Road Flow</span><strong>${ts.activeWalkers || 0} walking · ${ts.activeCars || 0} cars (${ts.peakCongestion || 0}% peak)</strong></div>
         <div class="stat-box"><span>Food / Crime</span><strong>${Math.round(s.foodSecurity * 100)}% fed · ${s.avgCrime.toFixed(0)}% crime</strong></div>
       </div>
-      <p class="modal-note">Every citizen is individually mapped to a Home, Job (Heavy Equipment Operator or Facility), Recreation Plaza, Food, and Wallet ($).</p>
+      <p class="modal-note">Every 3D pedestrian &amp; commuter car is tied to real citizens: Amber Hardhats = Operators/Industry, Green = Farm/Timber, Teal = Civic/Market, Blue = Shoppers, Grey = Seeking Work/Shelter.</p>
       <div class="table-scroll">
         <table class="data-table">
-          <thead><tr><th>Citizen</th><th>Home</th><th>Job</th><th>Rec</th><th>Wallet</th><th>Mood</th></tr></thead>
+          <thead><tr><th>Citizen</th><th>Home</th><th>Job</th><th>Rec</th><th>Live Movement</th><th>Wallet</th><th>Mood</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -1690,8 +1775,9 @@ class LatticeCityApp {
         this.terrain.rebuildMesh();
         if (this.modelsReady) this._syncBuildings();
       }
-      if (this.terrain.overlayDirty) {
-        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+      if (this.terrain.overlayDirty || (this.overlayMode === 'traffic' && (this._flowTick = (this._flowTick || 0) + dt) >= 0.55)) {
+        this._flowTick = 0;
+        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField);
       }
       this.terrain.animateWater(this.elapsed);
 
@@ -1777,7 +1863,7 @@ class LatticeCityApp {
       setDigRect: (x0, z0, x1, z1, depth = 3) => {
         const r = this.terrain.setDigRect(x0, z0, x1, z1, depth);
         if (this.terrain.dirty) this.terrain.rebuildMesh();
-        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField);
         this._updateHUD(true);
         return r;
       },
@@ -1808,7 +1894,7 @@ class LatticeCityApp {
         }
         this.sim.simSpeed = prevSpd;
         if (this.terrain.dirty) this.terrain.rebuildMesh();
-        if (this.terrain.overlayDirty) this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+        if (this.terrain.overlayDirty || this.overlayMode === 'traffic') this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField);
         this._syncBuildings();
         this._syncVehicles();
         this._syncWalkerMeshes();
@@ -1818,7 +1904,7 @@ class LatticeCityApp {
       },
       runDays: (days) => {
         for (let k = 0; k < days; k++) this.sim.runDayTick();
-        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField);
+        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField);
         this._updateHUD(true);
       },
       openModal: (id) => this.openModal(id),

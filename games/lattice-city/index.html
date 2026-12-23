@@ -27,7 +27,7 @@
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.0e" />
+  <link rel="stylesheet" href="./city.css?v=1.0f" />
   <script type="importmap">
     {
       "imports": {
@@ -145,11 +145,11 @@
       </div>
 
       <div class="top-actions">
-        <div class="seg" title="Simulation Speed">
-          <button data-speed="0">⏸</button>
-          <button data-speed="1" class="active">1×</button>
-          <button data-speed="2">2×</button>
-          <button data-speed="4">4×</button>
+        <div class="seg" title="Simulation Speed (1× Chill Normal · 2× Brisk · 4× Fast)">
+          <button data-speed="0" title="Pause">⏸</button>
+          <button data-speed="1" class="active" title="Chill Normal (5 min/day)">1×</button>
+          <button data-speed="2" title="Brisk Speed (2.5 min/day)">2×</button>
+          <button data-speed="4" title="Fast Speed (75s/day)">4×</button>
         </div>
         <button class="top-btn" id="btnPop" title="Citizens: Homes, Jobs, Rec & Wallets">👥 Pop</button>
         <button class="top-btn" id="btnEcon" title="Economy, Operator Crew & Fleet">$ Fleet</button>
@@ -251,6 +251,7 @@
       </div>
       <div class="seg" title="Map Overlays">
         <button data-overlay="zones" class="active">Zones</button>
+        <button data-overlay="traffic">Flow</button>
         <button data-overlay="resources">Ores</button>
         <button data-overlay="crime">Crime</button>
       </div>
@@ -433,7 +434,7 @@
     </div>
   </div>
 
-  <script src="./radio.js?v=1.0e"></script>
-  <script type="module" src="./src/main.js?v=1.0e"></script>
+  <script src="./radio.js?v=1.0f"></script>
+  <script type="module" src="./src/main.js?v=1.0f"></script>
 </body>
 </html>

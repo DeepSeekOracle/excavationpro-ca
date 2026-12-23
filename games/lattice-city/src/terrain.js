@@ -770,7 +770,7 @@ export class IslandTerrain {
     this.treeGroup.add(trunks, crowns);
   }
 
-  rebuildOverlay(mode = 'zones', crimeField = null) {
+  rebuildOverlay(mode = 'zones', crimeField = null, trafficField = null) {
     if (!this.overlayMesh) return;
     const pos = [];
     const col = [];
@@ -787,6 +787,10 @@ export class IslandTerrain {
     const cOil = new THREE.Color(0xd97706);
     const cRock = new THREE.Color(0xcbd5e1);
     const cForest = new THREE.Color(0x4ade80);
+    const cFlowLow = new THREE.Color(0x22d3ee);
+    const cFlowMed = new THREE.Color(0xf59e0b);
+    const cFlowHigh = new THREE.Color(0xef4444);
+    const tmpFlow = new THREE.Color();
 
     const pushTile = (wx, wz, y, r, color) => {
       const x0 = wx - r, x1 = wx + r, z0 = wz - r, z1 = wz + r;
@@ -798,7 +802,15 @@ export class IslandTerrain {
       for (let x = 0; x < GRID; x++) {
         const i = z * GRID + x;
         const w = this.tileToWorld(x, z);
-        if (mode === 'crime' && crimeField && crimeField[i] > 10) {
+        if (mode === 'traffic' && (this.road[i] || this.gravelRoad[i])) {
+          const fl = trafficField ? (trafficField[i] || 0) : 0;
+          if (fl < 32) {
+            tmpFlow.copy(cFlowLow).lerp(cFlowMed, fl / 32);
+          } else {
+            tmpFlow.copy(cFlowMed).lerp(cFlowHigh, Math.min(1, (fl - 32) / 48));
+          }
+          pushTile(w.x, w.z, this.height[i] + 0.16, TILE * 0.42, tmpFlow);
+        } else if (mode === 'crime' && crimeField && crimeField[i] > 10) {
           pushTile(w.x, w.z, Math.max(SEA_LEVEL + 0.08, this.height[i] + 0.16), TILE * 0.45, cCrime);
         } else if (mode === 'resources') {
           let rc = null;
