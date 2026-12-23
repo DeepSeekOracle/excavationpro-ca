@@ -575,7 +575,6 @@
   let trackMetaRenderToken = 0;
   let bpmBackfillRunning = false;
   let supportPromptTimer = null;
-  let pendingSupportNote = '';
   const moduleRegistry = { loaded: false, order: [], byId: new Map(), errors: [] };
   let moduleRegistryPromise = null;
   let moduleReadoutLast = 0;
@@ -2556,7 +2555,7 @@
     return unit === '%' ? `${text}%` : `${text} ${unit}`;
   }
 
-  function renderModuleParamRows(def, item) {
+  function renderModuleParamRows(def) {
     const params = moduleParamsFor(def.id);
     if (!def.parameters.length) return '';
     const rows = def.parameters.map((param) => {
@@ -2615,7 +2614,7 @@
       const readout = def.kind === 'analyzer'
         ? `<div class="module-readouts" data-module-readouts="${escapeHtml(def.id)}"></div>`
         : '';
-      body = `<div class="module-body">${scopeMarkup}${noRoute}${renderModuleParamRows(def, item)}${readout}${action}<div class="module-custom" data-module-custom></div></div>`;
+      body = `<div class="module-body">${scopeMarkup}${noRoute}${renderModuleParamRows(def)}${readout}${action}<div class="module-custom" data-module-custom></div></div>`;
     }
     return `<article class="module-card${enabled ? ' is-enabled' : ''} ${enabled && !project.modules.enabled ? 'is-paused' : ''}" data-module-id="${escapeHtml(def.id)}" data-module-kind="${escapeHtml(def.kind)}">
       <div class="module-card-top">
@@ -6751,7 +6750,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.5.0',
+        version: '1.5.1',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
