@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excavationpro Studio — Free Browser Music Editor</title>
-<meta name="description" content="Free browser music studio for arranging, recording, and mixing. No login, local audio processing, Beat Lab, Synth Lab, effects, and WAV export.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, web audio, Excavationpro, Justin Helmer, Music Architect, Beat Lab, Synth Lab, WAV export">
+<meta name="description" content="Free browser music studio for arranging, recording, and mixing. No login, local audio processing, Beat Lab, Synth Lab, full editor mode, and WAV/MP3 export.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
@@ -17,13 +17,23 @@
 <link rel="sitemap" href="https://excavationpro.ca/sitemap.xml">
 <link rel="me" href="https://x.com/Excavationpro">
 <link rel="me" href="https://bsky.app/profile/excavationpro.bsky.social">
+<script>
+  (function () {
+    try {
+      if (new URLSearchParams(window.location.search).get('studio') === '1') {
+        document.documentElement.classList.add('studio-mode');
+        document.title = 'Excavationpro Studio — Full Editor';
+      }
+    } catch (error) { /* no-op */ }
+  })();
+</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
 <meta property="og:locale" content="en_US">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://excavationpro.ca/music/">
 <meta property="og:title" content="Excavationpro Studio — Music Architect">
-<meta property="og:description" content="A free, no-login browser studio: arrange audio, generate beats and synth parts, record, mix, and export WAV. Your audio stays local.">
+<meta property="og:description" content="A free, no-login browser studio: arrange audio, generate beats and synth parts, record, mix, and export WAV or MP3. Your audio stays local.">
 <meta property="og:site_name" content="Excavationpro">
 <meta property="og:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta property="og:image:url" content="https://excavationpro.ca/assets/og-studio.jpg">
@@ -37,7 +47,7 @@
 <meta name="twitter:creator" content="@Excavationpro">
 <meta name="twitter:url" content="https://excavationpro.ca/music/">
 <meta name="twitter:title" content="Excavationpro Studio — Music Architect">
-<meta name="twitter:description" content="Free browser music studio with arrangement, recording, mixing, and WAV export. No account. Local audio processing.">
+<meta name="twitter:description" content="Free browser music studio with arrangement, recording, mixing, and WAV/MP3 export. No account. Local audio processing.">
 <meta name="twitter:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta name="twitter:image:alt" content="Excavationpro Studio — Music Architect">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -75,16 +85,19 @@
       "browserRequirements": "Requires JavaScript and the Web Audio API",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CAD" },
-      "description": "A free browser music editor for arranging audio, generating beats and synth parts, recording, mixing, and exporting WAV files.",
+      "description": "A free browser music editor for arranging audio, generating beats and synth parts, recording, mixing, and exporting WAV or MP3 files.",
       "featureList": [
         "Multi-track audio arrangement",
-        "Trim, drag, split, and duplicate clips",
+        "Trim, drag, split, cut, copy, paste, and duplicate clips",
+        "Move clips between tracks and splice songs together",
+        "Dedicated full editor and pop-out window mode",
         "Microphone recording",
         "Per-track tone, compressor, reverb send, and delay send",
         "Beat Lab step sequencer",
         "Synth Lab note grid",
         "Master limiter and output meter",
         "16-bit and 24-bit WAV mixdown",
+        "320 kbps MP3 mixdown",
         "Local autosave and project archive",
         "No account and no audio upload"
       ],
@@ -96,7 +109,7 @@
       "@id": "https://excavationpro.ca/music/#webpage",
       "url": "https://excavationpro.ca/music/",
       "name": "Excavationpro Studio — Free Browser Music Editor",
-      "description": "Free browser studio for arranging, recording, and mixing. Local audio processing, effects, and WAV export from Excavationpro.",
+      "description": "Free browser studio for arranging, recording, and mixing. Local audio processing, full editor mode, effects, and WAV/MP3 export from Excavationpro.",
       "isPartOf": { "@id": "https://excavationpro.ca/#website" },
       "about": { "@id": "https://excavationpro.ca/music/#studio" },
       "primaryImageOfPage": {
@@ -128,13 +141,18 @@
         },
         {
           "@type": "Question",
+          "name": "What is the full editor mode?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode." }
+        },
+        {
+          "@type": "Question",
           "name": "Where are my recordings stored?",
           "acceptedAnswer": { "@type": "Answer", "text": "The session autosaves in this browser with IndexedDB. Clearing site data clears that copy. Use Save project to download a portable .epstudio archive." }
         },
         {
           "@type": "Question",
           "name": "What can I export?",
-          "acceptedAnswer": { "@type": "Answer", "text": "A full-song or loop-region WAV mixdown in 16-bit or 24-bit PCM. The project archive also contains the source audio and session data." }
+          "acceptedAnswer": { "@type": "Answer", "text": "A full-song or loop-region mixdown in 16-bit or 24-bit WAV or 320 kbps MP3. The project archive also contains the source audio and session data." }
         },
         {
           "@type": "Question",
@@ -144,7 +162,7 @@
         {
           "@type": "Question",
           "name": "Do the effects appear in the exported mix?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Track tone, compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV render." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Track tone, compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render." }
         },
         {
           "@type": "Question",
@@ -294,6 +312,32 @@
 <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2" />
   <line x1="8" x2="16" y1="21" y2="21" />
   <line x1="12" x2="12" y1="17" y2="21" /></symbol>
+<symbol id="i-maximize-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9" />
+  <polyline points="9 21 3 21 3 15" />
+  <line x1="21" x2="14" y1="3" y2="10" />
+  <line x1="3" x2="10" y1="21" y2="14" /></symbol>
+<symbol id="i-minimize-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20" />
+  <polyline points="20 10 14 10 14 4" />
+  <line x1="14" x2="21" y1="10" y2="3" />
+  <line x1="3" x2="10" y1="21" y2="14" /></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6" />
+  <path d="M10 14 21 3" />
+  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol>
+<symbol id="i-split" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5" />
+  <path d="M8 3H3v5" />
+  <path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" />
+  <path d="m15 9 6-6" /></symbol>
+<symbol id="i-square-split-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19H5c-1 0-2-1-2-2V7c0-1 1-2 2-2h3" />
+  <path d="M16 5h3c1 0 2 1 2 2v10c0 1-1 2-2 2h-3" />
+  <line x1="12" x2="12" y1="4" y2="20" /></symbol>
+<symbol id="i-panel-top" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 9h18" /></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+  <polyline points="16 17 21 12 16 7" />
+  <line x1="21" x2="9" y1="12" y2="12" /></symbol>
+<symbol id="i-clipboard-paste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z" />
+  <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M16 4h2a2 2 0 0 1 2 2v2M11 14h10" />
+  <path d="m17 10 4 4-4 4" /></symbol>
 </svg>
 <a class="skip-link" href="#studio">Skip to the studio</a>
 
@@ -337,13 +381,14 @@
         <h1 id="studioTitle">Music <em>Architect</em></h1>
         <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: shape the clips, wire the tone, and export the mix. Your audio never leaves this browser.</p>
         <div class="hero-actions">
-          <a class="btn primary" href="#studio">Enter the studio <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+          <a class="btn primary" href="/music/?studio=1">Open full editor <svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg></a>
+          <a class="btn" href="#studio">Embedded studio</a>
           <a class="btn quiet" href="#how">How it works</a>
         </div>
         <ul class="hero-specs" aria-label="Studio facts">
           <li><span>01</span> Local processing</li>
           <li><span>02</span> No account</li>
-          <li><span>03</span> WAV mixdown</li>
+          <li><span>03</span> WAV + MP3</li>
         </ul>
       </div>
       <aside class="hero-plate" aria-label="Studio specification plate">
@@ -352,7 +397,7 @@
           <div class="plate-note"><span>INPUT</span><strong>audio file · mic</strong></div>
           <div class="plate-note"><span>TIMELINE</span><strong>tracks + loop</strong></div>
           <div class="plate-note"><span>ROUTING</span><strong>EQ · comp · sends</strong></div>
-          <div class="plate-note"><span>OUTPUT</span><strong>16 / 24-bit WAV</strong></div>
+          <div class="plate-note"><span>OUTPUT</span><strong>16/24-bit WAV · MP3</strong></div>
         </div>
         <p class="plate-foot">Signal flow drawn in the browser. No project files sent to a server.</p>
       </aside>
@@ -366,12 +411,31 @@
         <span>Preparing the workbench…</span>
       </div>
       <noscript>
-        <style>#appLoading{display:none!important}.transport,.toolbar,.app-body{display:none!important}</style>
+        <style>#appLoading{display:none!important}.transport,.toolbar,.app-body,.studio-mode-bar{display:none!important}</style>
         <div style="padding:28px 22px;color:#c8d2dd;font-size:14px;line-height:1.7">
           <strong style="display:block;color:#fff;font-size:16px;margin-bottom:6px">Music Architect needs JavaScript.</strong>
           The editor runs on the Web Audio API and browser storage. Enable JavaScript to use the studio, or open the free music player at <a href="/music.html">excavationpro.ca/music.html</a>.
         </div>
       </noscript>
+
+      <div class="studio-mode-bar" id="studioModeBar">
+        <span class="brand-mark" aria-label="Excavationpro Studio full editor">
+          <svg class="brand-glyph" viewBox="0 0 40 40" aria-hidden="true">
+            <rect x="1" y="1" width="38" height="38" rx="10" fill="#0b1118" stroke="rgba(228,174,97,.42)"></rect>
+            <path d="M11.5 11.5v17M11.5 11.5h9.5M11.5 20h8M11.5 28.5h9.5" fill="none" stroke="#ffd18f" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M27.5 13.5v13M31.5 16v8" fill="none" stroke="#61d5ce" stroke-width="2" stroke-linecap="round"></path>
+            <circle cx="30" cy="29" r="1.5" fill="#e4ae61"></circle>
+          </svg>
+          <span class="brand-words"><b>EXCAVATIONPRO</b><small>STUDIO</small></span>
+        </span>
+        <span class="mode-bar-tag">FULL EDITOR</span>
+        <span class="mode-bar-note">Same local session · autosaved in this browser</span>
+        <div class="mode-bar-actions">
+          <button class="mode-bar-btn" id="modeImportBtn" type="button" title="Import your own audio files" aria-label="Import audio"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span>Import audio</span></button>
+          <button class="mode-bar-btn" id="modeFullscreenBtn" type="button" title="Toggle full screen" aria-label="Toggle full screen"><svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg><span>Full screen</span></button>
+          <button class="mode-bar-btn" id="exitStudioBtn" type="button" title="Leave the full editor" aria-label="Exit full editor"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg><span>Exit</span></button>
+        </div>
+      </div>
 
       <div class="transport" role="region" aria-label="Transport and session">
         <div class="transport-id">
@@ -399,7 +463,7 @@
         </div>
         <div class="transport-right">
           <div class="out-meter-mini" aria-label="Master output level"><span>OUT</span><i><b id="masterMeterMini"></b></i></div>
-          <button class="btn primary compact" id="exportBtn" type="button" title="Export the mix as WAV"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Export WAV</span></button>
+          <button class="btn primary compact" id="exportBtn" type="button" title="Export the mix as WAV or MP3"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Export</span></button>
           <button class="icon-btn" id="helpBtn" type="button" title="Help and shortcuts" aria-label="Help and shortcuts"><svg class="icon" aria-hidden="true"><use href="#i-circle-help"></use></svg></button>
         </div>
       </div>
@@ -415,9 +479,14 @@
           <button class="tool-btn accent" id="synthLabBtn" type="button" title="Build a bass, pad, pluck, or lead pattern"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>Synth Lab</button>
         </div>
         <div class="tool-group">
-          <button class="tool-btn" id="splitBtn" type="button" title="Split the selected clip at the playhead (S)" disabled><svg class="icon" aria-hidden="true"><use href="#i-scissors"></use></svg>Split</button>
+          <button class="tool-btn" id="splitBtn" type="button" title="Split the selected clip at the playhead (S)" disabled><svg class="icon" aria-hidden="true"><use href="#i-split"></use></svg>Split</button>
           <button class="tool-btn" id="duplicateClipBtn" type="button" title="Duplicate the selected clip (D)" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>Duplicate</button>
           <button class="tool-btn danger" id="deleteClipBtn" type="button" title="Delete the selected clip (Delete)" disabled><svg class="icon" aria-hidden="true"><use href="#i-trash-2"></use></svg>Delete</button>
+        </div>
+        <div class="tool-group">
+          <button class="tool-btn" id="cutClipBtn" type="button" title="Cut the selected clip (Ctrl+X)" disabled><svg class="icon" aria-hidden="true"><use href="#i-scissors"></use></svg>Cut</button>
+          <button class="tool-btn" id="copyClipBtn" type="button" title="Copy the selected clip (Ctrl+C)" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>Copy</button>
+          <button class="tool-btn" id="pasteClipBtn" type="button" title="Paste a copied clip at the playhead (Ctrl+V)" disabled><svg class="icon" aria-hidden="true"><use href="#i-clipboard-paste"></use></svg>Paste</button>
         </div>
         <div class="tool-group">
           <label class="field-inline" for="snapSelect"><span>Snap</span><select id="snapSelect"><option value="bar">Bar</option><option value="beat" selected>Beat</option><option value="off">Off</option></select></label>
@@ -432,6 +501,7 @@
           <label class="zoom-wrap" for="zoomRange">Zoom <input id="zoomRange" type="range" min="32" max="160" step="1" value="60"><span id="zoomLabel">60</span></label>
         </div>
         <div class="tool-group push">
+          <button class="tool-btn" id="popoutBtn" type="button" title="Open the full-screen editor in its own window"><svg class="icon" aria-hidden="true"><use href="#i-external-link"></use></svg>Pop out</button>
           <button class="tool-btn" id="newBtn" type="button" title="Start a blank session or reload the demo"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>New</button>
           <button class="tool-btn" id="saveProjectBtn" type="button" title="Download a portable project archive"><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save</button>
           <button class="tool-btn" id="openProjectBtn" type="button" title="Open an .epstudio project archive"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>Open</button>
@@ -569,13 +639,16 @@
                         <input id="clipFadeOut" type="range" min="0" max="0.5" step="0.005" value="0.02">
                       </div>
                       <div class="clip-actions">
+                        <button id="clipCutBtn" type="button" title="Cut the clip (Ctrl+X)">Cut</button>
+                        <button id="clipCopyBtn" type="button" title="Copy the clip (Ctrl+C)">Copy</button>
+                        <button id="clipPasteBtn" type="button" title="Paste a copied clip at the playhead (Ctrl+V)">Paste</button>
                         <button id="clipSplitBtn" type="button" title="Split at the playhead">Split</button>
                         <button id="clipDuplicateBtn" type="button" title="Duplicate the clip">Duplicate</button>
                         <button id="clipDeleteBtn" type="button" title="Delete the clip">Delete</button>
                       </div>
                     </div>
                   </div>
-                  <p class="info-note">Edits apply on the next transport pass when a clip is playing. Level, tone, dynamics, and send sliders update the live graph immediately.</p>
+                  <p class="info-note">Edits apply on the next transport pass when a clip is playing. Level, tone, dynamics, and send sliders update the live graph immediately. Drag a clip vertically to move it to another track; Ctrl+C / Ctrl+X / Ctrl+V copy, cut, and paste.</p>
                 </section>
               </div>
             </section>
@@ -655,7 +728,7 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>
         <h3>Arrange</h3>
-        <p>Multi-track timeline with drag, trim, split, duplicate, clip gain, fades, and bar/beat snapping. Tracks stay out of the way until you need them.</p>
+        <p>Multi-track timeline with drag, trim, split, cut/copy/paste, cross-track moves, clip gain, fades, and bar/beat snapping. Bring in your own songs, stems, or clips and splice them together.</p>
       </article>
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>
@@ -670,17 +743,17 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>
         <h3>Mix &amp; bounce</h3>
-        <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, and 16-bit or 24-bit WAV render of the song or loop region.</p>
+        <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, and 16-bit/24-bit WAV or 320 kbps MP3 render of the song or loop region.</p>
       </article>
     </div>
 
     <div class="notes-body">
       <h2>From first clip to final mix</h2>
-      <p>The studio is arranged around four moves. Start by importing audio or opening one of the labs while the demo session plays. Select a track in the timeline or click a clip; the Channel inspector follows your focus. The transport keeps its position when you pause, so you can stop on a bar, make an edit, and resume without hunting for the spot again.</p>
+      <p>The studio is arranged around four moves. Start by importing audio or opening one of the labs while the demo session plays. Select a track in the timeline or click a clip; the Channel inspector follows your focus. The transport keeps its position when you pause, so you can stop on a bar, make an edit, and resume without hunting for the spot again. For a dedicated workspace, choose <strong>Open full editor</strong> or <strong>Pop out</strong>; the session is the same one you see here.</p>
 
       <div class="workflow" aria-label="Suggested workflow">
         <div class="workflow-step"><b>01 / SOURCE</b><h3>Bring the material</h3><p>Drop a rough mix, a vocal, a loop, or a full song. Each file can become a track, or land as a clip at the playhead.</p></div>
-        <div class="workflow-step"><b>02 / SHAPE</b><h3>Cut the structure</h3><p>Trim the edges, move sections, split at the playhead, duplicate a passage, and let snap keep the architecture honest.</p></div>
+        <div class="workflow-step"><b>02 / SHAPE</b><h3>Cut the structure</h3><p>Trim the edges, move sections, split at the playhead, cut and paste passages, drag a clip onto another track, and let snap keep the architecture honest.</p></div>
         <div class="workflow-step"><b>03 / BUILD</b><h3>Add rhythm and tone</h3><p>Use Beat Lab for the pulse and Synth Lab for bass, pad, or lead material. Each generator renders locally and becomes an ordinary clip.</p></div>
         <div class="workflow-step"><b>04 / MIX</b><h3>Set the signal flow</h3><p>Balance levels and pan, shape the tone, compress what needs control, then use the sends to place the track in a room.</p></div>
       </div>
@@ -697,11 +770,11 @@
 
       <h2>Local-first is a feature, not a limitation</h2>
       <p>The audio engine is the browser's Web Audio API. Files are decoded into memory, the transport schedules them against the audio clock, and the export path rebuilds the whole signal graph inside an offline audio context. There is no server render queue, no account, and no upload step. The page can be used offline after it has loaded, apart from optional site assets such as fonts.</p>
-      <p>Your session autosaves to IndexedDB on this device, including the audio buffers. That is convenient, but it is not a cloud backup. Clearing site data, using a different browser, or switching devices will not carry the session with it. Use Save to download a portable <code>.epstudio</code> archive — a zip containing the session state and each referenced audio clip as WAV — and use Open to load it again. Export WAV for a finished stereo mixdown. Both the 16-bit and 24-bit linear PCM files are generated in the browser.</p>
+      <p>Your session autosaves to IndexedDB on this device, including the audio buffers. That is convenient, but it is not a cloud backup. Clearing site data, using a different browser, or switching devices will not carry the session with it. Use Save to download a portable <code>.epstudio</code> archive — a zip containing the session state and each referenced audio clip as WAV — and use Open to load it again. Export finishes the stereo mixdown as 16-bit or 24-bit WAV, or as a 320 kbps MP3. All three are generated in the browser.</p>
       <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The tone stage is a low shelf, a mid presence filter, and a high shelf. Dynamics use a compressor with threshold, ratio, attack, and release. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
 
       <h2>What the studio does not pretend to be</h2>
-      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input, plugin formats, time-stretching, automatic stem separation, or MP3 encoding. The only mix export is WAV. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
+      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input, plugin formats, time-stretching, automatic stem separation, or cloud project sync. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
       <p>Those limits are deliberate. A smaller surface means fewer hidden behaviours. If the tool says a clip is split or a fader moved, you can see the change in the session state and hear it in the next pass. The goal is not to replace a full studio; it is to make the first honest version of an idea possible, free, in a browser, with the structural tools intact.</p>
 
       <h2>Questions from the bench</h2>
@@ -711,12 +784,16 @@
           <p>Yes. There is no account, paywall, or upload. Audio is decoded, processed, and rendered in the browser. The site carries standard Google Fonts request and, only if you accept cookies, an optional AdSense script; neither is needed for the studio's audio work.</p>
         </details>
         <details class="faq">
+          <summary>What is the full editor mode?</summary>
+          <p>The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode. Use it for longer sessions; the embedded studio and the full editor share one session, so keep one editor window active at a time.</p>
+        </details>
+        <details class="faq">
           <summary>Where are my recordings stored?</summary>
           <p>The session autosaves in this browser with IndexedDB, including audio buffers. That copy is tied to this browser profile and device. Use Save to download a portable <code>.epstudio</code> archive before clearing site data or moving machines.</p>
         </details>
         <details class="faq">
           <summary>What can I export?</summary>
-          <p>A full-song or loop-region WAV mixdown in 16-bit or 24-bit PCM, with an optional two-second tail for reverb and delay. The project archive is separate and contains the session plus each referenced clip as WAV.</p>
+          <p>A full-song or loop-region mixdown as 16-bit or 24-bit WAV or 320 kbps MP3, with an optional two-second tail for reverb and delay. The project archive is separate and contains the session plus each referenced clip as WAV.</p>
         </details>
         <details class="faq">
           <summary>Can I record vocals or an instrument?</summary>
@@ -724,7 +801,7 @@
         </details>
         <details class="faq">
           <summary>Do the effects appear in the exported mix?</summary>
-          <p>Yes. Track tone, compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure.</p>
+          <p>Yes. Track tone, compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure.</p>
         </details>
         <details class="faq">
           <summary>Does it work on a phone?</summary>
@@ -768,11 +845,12 @@
         <span class="brand-words"><b>EXCAVATIONPRO</b><small>STUDIO</small></span>
       </a>
       <p>Music Architect is the browser workbench of Justin Helmer / Excavationpro: free to use, local-first, and built for the structure of the song.</p>
-      <p class="foot-note">Audio processing stays on this device.<br>Icons: Lucide (ISC) · Archive: JSZip (MIT).</p>
+      <p class="foot-note">Audio processing stays on this device.<br>Icons: Lucide (ISC) · Archive: JSZip (MIT) · MP3: <a href="https://lame.sourceforge.io/" target="_blank" rel="noopener">lamejs/LAME (LGPL-3.0)</a>.</p>
     </div>
     <nav class="foot-col" aria-label="Studio">
       <h2>Studio</h2>
       <a href="/music/">Music Architect</a>
+      <a href="/music/?studio=1">Full editor</a>
       <a href="/music.html">Free music player</a>
       <a href="/lyrics/">Lyric vault</a>
       <a href="/music-catalog.html">Catalog guide</a>
@@ -912,7 +990,7 @@
     <header class="dialog-head">
       <p class="dialog-kicker">BOUNCE / OUTPUT</p>
       <h2 id="exportTitle">Export the mix</h2>
-      <p>Render the current session offline, with tone, compression, sends, clip fades, and the master limiter included.</p>
+      <p>Render the current session offline, with tone, compression, sends, clip fades, and the master limiter included. Export WAV or 320 kbps MP3.</p>
       <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close export dialog"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
     </header>
     <div class="dialog-body">
@@ -929,10 +1007,11 @@
       </div>
       <div class="form-grid" style="margin-top:14px">
         <div class="form-field">
-          <label for="exportBitDepth">PCM word length</label>
-          <select id="exportBitDepth">
+          <label for="exportFormat">Output format</label>
+          <select id="exportFormat">
             <option value="24" selected>24-bit WAV</option>
             <option value="16">16-bit WAV</option>
+            <option value="mp3-320">MP3 320 kbps</option>
           </select>
         </div>
         <div class="form-field">
@@ -952,7 +1031,7 @@
       <p class="export-status" id="exportStatus">Ready to render locally.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">WAV only · no upload</span>
+      <span class="dialog-note">WAV / MP3 · no upload</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" data-close-dialog>Cancel</button>
         <button class="btn primary compact" id="exportRenderBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render WAV</button>
@@ -995,11 +1074,12 @@
         <div>
           <h3>First pass</h3>
           <ol>
+            <li>Use <strong>Open full editor</strong> or <strong>Pop out</strong> for the dedicated workspace, or stay in this embedded studio. Both use the same local session.</li>
             <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>.</li>
             <li>Drop an audio file into the timeline or use <strong>Import audio</strong>. Each file gets a track (the selected empty track is used first) and a clip at the import point.</li>
-            <li>Drag a clip to move it; drag its left or right edge to trim. <strong>Split</strong> cuts the selected clip at the playhead.</li>
+            <li>Drag a clip to move it; drag its left or right edge to trim; drag it vertically to another track. <strong>Split</strong> cuts at the playhead; <strong>Cut / Copy / Paste</strong> rearrange pieces.</li>
             <li>Use <strong>Beat Lab</strong> and <strong>Synth Lab</strong> for generated parts, then mix the tracks in the Channel tab.</li>
-            <li>Use <strong>Export WAV</strong> for the stereo mix. Use <strong>Save</strong> for a portable project archive.</li>
+            <li>Use <strong>Export</strong> for the stereo mix (WAV or MP3). Use <strong>Save</strong> for a portable project archive.</li>
           </ol>
         </div>
         <div>
@@ -1009,11 +1089,15 @@
             <dt><kbd>S</kbd></dt><dd>Split selected clip</dd>
             <dt><kbd>D</kbd></dt><dd>Duplicate selected clip</dd>
             <dt><kbd>Delete</kbd></dt><dd>Delete selected clip</dd>
+            <dt><kbd>Ctrl</kbd> <kbd>C</kbd></dt><dd>Copy selected clip</dd>
+            <dt><kbd>Ctrl</kbd> <kbd>X</kbd></dt><dd>Cut selected clip</dd>
+            <dt><kbd>Ctrl</kbd> <kbd>V</kbd></dt><dd>Paste at the playhead</dd>
             <dt><kbd>L</kbd></dt><dd>Toggle loop</dd>
             <dt><kbd>M</kbd></dt><dd>Toggle metronome</dd>
             <dt><kbd>R</kbd></dt><dd>Start / stop recording</dd>
             <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
             <dt><kbd>Ctrl</kbd> <kbd>Y</kbd></dt><dd>Redo</dd>
+            <dt><kbd>F</kbd></dt><dd>Full screen in the full editor</dd>
             <dt><kbd>?</kbd></dt><dd>Open this manual</dd>
           </dl>
         </div>
@@ -1023,13 +1107,13 @@
         </div>
         <div>
           <h3>Storage &amp; honesty</h3>
-          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV export contains the mix. The editor does not upload audio, does not include cloud collaboration, and does not export MP3. Browser support for imported codecs varies.</p>
+          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV or MP3 export contains the finished mix. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies; use one editor window at a time.</p>
         </div>
       </div>
-      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), and Lucide icons (ISC). No analytics on the editor itself. The site's optional consent-gated AdSense script can load on the page; there are no ad units inside the studio.</p>
+      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), and Lucide icons (ISC). No analytics on the editor itself. The site's optional consent-gated AdSense script can load on the page; there are no ad units inside the studio.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.0 · Music Architect</span>
+      <span class="dialog-note">Version 1.1 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>

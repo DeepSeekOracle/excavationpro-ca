@@ -12,6 +12,10 @@
   const MAX_HISTORY = 60;
   const TRACK_COLORS = ['#e4ae61', '#61d5ce', '#8aa2e6', '#e38278', '#b6c4a8'];
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const STUDIO_MODE = (() => {
+    try { return new URLSearchParams(window.location.search).get('studio') === '1'; } catch (error) { return false; }
+  })();
+  const LAME_SRC = '/music/vendor/lamejs.iife.js';
 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -99,6 +103,14 @@
     splitBtn: $('splitBtn'),
     duplicateClipBtn: $('duplicateClipBtn'),
     deleteClipBtn: $('deleteClipBtn'),
+    cutClipBtn: $('cutClipBtn'),
+    copyClipBtn: $('copyClipBtn'),
+    pasteClipBtn: $('pasteClipBtn'),
+    popoutBtn: $('popoutBtn'),
+    modeImportBtn: $('modeImportBtn'),
+    modeFullscreenBtn: $('modeFullscreenBtn'),
+    exitStudioBtn: $('exitStudioBtn'),
+    studioModeBar: $('studioModeBar'),
     snapSelect: $('snapSelect'),
     bpmInput: $('bpmInput'),
     meterSelect: $('meterSelect'),
@@ -169,6 +181,9 @@
     clipSplitBtn: $('clipSplitBtn'),
     clipDuplicateBtn: $('clipDuplicateBtn'),
     clipDeleteBtn: $('clipDeleteBtn'),
+    clipCutBtn: $('clipCutBtn'),
+    clipCopyBtn: $('clipCopyBtn'),
+    clipPasteBtn: $('clipPasteBtn'),
     masterTracksStat: $('masterTracksStat'),
     masterClipsStat: $('masterClipsStat'),
     masterGain: $('masterGain'),
@@ -204,7 +219,7 @@
     exportLoop: $('exportLoop'),
     exportFullLabel: $('exportFullLabel'),
     exportLoopLabel: $('exportLoopLabel'),
-    exportBitDepth: $('exportBitDepth'),
+    exportFormat: $('exportFormat'),
     exportTail: $('exportTail'),
     exportFileName: $('exportFileName'),
     exportDuration: $('exportDuration'),
@@ -422,6 +437,8 @@
   let beatMemory = null;
   let synthMemory = null;
   let suppressLaneClickUntil = 0;
+  let clipClipboard = null;
+  let lameJsPromise = null;
   let dragCount = 0;
   let bootComplete = false;
 
@@ -1682,13 +1699,19 @@
 
   function updateActionStates() {
     const hasClip = !!getSelectedClip();
-    for (const id of ['splitBtn', 'duplicateClipBtn', 'deleteClipBtn']) {
+    const canPaste = !!(clipClipboard && getBufferRecord(clipClipboard.bufferId));
+    for (const id of ['splitBtn', 'duplicateClipBtn', 'deleteClipBtn', 'cutClipBtn', 'copyClipBtn']) {
       if (el[id]) el[id].disabled = !hasClip;
+    }
+    for (const id of ['pasteClipBtn', 'clipPasteBtn']) {
+      if (el[id]) el[id].disabled = !canPaste;
     }
     const splitClipBtn = el.clipSplitBtn;
     if (splitClipBtn) splitClipBtn.disabled = !hasClip;
     if (el.clipDuplicateBtn) el.clipDuplicateBtn.disabled = !hasClip;
     if (el.clipDeleteBtn) el.clipDeleteBtn.disabled = !hasClip;
+    if (el.clipCutBtn) el.clipCutBtn.disabled = !hasClip;
+    if (el.clipCopyBtn) el.clipCopyBtn.disabled = !hasClip;
   }
 
   function updateProjectName() {
@@ -1960,11 +1983,13 @@
   function beginClipDrag(event, track, clip, node, mode) {
     event.preventDefault();
     const startX = event.clientX;
+    const startY = event.clientY;
     const orig = { start: clip.start, offset: clip.offset, duration: clip.duration };
     const rec = getBufferRecord(clip.bufferId);
     const maxDuration = rec ? rec.duration : (clip.offset + clip.duration);
     const wasPlaying = audio.transport.playing;
     let moved = false;
+    let dropTargetTrackId = track.id;
     beginEdit();
     node.classList.add('dragging');
     try { node.setPointerCapture(event.pointerId); } catch (error) { /* not fatal */ }
@@ -1975,9 +2000,21 @@
       node.style.width = `${Math.max(12, clip.duration * ui.zoom)}px`;
     };
 
+    const updateDropTarget = (moveEvent) => {
+      if (mode !== 'move') return;
+      const under = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
+      const lane = under && under.closest ? under.closest('.lane') : null;
+      const nextId = lane && lane.dataset.trackId ? lane.dataset.trackId : null;
+      if (nextId === dropTargetTrackId) return;
+      for (const oldLane of document.querySelectorAll('.lane.drop-target')) oldLane.classList.remove('drop-target');
+      dropTargetTrackId = nextId;
+      if (lane && nextId && nextId !== track.id) lane.classList.add('drop-target');
+    };
+
     const onMove = (moveEvent) => {
       const dx = moveEvent.clientX - startX;
-      if (Math.abs(dx) < 2) return;
+      const dy = moveEvent.clientY - startY;
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
       moved = true;
       const delta = dx / ui.zoom;
       if (mode === 'move') {
@@ -1998,6 +2035,7 @@
         clip.duration = Math.max(CLIP_MIN, end - orig.start);
       }
       apply();
+      updateDropTarget(moveEvent);
       el.clipSummary.textContent = `${clip.name} · ${formatTime(clip.start, 1)} → ${formatTime(clip.start + clip.duration, 1)} · ${clip.duration.toFixed(2)} s`;
     };
 
@@ -2005,6 +2043,7 @@
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
+      for (const oldLane of document.querySelectorAll('.lane.drop-target')) oldLane.classList.remove('drop-target');
       node.classList.remove('dragging');
       document.body.style.cursor = '';
     };
@@ -2015,6 +2054,16 @@
         cleanup();
         endEdit(label);
         return;
+      }
+      if (mode === 'move' && dropTargetTrackId && dropTargetTrackId !== track.id) {
+        const targetTrack = getTrack(dropTargetTrackId);
+        if (targetTrack) {
+          const index = track.clips.findIndex((c) => c.id === clip.id);
+          if (index >= 0) track.clips.splice(index, 1);
+          targetTrack.clips.push(clip);
+          ui.selectedTrackId = targetTrack.id;
+          ui.selectedClipId = clip.id;
+        }
       }
       endEdit(label);
       cleanup();
@@ -2127,6 +2176,80 @@
     });
     if (!ok) return;
     showToast('Clip duplicated.', 'ok', 1800);
+  }
+
+  function storeClipClipboard(clip) {
+    clipClipboard = {
+      bufferId: clip.bufferId,
+      name: clip.name,
+      offset: clip.offset,
+      duration: clip.duration,
+      gain: clip.gain,
+      fadeIn: clip.fadeIn,
+      fadeOut: clip.fadeOut
+    };
+    updateActionStates();
+  }
+
+  function copySelectedClip() {
+    const found = getSelectedClip();
+    if (!found) return;
+    storeClipClipboard(found.clip);
+    showToast('Clip copied. Paste at the playhead with Ctrl+V.', 'ok', 2000);
+  }
+
+  function cutSelectedClip() {
+    const found = getSelectedClip();
+    if (!found) return;
+    if (recording) {
+      showToast('Stop recording before cutting a clip.');
+      return;
+    }
+    storeClipClipboard(found.clip);
+    const ok = structuralChange('Cut clip', () => {
+      const index = found.track.clips.findIndex((c) => c.id === found.clip.id);
+      if (index >= 0) found.track.clips.splice(index, 1);
+      ui.selectedClipId = null;
+    });
+    if (!ok) return;
+    showToast('Clip cut. Paste it at the playhead with Ctrl+V.', 'ok', 2000);
+  }
+
+  function pasteClipboardClip() {
+    if (!clipClipboard) {
+      showToast('Copy or cut a clip first.');
+      return;
+    }
+    if (recording) {
+      showToast('Stop recording before pasting a clip.');
+      return;
+    }
+    if (!getBufferRecord(clipClipboard.bufferId)) {
+      clipClipboard = null;
+      updateActionStates();
+      showToast('The copied clip’s audio is no longer in this session.', 'error', 4200);
+      return;
+    }
+    const target = getSelectedTrack();
+    const needsTrack = !target;
+    const start = snapValue(ui.position);
+    const ok = structuralChange('Paste clip', () => {
+      let destination = target;
+      if (!destination) {
+        destination = makeTrack(trackNameUnique('Pasted audio'), nextColorIndex());
+        project.tracks.push(destination);
+      }
+      const clip = {
+        ...clipClipboard,
+        id: newId('clip'),
+        start
+      };
+      destination.clips.push(clip);
+      ui.selectedTrackId = destination.id;
+      ui.selectedClipId = clip.id;
+    }, { rebuild: needsTrack });
+    if (!ok) return;
+    showToast('Clip pasted at the playhead.', 'ok', 1800);
   }
 
   function splitSelectedClip() {
@@ -3071,6 +3194,7 @@
     history.undo = [];
     history.redo = [];
     history.pending = null;
+    clipClipboard = null;
     project = normalizeProject(projectData);
     buffers.clear();
     savedBufferIds.clear();
@@ -3488,8 +3612,84 @@
   }
 
   // ------------------------------------------------------------
-  // Export WAV
+  // Export WAV / MP3
   // ------------------------------------------------------------
+  function ensureLameJs() {
+    if (window.lamejs) return Promise.resolve();
+    if (lameJsPromise) return lameJsPromise;
+    lameJsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = LAME_SRC;
+      script.async = true;
+      script.onload = () => {
+        if (window.lamejs) resolve();
+        else {
+          lameJsPromise = null;
+          reject(new Error('The MP3 encoder did not initialize.'));
+        }
+      };
+      script.onerror = () => {
+        lameJsPromise = null;
+        reject(new Error('Could not load the MP3 encoder.'));
+      };
+      document.head.appendChild(script);
+    });
+    return lameJsPromise;
+  }
+
+  function floatToInt16(data) {
+    const out = new Int16Array(data.length);
+    for (let i = 0; i < data.length; i += 1) {
+      const s = clamp(num(data[i], 0), -1, 1);
+      out[i] = Math.round(s < 0 ? s * 0x8000 : s * 0x7fff);
+    }
+    return out;
+  }
+
+  async function encodeMp3(audioBuffer, kbps = 320, onProgress) {
+    if (!window.lamejs || typeof window.lamejs.Mp3Encoder !== 'function') {
+      throw new Error('The MP3 encoder is not available.');
+    }
+    const channels = Math.min(2, audioBuffer.numberOfChannels);
+    const sampleRate = audioBuffer.sampleRate;
+    const left = floatToInt16(audioBuffer.getChannelData(0));
+    const right = channels > 1 ? floatToInt16(audioBuffer.getChannelData(1)) : null;
+    const encoder = new window.lamejs.Mp3Encoder(channels, sampleRate, kbps);
+    const blockSize = 1152;
+    const chunks = [];
+    let block = 0;
+    for (let offset = 0; offset < left.length; offset += blockSize, block += 1) {
+      const end = Math.min(offset + blockSize, left.length);
+      const l = left.subarray(offset, end);
+      const r = right ? right.subarray(offset, end) : null;
+      const encoded = channels > 1 ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
+      if (encoded && encoded.length) chunks.push(new Uint8Array(encoded));
+      if (block % 48 === 0) {
+        if (onProgress) onProgress(end / left.length);
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+    }
+    const tail = encoder.flush();
+    if (tail && tail.length) chunks.push(new Uint8Array(tail));
+    if (onProgress) onProgress(1);
+    return new Blob(chunks, { type: 'audio/mpeg' });
+  }
+
+  function getExportFormat() {
+    const value = el.exportFormat ? el.exportFormat.value : '24';
+    if (value === 'mp3-320') {
+      return { value, kind: 'mp3', extension: 'mp3', bitDepth: null, bitrate: 320, label: 'MP3 320 kbps' };
+    }
+    const bitDepth = value === '16' ? 16 : 24;
+    return { value, kind: 'wav', extension: 'wav', bitDepth, bitrate: null, label: `${bitDepth}-bit WAV` };
+  }
+
+  function setExportRenderLabel() {
+    if (!el.exportRenderBtn) return;
+    const format = getExportFormat();
+    el.exportRenderBtn.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render ${format.kind === 'mp3' ? 'MP3' : 'WAV'}`;
+  }
+
   async function renderMix(start, end, includeTail) {
     if (!(end > start + 0.01)) throw new Error('The export range is empty.');
     const rate = audio.ctx.sampleRate;
@@ -3502,7 +3702,7 @@
     let peak = peakOf(rendered);
     // A DynamicsCompressor is not a brickwall limiter. The float offline buffer can
     // legitimately overshoot 0 dBFS on a hot arrangement; trim the whole mix once
-    // before PCM conversion so the WAV never hard-clips.
+    // before PCM/MP3 conversion so the render never hard-clips.
     if (peak > 0.98) {
       const trim = 0.98 / peak;
       for (let ch = 0; ch < rendered.numberOfChannels; ch += 1) {
@@ -3529,6 +3729,7 @@
 
   function updateExportDialog() {
     const end = projectEnd();
+    const format = getExportFormat();
     const loopValid = project.loop.end > project.loop.start + 0.05;
     el.exportFullLabel.textContent = `0:00.0 → ${formatTime(end, 1)}`;
     el.exportLoopLabel.textContent = loopValid
@@ -3541,25 +3742,25 @@
     const stop = useLoop ? project.loop.end : end;
     const tail = el.exportTail.checked;
     const base = slugify(project.name);
-    el.exportFileName.textContent = `${base}${useLoop ? '-loop' : '-mix'}.wav`;
+    el.exportFileName.textContent = `${base}${useLoop ? '-loop' : '-mix'}.${format.extension}`;
     el.exportDuration.textContent = formatTime(Math.max(0, stop - start) + (tail ? 2 : 0), 1);
     el.exportSampleRate.textContent = `${(audio.ctx.sampleRate / 1000).toFixed(1)} kHz`;
     el.exportPeak.textContent = '—';
     el.exportProgressBar.style.width = '0%';
-    el.exportStatus.textContent = 'Ready to render locally.';
+    el.exportStatus.textContent = format.kind === 'mp3' ? 'Ready to encode MP3 locally.' : 'Ready to render locally.';
     el.exportRenderBtn.disabled = end <= 0;
-    el.exportRenderBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render WAV';
+    setExportRenderLabel();
   }
 
   async function handleExportRender() {
     if (exporting) return;
     const end = projectEnd();
+    const format = getExportFormat();
     const loopValid = project.loop.end > project.loop.start + 0.05;
     const useLoop = el.exportLoop.checked && loopValid;
     const start = useLoop ? project.loop.start : 0;
     const stop = useLoop ? project.loop.end : end;
     const tail = el.exportTail.checked;
-    const bitDepth = Number(el.exportBitDepth.value) === 16 ? 16 : 24;
     if (!(stop > start + 0.01)) {
       showToast('There is nothing to render in that range.');
       return;
@@ -3573,27 +3774,44 @@
     await new Promise((resolve) => window.requestAnimationFrame(() => window.setTimeout(resolve, 30)));
     try {
       const rendered = await renderMix(start, stop, tail);
-      el.exportProgressBar.style.width = '72%';
-      el.exportStatus.textContent = 'Encoding WAV…';
-      await new Promise((resolve) => window.requestAnimationFrame(resolve));
-      const wav = encodeWav(rendered.buffer, bitDepth);
-      const blob = new Blob([wav], { type: 'audio/wav' });
-      const filename = `${slugify(project.name)}${useLoop ? '-loop' : '-mix'}.wav`;
+      let blob;
+      let filename;
+      if (format.kind === 'mp3') {
+        el.exportProgressBar.style.width = '64%';
+        el.exportStatus.textContent = 'Loading MP3 encoder…';
+        await new Promise((resolve) => window.requestAnimationFrame(() => window.setTimeout(resolve, 0)));
+        await ensureLameJs();
+        el.exportProgressBar.style.width = '70%';
+        el.exportStatus.textContent = 'Encoding MP3 320 kbps…';
+        blob = await encodeMp3(rendered.buffer, format.bitrate, (ratio) => {
+          el.exportProgressBar.style.width = `${70 + Math.round(ratio * 26)}%`;
+        });
+        filename = `${slugify(project.name)}${useLoop ? '-loop' : '-mix'}.mp3`;
+      } else {
+        el.exportProgressBar.style.width = '72%';
+        el.exportStatus.textContent = 'Encoding WAV…';
+        await new Promise((resolve) => window.requestAnimationFrame(resolve));
+        const wav = encodeWav(rendered.buffer, format.bitDepth);
+        blob = new Blob([wav], { type: 'audio/wav' });
+        filename = `${slugify(project.name)}${useLoop ? '-loop' : '-mix'}.wav`;
+      }
       downloadBlob(blob, filename);
       el.exportPeak.textContent = formatPeak(rendered.peak);
       el.exportProgressBar.style.width = '100%';
-      el.exportStatus.textContent = `Downloaded ${bitDepth}-bit WAV · ${formatTime(rendered.duration, 1)} · peak ${formatPeak(rendered.peak)}`;
+      el.exportStatus.textContent = format.kind === 'mp3'
+        ? `Downloaded MP3 320 kbps · ${formatTime(rendered.duration, 1)} · peak ${formatPeak(rendered.peak)}`
+        : `Downloaded ${format.bitDepth}-bit WAV · ${formatTime(rendered.duration, 1)} · peak ${formatPeak(rendered.peak)}`;
       el.exportFileName.textContent = filename;
-      showToast(`WAV mixdown downloaded · peak ${formatPeak(rendered.peak)}.`, 'ok', 3200);
+      showToast(`${format.kind === 'mp3' ? 'MP3' : 'WAV'} mixdown downloaded · peak ${formatPeak(rendered.peak)}.`, 'ok', 3200);
     } catch (error) {
       console.error('[Studio] export failed', error);
       el.exportStatus.textContent = `Export failed: ${error.message || 'unknown error'}`;
       el.exportProgressBar.style.width = '0%';
-      showToast('Could not render the WAV mixdown.', 'error', 5000);
+      showToast('Could not render the mixdown.', 'error', 5000);
     } finally {
       exporting = false;
       el.exportRenderBtn.disabled = false;
-      el.exportRenderBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render WAV';
+      setExportRenderLabel();
     }
   }
 
@@ -3623,6 +3841,7 @@
     const requestedStart = options.start != null ? Math.max(0, num(options.start, 0)) : Math.max(0, ui.position);
     importBusy = true;
     if (el.importAudioBtn) el.importAudioBtn.disabled = true;
+    if (el.modeImportBtn) el.modeImportBtn.disabled = true;
     showToast(`Decoding ${files.length} file${files.length === 1 ? '' : 's'} locally…`, '', 6000);
     try {
       const decoded = [];
@@ -3680,6 +3899,7 @@
     } finally {
       importBusy = false;
       if (el.importAudioBtn) el.importAudioBtn.disabled = false;
+      if (el.modeImportBtn) el.modeImportBtn.disabled = false;
     }
   }
 
@@ -3797,6 +4017,19 @@
     el.splitBtn.addEventListener('click', splitSelectedClip);
     el.duplicateClipBtn.addEventListener('click', duplicateSelectedClip);
     el.deleteClipBtn.addEventListener('click', deleteSelectedClip);
+    el.cutClipBtn.addEventListener('click', cutSelectedClip);
+    el.copyClipBtn.addEventListener('click', copySelectedClip);
+    el.pasteClipBtn.addEventListener('click', pasteClipboardClip);
+    el.popoutBtn.addEventListener('click', openPopoutEditor);
+    el.modeImportBtn.addEventListener('click', () => {
+      if (recording) {
+        showToast('Stop recording before importing audio.');
+        return;
+      }
+      el.audioInput.click();
+    });
+    el.modeFullscreenBtn.addEventListener('click', toggleFullscreen);
+    el.exitStudioBtn.addEventListener('click', exitFullEditor);
     el.undoBtn.addEventListener('click', undo);
     el.redoBtn.addEventListener('click', redo);
     el.exportBtn.addEventListener('click', openExportDialog);
@@ -3982,6 +4215,9 @@
     bindClipRange(el.clipFadeOut, el.clipFadeOutVal, (clip, v) => {
       clip.fadeOut = clampNum(v, 0, 0.5, 0.02);
     }, (clip) => formatMs(clip.fadeOut), 'Adjust fade out');
+    el.clipCutBtn.addEventListener('click', cutSelectedClip);
+    el.clipCopyBtn.addEventListener('click', copySelectedClip);
+    el.clipPasteBtn.addEventListener('click', pasteClipboardClip);
     el.clipSplitBtn.addEventListener('click', splitSelectedClip);
     el.clipDuplicateBtn.addEventListener('click', duplicateSelectedClip);
     el.clipDeleteBtn.addEventListener('click', deleteSelectedClip);
@@ -4033,7 +4269,7 @@
     el.beatAddBtn.addEventListener('click', handleBeatRender);
     el.synthAddBtn.addEventListener('click', handleSynthRender);
     el.exportRenderBtn.addEventListener('click', handleExportRender);
-    for (const input of [el.exportFull, el.exportLoop, el.exportBitDepth, el.exportTail]) {
+    for (const input of [el.exportFull, el.exportLoop, el.exportFormat, el.exportTail]) {
       input.addEventListener('change', updateExportDialog);
     }
     el.blankSessionBtn.addEventListener('click', async () => {
@@ -4098,6 +4334,21 @@
         redo();
         return;
       }
+      if (mod && key === 'c') {
+        event.preventDefault();
+        copySelectedClip();
+        return;
+      }
+      if (mod && key === 'x') {
+        event.preventDefault();
+        cutSelectedClip();
+        return;
+      }
+      if (mod && key === 'v') {
+        event.preventDefault();
+        pasteClipboardClip();
+        return;
+      }
       if (mod || event.altKey || event.repeat) return;
       if (event.code === 'Space' || event.key === ' ') {
         if (tag === 'button' || tag === 'summary') return;
@@ -4119,6 +4370,11 @@
       } else if (key === 'r') {
         if (recording) stopRecording();
         else startRecording();
+      } else if (key === 'f') {
+        if (STUDIO_MODE) {
+          event.preventDefault();
+          toggleFullscreen();
+        }
       } else if (event.key === '?') {
         if (!el.helpDialog.open) el.helpDialog.showModal();
       }
@@ -4188,6 +4444,7 @@
         event.returnValue = '';
       }
     });
+    document.addEventListener('fullscreenchange', updateFullscreenUI);
   }
 
   function e2Value(value, allowed, fallback) {
@@ -4257,10 +4514,107 @@
   }
 
   // ------------------------------------------------------------
+  // Full editor / pop-out mode
+  // ------------------------------------------------------------
+  function applyStudioModeChrome() {
+    if (!STUDIO_MODE) return;
+    document.documentElement.classList.add('studio-mode');
+    document.title = 'Excavationpro Studio — Full Editor';
+  }
+
+  async function openPopoutEditor() {
+    if (recording || recordingStarting) {
+      showToast('Stop recording before opening the full editor.');
+      return;
+    }
+    if (importBusy) {
+      showToast('Wait for the audio import to finish, then pop out.');
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('studio', '1');
+    url.hash = '';
+    const availW = window.screen && window.screen.availWidth ? window.screen.availWidth : 1440;
+    const availH = window.screen && window.screen.availHeight ? window.screen.availHeight : 900;
+    const width = Math.min(1800, Math.max(1080, availW - 100));
+    const height = Math.min(1100, Math.max(720, availH - 100));
+    const left = Math.max(0, Math.round((availW - width) / 2));
+    const top = Math.max(0, Math.round((availH - height) / 2));
+    // Open the window synchronously while the click still has user activation, then
+    // finish the local save before navigating it. This avoids loading a stale session.
+    const opened = window.open(
+      'about:blank',
+      'epstudio-full-editor',
+      `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+    );
+    if (!opened) {
+      showToast('Pop-up blocked. Use the Open full editor button on this page instead.', 'error', 5200);
+      return;
+    }
+    try {
+      opened.document.write('<!doctype html><meta charset="utf-8"><title>Opening Studio…</title><body style="margin:0;background:#05080c;color:#ffd18f;font:600 13px/1.5 system-ui,sans-serif;display:grid;place-items:center;height:100vh">Opening full editor…</body>');
+      opened.document.close();
+      opened.focus();
+    } catch (error) { /* no-op */ }
+    flushPendingEdit();
+    if (saveTimer) {
+      window.clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    try { await saveSessionNow(); } catch (error) { /* session save reports its own status */ }
+    await waitForSaveIdle();
+    try { opened.location.href = url.toString(); } catch (error) {
+      showToast('The pop-out closed before the editor loaded. Use “Open full editor” instead.', 'error', 4200);
+    }
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        if (!document.documentElement.requestFullscreen) {
+          showToast('Full screen is not available in this browser.', 'error', 4200);
+          return;
+        }
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      } else if (document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch (error) {
+      console.warn('[Studio] fullscreen failed', error);
+      showToast('The browser blocked full screen.', 'error', 4200);
+    }
+  }
+
+  function updateFullscreenUI() {
+    if (!el.modeFullscreenBtn) return;
+    const active = !!document.fullscreenElement;
+    el.modeFullscreenBtn.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-${active ? 'minimize-2' : 'maximize-2'}"></use></svg><span>${active ? 'Exit full screen' : 'Full screen'}</span>`;
+    el.modeFullscreenBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  function exitFullEditor() {
+    if (recording) {
+      showToast('Stop recording before leaving the full editor.');
+      return;
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    if (window.opener && !window.opener.closed) {
+      try { window.opener.location.reload(); } catch (error) { /* cross-origin opener */ }
+      window.close();
+      return;
+    }
+    window.location.href = '/music/';
+  }
+
+  // ------------------------------------------------------------
   // Startup
   // ------------------------------------------------------------
   async function boot() {
     try {
+      applyStudioModeChrome();
       audio.ctx = createLiveContext();
       initLabs();
       bindEvents();
@@ -4288,12 +4642,14 @@
       hideLoading();
       updateTransportUI();
       updateHistoryButtons();
+      updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.0.0',
+        version: '1.1.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
+          studioMode: STUDIO_MODE,
           contextState: audio.ctx ? audio.ctx.state : 'missing',
           sampleRate: audio.ctx ? audio.ctx.sampleRate : 0,
           currentTime: audio.ctx ? audio.ctx.currentTime : 0,
@@ -4308,6 +4664,9 @@
           selectedTrackId: ui.selectedTrackId,
           selectedClipId: ui.selectedClipId,
           armedTrackId: ui.armedTrackId,
+          clipboard: !!clipClipboard,
+          fullscreen: !!document.fullscreenElement,
+          mp3EncoderReady: !!window.lamejs,
           history: { undo: history.undo.length, redo: history.redo.length },
           savedBuffers: savedBufferIds.size
         })
