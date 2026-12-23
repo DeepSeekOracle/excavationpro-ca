@@ -99,7 +99,7 @@
         "16-bit and 24-bit WAV mixdown",
         "320 kbps MP3 mixdown",
         "Local autosave and project archive",
-        "Background-window local session sync",
+        "Idle-window local session sync",
         "No account and no audio upload"
       ],
       "author": { "@id": "https://excavationpro.ca/#person" },
@@ -143,7 +143,7 @@
         {
           "@type": "Question",
           "name": "What is the full editor mode?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode. Background studio windows reload the latest local save." }
+          "acceptedAnswer": { "@type": "Answer", "text": "The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode. Open studio windows reload the latest local save when they are idle." }
         },
         {
           "@type": "Question",
@@ -786,7 +786,7 @@
         </details>
         <details class="faq">
           <summary>What is the full editor mode?</summary>
-          <p>The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode. When another studio window saves, a background window reloads that local session; avoid editing two windows at the same time.</p>
+          <p>The full editor opens the same local studio without the page copy, fills the screen, and can be popped out into its own window. It loads the same autosaved session and supports full-screen browser mode. When another studio window saves, idle windows reload that local session; avoid editing two windows at the same time.</p>
         </details>
         <details class="faq">
           <summary>Where are my recordings stored?</summary>
@@ -1108,13 +1108,13 @@
         </div>
         <div>
           <h3>Storage &amp; honesty</h3>
-          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV or MP3 export contains the finished mix. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies. When two studio windows are open, the unfocused window reloads the latest local save; avoid editing two windows at once.</p>
+          <p>Autosave uses IndexedDB on this device. Clearing site data removes it. The project archive contains the session JSON and source clips; WAV or MP3 export contains the finished mix. MP3 uses the open-source LAME/lamejs encoder. The editor does not upload audio and does not include cloud collaboration or cloud project sync. Browser support for imported codecs varies. When two studio windows are open, idle windows reload the latest local save; avoid editing two windows at once.</p>
         </div>
       </div>
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), and Lucide icons (ISC). No analytics on the editor itself. The site's optional consent-gated AdSense script can load on the page; there are no ad units inside the studio.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.2 · Music Architect</span>
+      <span class="dialog-note">Version 1.2.1 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>

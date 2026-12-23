@@ -3253,14 +3253,23 @@
     if (recording || recordingStarting || transportStarting || exporting || importBusy) return false;
     if (saveTimer || saveInFlight || history.pending || audio.transport.playing) return false;
     if (document.querySelector('dialog[open]')) return false;
+    const active = document.activeElement;
+    if (active) {
+      if (active.isContentEditable) return false;
+      if (active.tagName === 'TEXTAREA') return false;
+      if (active.tagName === 'INPUT') {
+        const type = String(active.type || 'text').toLowerCase();
+        if (!['range', 'checkbox', 'radio', 'button', 'submit', 'file'].includes(type)) return false;
+      }
+    }
     return true;
   }
 
   function maybeSyncFromRemote() {
     if (remoteSyncTimer) return;
-    if (!remoteSyncReady()) return;
-    if (document.hasFocus()) {
-      notifyRemoteSessionConflict();
+    if (!bootComplete || !remoteSyncPendingAt || remoteSyncPendingAt <= localSessionSavedAt) return;
+    if (!remoteSyncReady()) {
+      if (document.hasFocus()) notifyRemoteSessionConflict();
       return;
     }
     syncSessionFromDisk();
@@ -4530,6 +4539,16 @@
       }
     });
 
+    for (const dialog of document.querySelectorAll('dialog')) {
+      dialog.addEventListener('close', () => {
+        if (remoteSyncPendingAt > localSessionSavedAt) maybeSyncFromRemote();
+      });
+    }
+    document.addEventListener('focusout', () => {
+      if (remoteSyncPendingAt > localSessionSavedAt) {
+        window.setTimeout(() => maybeSyncFromRemote(), 0);
+      }
+    });
     window.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && saveTimer) {
         window.clearTimeout(saveTimer);
@@ -4775,7 +4794,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.2.0',
+        version: '1.2.1',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
