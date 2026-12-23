@@ -27,7 +27,7 @@
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.0f" />
+  <link rel="stylesheet" href="./city.css?v=1.0i" />
   <script type="importmap">
     {
       "imports": {
@@ -48,44 +48,47 @@
     <section id="mainMenuScreen" class="menu-screen is-on" aria-label="Lattice City v1.0 Main Menu">
       <div class="menu-scrim"></div>
       <div class="menu-panel">
-        <div class="menu-eyebrow">EXCAVATIONPRO · INDUSTRIAL ARCHIPELAGO · v1.0</div>
-        <h1 class="menu-wordmark">LATTICE CITY <span>3D</span></h1>
-        <div class="menu-subline">
-          <b>OPEN-PIT EARTHWORKS × CITY BUILDER</b>
-          <span></span>
-          <i>VERSION 1.0</i>
-        </div>
-        <p class="menu-tagline">
-          Draw square mine pits, watch excavators burrow terraced ramps, dump dirt to expand your island into the sea, and bridge to Oil Sands, Timber Forests &amp; Rock Mountains.
-        </p>
+        <div class="hazard-strip" aria-hidden="true"></div>
+        <div class="menu-panel-inner">
+          <div class="menu-eyebrow">🚧 EXCAVATIONPRO · HEAVY ARCHIPELAGO · v1.0</div>
+          <h1 class="menu-wordmark">LATTICE CITY <span>3D</span></h1>
+          <div class="menu-subline">
+            <b>OPEN-PIT EARTHWORKS × CITY BUILDER</b>
+            <span></span>
+            <i>ARCADE EDITION</i>
+          </div>
+          <p class="menu-tagline">
+            Draw square mine pits, watch excavators burrow terraced ramps, dump dirt to expand your island into the sea, and bridge to Oil Sands, Timber Forests &amp; Rock Mountains.
+          </p>
 
-        <div class="menu-actions">
-          <button class="mbtn primary" id="btnMenuPlay" type="button">
-            <span>START NEW ISLAND</span>
-            <span class="k">PLAY · v1.0</span>
-          </button>
-          <button class="mbtn continue-btn" id="btnMenuContinue" type="button" style="display:none">
-            <span>CONTINUE SAVED ISLAND</span>
-            <span class="k" id="menuSaveMeta">RESUME</span>
-          </button>
-          <button class="mbtn" id="btnMenuOptions" type="button">
-            <span>OPTIONS · AUDIO · WEATHER</span>
-            <span class="k">SETTINGS</span>
-          </button>
-          <button class="mbtn" id="btnMenuHall" type="button">
-            <span>GLOBAL CITY LEADERBOARD</span>
-            <span class="k">EXCAVATIONPRO.CA</span>
-          </button>
-          <button class="mbtn" id="btnMenuShare" type="button">
-            <span>ISLAND SHARE / SEED CODE</span>
-            <span class="k">CODE</span>
-          </button>
-        </div>
+          <div class="menu-actions">
+            <button class="mbtn primary" id="btnMenuPlay" type="button">
+              <span>▶ START NEW ISLAND</span>
+              <span class="k">PLAY · v1.0</span>
+            </button>
+            <button class="mbtn continue-btn" id="btnMenuContinue" type="button" style="display:none">
+              <span>⏵ CONTINUE SAVED ISLAND</span>
+              <span class="k" id="menuSaveMeta">RESUME</span>
+            </button>
+            <button class="mbtn" id="btnMenuOptions" type="button">
+              <span>⚙ CABIN OPTIONS &amp; AUDIO</span>
+              <span class="k">SETTINGS</span>
+            </button>
+            <button class="mbtn" id="btnMenuHall" type="button">
+              <span>🏆 GLOBAL CITY LEADERBOARD</span>
+              <span class="k">EXCAVATIONPRO.CA</span>
+            </button>
+            <button class="mbtn" id="btnMenuShare" type="button">
+              <span>🔗 ISLAND BLUEPRINT CODE</span>
+              <span class="k">SEED</span>
+            </button>
+          </div>
 
-        <div class="menu-profile">
-          <div>BUILD <b>v1.0 RETAIL 3D</b></div>
-          <div>ARCHIPELAGO <b id="menuProfileSeed">#12345</b></div>
-          <div>STUDIO <b>EXCAVATIONPRO 3D</b></div>
+          <div class="menu-profile">
+            <div>CABINET <b>v1.0 ARCADE 3D</b></div>
+            <div>BLUEPRINT <b id="menuProfileSeed">#12345</b></div>
+            <div>CREW <b>EXCAVATIONPRO</b></div>
+          </div>
         </div>
       </div>
 
@@ -121,27 +124,29 @@
          ================================================================ -->
     <header class="topbar" id="gameTopbar">
       <div class="brand">
-        <button class="icon-btn mobile-only" id="btnSidebarToggle" title="Toggle Build Palette">☰</button>
-        <span class="brand-badge">EXCAVATIONPRO</span>
-        <span class="brand-title">LATTICE CITY 3D <small class="ver-tag">v1.0</small></span>
-        <span class="day-pill" id="hudDay">Day 0</span>
-        <span class="env-pill" id="hudEnv" title="Day/Night Cycle & Weather">☀ 10:30 Clear</span>
+        <button class="icon-btn mobile-only" id="btnSidebarToggle" title="Toggle Build Deck">🚧</button>
+        <span class="brand-badge">🚧 EXCAVATIONPRO</span>
+        <span class="brand-title">LATTICE CITY <small class="ver-tag">3D</small></span>
+        <div class="lcd-clock">
+          <span class="day-pill" id="hudDay">Day 1</span>
+          <span class="env-pill" id="hudEnv" title="Day/Night Cycle & Weather">☀ 08:30 Clear</span>
+        </div>
       </div>
 
-      <div class="res-strip" aria-label="Colony Resources">
-        <div class="pill" title="City Treasury Funds"><span>FUNDS</span><strong id="hudCash" class="amber">$15,000</strong></div>
-        <div class="pill" title="Citizens Housed / Capacity"><span>POP</span><strong id="hudPop">42/48</strong></div>
-        <div class="pill" title="Operators & Facility Workers"><span>JOBS</span><strong id="hudJobs">42/96</strong></div>
-        <div class="pill" title="Colony Farm Food Supply"><span>FOOD</span><strong id="hudFood" class="ok">95</strong></div>
-        <div class="pill" title="Timber / Lumber for Housing"><span>TIMBER</span><strong id="hudTimber">48</strong></div>
-        <div class="pill" title="Crushed Rock for Haul Roads"><span>ROCK</span><strong id="hudRock">38</strong></div>
-        <div class="pill" title="Mined Oil Sands for Fuel"><span>OIL</span><strong id="hudOil">34</strong></div>
-        <div class="pill" title="Refined Diesel Fuel"><span>DIESEL</span><strong id="hudDiesel">140</strong></div>
-        <div class="pill" title="Steel Construction Parts"><span>PARTS</span><strong id="hudParts">72</strong></div>
-        <div class="pill" title="Mined Iron Ore"><span>IRON</span><strong id="hudIron">32</strong></div>
-        <div class="pill" title="Average Mood"><span>MOOD</span><strong id="hudMood">78%</strong></div>
-        <div class="pill" title="Island Crime Rate"><span>CRIME</span><strong id="hudCrime">6%</strong></div>
-        <div class="pill" title="New Ocean Tiles Expanded into Land"><span>ISLAND</span><strong id="hudReclaimed" class="sky">+0</strong></div>
+      <div class="res-strip" aria-label="Colony Gauges">
+        <div class="pill g-gold" title="City Treasury Funds"><span>FUNDS</span><strong id="hudCash" class="amber">$15,000</strong></div>
+        <div class="pill g-sky" title="New Ocean Tiles Expanded into Land"><span>ISLAND</span><strong id="hudReclaimed" class="sky">+0</strong></div>
+        <div class="pill g-civic" title="Citizens Housed / Capacity"><span>POP</span><strong id="hudPop">48/48</strong></div>
+        <div class="pill g-civic" title="Operators & Facility Workers"><span>JOBS</span><strong id="hudJobs">46/122</strong></div>
+        <div class="pill g-green" title="Colony Farm Food Supply"><span>FOOD</span><strong id="hudFood" class="ok">95</strong></div>
+        <div class="pill g-green" title="Average Citizen Mood"><span>MOOD</span><strong id="hudMood">83%</strong></div>
+        <div class="pill g-ind" title="Timber / Lumber for Housing"><span>WOOD</span><strong id="hudTimber">48</strong></div>
+        <div class="pill g-ind" title="Crushed Rock for Haul Roads"><span>ROCK</span><strong id="hudRock">38</strong></div>
+        <div class="pill g-ind" title="Mined Oil Sands for Fuel"><span>OIL</span><strong id="hudOil">34</strong></div>
+        <div class="pill g-amber" title="Refined Diesel Fuel"><span>DIESEL</span><strong id="hudDiesel">140</strong></div>
+        <div class="pill g-ind" title="Steel Construction Parts"><span>PARTS</span><strong id="hudParts">72</strong></div>
+        <div class="pill g-ind" title="Mined Iron Ore"><span>IRON</span><strong id="hudIron">32</strong></div>
+        <div class="pill g-alert" title="Island Crime Rate"><span>CRIME</span><strong id="hudCrime">0%</strong></div>
       </div>
 
       <div class="top-actions">
@@ -151,93 +156,105 @@
           <button data-speed="2" title="Brisk Speed (2.5 min/day)">2×</button>
           <button data-speed="4" title="Fast Speed (75s/day)">4×</button>
         </div>
-        <button class="top-btn" id="btnPop" title="Citizens: Homes, Jobs, Rec & Wallets">👥 Pop</button>
-        <button class="top-btn" id="btnEcon" title="Economy, Operator Crew & Fleet">$ Fleet</button>
+        <button class="top-btn" id="btnPop" title="Citizens: Homes, Jobs, Live Movement & Wallets">👥 Citizens</button>
+        <button class="top-btn" id="btnEcon" title="Economy, Supply Chain & Heavy Fleet">🚜 Ledger</button>
         <button class="top-btn hall-btn" id="btnHall" title="Global Live Leaderboard">🏆 <span id="hudScore">0</span></button>
-        <button class="top-btn" id="btnOptions" title="Options: Audio, Weather, Day/Night & Save Cache">⚙</button>
-        <button class="top-btn" id="btnSave" title="Save Delta-Compressed Island">💾</button>
-        <button class="top-btn" id="btnNew" title="Generate New Archipelago">🔄</button>
+        <button class="top-btn" id="btnOptions" title="Cabin Options: Audio, Mayor Voice & Weather">⚙</button>
+        <button class="top-btn" id="btnSave" title="Save Blueprint">💾</button>
+        <button class="top-btn" id="btnNew" title="New Archipelago">🔄</button>
         <button class="top-btn" id="btnHomeMenu" title="Main Menu">🏠</button>
       </div>
     </header>
 
-    <!-- LEFT BUILD / EARTHWORKS / RADIO DOCK -->
-    <aside class="left-dock" id="leftDock">
-      <section class="dock-sec">
-        <div class="sec-head">
-          <span>EARTHWORKS &amp; ZONES</span>
+    <!-- BOTTOM-LEFT HEAVY EQUIPMENT IN-CAB RADIO BOOMBOX POD -->
+    <section class="cab-radio" id="radioDock" aria-label="In-Cab Radio">
+      <div class="radio-head">
+        <span class="radio-title">📻 CAB RADIO · FM</span>
+        <button id="radioView" class="cab-min-btn" type="button" title="Minimize Radio">▾</button>
+      </div>
+      <div id="radioTrack" class="radio-track">ExcavationPro Stream Ready</div>
+      <div class="radio-controls">
+        <button id="radioPlay" type="button">▶ PLAY</button>
+        <button id="radioNext" type="button">⏭ NEXT</button>
+        <button id="radioMute" type="button">🔇 MUTE</button>
+      </div>
+      <div class="radio-meta">
+        <input type="range" min="0" max="1" step="0.02" value="0.55" data-radio-vol aria-label="Radio Volume" />
+      </div>
+      <audio id="radioEl" preload="none"></audio>
+    </section>
+
+    <!-- BOTTOM-CENTER ARCADE CONSTRUCTION & CITY-BUILDER COMMAND DECK (Wide-Open 3D Panorama!) -->
+    <aside class="left-dock" id="leftDock" aria-label="Construction & City Command Deck">
+      <div class="deck-bar">
+        <div class="deck-tabs" role="tablist">
+          <button class="deck-tab active" data-dock-tab="earth" type="button">⛏ EARTHWORKS</button>
+          <button class="deck-tab" data-dock-tab="industry" type="button">🏭 INDUSTRY</button>
+          <button class="deck-tab" data-dock-tab="city" type="button">🏙 CITY &amp; CIVIC</button>
+          <button class="deck-tab" data-dock-tab="fleet" type="button">🚜 HEAVY FLEET</button>
+        </div>
+        <div class="deck-meta">
           <span class="active-tag" id="activeToolLabel">DIG</span>
+          <button class="deck-fold-btn" id="btnDeckFold" type="button" title="Fold / Expand Build Deck">▾</button>
         </div>
-        <div class="tool-grid">
-          <button class="tool-btn active" data-tool="dig"><strong>⛏ Drag Mine Box</strong><small>Mine Dirt, Oil, Iron, Rock</small></button>
-          <button class="tool-btn" data-tool="dump"><strong>🌊 Expand Island</strong><small>Dump Dirt on ocean border</small></button>
-          <button class="tool-btn" data-tool="road"><strong>🛣 City Street</strong><small>$12 · Lights + Sidewalks</small></button>
-          <button class="tool-btn" data-tool="gravel"><strong>🪨 Gravel Utility</strong><small>$6 · Heavy Truck Bypass</small></button>
-          <button class="tool-btn" data-tool="clear"><strong>🧹 Clear Zone</strong><small>Drag box to unmark</small></button>
-          <button class="tool-btn" data-tool="bulldoze"><strong>💥 Bulldoze</strong><small>Demolish building/road</small></button>
-          <button class="tool-btn" data-tool="inspect"><strong>🔍 Inspect</strong><small>Strata, depth &amp; crime</small></button>
-        </div>
-        <div class="depth-row" title="Target Pit Depth Layers ([ / ] keys)">
-          <span>PIT DEPTH:</span>
-          <div class="seg">
-            <button data-depth="1">-1L</button>
-            <button data-depth="2">-2L</button>
-            <button data-depth="3" class="active">-3L</button>
-            <button data-depth="4">-4L</button>
+      </div>
+
+      <div class="deck-body" id="deckBody">
+        <!-- TAB 1: EARTHWORKS, ROADS & ZONES -->
+        <section class="dock-sec is-open" data-tab-panel="earth">
+          <div class="tool-grid earth-row">
+            <button class="tool-btn t-earth active" data-tool="dig"><span class="t-ico">⛏</span><strong>Mine Pit</strong><small>Box-dig Dirt &amp; Ore</small></button>
+            <button class="tool-btn t-sea" data-tool="dump"><span class="t-ico">🌊</span><strong>Expand Sea</strong><small>Dump Dirt → Land</small></button>
+            <button class="tool-btn t-city" data-tool="road"><span class="t-ico">🛣</span><strong>City Street</strong><small>$12 · Crosswalks</small></button>
+            <button class="tool-btn t-earth" data-tool="gravel"><span class="t-ico">🪨</span><strong>Gravel Road</strong><small>$6 · Truck Bypass</small></button>
+            <button class="tool-btn t-util" data-tool="clear"><span class="t-ico">🧹</span><strong>Unmark</strong><small>Clear Zone Box</small></button>
+            <button class="tool-btn t-danger" data-tool="bulldoze"><span class="t-ico">💥</span><strong>Demolish</strong><small>Clear Structure</small></button>
+            <button class="tool-btn t-sky" data-tool="inspect"><span class="t-ico">🔍</span><strong>Blueprint</strong><small>Inspect Flow/Ore</small></button>
           </div>
-        </div>
-      </section>
+          <div class="depth-row" title="Target Pit Depth Layers ([ / ] keys)">
+            <span>🚧 TARGET BENCH DEPTH:</span>
+            <div class="seg">
+              <button data-depth="1">-1L</button>
+              <button data-depth="2">-2L</button>
+              <button data-depth="3" class="active">-3L</button>
+              <button data-depth="4">-4L</button>
+            </div>
+          </div>
+        </section>
 
-      <section class="dock-sec">
-        <div class="sec-head"><span>INDUSTRY, TIMBER &amp; FUEL</span></div>
-        <div class="tool-grid">
-          <button class="tool-btn" data-tool="mine_tower"><strong>Mine Tower</strong><small>$450 · 6P · 4W · 4R</small></button>
-          <button class="tool-btn" data-tool="diesel_gen"><strong>Oil Refinery</strong><small>$950 · Oil→Diesel+85MW</small></button>
-          <button class="tool-btn" data-tool="smelter"><strong>Ore Smelter</strong><small>$1100 · Iron+Coal→Parts</small></button>
-          <button class="tool-btn" data-tool="timber_mill"><strong>Timber Mill</strong><small>$650 · Forests→Timber</small></button>
-          <button class="tool-btn" data-tool="depot"><strong>Vehicle Depot</strong><small>$1200 · Heavy Fleet</small></button>
-          <button class="tool-btn" data-tool="export_dock"><strong>Export Dock</strong><small>$1500 · Coast Export</small></button>
-        </div>
-      </section>
+        <!-- TAB 2: HEAVY INDUSTRY, TIMBER & FUEL -->
+        <section class="dock-sec" data-tab-panel="industry">
+          <div class="tool-grid">
+            <button class="tool-btn t-ind" data-tool="mine_tower"><span class="t-ico">📡</span><strong>Mine Tower</strong><small>$450 · 6P 4W 4R</small></button>
+            <button class="tool-btn t-ind" data-tool="diesel_gen"><span class="t-ico">⛽</span><strong>Oil Refinery</strong><small>$950 · Fuel+85MW</small></button>
+            <button class="tool-btn t-ind" data-tool="smelter"><span class="t-ico">🔥</span><strong>Ore Smelter</strong><small>$1100 · →Parts</small></button>
+            <button class="tool-btn t-green" data-tool="timber_mill"><span class="t-ico">🪵</span><strong>Timber Mill</strong><small>$650 · →Lumber</small></button>
+            <button class="tool-btn t-earth" data-tool="depot"><span class="t-ico">🏗</span><strong>Rig Depot</strong><small>$1200 · Fleet Bay</small></button>
+            <button class="tool-btn t-sea" data-tool="export_dock"><span class="t-ico">⚓</span><strong>Export Dock</strong><small>$1500 · Harbor $</small></button>
+          </div>
+        </section>
 
-      <section class="dock-sec">
-        <div class="sec-head"><span>CITY, SERVICES &amp; FOOD</span></div>
-        <div class="tool-grid">
-          <button class="tool-btn" data-tool="settlement"><strong>Settlement</strong><small>$700 · 14W · 24 Homes</small></button>
-          <button class="tool-btn" data-tool="farm"><strong>Colony Farm</strong><small>$600 · 10W · +62 Food</small></button>
-          <button class="tool-btn" data-tool="market_rec"><strong>Market &amp; Rec</strong><small>$850 · 46 Rec + Shops</small></button>
-          <button class="tool-btn" data-tool="police_hq"><strong>Police HQ</strong><small>$900 · Police Cruiser</small></button>
-          <button class="tool-btn" data-tool="fire_depot"><strong>Fire Depot</strong><small>$1050 · Fire Engine</small></button>
-          <button class="tool-btn" data-tool="hospital"><strong>City Hospital</strong><small>$1200 · Ambulance</small></button>
-        </div>
-      </section>
+        <!-- TAB 3: CITY HOUSING, FARMS & EMERGENCY SERVICES -->
+        <section class="dock-sec" data-tab-panel="city">
+          <div class="tool-grid">
+            <button class="tool-btn t-city" data-tool="settlement"><span class="t-ico">🏘</span><strong>Settlement</strong><small>$700 · 24 Homes</small></button>
+            <button class="tool-btn t-green" data-tool="farm"><span class="t-ico">🌾</span><strong>Colony Farm</strong><small>$600 · +62 Food</small></button>
+            <button class="tool-btn t-sky" data-tool="market_rec"><span class="t-ico">🏪</span><strong>Market Plaza</strong><small>$850 · Shops+Rec</small></button>
+            <button class="tool-btn t-city" data-tool="police_hq"><span class="t-ico">🚓</span><strong>Police HQ</strong><small>$900 · Cruiser</small></button>
+            <button class="tool-btn t-danger" data-tool="fire_depot"><span class="t-ico">🚒</span><strong>Fire Depot</strong><small>$1050 · Engine</small></button>
+            <button class="tool-btn t-green" data-tool="hospital"><span class="t-ico">🏥</span><strong>City Hospital</strong><small>$1200 · Ambulance</small></button>
+          </div>
+        </section>
 
-      <section class="dock-sec">
-        <div class="sec-head"><span>COMMISSION FLEET</span></div>
-        <div class="fleet-mini">
-          <button class="fleet-btn" data-buy-veh="excavator">+ Excavator<small>$650·10P</small></button>
-          <button class="fleet-btn" data-buy-veh="dumptruck">+ Dump Truck<small>$480·8P</small></button>
-          <button class="fleet-btn" data-buy-veh="bulldozer">+ Bulldozer<small>$550·9P</small></button>
-        </div>
-      </section>
-
-      <!-- LYGO / EXCAVATIONPRO MUSIC PLAYER KIT (Always Mounted so Music Plays Continuously!) -->
-      <section class="dock-sec radio-box" id="radioDock">
-        <div class="radio-head">
-          <span class="radio-title">♫ LYGO RADIO</span>
-        </div>
-        <div class="radio-controls">
-          <button id="radioPlay" type="button">Play</button>
-          <button id="radioNext" type="button">Next</button>
-          <button id="radioMute" type="button">Mute</button>
-          <button id="radioView" type="button">Hide</button>
-        </div>
-        <div class="radio-meta">
-          <input type="range" min="0" max="1" step="0.02" value="0.55" data-radio-vol aria-label="Radio Volume" />
-          <div id="radioTrack" class="radio-track">ExcavationPro Stream Ready</div>
-        </div>
-        <audio id="radioEl" preload="none"></audio>
-      </section>
+        <!-- TAB 4: COMMISSION HEAVY EXCAVATIONPRO FLEET -->
+        <section class="dock-sec" data-tab-panel="fleet">
+          <div class="fleet-mini">
+            <button class="fleet-btn" data-buy-veh="excavator"><span class="t-ico">🦾</span><strong>+ EXCAVATOR</strong><small>$650 · 10 Parts · 3 Crew</small></button>
+            <button class="fleet-btn" data-buy-veh="dumptruck"><span class="t-ico">🚚</span><strong>+ DUMP TRUCK</strong><small>$480 · 8 Parts · 3 Crew</small></button>
+            <button class="fleet-btn" data-buy-veh="bulldozer"><span class="t-ico">🚜</span><strong>+ BULLDOZER</strong><small>$550 · 9 Parts · 3 Crew</small></button>
+          </div>
+        </section>
+      </div>
     </aside>
 
     <!-- CAMERA PRESETS & DATA OVERLAYS -->
@@ -260,8 +277,9 @@
     <div id="floaterLayer" class="floater-layer" aria-hidden="true"></div>
     <div id="boxSelectBadge" class="box-badge"></div>
 
-    <!-- RIGHT-BOTTOM LIVE OPS & INSPECTOR CARD -->
+    <!-- RIGHT-BOTTOM LIVE OPS, MAYOR BROADCAST & INSPECTOR CARD -->
     <div class="ops-panel" id="gameOpsPanel">
+      <div id="mayorBanner" class="mayor-banner" aria-live="polite"></div>
       <div id="inspectCard" class="inspect-card">
         <strong>ExcavationPro 3D Controls</strong><br>
         Left-drag: Mine Box / Expand Island · Right-drag or Q/E: Orbit 360° · WASD: Pan · Scroll: Zoom
@@ -274,9 +292,10 @@
 
   <!-- OPTIONS · AUDIO · WEATHER · CACHE MODAL (Works from Main Menu AND In-Game!) -->
   <div class="modal-backdrop" id="optionsModal">
-    <div class="modal-card">
+    <div class="modal-card blueprint-win">
+      <div class="hazard-strip" aria-hidden="true"></div>
       <div class="modal-head">
-        <h2>⚙ Options · Audio, Day/Night, Weather &amp; Cache · v1.0</h2>
+        <h2>⚙ CABIN CONSOLE · AUDIO, MAYOR VOICE &amp; WEATHER</h2>
         <button class="close-btn" data-close-modal>✕</button>
       </div>
       <div class="modal-body">
@@ -302,6 +321,10 @@
             <input id="optMenuMusicVol" type="range" min="0" max="100" value="30" />
           </div>
           <div class="opt-row">
+            <label for="optMayorVoiceVol">Mayor &amp; City News Voice <strong id="optMayorVoiceVal">72%</strong></label>
+            <input id="optMayorVoiceVol" type="range" min="0" max="100" value="72" />
+          </div>
+          <div class="opt-row">
             <label for="optMusicVol">LYGO Radio Stream Volume <strong id="optMusicVal">55%</strong></label>
             <input id="optMusicVol" type="range" min="0" max="100" value="55" />
           </div>
@@ -310,6 +333,9 @@
           </div>
           <div class="opt-row opt-check">
             <label><input id="optAmbientBgmOn" type="checkbox" checked /> Play 16-bit Chill Looping Game Music</label>
+          </div>
+          <div class="opt-row opt-check">
+            <label><input id="optMayorVoiceOn" type="checkbox" checked /> Enable Mayor Advisories &amp; Lattice City News Voice</label>
           </div>
           <div class="opt-row">
             <label for="optDayNight">Day / Night Cycle</label>
@@ -364,9 +390,10 @@
 
   <!-- ISLAND SHARE / SEED CODE MODAL -->
   <div class="modal-backdrop" id="shareModal">
-    <div class="modal-card">
+    <div class="modal-card blueprint-win">
+      <div class="hazard-strip" aria-hidden="true"></div>
       <div class="modal-head">
-        <h2>🔗 Island Share &amp; Archipelago Seed Code</h2>
+        <h2>🔗 ARCHIPELAGO BLUEPRINT &amp; SEED DISPATCH</h2>
         <button class="close-btn" data-close-modal>✕</button>
       </div>
       <div class="modal-body">
@@ -385,9 +412,10 @@
 
   <!-- POPULATION DASHBOARD MODAL -->
   <div class="modal-backdrop" id="popModal">
-    <div class="modal-card">
+    <div class="modal-card blueprint-win">
+      <div class="hazard-strip" aria-hidden="true"></div>
       <div class="modal-head">
-        <h2>👥 Citizens · Homes, Jobs, Recreation &amp; Wallets</h2>
+        <h2>👥 CITIZEN CENSUS · HOMES, SHIFTS &amp; LIVE MOVEMENT</h2>
         <button class="close-btn" data-close-modal>✕</button>
       </div>
       <div class="modal-body" id="popModalBody"></div>
@@ -396,9 +424,10 @@
 
   <!-- ECONOMY & FLEET DASHBOARD MODAL -->
   <div class="modal-backdrop" id="econModal">
-    <div class="modal-card">
+    <div class="modal-card blueprint-win">
+      <div class="hazard-strip" aria-hidden="true"></div>
       <div class="modal-head">
-        <h2>$ Colony Economy, Supply Chain &amp; Heavy Fleet</h2>
+        <h2>🚜 OPERATIONS LEDGER · SUPPLY CHAIN &amp; HEAVY FLEET</h2>
         <button class="close-btn" data-close-modal>✕</button>
       </div>
       <div class="tax-bar">
@@ -412,9 +441,10 @@
 
   <!-- GLOBAL LEADERBOARD MODAL -->
   <div class="modal-backdrop" id="hallModal">
-    <div class="modal-card">
+    <div class="modal-card blueprint-win">
+      <div class="hazard-strip" aria-hidden="true"></div>
       <div class="modal-head">
-        <h2>🏆 Global Live City Leaderboard · excavationpro.ca</h2>
+        <h2>🏆 EXCAVATIONPRO GLOBAL CITY HALL OF FAME</h2>
         <button class="close-btn" data-close-modal>✕</button>
       </div>
       <div class="modal-body">
@@ -434,7 +464,7 @@
     </div>
   </div>
 
-  <script src="./radio.js?v=1.0f"></script>
-  <script type="module" src="./src/main.js?v=1.0f"></script>
+  <script src="./radio.js?v=1.0i"></script>
+  <script type="module" src="./src/main.js?v=1.0i"></script>
 </body>
 </html>

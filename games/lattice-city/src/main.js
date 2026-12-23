@@ -3,12 +3,12 @@
 // Delta-Compressed Browser Save (<10KB) + Share Codes + Global Live Leaderboard.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.0f';
-import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.0f';
-import { LatticeCitySim, BUILDINGS } from './sim.js?v=1.0f';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.0i';
+import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.0i';
+import { LatticeCitySim, BUILDINGS } from './sim.js?v=1.0i';
 import {
-  SoundEngine, EnvironmentController, loadOptions, saveOptions,
-} from './audio_env.js?v=1.0f';
+  SoundEngine, MayorAnnouncer, EnvironmentController, loadOptions, saveOptions,
+} from './audio_env.js?v=1.0i';
 
 export const GAME_VERSION = 'v1.0';
 const SAVE_KEY = 'lc-v10-delta-save';
@@ -149,6 +149,7 @@ class LatticeCityApp {
     this._purgeLegacyCache();
     this.options = loadOptions();
     this.sound = new SoundEngine(this.options);
+    this.mayor = new MayorAnnouncer(this.options, this.sound, (text, kind) => this._showMayorBanner(text, kind));
 
     // Start on the live animated Main Menu screen!
     this.inMainMenu = true;
@@ -302,6 +303,16 @@ class LatticeCityApp {
     this.terrain = new IslandTerrain(seed);
     this.scene.add(this.terrain.group);
     this.sim = new LatticeCitySim(this.terrain);
+    this.sim.onMayorEvent = (kind, text, key) => {
+      if (!this.mayor || this.inMainMenu) return;
+      if (kind === 'milestone') {
+        this.mayor.speakNow(text, key, { milestone: true, cooldownMs: 15000, inMainMenu: this.inMainMenu });
+      } else if (kind === 'mayor') {
+        this.mayor.speakNow(text, key, { milestone: false, cooldownMs: 55000, inMainMenu: this.inMainMenu });
+      } else {
+        this.mayor.queueNews(text, key, 45000);
+      }
+    };
     if (loadSave) this._tryLoadSave();
     this.terrain.rebuildMesh();
     this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField);
@@ -424,8 +435,13 @@ class LatticeCityApp {
 
   _syncWalkerMeshes() {
     if (!this.walkerBodies || !this.sim) return;
-    const list = this.sim.walkers || [];
-    const cnt = Math.min(this.maxWalkers, list.length);
+    const rawList = this.sim.walkers || [];
+    // Render ONLY citizens currently outside on sidewalks/crosswalks (indoors citizens are inside Homes/Work/Shops!)
+    const list = [];
+    for (let k = 0; k < rawList.length && list.length < this.maxWalkers; k++) {
+      if (!rawList[k].indoors) list.push(rawList[k]);
+    }
+    const cnt = list.length;
     const d = this._walkerDummy;
     const t = this.terrain;
 
@@ -620,6 +636,8 @@ class LatticeCityApp {
         rig = this._buildVehicleRig(v);
         this.vehMeshes.set(v.id, rig);
       }
+      rig.root.visible = !v.parked;
+      if (v.parked) continue;
 
       const px = v.rx != null ? v.rx : v.x;
       const pz = v.rz != null ? v.rz : v.z;
@@ -704,10 +722,20 @@ class LatticeCityApp {
     this.setView('overview');
     this._updateHUD(true);
     this._setToast('Lattice City 3D v1.0 Online — Drag Mine Box & Expand Island!');
+    if (this.mayor) {
+      this.mayor.speakNow(
+        mode === 'continue'
+          ? `Welcome back Mayor. ${this.cityName} operations resumed on Day ${this.sim.day}.`
+          : 'Welcome Mayor. Lattice City archipelago operations are online. Morning shift is underway.',
+        'welcome_mayor',
+        { milestone: false, cooldownMs: 25000, inMainMenu: false },
+      );
+    }
   }
 
   openMainMenu() {
     this.sound.playClick();
+    if (this.mayor) this.mayor.silence();
     this._closeModals();
     this.inMainMenu = true;
     this.sound.setSceneMode(true);
@@ -741,6 +769,7 @@ class LatticeCityApp {
     if (window.LatticeRadio && typeof window.LatticeRadio.setVol === 'function') {
       window.LatticeRadio.setVol(Math.max(0, Math.min(1, (o.masterVol ?? 0.80) * (o.musicVol ?? 0.55))));
     }
+    if (this.mayor && o.mayorVoiceOn === false) this.mayor.silence();
     this.sound.syncMusicState();
 
     this._syncOptionsUI();
@@ -761,10 +790,13 @@ class LatticeCityApp {
     setTxt('optAmbientBgmVal', `${Math.round((o.ambientBgmVol ?? 0.24) * 100)}%`);
     setVal('optMenuMusicVol', Math.round((o.menuMusicVol ?? 0.30) * 100));
     setTxt('optMenuMusicVal', `${Math.round((o.menuMusicVol ?? 0.30) * 100)}%`);
+    setVal('optMayorVoiceVol', Math.round((o.mayorVoiceVol ?? 0.72) * 100));
+    setTxt('optMayorVoiceVal', `${Math.round((o.mayorVoiceVol ?? 0.72) * 100)}%`);
     setVal('optMusicVol', Math.round((o.musicVol ?? 0.55) * 100));
     setTxt('optMusicVal', `${Math.round((o.musicVol ?? 0.55) * 100)}%`);
     setChk('optMenuMusicOn', o.menuMusicOn !== false);
     setChk('optAmbientBgmOn', o.ambientBgmOn !== false);
+    setChk('optMayorVoiceOn', o.mayorVoiceOn !== false);
     setVal('optDayNight', o.dayNightMode || 'dynamic');
     setVal('optWeather', o.weatherMode || 'dynamic');
     setVal('optQuality', o.quality || 'high');
@@ -1068,7 +1100,8 @@ class LatticeCityApp {
     const bid = this.terrain.bldg[i];
     let html = `<strong>Tile (${tx}, ${tz})</strong> · Elev ${h}m (Dug ${carved}m)<br>Surface: ${mName} · Resource: ${oreName} · Crime: ${crime}%`;
     if (isStreet) {
-      html += `<br><strong>Road Flow:</strong> ${flow}% (${flowLabel}) · ${this.sim.trafficStats?.activeCars || 0} city vehicles · ${this.sim.walkers.length} pedestrians`;
+      const ts = this.sim.trafficStats || {};
+      html += `<br><strong>Road Flow (${ts.schedulePhase || 'Active'}):</strong> ${flow}% (${flowLabel}) · ${ts.outdoorWalkers ?? this.sim.walkers.length} walking outside · ${ts.indoorCitizens ?? 0} indoors · ${ts.activeCars || 0} active vehicles`;
     }
     if (bid) {
       const b = this.sim.buildings.find((x) => x.id === bid);
@@ -1179,12 +1212,29 @@ class LatticeCityApp {
   }
 
   // ---- HUD & Modals Wiring ------------------------------------------------
+  setDockTab(tabId) {
+    document.querySelectorAll('[data-dock-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.dockTab === tabId);
+    });
+    document.querySelectorAll('[data-tab-panel]').forEach((sec) => {
+      sec.classList.toggle('is-open', sec.dataset.tabPanel === tabId);
+    });
+    $('leftDock')?.classList.remove('folded');
+  }
+
   setTool(toolId) {
     this.tool = toolId;
     this.sound.playClick();
     document.querySelectorAll('[data-tool]').forEach((el) => {
       el.classList.toggle('active', el.dataset.tool === toolId);
     });
+    // Auto-focus matching Bottom Arcade Deck category tab when tool changes
+    const tabMap = {
+      dig: 'earth', dump: 'earth', road: 'earth', gravel: 'earth', clear: 'earth', bulldoze: 'earth', inspect: 'earth',
+      mine_tower: 'industry', diesel_gen: 'industry', smelter: 'industry', timber_mill: 'industry', depot: 'industry', export_dock: 'industry',
+      settlement: 'city', farm: 'city', market_rec: 'city', police_hq: 'city', fire_depot: 'city', hospital: 'city',
+    };
+    if (tabMap[toolId]) this.setDockTab(tabMap[toolId]);
     const tip = $('activeToolLabel');
     if (tip) {
       const b = BUILDINGS[toolId];
@@ -1215,6 +1265,16 @@ class LatticeCityApp {
     document.querySelectorAll('[data-overlay]').forEach((el) => {
       el.classList.toggle('active', el.dataset.overlay === mode);
     });
+  }
+
+  _showMayorBanner(text, kind = 'mayor') {
+    const el = $('mayorBanner');
+    if (!el || this.inMainMenu) return;
+    const tag = kind === 'milestone' ? '🏆 MAYOR MILESTONE' : (kind === 'news' ? '📻 LATTICE CITY NEWS' : '🎙 MAYOR ADVISORY');
+    el.innerHTML = `<span class="mb-tag ${kind}">${tag}</span> <span>${escapeHtml(text)}</span>`;
+    el.classList.add('show');
+    clearTimeout(this._mayorBannerTimer);
+    this._mayorBannerTimer = setTimeout(() => el.classList.remove('show'), 7500);
   }
 
   _setToast(msg, warn = false) {
@@ -1256,7 +1316,15 @@ class LatticeCityApp {
       this._setToast(`Loaded Archipelago Seed #${parsed.seed}!`);
     });
 
-    // Top bar & dock controls
+    // Top bar & Bottom Arcade Construction Deck controls
+    document.querySelectorAll('[data-dock-tab]').forEach((btn) => btn.addEventListener('click', () => {
+      this.sound.playClick();
+      this.setDockTab(btn.dataset.dockTab);
+    }));
+    on('btnDeckFold', () => {
+      this.sound.playClick();
+      $('leftDock')?.classList.toggle('folded');
+    });
     document.querySelectorAll('[data-tool]').forEach((btn) => btn.addEventListener('click', () => this.setTool(btn.dataset.tool)));
     document.querySelectorAll('[data-depth]').forEach((btn) => btn.addEventListener('click', () => this.setDigDepth(Number(btn.dataset.depth))));
     document.querySelectorAll('[data-speed]').forEach((btn) => btn.addEventListener('click', () => this.setSimSpeed(Number(btn.dataset.speed))));
@@ -1305,6 +1373,7 @@ class LatticeCityApp {
     bindRange('optAmbienceVol', 'ambienceVol');
     bindRange('optAmbientBgmVol', 'ambientBgmVol');
     bindRange('optMenuMusicVol', 'menuMusicVol');
+    bindRange('optMayorVoiceVol', 'mayorVoiceVol');
     bindRange('optMusicVol', 'musicVol');
 
     const bindChk = (id, key) => {
@@ -1318,6 +1387,7 @@ class LatticeCityApp {
     };
     bindChk('optMenuMusicOn', 'menuMusicOn');
     bindChk('optAmbientBgmOn', 'ambientBgmOn');
+    bindChk('optMayorVoiceOn', 'mayorVoiceOn');
     bindChk('optParticles', 'particles');
     bindChk('optFloatingNums', 'floatingNums');
 
@@ -1405,7 +1475,8 @@ class LatticeCityApp {
         <div class="stat-box"><span>Homes Mapped</span><strong>${s.housed} / ${s.housingCap}</strong></div>
         <div class="stat-box"><span>Jobs &amp; Operators</span><strong>${s.employed} / ${s.jobsCap}</strong></div>
         <div class="stat-box"><span>Recreation Mapped</span><strong>${s.recMapped} / ${s.recCap}</strong></div>
-        <div class="stat-box"><span>Live Foot / Road Flow</span><strong>${ts.activeWalkers || 0} walking · ${ts.activeCars || 0} cars (${ts.peakCongestion || 0}% peak)</strong></div>
+        <div class="stat-box"><span>City Schedule (${escapeHtml(ts.schedulePhase || 'Day Shift')})</span><strong>${ts.outdoorWalkers ?? 0} outside · ${ts.indoorCitizens ?? s.pop} indoors</strong></div>
+        <div class="stat-box"><span>Road Congestion</span><strong>${ts.activeCars || 0} driving · ${ts.peakCongestion || 0}% peak</strong></div>
         <div class="stat-box"><span>Food / Crime</span><strong>${Math.round(s.foodSecurity * 100)}% fed · ${s.avgCrime.toFixed(0)}% crime</strong></div>
       </div>
       <p class="modal-note">Every 3D pedestrian &amp; commuter car is tied to real citizens: Amber Hardhats = Operators/Industry, Green = Farm/Timber, Teal = Civic/Market, Blue = Shoppers, Grey = Seeking Work/Shelter.</p>
@@ -1762,7 +1833,12 @@ class LatticeCityApp {
       this._updateCamera(dt);
       // Exact 1:1 synced 24h Day/Night clock (2 min per full day at 1x speed!)
       const simTimeHrs = typeof this.sim.getTimeHours === 'function' ? this.sim.getTimeHours() : null;
+      const prevRain = this.env.weather === 'rain';
       this.env.update(dt, this.inMainMenu ? 0.25 : this.sim.simSpeed, this.options, this.camTarget, this.sound, simTimeHrs);
+      if (!this.inMainMenu && !prevRain && this.env.weather === 'rain' && this.mayor) {
+        this.mayor.queueNews('Coastal rain shower moving across the archipelago. Streetlights engaged on wet avenues.', 'weather_rain', 90000);
+      }
+      if (this.mayor) this.mayor.tick(dt, simTimeHrs ?? 9.0, this.inMainMenu);
       this.terrain.setStreetLightGlow(this.env.streetGlow);
 
       // Run real-time excavation/hauling (ZERO annoying repetitive dig/dump banging SFX — crisp floating numbers + visual FX instead!)

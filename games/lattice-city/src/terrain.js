@@ -123,6 +123,7 @@ export class IslandTerrain {
     this.overlayMesh = null;
     this.roadStripeMesh = null;
     this.sidewalkMesh = null;
+    this.crosswalkMesh = null;
     this.mineTrackMesh = null;
     this.treeGroup = new THREE.Group();
     this.streetLightGroup = new THREE.Group();
@@ -404,6 +405,18 @@ export class IslandTerrain {
     this.sidewalkMesh.renderOrder = 2;
     this.group.add(this.sidewalkMesh);
 
+    const cwGeo = new THREE.BufferGeometry();
+    const cwMat = new THREE.MeshBasicMaterial({
+      color: 0xeaf0f7,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.90,
+      depthWrite: false,
+    });
+    this.crosswalkMesh = new THREE.Mesh(cwGeo, cwMat);
+    this.crosswalkMesh.renderOrder = 3;
+    this.group.add(this.crosswalkMesh);
+
     // Shared materials for 5.4m High-Clearance Street Lights (glows warmly at Dusk/Night/Rain!)
     this.streetLightLampMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
     this.streetLightPoolMat = new THREE.MeshBasicMaterial({
@@ -437,6 +450,7 @@ export class IslandTerrain {
     const colors = new Float32Array(tileCount * 6 * 3);
     const stripePos = [];
     const sidewalkPos = [];
+    const crosswalkPos = [];
     const mineTrackPos = [];
     const waterPos = [];
 
@@ -550,16 +564,35 @@ export class IslandTerrain {
           const hasW = x - 1 >= 0 && (this.road[i - 1] || this.gravelRoad[i - 1] || this.mineRoad[i - 1]);
           const hasS = z + 1 < GRID && (this.road[i + GRID] || this.gravelRoad[i + GRID] || this.mineRoad[i + GRID]);
           const hasN = z - 1 >= 0 && (this.road[i - GRID] || this.gravelRoad[i - GRID] || this.mineRoad[i - GRID]);
-          // Crisp dashed amber centerline dividing left & right lanes
-          const w = 0.14;
-          if (hasE || hasW || (!hasN && !hasS)) {
-            pushFlat(stripePos, cx - 1.15, cz - w, cx + 1.15, cz + w, 0.08);
+          const isJunction = (hasE || hasW) && (hasN || hasS);
+          // Crisp dashed amber centerline ONLY on straight segments (keeps intersections clean for zebra crosswalks!)
+          const w = 0.13;
+          if (!isJunction) {
+            if (hasE || hasW || (!hasN && !hasS)) {
+              pushFlat(stripePos, cx - 1.15, cz - w, cx + 1.15, cz + w, 0.08);
+            } else if (hasN || hasS) {
+              pushFlat(stripePos, cx - w, cz - 1.15, cx + w, cz + 1.15, 0.08);
+            }
+          } else {
+            // Painted White Zebra Crosswalks right along every connected street arm entering an intersection!
+            const bars = [-1.28, -0.64, 0, 0.64, 1.28];
+            const bw = 0.14;
+            const c0 = 1.94, c1 = 2.48;
+            if (hasN && x >= 0 && this.road[i - GRID]) {
+              for (const bx of bars) pushFlat(crosswalkPos, cx + bx - bw, cz - c1, cx + bx + bw, cz - c0, 0.09);
+            }
+            if (hasS && this.road[i + GRID]) {
+              for (const bx of bars) pushFlat(crosswalkPos, cx + bx - bw, cz + c0, cx + bx + bw, cz + c1, 0.09);
+            }
+            if (hasW && this.road[i - 1]) {
+              for (const bz of bars) pushFlat(crosswalkPos, cx - c1, cz + bz - bw, cx - c0, cz + bz + bw, 0.09);
+            }
+            if (hasE && this.road[i + 1]) {
+              for (const bz of bars) pushFlat(crosswalkPos, cx + c0, cz + bz - bw, cx + c1, cz + bz + bw, 0.09);
+            }
           }
-          if (hasN || hasS) {
-            pushFlat(stripePos, cx - w, cz - 1.15, cx + w, cz + 1.15, 0.08);
-          }
-          // Concrete Pedestrian Sidewalks (0.72m wide) along non-connected edges of City Streets!
-          const sw = 0.72;
+          // Concrete Pedestrian Sidewalks (0.74m wide) along non-connected edges of City Streets!
+          const sw = 0.74;
           if (!hasN) pushFlat(sidewalkPos, x0, z0, x1, z0 + sw, 0.09);
           if (!hasS) pushFlat(sidewalkPos, x0, z1 - sw, x1, z1, 0.09);
           if (!hasW) pushFlat(sidewalkPos, x0, z0, x0 + sw, z1, 0.09);
@@ -609,6 +642,10 @@ export class IslandTerrain {
     swGeo.computeVertexNormals();
     swGeo.computeBoundingSphere();
 
+    const cwGeo = this.crosswalkMesh.geometry;
+    cwGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(crosswalkPos), 3));
+    cwGeo.computeBoundingSphere();
+
     const mtGeo = this.mineTrackMesh.geometry;
     mtGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(mineTrackPos), 3));
     mtGeo.computeBoundingSphere();
@@ -643,7 +680,7 @@ export class IslandTerrain {
 
         const w = this.tileToWorld(x, z);
         const h = this.height[i];
-        const curbOff = TILE * 0.5 - 0.34; // Mounted cleanly on outer concrete sidewalk curb!
+        const curbOff = TILE * 0.5 - 0.14; // Mounted on the outer rim of the sidewalk so walkers pass cleanly inside!
         if (ewOnly) {
           lamps.push({ x: w.x, y: h, z: w.z - curbOff, armX: 0, armZ: 0.95, poolX: w.x, poolZ: w.z - 0.5 });
         } else {

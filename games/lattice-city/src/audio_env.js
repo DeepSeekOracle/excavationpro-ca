@@ -19,6 +19,8 @@ export const DEFAULT_OPTIONS = {
   menuMusicVol: 0.30,    // Blueprint Morning at 30% default volume on Main Menu
   ambientBgmOn: true,
   ambientBgmVol: 0.24,   // Chill 16-bit looping game ambient BGM on low volume
+  mayorVoiceOn: true,    // Original Lattice City Mayor & News Voice Announcer
+  mayorVoiceVol: 0.72,   // Mayor & News TTS voice loudness
   musicVol: 0.55,        // LYGO Radio dock stream volume
   dayNightMode: 'dynamic',
   weatherMode: 'dynamic',
@@ -311,6 +313,119 @@ export class SoundEngine {
   playDig()   { this.playSfx('dig'); }
   playDump()  { this.playSfx('dump'); }
   playChime() { this.playSfx('milestone'); }
+  playAnnounce() { this.playSfx('announce'); }
+}
+
+// ============================================================================
+// ORIGINAL LATTICE CITY MAYOR & NEWS VOICE ANNOUNCER (Web Speech API)
+// Batches routine city news every 45s ("Lattice City News at HH:MM") +
+// speaks urgent Mayoral & Milestone bulletins live with station chimes!
+// ============================================================================
+export class MayorAnnouncer {
+  constructor(opts, sound, onBroadcast = null) {
+    this.opts = opts;
+    this.sound = sound;
+    this.onBroadcast = onBroadcast;
+    this.voice = null;
+    this.pending = [];
+    this.cooldowns = new Map();
+    this.broadcastTimer = 0;
+    this.lastSpoken = '';
+    this.broadcastCount = 0;
+    this._initVoice();
+  }
+
+  _initVoice() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const pick = () => {
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        this.voice = voices.find((v) => v.lang === 'en-GB' && /male|daniel|george|arthur/i.test(v.name))
+          || voices.find((v) => v.lang === 'en-GB')
+          || voices.find((v) => v.lang === 'en-US' && /male|david|mark|guy/i.test(v.name))
+          || voices.find((v) => /^en/i.test(v.lang))
+          || voices[0] || null;
+      } catch (_) {}
+    };
+    pick();
+    try { window.speechSynthesis.addEventListener('voiceschanged', pick); } catch (_) {}
+  }
+
+  _canFireKey(key, cooldownMs = 45000) {
+    if (!key) return true;
+    const now = Date.now();
+    const prev = this.cooldowns.get(key) || 0;
+    if (now - prev < cooldownMs) return false;
+    this.cooldowns.set(key, now);
+    return true;
+  }
+
+  isEnabled() {
+    return this.opts.mayorVoiceOn !== false && ((this.opts.masterVol ?? 0.80) * (this.opts.mayorVoiceVol ?? 0.72)) > 0.02;
+  }
+
+  silence() {
+    this.pending.length = 0;
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    } catch (_) {}
+  }
+
+  queueNews(text, key = null, cooldownMs = 50000) {
+    if (!text || !this._canFireKey(key, cooldownMs)) return;
+    if (this.pending.length >= 4) this.pending.shift();
+    this.pending.push({ text, time: Date.now() });
+  }
+
+  speakNow(text, key = null, { milestone = false, cooldownMs = 35000, inMainMenu = false } = {}) {
+    if (!text || inMainMenu || !this._canFireKey(key, cooldownMs)) return;
+    this.lastSpoken = text;
+    this.broadcastCount++;
+    if (this.onBroadcast) this.onBroadcast(text, milestone ? 'milestone' : 'mayor');
+    if (!this.isEnabled()) return;
+    if (this.sound) {
+      if (milestone) this.sound.playChime();
+      else this.sound.playAnnounce();
+    }
+    this._say(text, milestone ? 0.98 : 0.95);
+  }
+
+  _say(text, rate = 0.95) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const vol = Math.max(0, Math.min(1, (this.opts.masterVol ?? 0.80) * (this.opts.mayorVoiceVol ?? 0.72)));
+      if (vol <= 0.02) return;
+      const u = new SpeechSynthesisUtterance(text);
+      if (this.voice) u.voice = this.voice;
+      u.rate = rate;
+      u.pitch = 0.96;
+      u.volume = vol;
+      u.lang = (this.voice && this.voice.lang) || 'en-GB';
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  tick(dt, simHours = 9.0, inMainMenu = false) {
+    if (inMainMenu) return;
+    this.broadcastTimer += dt;
+    if (this.broadcastTimer < 42) return;
+    this.broadcastTimer = 0;
+    if (!this.pending.length) return;
+    const batch = this.pending.splice(0, 3);
+    const h = Math.floor(((simHours % 24) + 24) % 24);
+    const timeStr = h === 0 ? 'midnight' : (h === 12 ? 'noon' : (h > 12 ? `${h - 12} PM` : `${h} AM`));
+    const body = batch.length === 1
+      ? batch[0].text
+      : batch.map((b, i) => `${i + 1}. ${b.text}`).join(' ');
+    const full = `Lattice City News at ${timeStr}. ${body}`;
+    this.lastSpoken = full;
+    this.broadcastCount++;
+    if (this.onBroadcast) this.onBroadcast(full, 'news');
+    if (this.isEnabled()) {
+      if (this.sound) this.sound.playAnnounce();
+      this._say(full, 0.94);
+    }
+  }
 }
 
 // ============================================================================

@@ -4,7 +4,16 @@
 // Bridge to distant Oil Sands (Fuel), Timber Forest (Housing), Rock Mountain (Roads), and Iron/Coal Islands ->
 // Feed & House citizens via Colony Farms & Settlements -> Citizens crew your heavy equipment & city economy!
 
-import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.0f';
+import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.0i';
+
+const POP_MILESTONES = [
+  { pop: 60,  title: 'Archipelago Village',    grant: 800 },
+  { pop: 100, title: 'Coastal Township',       grant: 1500 },
+  { pop: 180, title: 'Harbor Port District',   grant: 2800 },
+  { pop: 300, title: 'Industrial Hub',         grant: 5000 },
+  { pop: 450, title: 'Archipelago Metropolis', grant: 9000 },
+];
+const LAND_MILESTONES = [5, 15, 30, 60, 100];
 
 export const BUILDINGS = {
   mine_tower: {
@@ -116,8 +125,14 @@ export class LatticeCitySim {
     this.citSeq = 1;
     this.crimeField = new Float32Array(GRID * GRID);
     this.trafficField = new Float32Array(GRID * GRID);
-    this.trafficStats = { activeCars: 0, activeWalkers: 0, yielding: 0, peakCongestion: 0 };
+    this.trafficStats = {
+      activeCars: 0, activeWalkers: 0, outdoorWalkers: 0, indoorCitizens: 0,
+      yielding: 0, peakCongestion: 0, schedulePhase: 'Morning Rush',
+    };
     this._trafficOverlayTimer = 0;
+    this.popMilestoneIdx = 0;
+    this.landMilestoneIdx = 0;
+    this._grassAnnounced = false;
     this.events = [];
 
     this.fleetStaffRatio = 1.0;
@@ -143,6 +158,37 @@ export class LatticeCitySim {
   logEvent(msg, level = 'info') {
     this.events.unshift({ day: this.day, msg, level });
     if (this.events.length > 24) this.events.length = 24;
+  }
+
+  _emitMayor(kind, text, key = null) {
+    if (typeof this.onMayorEvent === 'function') {
+      this.onMayorEvent(kind, text, key);
+    }
+  }
+
+  // Real 24-hour Day/Night & Job-Shift Activity Curve:
+  // Controls what % of citizens are outside walking vs indoors at Home/Work/Market & rush-hour road congestion!
+  getCityPulse(hrs = this.getTimeHours()) {
+    const h = ((hrs % 24) + 24) % 24;
+    if (h < 5.5) {
+      return { phase: 'Quiet Night', walkFrac: 0.08, carFrac: 0.25, rushMult: 0.30 };
+    }
+    if (h < 9.5) {
+      return { phase: 'Morning Rush', walkFrac: 0.34, carFrac: 0.95, rushMult: 1.35 };
+    }
+    if (h < 12.0) {
+      return { phase: 'Work Shift', walkFrac: 0.16, carFrac: 0.52, rushMult: 0.68 };
+    }
+    if (h < 14.2) {
+      return { phase: 'Midday Market', walkFrac: 0.28, carFrac: 0.76, rushMult: 1.02 };
+    }
+    if (h < 16.5) {
+      return { phase: 'Afternoon Shift', walkFrac: 0.18, carFrac: 0.58, rushMult: 0.75 };
+    }
+    if (h < 20.5) {
+      return { phase: 'Evening Rush', walkFrac: 0.38, carFrac: 1.00, rushMult: 1.45 };
+    }
+    return { phase: 'Evening Wind-Down', walkFrac: 0.14, carFrac: 0.38, rushMult: 0.45 };
   }
 
   plantStarterColony() {
@@ -278,6 +324,11 @@ export class LatticeCitySim {
       this.res.timber -= (def.costTimber || 0);
       this.res.rock -= (def.costRock || 0);
       this.logEvent(`Built ${def.name} at (${tx}, ${tz})${def.spawns ? ' — dispatched response vehicle!' : ''}`);
+      if (def.spawns) {
+        this._emitMayor('news', `${def.name} is now operational. Response unit dispatched to city streets.`, `build_${typeId}`);
+      } else if (typeId === 'settlement' || typeId === 'export_dock' || typeId === 'diesel_gen' || typeId === 'farm') {
+        this._emitMayor('news', `New ${def.name} completed and connected to the colony economy.`, `build_${typeId}`);
+      }
     }
     return { ok: true, building: b };
   }
@@ -340,6 +391,7 @@ export class LatticeCitySim {
     this.res.parts -= costs.parts;
     const v = this.spawnVehicle(kind, sx, sz);
     this.logEvent(`Commissioned ExcavationPro ${kind.toUpperCase()} #${v.id} (+3 operator jobs)`);
+    this._emitMayor('news', `ExcavationPro ${kind} unit ${v.id} commissioned at the Vehicle Depot.`, `buy_${kind}`);
     return { ok: true, vehicle: v };
   }
 
@@ -404,7 +456,7 @@ export class LatticeCitySim {
       }
     }
     if (!roads.length) return;
-    const want = Math.min(14, Math.max(2, Math.floor(this.citizens.length / 10)));
+    const want = Math.min(18, Math.max(2, Math.floor(this.citizens.length / 11)));
     const cars = this.vehicles.filter((v) => v.kind === 'city_car');
     if (cars.length < want) {
       for (let k = cars.length; k < want; k++) {
@@ -437,6 +489,11 @@ export class LatticeCitySim {
       this.runDayTick(true);
     }
 
+    const pulse = this.getCityPulse();
+    const pop = Math.max(1, this.citizens.length);
+    // Congestion grows organically as town population expands & peaks during Morning / Evening Rush!
+    const congestionScale = Math.max(0.32, Math.min(2.8, pop / 95)) * pulse.rushMult;
+
     // Equipment speed scales with BOTH Diesel supply AND Citizen Operator Crew Staffing!
     const fuelFactor = this.res.diesel > 1 ? 1.0 : 0.16;
     const crewFactor = 0.35 + 0.65 * this.fleetStaffRatio;
@@ -460,8 +517,8 @@ export class LatticeCitySim {
       }
     }
 
-    // Smoothly decay live traffic/congestion heatmap so flow reflects current movement
-    const decay = Math.exp(-sdt * 0.22);
+    // Smoothly decay live traffic/congestion heatmap so flow reflects current day/night & shift rhythm
+    const decay = Math.exp(-sdt * 0.25);
     const tf = this.trafficField;
     let peakCong = 0;
     for (let i = 0; i < tf.length; i++) {
@@ -473,11 +530,30 @@ export class LatticeCitySim {
       }
     }
 
+    // Determine how many commuter cars are actively driving vs parked indoors at settlements for this hour!
+    const totalCars = this.vehicles.filter((v) => v.kind === 'city_car');
+    const maxDrivingCars = Math.max(1, Math.round(totalCars.length * pulse.carFrac));
+    let carIdx = 0;
+
     let yieldingCnt = 0;
     let activeCars = 0;
     const t = this.terrain;
 
     for (const v of this.vehicles) {
+      if (v.kind === 'city_car') {
+        const wantDrive = carIdx < maxDrivingCars;
+        carIdx++;
+        // Park cleanly once current trip finishes during quiet night / off-shift hours!
+        if (!wantDrive && (v.state === 'idle' || v.dwellTimer > 0)) {
+          v.parked = true;
+          v.curSpeed = 0;
+          continue;
+        }
+        v.parked = false;
+      } else {
+        v.parked = false;
+      }
+
       if (v.isCity) {
         activeCars++;
         this._stepCityVehicle(v, sdt, cityRoads);
@@ -488,7 +564,6 @@ export class LatticeCitySim {
       } else if (v.kind === 'bulldozer') {
         this._stepBulldozer(v, effDt, digTiles, dumpTiles, onFx);
       }
-      // Smooth waypoints already bake right-hand lane offsets cleanly (zero corner pop!)
       v.rx = v.x;
       v.rz = v.z;
 
@@ -498,30 +573,33 @@ export class LatticeCitySim {
         if (t.road[ci] || t.gravelRoad[ci]) {
           const isYield = v.waitTimer > 0.12;
           if (isYield) yieldingCnt++;
-          const add = (isYield ? 28.0 : (v.curSpeed > 0.5 ? 10.5 : 3.5)) * sdt;
+          const add = (isYield ? 26.0 : (v.curSpeed > 0.5 ? 9.5 : 2.5)) * congestionScale * sdt;
           tf[ci] = Math.min(100, tf[ci] + add);
           if (tf[ci] > peakCong) peakCong = tf[ci];
         }
       }
     }
 
-    // Step living 3D sidewalk pedestrians tied to real Home / Work / Rec citizen trips!
-    this._stepWalkers(sdt, cityRoads);
+    // Step living 3D sidewalk pedestrians (indoors vs outdoors aligned to Day/Night & Job Shifts!)
+    const outdoorWalkers = this._stepWalkers(sdt, cityRoads, pulse, congestionScale);
 
     this.trafficStats = {
       activeCars,
-      activeWalkers: this.walkers.length,
+      activeWalkers: outdoorWalkers,
+      outdoorWalkers,
+      indoorCitizens: Math.max(0, this.citizens.length - outdoorWalkers),
       yielding: yieldingCnt,
       peakCongestion: Math.round(peakCong),
+      schedulePhase: pulse.phase,
     };
   }
 
-  // Forward Same-Lane Yielding: returns 0..1 speed multiplier so vehicles brake smoothly into queues!
+  // Forward Same-Lane + Zebra Crosswalk Yielding: vehicles brake smoothly for cars ahead & crossing pedestrians!
   _yieldFactor(v) {
     const fwdX = Math.sin(v.yaw), fwdZ = Math.cos(v.yaw);
     let minFactor = 1.0;
     for (const o of this.vehicles) {
-      if (o === v) continue;
+      if (o === v || o.parked) continue;
       const dx = o.x - v.x, dz = o.z - v.z;
       const d2 = dx * dx + dz * dz;
       if (d2 > 42.0 || d2 < 0.001) continue;
@@ -529,16 +607,34 @@ export class LatticeCitySim {
       const d = Math.sqrt(d2);
       const ahead = (dx * fwdX + dz * fwdZ) / d;
       if (ahead < 0.62) continue;
-      // Only yield to vehicles in our lane (or directly across our nose)
       const lateral = Math.abs(dx * fwdZ - dz * fwdX);
       if (lateral > 1.48) continue;
-      // Ignore oncoming vehicles travelling in the opposite direction cleanly in the other lane
+      // Ignore oncoming vehicles travelling cleanly in the opposite lane
       const dirDot = fwdX * Math.sin(o.yaw) + fwdZ * Math.cos(o.yaw);
       if (dirDot < -0.55 && lateral > 0.72) continue;
-      if (d < 3.5) return 0.0;
+      if (d < 3.6) return 0.0;
       if (d < 6.4) {
-        const f = Math.max(0, (d - 3.5) / 2.9);
+        const f = Math.max(0, (d - 3.6) / 2.8);
         if (f < minFactor) minFactor = f;
+      }
+    }
+    // Politely slow/stop before painted zebra crosswalks when a citizen is crossing ahead!
+    if (v.isCity) {
+      for (const p of this.walkers) {
+        if (p.indoors || !p.onCrosswalk) continue;
+        const dx = p.rx - v.x, dz = p.rz - v.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > 28.0 || d2 < 0.01) continue;
+        const d = Math.sqrt(d2);
+        const ahead = (dx * fwdX + dz * fwdZ) / d;
+        if (ahead < 0.58) continue;
+        const lateral = Math.abs(dx * fwdZ - dz * fwdX);
+        if (lateral > 1.85) continue;
+        if (d < 2.8) return 0.0;
+        if (d < 5.2) {
+          const f = Math.max(0, (d - 2.8) / 2.4);
+          if (f < minFactor) minFactor = f;
+        }
       }
     }
     return minFactor;
@@ -702,7 +798,88 @@ export class LatticeCitySim {
     return best;
   }
 
-  // Ultra-fast Road-Only BFS for sidewalk pedestrians & city commuters (<0.03ms, zero GC!)
+  // Directional Road BFS over (tile, heading): FORBIDS mid-block U-turns on straight streets!
+  // Vehicles only reverse at true dead-ends (degree 1); otherwise they continue to the next intersection & loop smoothly!
+  _findDirectionalRoadPath(sx, sz, curYaw, gx, gz) {
+    const t = this.terrain;
+    if (!t.inBounds(sx, sz) || !t.inBounds(gx, gz)) return [];
+    const startI = sz * GRID + sx;
+    const goalI = gz * GRID + gx;
+    if (!t.road[startI] || !t.road[goalI]) return [];
+
+    // 0:E (+1,0), 1:W (-1,0), 2:S (0,+1), 3:N (0,-1)
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const opp = [1, 0, 3, 2];
+    const fx = Math.sin(curYaw || 0), fz = Math.cos(curYaw || 0);
+    let startDir = 0, bestDot = -2;
+    for (let d = 0; d < 4; d++) {
+      const dot = fx * dirs[d][0] + fz * dirs[d][1];
+      if (dot > bestDot) { bestDot = dot; startDir = d; }
+    }
+
+    const totalStates = GRID * GRID * 4;
+    if (!this._dbfsPrev || this._dbfsPrev.length !== totalStates) {
+      this._dbfsPrev = new Int32Array(totalStates);
+      this._dbfsVis = new Uint8Array(totalStates);
+      this._dbfsQueue = new Int32Array(totalStates);
+    }
+    const prev = this._dbfsPrev;
+    const vis = this._dbfsVis;
+    const q = this._dbfsQueue;
+    vis.fill(0);
+
+    const startState = startI * 4 + startDir;
+    let head = 0, tail = 0;
+    q[tail++] = startState;
+    vis[startState] = 1;
+    prev[startState] = -1;
+
+    let goalState = -1;
+    while (head < tail && tail < 4800) {
+      const st = q[head++];
+      const curTile = st >> 2;
+      const curDir = st & 3;
+      if (curTile === goalI && st !== startState) {
+        goalState = st;
+        break;
+      }
+      const cx = curTile % GRID, cz = (curTile / GRID) | 0;
+      let deg = 0;
+      for (let d = 0; d < 4; d++) {
+        const nx = cx + dirs[d][0], nz = cz + dirs[d][1];
+        if (nx >= 0 && nz >= 0 && nx < GRID && nz < GRID && t.road[nz * GRID + nx]) deg++;
+      }
+      const forbidReverse = deg > 1;
+      for (let d = 0; d < 4; d++) {
+        if (forbidReverse && d === opp[curDir]) continue; // ZERO mid-block U-turns!
+        const nx = cx + dirs[d][0], nz = cz + dirs[d][1];
+        if (nx < 0 || nz < 0 || nx >= GRID || nz >= GRID) continue;
+        const ni = nz * GRID + nx;
+        if (!t.road[ni]) continue;
+        const nst = ni * 4 + d;
+        if (vis[nst]) continue;
+        vis[nst] = 1;
+        prev[nst] = st;
+        q[tail++] = nst;
+      }
+    }
+
+    if (goalState === -1) return this._findRoadBFS(sx, sz, gx, gz);
+    const out = [];
+    let c = goalState;
+    let guard = 0;
+    while (c !== -1 && guard < 220) {
+      const ti = c >> 2;
+      out.push({ x: ti % GRID, z: (ti / GRID) | 0 });
+      if (c === startState) break;
+      c = prev[c];
+      guard++;
+    }
+    out.reverse();
+    return out;
+  }
+
+  // Ultra-fast Road-Only BFS fallback (<0.03ms, zero GC!)
   _findRoadBFS(sx, sz, gx, gz) {
     const t = this.terrain;
     if (!t.inBounds(sx, sz) || !t.inBounds(gx, gz)) return [];
@@ -873,7 +1050,7 @@ export class LatticeCitySim {
     let tilePath = null;
     if (v.isCity && this.terrain.inBounds(cur.x, cur.z) && this.terrain.road[this.terrain.idx(cur.x, cur.z)]
       && this.terrain.inBounds(gx, gz) && this.terrain.road[this.terrain.idx(gx, gz)]) {
-      tilePath = this._findRoadBFS(cur.x, cur.z, gx, gz);
+      tilePath = this._findDirectionalRoadPath(cur.x, cur.z, v.yaw, gx, gz);
     }
     if (!tilePath || !tilePath.length) {
       tilePath = [{ x: cur.x, z: cur.z }, ...this._findHaulPath(cur.x, cur.z, gx, gz, mode)];
@@ -953,7 +1130,13 @@ export class LatticeCitySim {
       }
 
       if (destBldg) goalTile = this._roadNearBuilding(destBldg, 9);
-      if (!goalTile) goalTile = cityRoads[(v.id * 7 + Math.floor(Math.random() * cityRoads.length)) % cityRoads.length];
+      const curT = this.terrain.worldToTile(v.x, v.z);
+      if (!goalTile || (Math.abs(goalTile.x - curT.x) + Math.abs(goalTile.z - curT.z)) < 4) {
+        // Ensure destination is far enough away so vehicles cruise smoothly around blocks instead of stopping 1 tile away!
+        const far = cityRoads.filter((r) => (Math.abs(r.x - curT.x) + Math.abs(r.z - curT.z)) >= 4);
+        const pool = far.length ? far : cityRoads;
+        goalTile = pool[(v.id * 7 + Math.floor(Math.random() * pool.length)) % pool.length];
+      }
 
       this._setVehicleGoal(v, goalTile.x, goalTile.z);
       v.state = 'patrol';
@@ -968,6 +1151,189 @@ export class LatticeCitySim {
     }
   }
 
+  // ---- 4-Corner Sidewalk & Painted Zebra Crosswalk Pedestrian Graph --------
+  // Corner indices on every road tile: 0=NW(-,-), 1=NE(+,-), 2=SW(-,+), 3=SE(+,+)
+  // Pedestrians walk STRICTLY on concrete sidewalks (2.20m from road center, clear of both cars AND 2.46m street poles)
+  // and ONLY cross asphalt right on painted white zebra crosswalks at intersections (ZERO mid-block jaywalking!).
+  _cornerWorld(tx, tz, corner) {
+    const w = this.terrain.tileToWorld(tx, tz);
+    const sx = (corner & 1) ? 1 : -1;
+    const sz = (corner & 2) ? 1 : -1;
+    const cOff = 2.18;
+    return { x: w.x + sx * cOff, z: w.z + sz * cOff };
+  }
+
+  _buildingSideCorner(b, rt, seedIdx = 0) {
+    if (!b || !rt) return seedIdx & 3;
+    const bx = b.tx + b.size * 0.5;
+    const bz = b.tz + b.size * 0.5;
+    const dx = bx - (rt.x + 0.5);
+    const dz = bz - (rt.z + 0.5);
+    const t = this.terrain;
+    const i = t.idx(rt.x, rt.z);
+    const hasE = rt.x + 1 < GRID && t.road[i + 1];
+    const hasW = rt.x - 1 >= 0 && t.road[i - 1];
+    const hasS = rt.z + 1 < GRID && t.road[i + GRID];
+    const hasN = rt.z - 1 >= 0 && t.road[i - GRID];
+    // Pick the concrete sidewalk corner facing the building (never stepping onto asphalt!)
+    if (Math.abs(dz) >= Math.abs(dx)) {
+      const wantSouth = dz >= 0;
+      const preferS = wantSouth ? !hasS : hasN;
+      const eastBit = seedIdx & 1;
+      return (preferS ? 2 : 0) | eastBit;
+    } else {
+      const wantEast = dx >= 0;
+      const preferE = wantEast ? !hasE : hasW;
+      const southBit = (seedIdx & 1) ? 2 : 0;
+      return southBit | (preferE ? 1 : 0);
+    }
+  }
+
+  _findSidewalkPath(stx, stz, sCorner, gtx, gtz, gCorner) {
+    const t = this.terrain;
+    if (!t.inBounds(stx, stz) || !t.inBounds(gtx, gtz)) return [];
+    const sTile = stz * GRID + stx;
+    const gTile = gtz * GRID + gtx;
+    if (!t.road[sTile] || !t.road[gTile]) return [];
+
+    const startState = sTile * 4 + (sCorner & 3);
+    const goalState = gTile * 4 + (gCorner & 3);
+    if (startState === goalState) return [];
+
+    const total = GRID * GRID * 4;
+    if (!this._swDist || this._swDist.length !== total) {
+      this._swDist = new Float32Array(total);
+      this._swPrev = new Int32Array(total);
+      this._swCross = new Uint8Array(total);
+      this._swVis = new Uint8Array(total);
+    }
+    const dist = this._swDist;
+    const prev = this._swPrev;
+    const crossArr = this._swCross;
+    const vis = this._swVis;
+
+    // Fast sparse visited reset (only clear nodes we actually touch!)
+    const touched = [];
+    const heapS = [startState];
+    const heapD = [0];
+    dist[startState] = 0;
+    prev[startState] = -1;
+    crossArr[startState] = 0;
+    vis[startState] = 1;
+    touched.push(startState);
+
+    const push = (st, d) => {
+      let k = heapS.length;
+      heapS.push(st); heapD.push(d);
+      while (k > 0) {
+        const p = (k - 1) >> 1;
+        if (heapD[p] <= d) break;
+        heapS[k] = heapS[p]; heapD[k] = heapD[p];
+        k = p;
+      }
+      heapS[k] = st; heapD[k] = d;
+    };
+    const pop = () => {
+      const top = heapS[0];
+      const ls = heapS.pop(), ld = heapD.pop();
+      if (heapS.length) {
+        let k = 0;
+        const len = heapS.length;
+        while (true) {
+          let l = k * 2 + 1, r = l + 1, sm = k;
+          if (l < len && heapD[l] < heapD[sm]) sm = l;
+          if (r < len && heapD[r] < heapD[sm]) sm = r;
+          if (sm === k) break;
+          heapS[k] = heapS[sm]; heapD[k] = heapD[sm];
+          k = sm;
+        }
+        heapS[k] = ls; heapD[k] = ld;
+      }
+      return top;
+    };
+
+    const relax = (nst, nd, isCross, cur) => {
+      if (!vis[nst]) {
+        vis[nst] = 1;
+        dist[nst] = 1e9;
+        touched.push(nst);
+      }
+      if (nd < dist[nst]) {
+        dist[nst] = nd;
+        prev[nst] = cur;
+        crossArr[nst] = isCross ? 1 : 0;
+        push(nst, nd);
+      }
+    };
+
+    let found = false;
+    let iters = 0;
+    while (heapS.length && iters < 2400) {
+      iters++;
+      const cur = pop();
+      if (vis[cur] === 2) continue;
+      vis[cur] = 2;
+      if (cur === goalState) { found = true; break; }
+
+      const ti = cur >> 2;
+      const c = cur & 3;
+      const tx = ti % GRID, tz = (ti / GRID) | 0;
+      const cd = dist[cur];
+
+      const hasE = tx + 1 < GRID && t.road[ti + 1] === 1;
+      const hasW = tx - 1 >= 0 && t.road[ti - 1] === 1;
+      const hasS = tz + 1 < GRID && t.road[ti + GRID] === 1;
+      const hasN = tz - 1 >= 0 && t.road[ti - GRID] === 1;
+      const isJunction = (hasE || hasW) && (hasN || hasS);
+
+      // 1. Intra-tile edges: pure sidewalk on non-road edges; ZEBRA CROSSWALK ONLY on junction road arms!
+      // Horizontal edge: 0(NW) <-> 1(NE) on North side; 2(SW) <-> 3(SE) on South side
+      const hOther = c ^ 1;
+      const onSouth = (c & 2) !== 0;
+      const hRoad = onSouth ? hasS : hasN;
+      if (!hRoad) {
+        relax(ti * 4 + hOther, cd + 1.0, false, cur);
+      } else if (isJunction) {
+        relax(ti * 4 + hOther, cd + 2.4, true, cur); // Painted white zebra crosswalk!
+      }
+
+      // Vertical edge: 0(NW) <-> 2(SW) on West side; 1(NE) <-> 3(SE) on East side
+      const vOther = c ^ 2;
+      const onEast = (c & 1) !== 0;
+      const vRoad = onEast ? hasE : hasW;
+      if (!vRoad) {
+        relax(ti * 4 + vOther, cd + 1.0, false, cur);
+      } else if (isJunction) {
+        relax(ti * 4 + vOther, cd + 2.4, true, cur); // Painted white zebra crosswalk!
+      }
+
+      // 2. Inter-tile continuous sidewalk bridges (stepping cleanly across tile seam on the same concrete sidewalk!)
+      if (onEast && hasE) relax((ti + 1) * 4 + (c ^ 1), cd + 0.25, false, cur);
+      if (!onEast && hasW) relax((ti - 1) * 4 + (c ^ 1), cd + 0.25, false, cur);
+      if (onSouth && hasS) relax((ti + GRID) * 4 + (c ^ 2), cd + 0.25, false, cur);
+      if (!onSouth && hasN) relax((ti - GRID) * 4 + (c ^ 2), cd + 0.25, false, cur);
+    }
+
+    const out = [];
+    if (found) {
+      let c = goalState;
+      let guard = 0;
+      while (c !== -1 && c !== startState && guard < 260) {
+        const ti = c >> 2;
+        const corner = c & 3;
+        const tx = ti % GRID, tz = (ti / GRID) | 0;
+        const pt = this._cornerWorld(tx, tz, corner);
+        out.push({ x: pt.x, z: pt.z, tx, tz, corner, cross: crossArr[c] === 1 });
+        c = prev[c];
+        guard++;
+      }
+      out.reverse();
+    }
+
+    for (let k = 0; k < touched.length; k++) vis[touched[k]] = 0;
+    return out;
+  }
+
   // Living 3D Citizens tied 1:1 to the deep citizen engine (Home <-> Work <-> Rec)
   _classifyCitizenRole(c) {
     if (!c) return { role: 'shopper', colorIdx: 0, isWorker: false };
@@ -975,18 +1341,18 @@ export class LatticeCitySim {
       return { role: 'seeking', colorIdx: 5, isWorker: false };
     }
     if (c.jobId === -1) {
-      return { role: 'operator', colorIdx: 2, isWorker: true }; // Amber hi-vis + hardhat
+      return { role: 'operator', colorIdx: 2, isWorker: true };
     }
     const jobB = this.buildings.find((b) => b.id === c.jobId);
     if (jobB) {
       if (jobB.type === 'smelter' || jobB.type === 'diesel_gen' || jobB.type === 'mine_tower' || jobB.type === 'depot' || jobB.type === 'export_dock') {
-        return { role: 'industry', colorIdx: 2, isWorker: true }; // Industrial amber hi-vis + hardhat
+        return { role: 'industry', colorIdx: 2, isWorker: true };
       }
       if (jobB.type === 'farm' || jobB.type === 'timber_mill') {
-        return { role: 'farm', colorIdx: 4, isWorker: false }; // Forest green workwear
+        return { role: 'farm', colorIdx: 4, isWorker: false };
       }
       if (jobB.type === 'market_rec' || jobB.type === 'hospital' || jobB.type === 'police_hq' || jobB.type === 'fire_depot') {
-        return { role: 'civic', colorIdx: 1, isWorker: false }; // Teal civic uniform
+        return { role: 'civic', colorIdx: 1, isWorker: false };
       }
     }
     return { role: 'shopper', colorIdx: 0, isWorker: false };
@@ -1001,8 +1367,8 @@ export class LatticeCitySim {
       }
     }
     if (!roads.length) return;
-    // Scale visible sidewalk citizens directly with real city population (up to 76 articulated walkers!)
-    const want = Math.min(76, Math.max(14, Math.round(this.citizens.length * 0.92)));
+    // Tracked citizen pool scales smoothly up to 72 as town grows; only a realistic time-of-day % walks outside at once!
+    const want = Math.min(72, Math.max(14, Math.round(this.citizens.length * 0.65)));
     const existingByCid = new Map();
     for (const p of this.walkers) existingByCid.set(p.citizenId, p);
 
@@ -1012,38 +1378,35 @@ export class LatticeCitySim {
       const cid = c ? c.id : (idx + 1);
       const cls = this._classifyCitizenRole(c);
       const prev = existingByCid.get(cid);
-      if (prev) {
+      if (prev && prev.corner !== undefined) {
         prev.role = cls.role;
         prev.colorIdx = cls.colorIdx;
         prev.isWorker = cls.isWorker;
         next.push(prev);
         continue;
       }
-      // Distribute initial walkers naturally across their actual Home, Work & Market curbs so the whole city feels alive immediately!
       const homeB = c && c.homeId ? this.buildings.find((b) => b.id === c.homeId) : null;
       const jobB = c && c.jobId && c.jobId > 0 ? this.buildings.find((b) => b.id === c.jobId) : null;
       const recB = c && c.recId ? this.buildings.find((b) => b.id === c.recId) : null;
       const anchorB = (idx % 3 === 0 ? jobB : (idx % 3 === 1 ? recB : homeB)) || homeB || jobB || recB;
       const start = (anchorB && this._roadNearBuilding(anchorB, 8)) || roads[idx % roads.length];
-      const w = t.tileToWorld(start.x, start.z);
-      const side = (idx % 2 === 0) ? 1 : -1;
-      const jitter = (((idx * 37) % 11) / 10 - 0.5) * 0.42;
-      const alongOff = (((idx * 53) % 13) / 12 - 0.5) * 2.2;
+      const corner = anchorB ? this._buildingSideCorner(anchorB, start, idx) : (idx & 3);
+      const pt = this._cornerWorld(start.x, start.z, corner);
       next.push({
         id: idx + 1,
         citizenId: cid,
-        x: w.x + alongOff * 0.4, z: w.z + alongOff * 0.4,
-        rx: w.x, rz: w.z,
+        x: pt.x, z: pt.z,
+        rx: pt.x, rz: pt.z,
         tx: start.x, tz: start.z,
-        prevTx: start.x, prevTz: start.z,
-        path: [],
+        corner,
+        walkPath: [],
+        onCrosswalk: false,
+        indoors: idx % 3 !== 0, // Realistic split: majority indoors at Home/Work, modest % outside walking!
         yaw: (idx % 4) * (Math.PI * 0.5),
-        side,
-        jitter,
-        speed: 1.18 + (idx % 5) * 0.11, // Super-chill natural walking stroll (1.18–1.62 m/s)
-        curSpeed: 1.2,
+        speed: 1.15 + (idx % 5) * 0.10,
+        curSpeed: 1.15,
         phase: idx * 1.1,
-        dwellTimer: (idx % 5 === 0) ? (0.6 + (idx % 4) * 0.4) : 0,
+        dwellTimer: (idx % 4 === 0) ? (0.8 + (idx % 4) * 0.5) : 0,
         tripState: idx % 3 === 0 ? 'to_rec' : (idx % 3 === 1 ? 'to_home' : 'to_work'),
         destName: 'Downtown',
         role: cls.role,
@@ -1062,7 +1425,6 @@ export class LatticeCitySim {
     const jobB = c ? (c.jobId === -1 ? this.buildings.find((b) => b.type === 'depot' || b.type === 'mine_tower') : byId(c.jobId)) : null;
     const recB = c ? byId(c.recId) : null;
 
-    // Schedule follows 24h clock + cycles cleanly Home -> Work -> Market/Rec -> Home
     let nextState = 'wandering';
     let targetB = null;
     if (p.role === 'seeking') {
@@ -1082,9 +1444,15 @@ export class LatticeCitySim {
 
     p.tripState = nextState;
     let goalTile = targetB ? this._roadNearBuilding(targetB, 9) : null;
-    if (!goalTile) goalTile = cityRoads[(p.id * 13 + Math.floor(Math.random() * cityRoads.length)) % cityRoads.length];
+    if (!goalTile || (goalTile.x === p.tx && goalTile.z === p.tz)) {
+      const other = cityRoads.filter((r) => Math.abs(r.x - p.tx) + Math.abs(r.z - p.tz) >= 3);
+      const pool = other.length ? other : cityRoads;
+      goalTile = pool[(p.id * 13 + Math.floor(Math.random() * pool.length)) % pool.length];
+      targetB = null;
+    }
 
-    const label = targetB ? BUILDINGS[targetB.type].name : 'City Street';
+    const goalCorner = targetB ? this._buildingSideCorner(targetB, goalTile, p.id) : ((p.id + Math.floor(Math.random() * 4)) & 3);
+    const label = targetB ? BUILDINGS[targetB.type].name : 'City Sidewalk';
     p.destName = label;
     if (c) {
       if (p.role === 'seeking') c.activity = c.homeId ? 'Seeking Work' : 'Seeking Shelter';
@@ -1093,108 +1461,129 @@ export class LatticeCitySim {
       else if (nextState === 'to_rec') c.activity = `At ${label}`;
       else c.activity = `Home (${label})`;
     }
-    return goalTile;
+    return { x: goalTile.x, z: goalTile.z, corner: goalCorner };
   }
 
-  _stepWalkers(dt, cityRoads) {
-    if (!cityRoads.length) return;
+  _stepWalkers(dt, cityRoads, pulse = null, congestionScale = 1.0) {
+    if (!cityRoads.length) return 0;
     const t = this.terrain;
     const tf = this.trafficField;
+    const hrs = this.getTimeHours();
+    const curPulse = pulse || this.getCityPulse(hrs);
+    // Realistic fraction of population walking outside right now (grows as town population grows, quiet at night & mid-shift!)
+    const wantOutside = Math.max(3, Math.min(this.walkers.length, Math.round(this.citizens.length * curPulse.walkFrac)));
+
     const citMap = new Map();
     for (const c of this.citizens) citMap.set(c.id, c);
 
-    for (const p of this.walkers) {
+    // Count currently outside walkers so we smoothly step citizens indoors/outdoors at doors (never popping mid-crosswalk!)
+    let curOutside = 0;
+    for (const p of this.walkers) if (!p.indoors) curOutside++;
+
+    let outCount = 0;
+    for (let idx = 0; idx < this.walkers.length; idx++) {
+      const p = this.walkers[idx];
       const c = citMap.get(p.citizenId);
+
+      // Citizens currently indoors (sleeping at Settlement, working inside Smelter/Farm/Hospital, or shopping inside Market)
+      if (p.indoors) {
+        p.onCrosswalk = false;
+        p.dwellTimer -= dt;
+        if (c) {
+          if (hrs < 5.8 || hrs >= 21.5) c.activity = 'Indoors · Asleep at Home';
+          else if (c.jobId === -1) c.activity = 'Operating Heavy Fleet';
+          else if (c.jobId) {
+            const jb = this.buildings.find((b) => b.id === c.jobId);
+            c.activity = jb ? `Working Inside ${BUILDINGS[jb.type].name}` : 'On Shift';
+          } else {
+            c.activity = 'Indoors at Settlement';
+          }
+        }
+        // Step outside onto the sidewalk when shift changes / rush hour begins!
+        if (p.dwellTimer <= 0 && curOutside < wantOutside) {
+          p.indoors = false;
+          p.walkPath = [];
+          curOutside++;
+        } else {
+          continue;
+        }
+      }
+
+      outCount++;
       if (p.dwellTimer > 0) {
         p.dwellTimer -= dt;
+        p.onCrosswalk = false;
         p.curSpeed = Math.max(0, p.curSpeed - dt * 4.0);
+        // Step cleanly indoors once arrived at destination curb if outdoor target count is already met!
+        if (p.dwellTimer <= 0 && curOutside > wantOutside) {
+          p.indoors = true;
+          p.dwellTimer = (hrs >= 21.5 || hrs < 5.5 ? 12.0 : 5.5) + (p.id % 5) * 1.4;
+          curOutside--;
+        }
         continue;
       }
 
-      if (!p.path || !p.path.length) {
-        const cur = t.worldToTile(p.x, p.z);
-        const start = (t.inBounds(cur.x, cur.z) && t.road[t.idx(cur.x, cur.z)])
-          ? cur : (t.inBounds(p.tx, p.tz) && t.road[t.idx(p.tx, p.tz)] ? { x: p.tx, z: p.tz } : cityRoads[p.id % cityRoads.length]);
-        const goal = this._pickWalkerDestination(p, c, cityRoads);
-        const route = this._findRoadBFS(start.x, start.z, goal.x, goal.z);
-        if (route.length > 1) {
-          p.path = route.slice(1);
-        } else {
-          // Fallback: pick an immediate adjacent road neighbor
-          const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-          const cands = [];
-          for (const [ox, oz] of dirs) {
-            const nx = start.x + ox, nz = start.z + oz;
-            if (t.inBounds(nx, nz) && t.road[t.idx(nx, nz)]) cands.push({ x: nx, z: nz });
-          }
-          if (cands.length) p.path = [cands[Math.floor(Math.random() * cands.length)]];
+      if (!p.walkPath || !p.walkPath.length) {
+        if (!t.inBounds(p.tx, p.tz) || !t.road[t.idx(p.tx, p.tz)]) {
+          const snap = cityRoads[p.id % cityRoads.length];
+          p.tx = snap.x; p.tz = snap.z; p.corner = p.id & 3;
+          const pt = this._cornerWorld(p.tx, p.tz, p.corner);
+          p.x = pt.x; p.z = pt.z; p.rx = pt.x; p.rz = pt.z;
         }
-        if (p.path.length) {
-          p.tx = p.path[0].x;
-          p.tz = p.path[0].z;
+        const goal = this._pickWalkerDestination(p, c, cityRoads);
+        const route = this._findSidewalkPath(p.tx, p.tz, p.corner, goal.x, goal.z, goal.corner);
+        if (route.length) {
+          p.walkPath = route;
+        } else {
+          p.dwellTimer = 1.8;
+          continue;
         }
       }
 
-      const w = t.tileToWorld(p.tx, p.tz);
-      const dx = w.x - p.x, dz = w.z - p.z;
+      const wp = p.walkPath[0];
+      p.onCrosswalk = !!wp.cross;
+      const dx = wp.x - p.x, dz = wp.z - p.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.48) {
-        if (p.path && p.path.length) p.path.shift();
-        if (p.path && p.path.length) {
-          p.prevTx = p.tx; p.prevTz = p.tz;
-          p.tx = p.path[0].x; p.tz = p.path[0].z;
-        } else {
-          // Arrived at building curb! Pause briefly (chat/shop/shift change) before next leg
-          const hrs = this.getTimeHours();
-          p.dwellTimer = (hrs >= 22 || hrs < 5.5 ? 5.5 : 2.2) + (p.id % 4) * 0.6;
+      if (dist < 0.22) {
+        p.x = wp.x; p.z = wp.z;
+        p.tx = wp.tx; p.tz = wp.tz;
+        p.corner = wp.corner;
+        p.walkPath.shift();
+        if (!p.walkPath.length) {
+          p.onCrosswalk = false;
+          // Arrived at building door! Step indoors if above outdoor quota or night/work shift, else brief curb pause
+          if (curOutside > wantOutside || hrs >= 21.5 || hrs < 5.5 || (idx % 2 === 0)) {
+            p.indoors = true;
+            p.dwellTimer = (hrs >= 21.5 || hrs < 5.5 ? 14.0 : 6.0) + (p.id % 5) * 1.3;
+            curOutside--;
+          } else {
+            p.dwellTimer = 1.8 + (p.id % 4) * 0.6;
+          }
         }
       } else {
-        // Smooth yaw turning so pedestrians round corners naturally instead of snapping 90 degrees!
         const targetYaw = Math.atan2(dx, dz);
         let diff = targetYaw - p.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        p.yaw += diff * Math.min(1, dt * 6.5);
+        p.yaw += diff * Math.min(1, dt * 8.0);
 
-        // Smooth stroll acceleration + sidewalk foot-traffic flow contribution
-        p.curSpeed = Math.min(p.speed, p.curSpeed + dt * 3.5);
+        const tgtSpd = p.onCrosswalk ? p.speed * 1.25 : p.speed;
+        p.curSpeed = Math.min(tgtSpd, p.curSpeed + dt * 4.0);
         const step = Math.min(dist, p.curSpeed * dt);
         p.x += (dx / dist) * step;
         p.z += (dz / dist) * step;
-        p.phase += dt * (4.6 * (p.curSpeed / 1.25));
+        p.phase += dt * (4.8 * (p.curSpeed / 1.25));
 
-        if (t.inBounds(p.tx, p.tz)) {
-          const ci = t.idx(p.tx, p.tz);
-          tf[ci] = Math.min(100, tf[ci] + 1.8 * dt);
+        if (t.inBounds(wp.tx, wp.tz)) {
+          const ci = t.idx(wp.tx, wp.tz);
+          tf[ci] = Math.min(100, tf[ci] + 1.8 * congestionScale * dt);
         }
       }
 
-      // Position smoothly on the concrete sidewalk curb (±2.12m ± organic personal offset) — NEVER in traffic lanes!
-      const swOff = (2.12 + p.jitter) * p.side;
-      const rxOff = -Math.cos(p.yaw) * swOff;
-      const rzOff = Math.sin(p.yaw) * swOff;
-      // Smoothly ease visual position so corner transitions never pop across the curb
-      p.rx += ((p.x + rxOff) - p.rx) * Math.min(1, dt * 8.5);
-      p.rz += ((p.z + rzOff) - p.rz) * Math.min(1, dt * 8.5);
+      p.rx = p.x;
+      p.rz = p.z;
     }
-
-    // Gentle personal-space separation so pedestrians spread naturally on sidewalks instead of stacking!
-    const wList = this.walkers;
-    for (let i = 0; i < wList.length; i++) {
-      const a = wList[i];
-      for (let j = i + 1; j < wList.length; j++) {
-        const b = wList[j];
-        const sdx = b.rx - a.rx, sdz = b.rz - a.rz;
-        const d2 = sdx * sdx + sdz * sdz;
-        if (d2 < 0.42 && d2 > 0.0001) {
-          const d = Math.sqrt(d2);
-          const push = (0.65 - d) * 0.25;
-          const nx = sdx / d, nz = sdz / d;
-          a.rx -= nx * push; a.rz -= nz * push;
-          b.rx += nx * push; b.rz += nz * push;
-        }
-      }
-    }
+    return outCount;
   }
 
   _pickPitBenchTile(v, digTiles) {
@@ -1359,7 +1748,14 @@ export class LatticeCitySim {
         if (res && onFx) {
           onFx(w.x, Math.max(0.25, res.newH), w.z, res.reclaimed ? 'splash' : 'dirt', res.reclaimed ? '+1 LAND!' : `+${v.cargoQty || 14} FILL`);
         }
-        if (res && res.reclaimed) this.logEvent(`Expanded island shoreline at (${v.targetTx}, ${v.targetTz})!`);
+        if (res && res.reclaimed) {
+          this.logEvent(`Expanded island shoreline at (${v.targetTx}, ${v.targetTz})!`);
+          const rec = t.stats.landReclaimed;
+          if (this.landMilestoneIdx < LAND_MILESTONES.length && rec >= LAND_MILESTONES[this.landMilestoneIdx]) {
+            const mVal = LAND_MILESTONES[this.landMilestoneIdx++];
+            this._emitMayor('milestone', `Earthworks milestone! ExcavationPro crews have expanded the island by ${mVal} new coastal tiles.`, `land_${mVal}`);
+          }
+        }
         v.cargoQty = 0; v.cargoType = null;
         v.bedTilt = 0;
         v.state = 'idle';
@@ -1426,7 +1822,13 @@ export class LatticeCitySim {
     if (advanceDay) {
       this.day++;
       const greened = typeof this.terrain.stepGrassRegrowth === 'function' ? this.terrain.stepGrassRegrowth() : 0;
-      if (greened > 0) this.logEvent(`Natural grass sprouted on ${greened} expanded land tile(s)!`);
+      if (greened > 0) {
+        this.logEvent(`Natural grass sprouted on ${greened} expanded land tile(s)!`);
+        if (!this._grassAnnounced) {
+          this._grassAnnounced = true;
+          this._emitMayor('news', `Coastal grass is naturally sprouting across your newly reclaimed island earthworks.`, 'grass_first');
+        }
+      }
     }
     const taxFrac = Math.max(0.01, Math.min(0.25, this.taxRate / 100));
 
@@ -1692,6 +2094,29 @@ export class LatticeCitySim {
       avgMood: +avgMood.toFixed(1),
       avgCrime: +avgCrime.toFixed(1),
     };
+
+    // 8. Original Lattice City Population Milestones + Mayoral Voice Advisories!
+    if (advanceDay) {
+      while (this.popMilestoneIdx < POP_MILESTONES.length && this.citizens.length >= POP_MILESTONES[this.popMilestoneIdx].pop) {
+        const ms = POP_MILESTONES[this.popMilestoneIdx++];
+        this.cash += ms.grant;
+        const msg = `Milestone reached: ${ms.title} (${ms.pop} citizens)! Awarded $${ms.grant} civic grant.`;
+        this.logEvent(msg);
+        this._emitMayor('milestone', `Milestone reached! Lattice City is now a ${ms.title} with ${ms.pop} citizens. A ${ms.grant} dollar grant has been added to the treasury.`, `pop_${ms.pop}`);
+      }
+
+      if (powerUse > powerGen + 2) {
+        this._emitMayor('mayor', 'Mayor advisory: Grid power demand exceeds capacity. Build an Oil Refinery to prevent brownouts.', 'adv_power');
+      } else if (this.res.diesel < 16) {
+        this._emitMayor('mayor', 'Fuel advisory: Diesel reserves are running low. Heavy excavators are slowing down.', 'adv_fuel');
+      } else if (foodSecurity < 0.75) {
+        this._emitMayor('mayor', 'Food supply warning: Build another Colony Farm to keep our growing population fed.', 'adv_food');
+      } else if (avgCrime >= 28 || homeless >= 6) {
+        this._emitMayor('mayor', 'Public safety bulletin: Crime or homelessness is rising downtown. Add Settlements or a Police HQ.', 'adv_crime');
+      } else if ((this.trafficStats?.peakCongestion || 0) >= 78 && this.citizens.length >= 75) {
+        this._emitMayor('news', 'Traffic report: Rush hour congestion is building on downtown avenues. Consider adding a parallel street.', 'adv_traffic');
+      }
+    }
   }
 
   computeCityScore() {
