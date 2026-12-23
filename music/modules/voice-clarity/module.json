@@ -1,0 +1,18 @@
+{
+  "id": "voice-clarity",
+  "name": "Voice Clarity",
+  "version": "1.0.0",
+  "category": "voice",
+  "kind": "effect",
+  "description": "A light speech and vocal chain: high-pass, warmth shelf, presence and air EQ, then gentle compression. It makes a voice sit forward without crushing the mix.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "presence", "label": "Presence", "type": "range", "min": 0, "max": 12, "step": 0.5, "default": 3.5, "unit": "dB" },
+    { "id": "air", "label": "Air", "type": "range", "min": 0, "max": 12, "step": 0.5, "default": 2.5, "unit": "dB" },
+    { "id": "warmth", "label": "Warmth", "type": "range", "min": -6, "max": 6, "step": 0.5, "default": 0, "unit": "dB" },
+    { "id": "compression", "label": "Compression", "type": "range", "min": 0, "max": 100, "step": 1, "default": 55, "unit": "%" }
+  ]
+}

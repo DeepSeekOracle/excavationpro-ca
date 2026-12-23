@@ -1,0 +1,18 @@
+{
+  "id": "wave-morph",
+  "name": "Wave Morph",
+  "version": "1.0.0",
+  "category": "wave",
+  "kind": "effect",
+  "description": "A wave-shaping insert with drive, foldback, tone roll-off and a wet/dry blend. Turn drums and synths into fuzz, crushed loops or subtle harmonic glue.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "drive", "label": "Drive", "type": "range", "min": 0, "max": 100, "step": 1, "default": 35, "unit": "%" },
+    { "id": "fold", "label": "Foldback", "type": "range", "min": 0, "max": 100, "step": 1, "default": 25, "unit": "%" },
+    { "id": "tone", "label": "Tone", "type": "range", "min": 0, "max": 100, "step": 1, "default": 70, "unit": "%" },
+    { "id": "mix", "label": "Wet mix", "type": "range", "min": 0, "max": 100, "step": 1, "default": 55, "unit": "%" }
+  ]
+}

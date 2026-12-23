@@ -21,7 +21,15 @@
   const BPM_MAX = 300;
   const ZOOM_MIN = 16;
   const ZOOM_MAX = 400;
-  const SUPPORT_PROMPT_KEY = 'epstudioSupportPromptDisabled';
+  const MODULE_REGISTRY_FILE = 'modules/index.json';
+  const MODULE_CATEGORY_LABELS = {
+    tuner: 'Tuner',
+    voice: 'Voice',
+    turntable: 'Turntable',
+    wave: 'Wave',
+    synth: 'Synth',
+    utility: 'Utility'
+  };
 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -175,10 +183,12 @@
     masterTab: $('masterTab'),
     soundsTab: $('soundsTab'),
     bpmTab: $('bpmTab'),
+    modulesTab: $('modulesTab'),
     channelPanel: $('channelPanel'),
     masterPanel: $('masterPanel'),
     soundsPanel: $('soundsPanel'),
     bpmPanel: $('bpmPanel'),
+    modulesPanel: $('modulesPanel'),
     bpmAnchorInput: $('bpmAnchorInput'),
     bpmAnchorVal: $('bpmAnchorVal'),
     bpmRangeInput: $('bpmRangeInput'),
@@ -186,6 +196,11 @@
     bpmRangeNote: $('bpmRangeNote'),
     bpmAuditList: $('bpmAuditList'),
     bpmAlignedCount: $('bpmAlignedCount'),
+    modulesCount: $('modulesCount'),
+    modulesRegistryNote: $('modulesRegistryNote'),
+    modulesMasterToggle: $('modulesMasterToggle'),
+    modulesList: $('modulesList'),
+    modulesTrackList: $('modulesTrackList'),
     soundsLibraryBtn: $('soundsLibraryBtn'),
     soundsAddTrackBtn: $('soundsAddTrackBtn'),
     soundsImportBtn: $('soundsImportBtn'),
@@ -292,7 +307,7 @@
     trackMetaFooter: $('trackMetaFooter'),
     metaScanRoot: $('metaScanRoot'),
     supportDialog: $('supportDialog'),
-    supportDontShow: $('supportDontShow'),
+
     supportFileNote: $('supportFileNote'),
     exportDialog: $('exportDialog'),
     exportFull: $('exportFull'),
@@ -406,6 +421,29 @@
     };
   }
 
+  function defaultModulesState() {
+    return { enabled: true, tracks: {}, items: {} };
+  }
+
+  function normalizeModules(raw, trackIds) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const items = {};
+    const srcItems = src.items && typeof src.items === 'object' && !Array.isArray(src.items) ? src.items : {};
+    for (const [id, item] of Object.entries(srcItems)) {
+      if (!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(id) || !item || typeof item !== 'object') continue;
+      items[id] = {
+        enabled: !!item.enabled,
+        project: item.project === true,
+        track: item.track === true,
+        params: item.params && typeof item.params === 'object' && !Array.isArray(item.params) ? deepClone(item.params) : {}
+      };
+    }
+    const tracks = {};
+    const srcTracks = src.tracks && typeof src.tracks === 'object' && !Array.isArray(src.tracks) ? src.tracks : {};
+    for (const id of trackIds || []) tracks[id] = srcTracks[id] !== false;
+    return { enabled: src.enabled !== false, tracks, items };
+  }
+
   function normalizeProject(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const bpm = clampNum(src.bpm, 40, 240, 96);
@@ -449,6 +487,7 @@
       metronome: !!src.metronome,
       loop: { enabled: !!loopSrc.enabled, start: loopStart, end: loopEnd },
       master,
+      modules: normalizeModules(src.modules, tracks.map((track) => track.id)),
       tracks
     };
   }
@@ -464,6 +503,7 @@
       metronome: project.metronome,
       loop: { ...project.loop },
       master: { ...project.master },
+      modules: deepClone(project.modules || defaultModulesState()),
       tracks: project.tracks.map((t) => ({
         id: t.id,
         name: t.name,
@@ -536,6 +576,10 @@
   let bpmBackfillRunning = false;
   let supportPromptTimer = null;
   let pendingSupportNote = '';
+  const moduleRegistry = { loaded: false, order: [], byId: new Map(), errors: [] };
+  let moduleRegistryPromise = null;
+  let moduleReadoutLast = 0;
+  let moduleGenerating = false;
   let dragCount = 0;
   let bootComplete = false;
   const studioTabId = newId('tab');
@@ -810,6 +854,221 @@
       });
     }
     return metaScannerPromise;
+  }
+
+  // ------------------------------------------------------------
+  // Add-on module registry and host
+  // ------------------------------------------------------------
+  function moduleDef(moduleId) {
+    return moduleRegistry.byId.get(String(moduleId || '')) || null;
+  }
+
+  function moduleParamDefs(def) {
+    return def && Array.isArray(def.parameters) ? def.parameters : [];
+  }
+
+  function moduleParamValue(param, value) {
+    if (!param) return value;
+    if (param.type === 'toggle') return value === true || value === 'true' || value === 1 || value === '1';
+    if (param.type === 'select') {
+      const options = Array.isArray(param.options) ? param.options : [];
+      const allowed = options.map((item) => String(item.value));
+      const candidate = String(value == null ? '' : value);
+      if (allowed.includes(candidate)) return candidate;
+      if (allowed.includes(String(param.default))) return String(param.default);
+      return allowed[0] || '';
+    }
+    const fallback = Number.isFinite(Number(param.default)) ? Number(param.default) : 0;
+    const parsed = Number(value);
+    const next = Number.isFinite(parsed) ? parsed : fallback;
+    const min = Number.isFinite(Number(param.min)) ? Number(param.min) : Math.min(next, next);
+    const max = Number.isFinite(Number(param.max)) ? Number(param.max) : Math.max(next, next);
+    return clamp(next, min, max);
+  }
+
+  function normalizeModuleParams(def, raw) {
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const next = {};
+    for (const param of moduleParamDefs(def)) {
+      if (!param || !param.id) continue;
+      const key = String(param.id);
+      next[key] = moduleParamValue(param, Object.prototype.hasOwnProperty.call(src, key) ? src[key] : param.default);
+    }
+    return next;
+  }
+
+  function moduleDefaultItem(def) {
+    const defaults = new Set(Array.isArray(def.defaultScopes) ? def.defaultScopes : []);
+    return {
+      enabled: true,
+      project: defaults.has('project'),
+      track: defaults.has('track'),
+      params: normalizeModuleParams(def, {})
+    };
+  }
+
+  function moduleParamsFor(moduleId) {
+    const def = moduleDef(moduleId);
+    if (!def) return {};
+    const item = project.modules && project.modules.items ? project.modules.items[def.id] : null;
+    return normalizeModuleParams(def, item ? item.params : {});
+  }
+
+  function loadModuleRegistry() {
+    if (moduleRegistryPromise) return moduleRegistryPromise;
+    moduleRegistryPromise = (async () => {
+      const errors = [];
+      moduleRegistry.order.length = 0;
+      moduleRegistry.byId.clear();
+      moduleRegistry.loaded = false;
+      try {
+        const registryUrl = new URL(MODULE_REGISTRY_FILE, document.baseURI).href;
+        const response = await fetch(registryUrl, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`registry returned ${response.status}`);
+        const data = await response.json();
+        const entries = Array.isArray(data.modules) ? data.modules : [];
+        for (const entry of entries) {
+          const rawId = typeof entry === 'string' ? entry : (entry && entry.id);
+          const rawPath = typeof entry === 'object' && entry && entry.path ? entry.path : rawId;
+          const id = String(rawId || '');
+          const folder = String(rawPath || '');
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(id) || !/^[a-z0-9][a-z0-9-]{0,63}$/i.test(folder)) {
+            errors.push('Skipped an add-on with an invalid id or path.');
+            continue;
+          }
+          try {
+            const base = new URL(`modules/${folder}/`, document.baseURI).href;
+            const manifestResponse = await fetch(new URL('module.json', base), { cache: 'no-store' });
+            if (!manifestResponse.ok) throw new Error(`module.json returned ${manifestResponse.status}`);
+            const manifest = await manifestResponse.json();
+            const moduleId = String(manifest.id || id);
+            if (!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(moduleId)) throw new Error('invalid module id');
+            const entryUrl = new URL(String(manifest.entry || 'index.js'), base);
+            entryUrl.searchParams.set('v', String(manifest.version || '1'));
+            const namespace = await import(entryUrl.href);
+            const kind = ['effect', 'analyzer', 'generator'].includes(manifest.kind) ? manifest.kind : 'effect';
+            if (kind === 'generator' && typeof namespace.generate !== 'function') throw new Error('missing generate()');
+            if (kind !== 'generator' && typeof namespace.createInstance !== 'function') throw new Error('missing createInstance()');
+            const scopes = Array.isArray(manifest.scopes)
+              ? manifest.scopes.filter((scope) => scope === 'track' || scope === 'project')
+              : ['track', 'project'];
+            const defaultScopes = Array.isArray(manifest.defaultScopes)
+              ? manifest.defaultScopes.filter((scope) => scopes.includes(scope))
+              : scopes.slice(0, 1);
+            const parameters = Array.isArray(manifest.parameters)
+              ? manifest.parameters
+                .filter((param) => param && /^[a-zA-Z0-9_-]{1,40}$/.test(String(param.id || '')))
+                .map((param) => ({ ...param, id: String(param.id) }))
+              : [];
+            if (moduleRegistry.byId.has(moduleId)) throw new Error('duplicate module id');
+            moduleRegistry.byId.set(moduleId, {
+              id: moduleId,
+              name: String(manifest.name || moduleId).slice(0, 60),
+              version: String(manifest.version || '1.0.0').slice(0, 20),
+              category: String(manifest.category || 'utility').slice(0, 20),
+              kind,
+              description: String(manifest.description || '').slice(0, 520),
+              license: String(manifest.license || 'Free').slice(0, 100),
+              source: String(manifest.source || '').slice(0, 320),
+              actionLabel: String(manifest.actionLabel || 'Generate clip').slice(0, 80),
+              scopes,
+              defaultScopes,
+              parameters,
+              baseUrl: base,
+              entry: namespace
+            });
+            moduleRegistry.order.push(moduleId);
+          } catch (error) {
+            errors.push(`${id || 'Unknown add-on'} failed to load: ${error.message || error}`);
+          }
+        }
+      } catch (error) {
+        errors.push(`Add-on registry: ${error.message || error}`);
+      }
+      moduleRegistry.errors = errors;
+      moduleRegistry.loaded = true;
+      if (errors.length) console.warn('[Studio] add-on registry', errors);
+      return moduleRegistry;
+    })();
+    return moduleRegistryPromise;
+  }
+
+  function isTrackModulesOn(trackId) {
+    if (!project.modules || !project.modules.tracks) return true;
+    return project.modules.tracks[trackId] !== false;
+  }
+
+  function activeModulesFor(scope, trackId) {
+    if (!project.modules || !project.modules.enabled) return [];
+    if (scope === 'track' && !isTrackModulesOn(trackId)) return [];
+    const active = [];
+    for (const moduleId of moduleRegistry.order) {
+      const def = moduleRegistry.byId.get(moduleId);
+      if (!def || def.kind === 'generator') continue;
+      const item = project.modules.items ? project.modules.items[moduleId] : null;
+      if (!item || !item.enabled) continue;
+      if (!def.scopes.includes(scope)) continue;
+      if (scope === 'project' && !item.project) continue;
+      if (scope === 'track' && !item.track) continue;
+      active.push(def);
+    }
+    return active;
+  }
+
+  function createModuleChain(graph, scope, trackId) {
+    const defs = activeModulesFor(scope, trackId);
+    if (!defs.length) return null;
+    const records = [];
+    let first = null;
+    let last = null;
+    for (const def of defs) {
+      const params = moduleParamsFor(def.id);
+      let instance = null;
+      try {
+        instance = def.entry.createInstance(graph.ctx, {
+          params,
+          sampleRate: graph.ctx.sampleRate,
+          bpm: project.bpm,
+          beatsPerBar: project.beatsPerBar,
+          scope,
+          trackId: trackId || null,
+          offline: !!graph.offline
+        });
+      } catch (error) {
+        console.warn(`[Studio] add-on "${def.name}" could not start`, error);
+        continue;
+      }
+      if (!instance || !instance.input || !instance.output) {
+        console.warn(`[Studio] add-on "${def.name}" did not return audio input/output`);
+        continue;
+      }
+      if (last) {
+        try { last.connect(instance.input); } catch (error) { console.warn('[Studio] add-on chain connect', error); }
+      }
+      if (!first) first = instance.input;
+      last = instance.output;
+      records.push({ moduleId: def.id, scope, trackId: trackId || null, params, instance });
+    }
+    if (!records.length) return null;
+    if (Array.isArray(graph.moduleInstances)) graph.moduleInstances.push(...records);
+    return { input: first, output: last, records };
+  }
+
+  function moduleInstancesFor(moduleId) {
+    if (!audio.graph || !Array.isArray(audio.graph.moduleInstances)) return [];
+    return audio.graph.moduleInstances.filter((record) => record.moduleId === moduleId);
+  }
+
+  function applyModuleParams(moduleId) {
+    if (!audio.graph || !Array.isArray(audio.graph.moduleInstances)) return;
+    const params = moduleParamsFor(moduleId);
+    for (const record of audio.graph.moduleInstances) {
+      if (record.moduleId !== moduleId) continue;
+      record.params = params;
+      if (record.instance && typeof record.instance.update === 'function') {
+        try { record.instance.update(params); } catch (error) { console.warn('[Studio] add-on parameter update', error); }
+      }
+    }
   }
 
   async function estimateBpmConfidence(audioBuffer, detect) {
@@ -1205,13 +1464,16 @@
     eqHigh.connect(comp);
     comp.connect(pan);
     pan.connect(fader);
-    fader.connect(dry);
+    const moduleChain = createModuleChain(graph, 'track', track.id);
+    const tail = moduleChain ? moduleChain.output : fader;
+    if (moduleChain) fader.connect(moduleChain.input);
+    tail.connect(dry);
     dry.connect(graph.master.input);
-    fader.connect(reverbSend);
+    tail.connect(reverbSend);
     reverbSend.connect(graph.master.reverbInput);
-    fader.connect(delaySend);
+    tail.connect(delaySend);
     delaySend.connect(graph.master.delayInput);
-    if (analyser) fader.connect(analyser);
+    if (analyser) tail.connect(analyser);
     const nodes = {
       input,
       eqLow,
@@ -1256,6 +1518,7 @@
       ctx,
       offline: !!offline,
       tracks: new Map(),
+      moduleInstances: [],
       limiterOn: true,
       reverbDecay: null,
       master: {}
@@ -1287,7 +1550,13 @@
       master.analyser.fftSize = 256;
       master.analyser.smoothingTimeConstant = 0.62;
     }
-    master.input.connect(master.volume);
+    const projectModuleChain = createModuleChain(graph, 'project', null);
+    if (projectModuleChain) {
+      master.input.connect(projectModuleChain.input);
+      projectModuleChain.output.connect(master.volume);
+    } else {
+      master.input.connect(master.volume);
+    }
     master.volume.connect(master.limiter);
     master.limiter.connect(ctx.destination);
     if (master.analyser) master.volume.connect(master.analyser);
@@ -1336,6 +1605,13 @@
 
   function disconnectGraph(graph) {
     if (!graph) return;
+    if (Array.isArray(graph.moduleInstances)) {
+      for (const record of graph.moduleInstances) {
+        try {
+          if (record && record.instance && typeof record.instance.destroy === 'function') record.instance.destroy();
+        } catch (error) { /* already gone */ }
+      }
+    }
     const all = [];
     if (graph.master) all.push(...Object.values(graph.master));
     for (const nodes of graph.tracks.values()) all.push(...Object.values(nodes));
@@ -1646,6 +1922,7 @@
     const t = audio.transport;
     if (!t.playing) {
       updateMeters();
+      updateModuleReadouts();
       return;
     }
     const pos = currentPosition();
@@ -1661,6 +1938,7 @@
     updateReadout(pos);
     updateRecordPill(pos);
     updateMeters();
+    updateModuleReadouts();
   }
 
   // ------------------------------------------------------------
@@ -1992,6 +2270,14 @@
       arm.classList.toggle('on', ui.armedTrackId === track.id);
       arm.setAttribute('aria-pressed', String(ui.armedTrackId === track.id));
     }
+    const modToggle = row.querySelector('.mod-btn');
+    if (modToggle) {
+      const on = isTrackModulesOn(track.id);
+      modToggle.classList.toggle('on', on);
+      modToggle.setAttribute('aria-pressed', String(on));
+      modToggle.title = on ? 'Track add-ons on — click to turn off' : 'Track add-ons off — click to turn on';
+      modToggle.setAttribute('aria-label', `Track add-ons for ${track.name}: ${on ? 'on' : 'off'}`);
+    }
     const vol = row.querySelector('input[data-action="volume"]');
     if (vol && document.activeElement !== vol) vol.value = String(track.gain);
     const db = row.querySelector('.track-db');
@@ -2026,6 +2312,7 @@
             <button class="track-dot" type="button" data-action="select" title="Select track" aria-label="Select track"></button>
             <input class="track-name" type="text" maxlength="60" spellcheck="false" autocomplete="off" aria-label="Track name">
             <button class="mini-btn arm-btn" type="button" data-action="arm" title="Arm this track for recording" aria-label="Arm track for recording"><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#i-circle"></use></svg></button>
+            <button class="mini-btn mod-btn" type="button" data-action="modules" title="Toggle track add-ons" aria-label="Toggle track add-ons" aria-pressed="true"><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#i-puzzle"></use></svg></button>
           </div>
           <div class="track-mid">
             <button class="mini-btn mute-btn" type="button" data-action="mute" title="Mute track" aria-label="Mute track" aria-pressed="false">M</button>
@@ -2082,6 +2369,8 @@
         } else if (action === 'meta') {
           if (ui.selectedTrackId !== track.id) selectTrack(track.id);
           openTrackMeta(track.id);
+        } else if (action === 'modules') {
+          setTrackModulesEnabled(track.id, !isTrackModulesOn(track.id));
         }
       });
       nameInput.addEventListener('focus', () => {
@@ -2239,6 +2528,338 @@
     el.bpmAuditList.replaceChildren(fragment);
   }
 
+  function moduleCategoryLabel(def) {
+    return MODULE_CATEGORY_LABELS[def.category] || def.category || 'Tool';
+  }
+
+  function moduleSwitchMarkup(attribute, on, label) {
+    return `<button class="module-switch${on ? ' on' : ''}" type="button" role="switch" aria-checked="${on}" ${attribute} aria-label="${escapeHtml(label)}"><i></i><span>${on ? 'On' : 'Off'}</span></button>`;
+  }
+
+  function moduleFormatParam(param, value) {
+    const current = moduleParamValue(param, value);
+    if (param.type === 'toggle') return current ? 'On' : 'Off';
+    if (param.type === 'select') {
+      const options = Array.isArray(param.options) ? param.options : [];
+      const found = options.find((item) => String(item.value) === String(current));
+      return found ? String(found.label || found.value) : String(current);
+    }
+    const number = Number(current);
+    const step = Number(param.step);
+    let digits = 0;
+    if (Number.isFinite(step) && step > 0 && step < 1) digits = Math.min(3, Math.max(1, Math.ceil(-Math.log10(step))));
+    else if (Number.isFinite(number) && !Number.isInteger(number)) digits = 2;
+    let text = Number.isFinite(number) ? number.toFixed(digits) : String(current);
+    if (digits > 0) text = text.replace(/\.0+$/, '');
+    const unit = String(param.unit || '');
+    if (!unit) return text;
+    return unit === '%' ? `${text}%` : `${text} ${unit}`;
+  }
+
+  function renderModuleParamRows(def, item) {
+    const params = moduleParamsFor(def.id);
+    if (!def.parameters.length) return '';
+    const rows = def.parameters.map((param) => {
+      const id = escapeHtml(param.id);
+      const label = escapeHtml(param.label || param.id);
+      const value = params[param.id];
+      const valueText = escapeHtml(moduleFormatParam(param, value));
+      if (param.type === 'select') {
+        const options = Array.isArray(param.options) ? param.options : [];
+        const html = options.map((option) => {
+          const optionValue = String(option.value);
+          return `<option value="${escapeHtml(optionValue)}"${String(value) === optionValue ? ' selected' : ''}>${escapeHtml(option.label || optionValue)}</option>`;
+        }).join('');
+        return `<label class="module-param"><span class="module-param-head"><span>${label}</span></span><select data-module-param="${id}" aria-label="${label}">${html}</select></label>`;
+      }
+      if (param.type === 'toggle') {
+        return `<label class="module-param module-param-toggle"><input type="checkbox" data-module-param="${id}"${value ? ' checked' : ''} aria-label="${label}"><span>${label}</span></label>`;
+      }
+      const min = Number.isFinite(Number(param.min)) ? Number(param.min) : 0;
+      const max = Number.isFinite(Number(param.max)) ? Number(param.max) : 1;
+      const step = Number.isFinite(Number(param.step)) ? Number(param.step) : 0.01;
+      return `<label class="module-param"><span class="module-param-head"><span>${label}</span><output data-module-param-value="${id}">${valueText}</output></span><input type="range" min="${min}" max="${max}" step="${step}" value="${escapeHtml(String(value))}" data-module-param="${id}" aria-label="${label}"></label>`;
+    }).join('');
+    return `<div class="module-params">${rows}</div>`;
+  }
+
+  function renderModuleScopeButtons(def, item) {
+    if (!def.scopes.length || def.kind === 'generator') return '';
+    const buttons = def.scopes.map((scope) => {
+      const on = !!item[scope];
+      const label = scope === 'project' ? 'Project bus' : 'Track lines';
+      return `<button class="module-scope${on ? ' on' : ''}" type="button" data-module-scope="${scope}" aria-pressed="${on}">${label}</button>`;
+    }).join('');
+    return `<div class="module-scopes" role="group" aria-label="${escapeHtml(def.name)} routing"><span class="module-scopes-label">Route</span>${buttons}</div>`;
+  }
+
+  function renderModuleCard(def) {
+    const item = project.modules.items ? project.modules.items[def.id] : null;
+    const enabled = !!(item && item.enabled);
+    const category = moduleCategoryLabel(def);
+    const source = /^https?:\/\//i.test(def.source)
+      ? `<a class="module-source" href="${escapeHtml(def.source)}" target="_blank" rel="noopener noreferrer">Source <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a>`
+      : '';
+    const toggleLabel = enabled ? `Turn off ${def.name}` : `Enable ${def.name}`;
+    let body = '';
+    if (enabled) {
+      const scopeMarkup = renderModuleScopeButtons(def, item);
+      const noRoute = def.kind !== 'generator' && def.scopes.length && !item.project && !item.track
+        ? '<p class="module-warning">Choose the project bus or a track line to hear this module.</p>'
+        : '';
+      let action = '';
+      if (def.kind === 'generator') {
+        const disabled = project.modules.enabled ? '' : ' disabled';
+        action = `<button class="btn compact primary module-action" type="button" data-module-generate${disabled}><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>${escapeHtml(def.actionLabel)}</button><p class="module-generator-note">Renders at the project tempo and adds the clip as a new track at the playhead bar.</p>`;
+      }
+      const readout = def.kind === 'analyzer'
+        ? `<div class="module-readouts" data-module-readouts="${escapeHtml(def.id)}"></div>`
+        : '';
+      body = `<div class="module-body">${scopeMarkup}${noRoute}${renderModuleParamRows(def, item)}${readout}${action}<div class="module-custom" data-module-custom></div></div>`;
+    }
+    return `<article class="module-card${enabled ? ' is-enabled' : ''} ${enabled && !project.modules.enabled ? 'is-paused' : ''}" data-module-id="${escapeHtml(def.id)}" data-module-kind="${escapeHtml(def.kind)}">
+      <div class="module-card-top">
+        <div class="module-card-title">
+          <span class="module-cat cat-${escapeHtml(def.category)}">${escapeHtml(category)}</span>
+          <h3>${escapeHtml(def.name)}</h3>
+        </div>
+        ${moduleSwitchMarkup('data-module-toggle', enabled, toggleLabel)}
+      </div>
+      <p class="module-desc">${escapeHtml(def.description)}</p>
+      <div class="module-meta"><span>v${escapeHtml(def.version)}</span><span>${escapeHtml(def.license)}</span>${source}</div>
+      ${body}
+    </article>`;
+  }
+
+  function renderModuleTrackList() {
+    if (!el.modulesTrackList) return;
+    const rows = project.tracks.map((track) => {
+      const on = isTrackModulesOn(track.id);
+      return `<div class="module-track-row" data-module-track-row="${escapeHtml(track.id)}">
+        <span class="module-track-dot" style="background:${escapeHtml(track.color)}" aria-hidden="true"></span>
+        <span class="module-track-name">${escapeHtml(track.name)}</span>
+        ${moduleSwitchMarkup(`data-module-track="${escapeHtml(track.id)}"`, on, `Track add-ons for ${track.name}`)}
+      </div>`;
+    });
+    el.modulesTrackList.innerHTML = rows.length
+      ? rows.join('')
+      : '<p class="module-empty">Add a track to use track-line add-ons.</p>';
+  }
+
+  function mountCustomModulePanels() {
+    if (!el.modulesList) return;
+    for (const def of moduleRegistry.byId.values()) {
+      if (!def.entry || typeof def.entry.mountPanel !== 'function') continue;
+      const card = el.modulesList.querySelector(`.module-card[data-module-id="${def.id.replace(/"/g, '\\"')}"]`);
+      const host = card && card.querySelector('[data-module-custom]');
+      if (!host) continue;
+      const item = project.modules.items[def.id];
+      if (!item || !item.enabled) continue;
+      const api = {
+        getParams: () => moduleParamsFor(def.id),
+        setParam: (paramId, value) => {
+          beginEdit();
+          setModuleParam(def.id, paramId, value);
+          endEdit('Adjust add-on');
+          return moduleParamsFor(def.id);
+        },
+        getInstances: () => moduleInstancesFor(def.id),
+        getTrackName: (trackId) => (getTrack(trackId) || {}).name || '',
+        showToast: (message, kind, ms) => showToast(message, kind, ms),
+        refresh: () => renderModulesPanel()
+      };
+      try {
+        def.entry.mountPanel(host, api);
+      } catch (error) {
+        console.warn(`[Studio] add-on "${def.name}" panel failed`, error);
+        host.innerHTML = '<p class="module-warning">This add-on panel could not start.</p>';
+      }
+    }
+  }
+
+  function renderModulesPanel() {
+    if (!el.modulesList) return;
+    const defs = moduleRegistry.order.map((id) => moduleRegistry.byId.get(id)).filter(Boolean);
+    const items = project.modules.items || {};
+    const enabledCount = defs.filter((def) => items[def.id] && items[def.id].enabled).length;
+    if (el.modulesCount) el.modulesCount.textContent = `${enabledCount} enabled`;
+    if (el.modulesMasterToggle) {
+      const on = !!project.modules.enabled;
+      el.modulesMasterToggle.classList.toggle('on', on);
+      el.modulesMasterToggle.setAttribute('aria-checked', String(on));
+      const label = el.modulesMasterToggle.querySelector('span');
+      if (label) label.textContent = on ? 'On' : 'Off';
+    }
+    if (el.modulesRegistryNote) {
+      if (!moduleRegistry.loaded) el.modulesRegistryNote.textContent = 'Loading add-ons…';
+      else if (moduleRegistry.errors.length) el.modulesRegistryNote.textContent = `${defs.length} loaded · ${moduleRegistry.errors.length} warning${moduleRegistry.errors.length === 1 ? '' : 's'}`;
+      else el.modulesRegistryNote.textContent = `${defs.length} available`;
+    }
+    if (el.modulesPanel) el.modulesPanel.classList.toggle('is-off', !project.modules.enabled);
+    if (!moduleRegistry.loaded) {
+      el.modulesList.innerHTML = '<p class="module-empty">Loading add-ons…</p>';
+    } else if (!defs.length) {
+      el.modulesList.innerHTML = '<p class="module-empty">No add-ons found. Add a module folder under <code>music/modules/</code> and list it in <code>modules/index.json</code>.</p>';
+    } else {
+      el.modulesList.innerHTML = defs.map(renderModuleCard).join('');
+    }
+    if (moduleRegistry.errors.length) {
+      const error = document.createElement('p');
+      error.className = 'modules-error';
+      error.textContent = moduleRegistry.errors[0];
+      el.modulesList.appendChild(error);
+    }
+    renderModuleTrackList();
+    mountCustomModulePanels();
+    updateModuleReadouts(true);
+  }
+
+  function updateModuleReadouts(force = false) {
+    if (!el.modulesList || ui.panel !== 'modules') return;
+    const now = performance.now();
+    if (!force && now - moduleReadoutLast < 110) return;
+    moduleReadoutLast = now;
+    for (const def of moduleRegistry.byId.values()) {
+      if (def.kind !== 'analyzer') continue;
+      const box = el.modulesList.querySelector(`[data-module-readouts="${def.id.replace(/"/g, '\\"')}"]`);
+      if (!box) continue;
+      const instances = moduleInstancesFor(def.id);
+      let markup = '';
+      if (!project.modules.enabled) markup = '<p class="module-readout-empty">Whole-project add-ons are off.</p>';
+      else if (!instances.length) markup = '<p class="module-readout-empty">Route this tuner to a track or the project bus, then press Play.</p>';
+      else if (!(audio.transport.playing || recording)) markup = '<p class="module-readout-empty">Press Play to read pitch.</p>';
+      else {
+        const rows = [];
+        for (const record of instances) {
+          let reading = null;
+          try { reading = record.instance && typeof record.instance.read === 'function' ? record.instance.read() : null; } catch (error) { reading = null; }
+          if (!reading) continue;
+          const scope = record.scope === 'project' ? 'Project bus' : ((getTrack(record.trackId) || {}).name || 'Track');
+          rows.push(`<div class="tuner-row${reading.active ? ' is-active' : ''}"><span class="tuner-scope">${escapeHtml(scope)}</span><b>${escapeHtml(reading.label || '—')}</b><span class="tuner-detail">${escapeHtml(reading.detail || '')}</span></div>`);
+        }
+        markup = rows.length ? rows.join('') : '<p class="module-readout-empty">Press Play to read pitch.</p>';
+      }
+      if (box.dataset.value !== markup) {
+        box.innerHTML = markup;
+        box.dataset.value = markup;
+      }
+    }
+  }
+
+  function setModuleEnabled(moduleId, enabled) {
+    const def = moduleDef(moduleId);
+    if (!def) return;
+    structuralChange(`${enabled ? 'Enable' : 'Disable'} ${def.name}`, () => {
+      if (!project.modules.items[moduleId]) {
+        if (!enabled) return;
+        project.modules.items[moduleId] = moduleDefaultItem(def);
+      } else {
+        const item = project.modules.items[moduleId];
+        item.enabled = !!enabled;
+        if (enabled) item.params = normalizeModuleParams(def, item.params);
+      }
+    }, { rebuild: def.kind !== 'generator' });
+  }
+
+  function setModuleScope(moduleId, scope, enabled) {
+    const def = moduleDef(moduleId);
+    if (!def || !def.scopes.includes(scope)) return;
+    const item = project.modules.items[moduleId];
+    if (!item) return;
+    structuralChange(`Route ${def.name}`, () => {
+      item[scope] = !!enabled;
+    }, { rebuild: true });
+  }
+
+  function setModulesEnabled(enabled) {
+    structuralChange(enabled ? 'Turn on whole-project add-ons' : 'Turn off whole-project add-ons', () => {
+      project.modules.enabled = !!enabled;
+    }, { rebuild: true });
+  }
+
+  function setTrackModulesEnabled(trackId, enabled) {
+    if (!getTrack(trackId)) return;
+    structuralChange(enabled ? 'Turn on track add-ons' : 'Turn off track add-ons', () => {
+      project.modules.tracks[trackId] = !!enabled;
+    }, { rebuild: true });
+  }
+
+  function setModuleParam(moduleId, paramId, value) {
+    const def = moduleDef(moduleId);
+    if (!def) return null;
+    const item = project.modules.items[moduleId];
+    if (!item) return null;
+    const param = def.parameters.find((entry) => entry.id === paramId);
+    if (!param) return null;
+    if (!item.params) item.params = {};
+    const next = moduleParamValue(param, value);
+    item.params[paramId] = next;
+    applyModuleParams(moduleId);
+    return next;
+  }
+
+  async function generateModuleClip(moduleId, button) {
+    const def = moduleDef(moduleId);
+    if (!def || def.kind !== 'generator') return;
+    const item = project.modules.items[moduleId];
+    if (!item || !item.enabled) return;
+    if (!project.modules.enabled) {
+      showToast('Turn on whole-project add-ons before rendering a module clip.');
+      return;
+    }
+    if (recording || moduleGenerating) return;
+    moduleGenerating = true;
+    const original = button ? button.innerHTML : '';
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Rendering…';
+    }
+    try {
+      const rendered = await def.entry.generate({
+        sampleRate: audio.ctx.sampleRate,
+        bpm: project.bpm,
+        beatsPerBar: project.beatsPerBar,
+        params: moduleParamsFor(def.id)
+      });
+      if (!rendered || !rendered.buffer || !rendered.buffer.length) throw new Error('The module returned no audio.');
+      const rec = createBufferRecord(rendered.buffer, rendered.name || def.name, null, {
+        bpm: project.bpm,
+        bpmConfidence: 1,
+        bpmSource: 'studio',
+        bpmStatus: 'ready',
+        origin: 'module',
+        originDetail: rendered.originDetail || def.name
+      });
+      const start = nearestBar(ui.position);
+      structuralChange(`Add ${def.name} clip`, () => {
+        const track = makeTrack(trackNameUnique(def.name), nextColorIndex());
+        track.gain = 0.74;
+        track.sends.reverb = 0.14;
+        track.sends.delay = 0.06;
+        project.tracks.push(track);
+        project.modules.tracks[track.id] = true;
+        const clip = createClip(rec, {
+          name: rendered.clipName || `${def.name} · 1 bar`,
+          start,
+          fadeIn: 0.005,
+          fadeOut: 0.06
+        });
+        track.clips.push(clip);
+        ui.selectedTrackId = track.id;
+        ui.selectedClipId = clip.id;
+      }, { rebuild: true });
+      showToast(`${def.name} clip added at bar ${Math.round(start / barSec()) + 1}.`, 'ok', 2800);
+    } catch (error) {
+      console.error('[Studio] add-on generator failed', error);
+      showToast(`Could not add ${def.name} clip: ${error.message || 'module error'}`, 'error', 6000);
+    } finally {
+      moduleGenerating = false;
+      if (button && button.isConnected) {
+        button.disabled = false;
+        button.innerHTML = original;
+      }
+    }
+  }
   function applyProjectTempo(raw) {
     if (recording) {
       showToast('Stop recording before changing tempo.');
@@ -2359,10 +2980,10 @@
   }
 
   function updateTabUI() {
-    const activePanel = ['channel', 'master', 'sounds', 'bpm'].includes(ui.panel) ? ui.panel : 'channel';
+    const activePanel = ['channel', 'master', 'sounds', 'bpm', 'modules'].includes(ui.panel) ? ui.panel : 'channel';
     ui.panel = activePanel;
-    const tabs = { channel: el.channelTab, master: el.masterTab, sounds: el.soundsTab, bpm: el.bpmTab };
-    const panels = { channel: el.channelPanel, master: el.masterPanel, sounds: el.soundsPanel, bpm: el.bpmPanel };
+    const tabs = { channel: el.channelTab, master: el.masterTab, sounds: el.soundsTab, bpm: el.bpmTab, modules: el.modulesTab };
+    const panels = { channel: el.channelPanel, master: el.masterPanel, sounds: el.soundsPanel, bpm: el.bpmPanel, modules: el.modulesPanel };
     for (const key of Object.keys(tabs)) {
       const active = key === activePanel;
       if (tabs[key]) {
@@ -2490,6 +3111,7 @@
     updateSelectionUI();
     updateInspector();
     renderBpmPanel();
+    renderModulesPanel();
     updateTabUI();
     updateTransportUI();
     updateReadout(ui.position);
@@ -2676,6 +3298,7 @@
     structuralChange('Add track', () => {
       const track = makeTrack(trackNameUnique('Audio'), nextColorIndex());
       project.tracks.push(track);
+      project.modules.tracks[track.id] = true;
       ui.selectedTrackId = track.id;
       ui.selectedClipId = null;
     }, { rebuild: true });
@@ -2694,6 +3317,7 @@
       const index = project.tracks.findIndex((t) => t.id === trackId);
       if (index < 0) return;
       const [removed] = project.tracks.splice(index, 1);
+      if (project.modules && project.modules.tracks) delete project.modules.tracks[removed.id];
       if (ui.armedTrackId === removed.id) ui.armedTrackId = null;
       if (ui.selectedClipId && removed.clips.some((c) => c.id === ui.selectedClipId)) ui.selectedClipId = null;
       if (ui.selectedTrackId === removed.id) {
@@ -3912,6 +4536,7 @@
     if (rec.origin === 'synth-lab') return 'Synth Lab';
     if (rec.origin === 'loop-library') return 'Sound Library';
     if (rec.origin === 'recording') return 'Microphone take';
+    if (rec.origin === 'module') return 'Add-on module';
     if (rec.fileInfo) return 'Imported file';
     return 'Locally stored audio';
   }
@@ -5018,17 +5643,11 @@
     return { buffer: rendered, peak, duration: rendered.duration };
   }
 
-  function supportPromptDisabled() {
-    try { return localStorage.getItem(SUPPORT_PROMPT_KEY) === 'true'; } catch (error) { return false; }
-  }
-
   function scheduleSupportPrompt(filename) {
-    if (supportPromptDisabled()) return;
     if (supportPromptTimer) window.clearTimeout(supportPromptTimer);
     supportPromptTimer = window.setTimeout(() => {
       supportPromptTimer = null;
       if (!el.supportDialog || el.supportDialog.open) return;
-      if (el.supportDontShow) el.supportDontShow.checked = false;
       if (el.supportFileNote) el.supportFileNote.textContent = `${filename} downloaded locally.`;
       el.supportDialog.showModal();
     }, 450);
@@ -5412,17 +6031,6 @@
     el.trackMetaDoubleBtn.addEventListener('click', () => nudgeTrackMetaBpm(2));
     el.trackMetaUseAnchorBtn.addEventListener('click', useTrackMetaBpmAsAnchor);
     el.trackMetaDialog.addEventListener('close', () => { trackMetaRenderToken += 1; });
-    el.supportDontShow.addEventListener('change', () => {
-      try {
-        if (el.supportDontShow.checked) localStorage.setItem(SUPPORT_PROMPT_KEY, 'true');
-        else localStorage.removeItem(SUPPORT_PROMPT_KEY);
-      } catch (error) { /* preference only */ }
-    });
-    el.supportDialog.addEventListener('close', () => {
-      if (el.supportDontShow && el.supportDontShow.checked) {
-        try { localStorage.setItem(SUPPORT_PROMPT_KEY, 'true'); } catch (error) { /* preference only */ }
-      }
-    });
     window.addEventListener('resize', () => {
       if (el.trackMetaDialog && el.trackMetaDialog.open) drawTrackMetaWave();
     });
@@ -5523,6 +6131,77 @@
       updateInspector();
       renderBpmPanel();
     });
+
+    if (el.modulesTab) {
+      el.modulesTab.addEventListener('click', () => {
+        ui.panel = 'modules';
+        updateTabUI();
+        updateInspector();
+        if (!moduleRegistry.loaded) loadModuleRegistry().then(renderModulesPanel).catch(renderModulesPanel);
+        else renderModulesPanel();
+      });
+    }
+    if (el.modulesMasterToggle) {
+      el.modulesMasterToggle.addEventListener('click', () => {
+        setModulesEnabled(!project.modules.enabled);
+      });
+    }
+    if (el.modulesList) {
+      el.modulesList.addEventListener('click', (event) => {
+        const card = event.target.closest('.module-card');
+        if (!card) return;
+        const def = moduleDef(card.dataset.moduleId);
+        if (!def) return;
+        const generate = event.target.closest('[data-module-generate]');
+        if (generate) {
+          generateModuleClip(def.id, generate);
+          return;
+        }
+        const toggle = event.target.closest('[data-module-toggle]');
+        if (toggle) {
+          const item = project.modules.items[def.id];
+          setModuleEnabled(def.id, !(item && item.enabled));
+          return;
+        }
+        const scope = event.target.closest('[data-module-scope]');
+        if (scope) {
+          const item = project.modules.items[def.id];
+          if (!item) return;
+          const name = scope.dataset.moduleScope;
+          setModuleScope(def.id, name, !item[name]);
+        }
+      });
+      const updateParam = (event, commit) => {
+        const input = event.target.closest('[data-module-param]');
+        if (!input) return;
+        const card = input.closest('.module-card');
+        const def = card ? moduleDef(card.dataset.moduleId) : null;
+        if (!def) return;
+        const item = project.modules.items[def.id];
+        if (!item) return;
+        const param = def.parameters.find((entry) => entry.id === input.dataset.moduleParam);
+        if (!param) return;
+        beginEdit();
+        const value = input.type === 'checkbox' ? input.checked : input.value;
+        const next = setModuleParam(def.id, param.id, value);
+        if (param.type !== 'toggle' && param.type !== 'select') {
+          const output = input.closest('.module-param') ? input.closest('.module-param').querySelector('[data-module-param-value]') : null;
+          if (output) output.textContent = moduleFormatParam(param, next);
+        }
+        if (commit) endEdit('Adjust add-on');
+      };
+      el.modulesList.addEventListener('input', (event) => updateParam(event, false));
+      el.modulesList.addEventListener('change', (event) => updateParam(event, true));
+    }
+    if (el.modulesTrackList) {
+      el.modulesTrackList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-module-track]');
+        if (!button) return;
+        const trackId = button.dataset.moduleTrack;
+        if (!getTrack(trackId)) return;
+        setTrackModulesEnabled(trackId, !isTrackModulesOn(trackId));
+      });
+    }
 
     // Channel parameters.
     bindTrackRange(el.trackVolume, el.trackVolumeVal, (track, v) => {
@@ -6038,11 +6717,13 @@
   // ------------------------------------------------------------
   async function boot() {
     try {
+      try { localStorage.removeItem('epstudioSupportPromptDisabled'); } catch (error) { /* old preference no longer exists */ }
       applyStudioModeChrome();
       initSessionSync();
       audio.ctx = createLiveContext();
       initLabs();
       bindEvents();
+      await loadModuleRegistry();
       let restored = false;
       try {
         restored = await restoreSavedSession();
@@ -6070,7 +6751,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.4.0',
+        version: '1.5.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
@@ -6103,7 +6784,16 @@
           bpmBackfillRunning,
           analyzedBuffers: [...buffers.values()].filter((rec) => Number.isFinite(rec.bpm)).length,
           metadataScans: [...buffers.values()].filter((rec) => !!rec.scanCtx).length,
-          supportPromptDisabled: supportPromptDisabled(),
+          supportReminder: 'every-export',
+          modules: {
+            loaded: moduleRegistry.loaded,
+            available: moduleRegistry.order.length,
+            enabled: Object.values(project.modules.items || {}).filter((item) => item && item.enabled).length,
+            wholeProject: !!project.modules.enabled,
+            activeInstances: audio.graph && Array.isArray(audio.graph.moduleInstances) ? audio.graph.moduleInstances.length : 0,
+            tracks: project.tracks.map((track) => ({ id: track.id, name: track.name, on: isTrackModulesOn(track.id) })),
+            errors: moduleRegistry.errors.slice(0, 3)
+          },
           trackBpms: project.tracks.map((track) => {
             const info = getTrackBpmInfo(track);
             return { id: track.id, name: track.name, state: info.state, bpm: info.bpmText, delta: info.deltaText || '' };

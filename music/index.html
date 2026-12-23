@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excavationpro Studio — Free Browser Music Editor</title>
-<meta name="description" content="Free browser music studio with loops, per-track BPM detection, metadata scanning, multi-track mixing, and WAV/MP3 export. No login; audio stays local.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, BPM finder, BPM detection, metadata scanner, waveform editor, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
+<meta name="description" content="Free browser music studio with loops, per-track BPM and metadata scanning, free add-on modules, mixing, and WAV/MP3 export. Audio stays local.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, BPM finder, BPM detection, metadata scanner, waveform editor, add-on modules, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
@@ -44,7 +44,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://excavationpro.ca/music/">
 <meta property="og:title" content="Excavationpro Studio — Music Architect">
-<meta property="og:description" content="A free, no-login browser studio: built-in loops, per-track BPM detection, metadata scans, recording, mixing, and WAV or MP3 export. Audio stays local.">
+<meta property="og:description" content="A free, no-login browser studio: loops, per-track BPM and metadata, free add-on modules, recording, mixing, and WAV/MP3 export. Audio stays local.">
 <meta property="og:site_name" content="Excavationpro">
 <meta property="og:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta property="og:image:url" content="https://excavationpro.ca/assets/og-studio.jpg">
@@ -58,13 +58,13 @@
 <meta name="twitter:creator" content="@Excavationpro">
 <meta name="twitter:url" content="https://excavationpro.ca/music/">
 <meta name="twitter:title" content="Excavationpro Studio — Music Architect">
-<meta name="twitter:description" content="Free browser music studio with loops, per-track BPM detection, metadata scanning, multi-track mixing, and WAV/MP3 export. No account. Local audio.">
+<meta name="twitter:description" content="Free browser studio with loops, per-track BPM and metadata, free add-on modules, mixing, and WAV/MP3 export. No account. Local audio.">
 <meta name="twitter:image" content="https://excavationpro.ca/assets/og-studio.jpg">
 <meta name="twitter:image:alt" content="Excavationpro Studio — Music Architect">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css">
+<link rel="stylesheet" href="/music/studio.css?v=1.5.0">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -97,7 +97,7 @@
       "browserRequirements": "Requires JavaScript and the Web Audio API",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CAD" },
-      "description": "A free browser music editor with built-in loops, per-track BPM detection, and metadata scanning for arranging audio, generating beats and synth parts, recording, mixing, and exporting WAV or MP3 files.",
+      "description": "A free browser music editor with built-in loops, per-track BPM detection, metadata scanning, free add-on modules, arranging, generating beats and synth parts, recording, mixing, and exporting WAV or MP3 files.",
       "featureList": [
         "Multi-track audio arrangement",
         "Trim, drag, split, cut, copy, paste, and duplicate clips",
@@ -108,6 +108,9 @@
         "Project BPM anchor and alignment range",
         "Track metadata scanner with waveform and tag report",
         "Zoomable waveform timeline",
+        "Free add-on module board with per-track and project routing",
+        "Pitchy-powered tuner, voice clarity, vinyl spin, wave morph, and pulse synth add-ons",
+        "Whole-project and per-track add-on bypass switches",
         "Microphone recording",
         "Per-track tone, compressor, reverb send, and delay send",
         "Beat Lab step sequencer",
@@ -127,7 +130,7 @@
       "@id": "https://excavationpro.ca/music/#webpage",
       "url": "https://excavationpro.ca/music/",
       "name": "Excavationpro Studio — Free Browser Music Editor",
-      "description": "Free browser studio for loops, BPM and metadata analysis, arranging, recording, and mixing. Local audio processing, full editor mode, effects, and WAV/MP3 export from Excavationpro.",
+      "description": "Free browser studio for loops, BPM and metadata analysis, add-on modules, arranging, recording, and mixing. Local audio processing, full editor mode, effects, and WAV/MP3 export from Excavationpro.",
       "isPartOf": { "@id": "https://excavationpro.ca/#website" },
       "about": { "@id": "https://excavationpro.ca/music/#studio" },
       "primaryImageOfPage": {
@@ -171,6 +174,11 @@
           "@type": "Question",
           "name": "How do I read a track's BPM and metadata?",
           "acceptedAnswer": { "@type": "Answer", "text": "Import audio and BPM Finder measures the tempo locally. The track line shows the estimated BPM and a Meta button. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and aligned range; tracks outside the range are marked. The analysis flags alignment and does not time-stretch audio." }
+        },
+        {
+          "@type": "Question",
+          "name": "What are the add-ons?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The Add-ons tab is a module board for free, local audio tools. It ships with a Pitchy-powered Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, and Pulse Synth. Each module can run on a track line or the project bus. The Whole project switch bypasses every add-on, and each track line has its own add-ons switch. Modules are installed as separate browser modules under music/modules, so the core editor does not need to change to add another. They are not VST/AU plugins, and audio stays in the browser." }
         },
         {
           "@type": "Question",
@@ -372,6 +380,7 @@
   <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M16 4h2a2 2 0 0 1 2 2v2M11 14h10" />
   <path d="m17 10 4 4-4 4" /></symbol>
 <symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></symbol>
+<symbol id="i-puzzle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" /></symbol>
 </svg>
 <a class="skip-link" href="#studio">Skip to the studio</a>
 
@@ -413,7 +422,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-line"></span>EXCAVATIONPRO · BROWSER STUDIO</p>
         <h1 id="studioTitle">Music <em>Architect</em></h1>
-        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, shape the clips, and export the mix. Your audio never leaves this browser.</p>
+        <p class="hero-lede">Arrange, record, and mix a song without installing anything. A free studio built for structure-first writers: start with built-in loops or your own audio, read every track's BPM and metadata, extend tracks with free add-ons, shape the clips, and export the mix. Your audio never leaves this browser.</p>
         <div class="hero-actions">
           <a class="btn primary" href="/music/?studio=1">Open full editor <svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg></a>
           <a class="btn" href="#studio">Embedded studio</a>
@@ -433,7 +442,7 @@
           <div class="plate-note"><span>ROUTING</span><strong>EQ · comp · sends</strong></div>
           <div class="plate-note"><span>OUTPUT</span><strong>16/24-bit WAV · MP3</strong></div>
         </div>
-        <p class="plate-foot">BPM, tags, and waveform read in the browser. No project files sent to a server.</p>
+        <p class="plate-foot">BPM, tags, waveform, and add-on modules run in the browser. No project files sent to a server.</p>
       </aside>
     </div>
   </section>
@@ -580,12 +589,13 @@
           </div>
         </section>
 
-        <aside class="inspector" id="inspector" aria-label="Channel, master, sounds, and BPM controls">
+        <aside class="inspector" id="inspector" aria-label="Channel, master, sounds, BPM, and add-on board controls">
           <div class="inspector-tabs" role="tablist" aria-label="Inspector panels">
             <button id="channelTab" type="button" class="active" role="tab" aria-selected="true" aria-controls="channelPanel">Channel</button>
             <button id="masterTab" type="button" role="tab" aria-selected="false" aria-controls="masterPanel">Master</button>
             <button id="soundsTab" type="button" role="tab" aria-selected="false" aria-controls="soundsPanel">Sounds</button>
             <button id="bpmTab" type="button" role="tab" aria-selected="false" aria-controls="bpmPanel">BPM</button>
+            <button id="modulesTab" type="button" role="tab" aria-selected="false" aria-controls="modulesPanel">Add-ons</button>
           </div>
           <div class="inspector-body">
             <section id="channelPanel" class="inspector-panel" role="tabpanel" aria-labelledby="channelTab">
@@ -814,6 +824,38 @@
               </section>
               <p class="bpm-source-note">Tempo is estimated locally by <strong>BPM Finder</strong>. Tags, encoder markers, and waveform measurements come from the local LYGO metadata scanner. Nothing is uploaded. <a href="https://bpmfinder.ca/app.html" target="_blank" rel="noopener noreferrer">Open the standalone BPM Finder</a>.</p>
             </section>
+
+            <section id="modulesPanel" class="inspector-panel modules-panel" role="tabpanel" aria-labelledby="modulesTab" hidden>
+              <div class="channel-head">
+                <span class="channel-chip" style="background:var(--teal);box-shadow:0 0 0 3px rgba(97,213,206,.11)"></span>
+                <div class="channel-head-main">
+                  <p class="panel-kicker">ADD-ON BOARD</p>
+                  <h2>Modules</h2>
+                </div>
+                <span class="modules-count" id="modulesCount">0 enabled</span>
+              </div>
+              <p class="modules-lede">Free, local audio tools that live outside the main editor. Each module is installed as its own folder, can run per track line or on the project bus, and leaves the original mix untouched when switched off.</p>
+              <div class="modules-master-row">
+                <div class="modules-master-copy">
+                  <strong>Whole project</strong>
+                  <span>Master switch for every add-on. Off sends no audio through any module.</span>
+                </div>
+                <button class="module-switch" id="modulesMasterToggle" type="button" role="switch" aria-checked="true" aria-label="Whole-project add-ons"><i></i><span>On</span></button>
+              </div>
+              <div class="modules-track-block">
+                <div class="modules-section-head">
+                  <h3>Track lines</h3>
+                  <span>Per-track switch</span>
+                </div>
+                <div id="modulesTrackList" class="modules-track-list"></div>
+              </div>
+              <div class="modules-section-head">
+                <h3>Modules</h3>
+                <span id="modulesRegistryNote">Loading add-ons…</span>
+              </div>
+              <div id="modulesList" class="modules-list" aria-live="polite"></div>
+              <p class="modules-foot">Project-bus modules run on the master. Track-scope modules run only on the switched-on track lines, and the same switches are mirrored on each track header. No add-ons on means the original mix path is untouched.</p>
+            </section>
           </div>
         </aside>
       </div>
@@ -873,6 +915,7 @@
       </div>
       <p>Every imported track is also a small report. The line shows an estimated BPM from the local BPM Finder; <strong>Meta</strong> opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. Set the project BPM anchor and range in the BPM tab to see which tracks sit on the grid and which are outside it. The waveform zooms to 400 px/s for micro edits, and the track report draws both the project grid and the file's own beat grid.</p>
       <p>Every generator has an ordinary destination: the buffer. A Beat Lab pattern renders at the project tempo and appears as a clip you can move, trim, duplicate, or delete. Nothing is stored as an uneditable magic object, and nothing leaves the browser. That makes the studio a good place to sketch even if you plan to finish elsewhere.</p>
+      <p><strong>Free add-ons are separate from the core.</strong> The <strong>Add-ons</strong> tab is a module board that loads whatever is installed under <code>music/modules/</code>: Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, and Pulse Synth today. Every module can run on a track line or the project bus; the <strong>Whole project</strong> switch and each track-line switch bypass the entire add-on path. Modules are isolated local files, so adding another does not require changing the core editor. They are not VST/AU plugins.</p>
 
       <h3>Why the interface looks like this</h3>
       <p>A music architect works with constraints. The dark drafting-board surface, gridded lanes, numbered plates, and single amber focus color are there to separate structure from decoration. The timeline is the largest thing on the page because arrangement is the primary decision. The inspector is a column, not a maze, because signal flow should read top-to-bottom: level, tone, dynamics, space. The transport stays above everything because time is the one resource you should never have to look for.</p>
@@ -889,7 +932,7 @@
       <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The tone stage is a low shelf, a mid presence filter, and a high shelf. Dynamics use a compressor with threshold, ratio, attack, and release. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
 
       <h2>What the studio does not pretend to be</h2>
-      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input, plugin formats, time-stretching, automatic stem separation, or cloud project sync. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
+      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input, VST/AU plugin loading, time-stretching, automatic stem separation, or cloud project sync. Its add-ons are separate local browser modules rather than native plugins. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
       <p>Those limits are deliberate. A smaller surface means fewer hidden behaviours. If the tool says a clip is split or a fader moved, you can see the change in the session state and hear it in the next pass. The goal is not to replace a full studio; it is to make the first honest version of an idea possible, free, in a browser, with the structural tools intact.</p>
 
       <h2>Questions from the bench</h2>
@@ -909,6 +952,10 @@
         <details class="faq">
           <summary>How do I read a track's BPM and metadata?</summary>
           <p>Import audio and <strong>BPM Finder</strong> estimates the tempo locally. The track line shows the estimate and a <strong>Meta</strong> button. Meta opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. The BPM tab sets the project anchor and aligned range; tracks outside the range are marked. Use ÷2 / ×2 to correct an octave error and “Use as anchor” to adopt a source tempo for the session. The analysis flags alignment and does not time-stretch audio.</p>
+        </details>
+        <details class="faq">
+          <summary>What are the add-ons?</summary>
+          <p>The <strong>Add-ons</strong> tab is a module board for free, local audio tools. It ships with a <strong>Pitch Tuner</strong> (Pitchy), <strong>Voice Clarity</strong>, <strong>Vinyl Spin</strong>, <strong>Wave Morph</strong>, and <strong>Pulse Synth</strong>. Each module can run on a track line or the project bus. <strong>Whole project</strong> is the master bypass; each track line also has its own add-ons switch on the track header. Modules are installed as separate browser modules under <code>music/modules</code>, so adding another does not require changing the core editor. They are not VST/AU plugins, and audio stays in the browser.</p>
         </details>
         <details class="faq">
           <summary>How do I zoom in for micro editing?</summary>
@@ -1003,10 +1050,11 @@
   <div class="foot-support">
     <div>
       <p class="foot-support-kicker">SUPPORT THE STUDIO</p>
-      <p>Music Architect is free, local-first, and ad-supported. If it helps your music, a PayPal tip keeps it running.</p>
+      <p>Music Architect is free, local-first, and ad-supported. If it helps your music, a PayPal tip keeps it running. If you can't tip, a follow helps just as much.</p>
     </div>
     <div class="foot-support-actions">
       <a class="btn primary compact" href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg>Support via PayPal</a>
+      <a class="foot-support-link" href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">Follow the music</a>
       <a class="foot-support-link" href="/support.html">More ways to support</a>
     </div>
   </div>
@@ -1259,7 +1307,7 @@
       <p class="export-status" id="exportStatus">Ready to render locally.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">WAV / MP3 · no upload · <a href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer">Support the studio</a></span>
+      <span class="dialog-note">WAV / MP3 · no upload · <a href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer">Support</a> · <a href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">Follow the music</a></span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" data-close-dialog>Cancel</button>
         <button class="btn primary compact" id="exportRenderBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render WAV</button>
@@ -1271,7 +1319,7 @@
 <dialog class="studio-dialog small support-dialog" id="supportDialog" aria-labelledby="supportTitle">
   <div class="dialog-shell">
     <header class="dialog-head">
-      <p class="dialog-kicker">FREE STUDIO / PAYPAL TIP JAR</p>
+      <p class="dialog-kicker">FREE STUDIO / SUPPORT + FOLLOW</p>
       <h2 id="supportTitle">Your mix is on its way.</h2>
       <p>If the studio helped, a small PayPal tip keeps it free, local-first, and ad-supported. No pressure — the export is already complete.</p>
       <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close support reminder"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
@@ -1284,10 +1332,13 @@
           <p id="supportFileNote">Your export has already downloaded.</p>
         </div>
       </div>
-      <label class="support-optout">
-        <input type="checkbox" id="supportDontShow">
-        <span>Don't show this reminder after exports</span>
-      </label>
+      <div class="support-note support-follow">
+        <span class="support-heart support-headphones" aria-hidden="true"><svg class="icon"><use href="#i-headphones"></use></svg></span>
+        <div>
+          <strong>Can't tip right now? Follow the music.</strong>
+          <p>A follow on your music app helps just as much. <a href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">Follow on all listening apps<svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>
+        </div>
+      </div>
     </div>
     <footer class="dialog-foot">
       <span class="dialog-note">The export already downloaded — nothing here blocks it.</span>
@@ -1367,6 +1418,10 @@
           <p>Imported audio is measured locally by BPM Finder as it lands on a track. The track line shows an estimated BPM and a <strong>Meta</strong> button. Set the project BPM anchor and range in the <strong>BPM</strong> tab; tracks outside the range are flagged. Meta shows the waveform with the project and file beat grids, file tags, encoder chain, generator markers, coverage, and a copyable report. Use ÷2 / ×2 to correct a half-time reading and “Use as anchor” to adopt a source tempo for the session. Changing the anchor redraws the bar grid and future generators; it flags alignment but does not time-stretch existing audio.</p>
         </div>
         <div>
+          <h3>Add-ons</h3>
+          <p>Open the <strong>Add-ons</strong> tab for the module board. <strong>Whole project</strong> is the master switch; each track line has its own switch on the track header. Every module has <strong>Project bus</strong> and <strong>Track lines</strong> routing, so it can process the master mix, one or more track channels, or both. Modules are inserted only while switched on; with the master off, no add-on receives audio and the original path is untouched. Pitch Tuner uses the MIT-licensed Pitchy detector; the included add-on modules cover tuning, voice clarity, turntable motion, wave shaping, and a browser synth. Add-ons are separate files under <code>music/modules/</code>, not VST/AU plugins. They are local browser modules; no audio leaves the device.</p>
+        </div>
+        <div>
           <h3>Recording</h3>
           <p>Click the red arm button on a track, press Record, and allow microphone access. The transport runs so you can record against the session. Use headphones: speakers will bleed into the microphone. Stop recording from the red pill at the bottom of the page. If the loop is enabled, recording ignores it and the take runs until you stop it.</p>
         </div>
@@ -1376,13 +1431,13 @@
         </div>
         <div>
           <h3>Support the studio</h3>
-          <p>Music Architect is free, local-first, and ad-supported. If it helps your process, a PayPal tip keeps it running. Nothing in the editor is locked behind a donation request, and the export reminder never blocks a download. <a href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer">Support via PayPal</a>.</p>
+          <p>Music Architect is free, local-first, and ad-supported. If it helps your process, a PayPal tip keeps it running. Nothing in the editor is locked behind a donation request, and the export reminder never blocks a download. <a href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer">Support via PayPal</a>. If you can't tip, <a href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">follow the music on your listening apps</a> — it helps just as much.</p>
         </div>
       </div>
-      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
+      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.4 · Music Architect</span>
+      <span class="dialog-note">Version 1.5 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1415,7 +1470,7 @@
 </div>
 
 <script src="/music/vendor/jszip.min.js"></script>
-<script src="/music/studio.js"></script>
+<script src="/music/studio.js?v=1.5.0"></script>
 <script>
 (function () {
   function grantAds() {

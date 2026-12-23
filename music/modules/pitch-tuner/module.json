@@ -1,0 +1,15 @@
+{
+  "id": "pitch-tuner",
+  "name": "Pitch Tuner",
+  "version": "1.0.0",
+  "category": "tuner",
+  "kind": "analyzer",
+  "description": "A live monophonic pitch readout for a track or the project bus. It uses Pitchy, the MIT-licensed pitch detector, to show note, frequency and cents offset.",
+  "license": "MIT (Pitchy 4.1.0 + fft.js 4.0.4)",
+  "source": "https://github.com/ianprime0509/pitchy",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "clarity", "label": "Minimum clarity", "type": "range", "min": 0.5, "max": 0.98, "step": 0.01, "default": 0.8 }
+  ]
+}

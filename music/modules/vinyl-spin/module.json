@@ -1,0 +1,18 @@
+{
+  "id": "vinyl-spin",
+  "name": "Vinyl Spin",
+  "version": "1.0.0",
+  "category": "turntable",
+  "kind": "effect",
+  "description": "A gentle turntable colour: wow, flutter, soft saturation and a rolled-off top end for lo-fi, DJ-style movement or a warmer old-record feel.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "tone", "label": "Tone roll-off", "type": "range", "min": 0, "max": 100, "step": 1, "default": 45, "unit": "%" },
+    { "id": "wow", "label": "Wow", "type": "range", "min": 0, "max": 100, "step": 1, "default": 28, "unit": "%" },
+    { "id": "flutter", "label": "Flutter", "type": "range", "min": 0, "max": 100, "step": 1, "default": 18, "unit": "%" },
+    { "id": "drive", "label": "Warm drive", "type": "range", "min": 0, "max": 100, "step": 1, "default": 22, "unit": "%" }
+  ]
+}

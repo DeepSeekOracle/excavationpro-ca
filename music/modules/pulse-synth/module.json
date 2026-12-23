@@ -1,0 +1,19 @@
+{
+  "id": "pulse-synth",
+  "name": "Pulse Synth",
+  "version": "1.0.0",
+  "category": "synth",
+  "kind": "generator",
+  "description": "A one-bar browser synth that renders a tight pulse arpeggio at the current project tempo. It adds a ready-to-arrange clip on its own track, with no samples and no upload.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": [],
+  "defaultScopes": [],
+  "actionLabel": "Add a 1-bar Pulse Synth clip",
+  "parameters": [
+    { "id": "wave", "label": "Oscillator", "type": "select", "default": "sawtooth", "options": [ { "value": "sawtooth", "label": "Saw" }, { "value": "square", "label": "Square" }, { "value": "triangle", "label": "Triangle" }, { "value": "sine", "label": "Sine" } ] },
+    { "id": "division", "label": "Step grid", "type": "select", "default": "8", "options": [ { "value": "8", "label": "1/8 notes" }, { "value": "16", "label": "1/16 notes" } ] },
+    { "id": "cutoff", "label": "Filter cutoff", "type": "range", "min": 400, "max": 6000, "step": 50, "default": 1800, "unit": "Hz" },
+    { "id": "detune", "label": "Detune", "type": "range", "min": 0, "max": 30, "step": 1, "default": 8, "unit": "¢" }
+  ]
+}

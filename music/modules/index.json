@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "modules": [
+    "pitch-tuner",
+    "voice-clarity",
+    "vinyl-spin",
+    "wave-morph",
+    "pulse-synth"
+  ]
+}
