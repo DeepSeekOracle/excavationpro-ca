@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excavationpro Studio — Free Browser Music Editor</title>
 <meta name="description" content="Free browser studio with loops, BPM fit, Clip Vault, 4-band parametric EQ, automation, mix groups, stems, add-ons, and full project ZIPs. Audio stays local.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, automation, volume automation, group bus, stems, sections, tap tempo, parametric EQ, 4-band EQ, typed fade, clean defaults, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, automation, volume automation, group bus, stems, sections, tap tempo, parametric EQ, 4-band EQ, typed fade, clean defaults, clean tracks, EQ response graph, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
@@ -64,7 +64,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=1.8.2">
+<link rel="stylesheet" href="/music/studio.css?v=1.8.3">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -237,7 +237,17 @@
         {
           "@type": "Question",
           "name": "Do new tracks start clean?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. A blank session, an added empty track, an imported file, and newly generated lab or module tracks start with Dynamics bypassed, reverb and delay sends at 0%, and all four parametric EQ gains at 0 dB. The demo is a processed showcase; use New > Blank session for a clean start. The user can then enable compression, add sends, or shape the EQ." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. A blank session, an added empty track, an imported file, and newly generated lab or module tracks start with Dynamics bypassed, reverb and delay sends at 0%, and all four parametric EQ gains at 0 dB. Existing projects intentionally keep their stored settings; use the Clean tracks button to reset every track at once, or New > Blank session for a clean project. The demo is a processed showcase. Setting compressor Ratio to 1.0:1 switches Dynamics off automatically." }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does my existing project still have Dynamics and Space on?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Existing projects keep their saved track processing so a mix does not change unexpectedly. The toolbar Clean tracks button resets Dynamics, Space sends, and EQ on every track at once and is undoable. New projects and new tracks start clean. If a compressor Ratio is moved to 1.0:1 it is now treated as bypassed." }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does moving EQ Freq or Width do nothing?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Gain is the boost or cut. At 0 dB the band is transparent, so moving Frequency or Width alone will not change the level. Turn Boost/Cut above or below 0 dB, or type a gain in the dB field. The response graph shows the combined curve; Flatten EQ zeros all gains and Reset bands restores default frequencies and widths." }
         },
         {
           "@type": "Question",
@@ -590,6 +600,7 @@
         <div class="tool-group push">
           <button class="tool-btn" id="popoutBtn" type="button" title="Open the full-screen editor in its own window"><svg class="icon" aria-hidden="true"><use href="#i-external-link"></use></svg>Pop out</button>
           <button class="tool-btn" id="newBtn" type="button" title="Start a blank session or reload the demo"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>New</button>
+          <button class="tool-btn" id="cleanAllTracksBtn" type="button" title="Reset Dynamics, Space sends, and EQ on every track (undoable)"><svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>Clean tracks</button>
           <button class="tool-btn" id="saveProjectBtn" type="button" title="Download the full project as a branded .epstudio ZIP"><svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Save ZIP</button>
           <button class="tool-btn" id="openProjectBtn" type="button" title="Open an .epstudio project ZIP"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>Open ZIP</button>
           <input id="projectInput" type="file" accept=".epstudio,.zip,application/zip" hidden>
@@ -664,7 +675,7 @@
                 Select a track in the arrangement to edit its level, tone, dynamics, and sends. A clip must be selected to change clip gain or fades.
               </div>
               <div id="channelControls">
-                <p class="info-note">New projects, added tracks, imports, and generated lab parts start clean: Dynamics bypassed, sends 0%, EQ flat.</p>
+                <p class="info-note">New projects, added tracks, imports, and generated lab parts start clean: Dynamics bypassed, sends 0%, EQ flat. Existing projects keep their stored settings — <strong>Clean tracks</strong> resets every track at once.</p>
                 <section class="control-group">
                   <h3>Level &amp; position</h3>
                   <div class="control-row">
@@ -692,9 +703,14 @@
                 </section>
                 <section class="control-group">
                   <h3>Tone · Parametric EQ</h3>
-                  <p class="info-note">Four overlapping peaking bands. Freq sets the centre, Gain adds or cuts up to 18 dB, and Width (Q) narrows or broadens the band.</p>
+                  <p class="info-note"><strong>Gain</strong> is the boost or cut. At 0 dB a band does not change the sound; Freq moves the band, Width (Q) changes its focus. <strong>Bass</strong> is the low band.</p>
+                  <div class="eq-response-wrap">
+                    <span class="eq-response-label">Response</span>
+                    <canvas id="eqResponseCanvas" class="eq-response" role="img" aria-label="Parametric EQ frequency response. A flat line means 0 dB."></canvas>
+                  </div>
                   <div class="toggle-row">
                     <button class="chip-toggle" id="trackEqFlatBtn" type="button" title="Zero all four gains">Flatten EQ</button>
+                    <button class="chip-toggle" id="trackEqResetBtn" type="button" title="Restore default frequencies, widths, and 0 dB gains">Reset bands</button>
                   </div>
                   <div class="eq-bands" id="trackEqBands"></div>
                 </section>
@@ -1058,7 +1074,7 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>
         <h3>Mix &amp; bounce</h3>
-        <p>Per-track four-band parametric EQ, bypassable compressor, reverb and delay sends, master limiter, mastering meter, one-level mix groups, and drawable automation for volume, pan, sends, and master volume. Render 16-bit/24-bit WAV or 320 kbps MP3, or export per-track pre-master stems as a ZIP.</p>
+        <p>Per-track four-band parametric EQ, bypassable compressor, reverb and delay sends, master limiter, mastering meter, one-level mix groups, and drawable automation for volume, pan, sends, and master volume. New projects start clean; <strong>Clean tracks</strong> resets every track's Dynamics, Space, and EQ at once. Render 16-bit/24-bit WAV or 320 kbps MP3, or export per-track pre-master stems as a ZIP.</p>
       </article>
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>
@@ -1161,7 +1177,15 @@
         </details>
         <details class="faq">
           <summary>Do new tracks start clean?</summary>
-          <p>Yes. A blank session, an added empty track, an imported file, and newly generated lab or module tracks start with <strong>Dynamics</strong> bypassed, reverb and delay sends at <strong>0%</strong>, and all four parametric EQ gains at <strong>0 dB</strong>. The demo is a processed showcase; use <strong>New → Blank session</strong> for a clean start. You can then enable compression, add sends, or shape the EQ.</p>
+          <p>Yes. A blank session, an added empty track, an imported file, and newly generated lab or module tracks start with <strong>Dynamics</strong> bypassed, reverb and delay sends at <strong>0%</strong>, and all four parametric EQ gains at <strong>0 dB</strong>. Existing projects intentionally keep their stored settings; use the toolbar <strong>Clean tracks</strong> button to reset every track at once, or <strong>New → Blank session</strong> for a clean project. The demo is a processed showcase. Setting compressor Ratio to <strong>1.0:1</strong> switches Dynamics off automatically.</p>
+        </details>
+        <details class="faq">
+          <summary>Why does my existing project still have Dynamics and Space on?</summary>
+          <p>Existing projects keep their saved track processing so a mix does not change unexpectedly. The toolbar <strong>Clean tracks</strong> button resets Dynamics, Space sends, and EQ on every track at once and is undoable. New projects and new tracks start clean. If a compressor Ratio is moved to <strong>1.0:1</strong> it is now treated as bypassed.</p>
+        </details>
+        <details class="faq">
+          <summary>Why does moving EQ Freq or Width do nothing?</summary>
+          <p><strong>Gain</strong> is the boost or cut. At <strong>0 dB</strong> the band is transparent, so moving Frequency or Width alone will not change the level. Turn <strong>Boost / Cut</strong> above or below 0 dB, or type a gain in the dB field. The response graph shows the combined curve; <strong>Flatten EQ</strong> zeros all gains and <strong>Reset bands</strong> restores default frequencies and widths.</p>
         </details>
         <details class="faq">
           <summary>Can I set longer clip fades?</summary>
@@ -1721,7 +1745,7 @@
           <h3>First pass</h3>
           <ol>
             <li>Use <strong>Open full editor</strong> or <strong>Pop out</strong> for the dedicated workspace, or stay in this embedded studio. Both use the same local session. The vertical <strong>Inspector</strong> tab at the right seam slides the side panel out and back, so you can give the tracks the full width and bring the panel back when needed.</li>
-            <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>. New sessions, added tracks, imports, and lab/module parts start clean: Dynamics bypassed, Space sends at 0%, and EQ flat.</li>
+            <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>. New sessions, added tracks, imports, and lab/module parts start clean: Dynamics bypassed, Space sends at 0%, and EQ flat. Existing projects keep their saved processing; <strong>Clean tracks</strong> resets every track at once.</li>
             <li>Open the <strong>Sounds</strong> tab in the inspector for <strong>Browse loops</strong>, <strong>Add new track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, <strong>Synth Lab</strong>, and <strong>Clip Vault</strong>. Drop an audio file onto the timeline too. Each file gets a track (the selected empty track is used first) and a clip at the import point. BPM Finder measures the tempo locally; the track line shows the estimate plus a <strong>Meta</strong> button for its waveform, tags, and scanner coverage.</li>
             <li>Drag a clip to move it; drag its left or right edge to trim; drag it vertically to another track. <strong>Split</strong> cuts at the playhead; <strong>Cut / Copy / Paste</strong> rearrange pieces. Use the zoom slider, the zoom buttons, or <kbd>+</kbd> / <kbd>-</kbd> for micro edits.</li>
             <li>Use <strong>Browse loops</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong> for generated parts, then mix the tracks in the Channel tab. Loops and imports layer together at the current bar.</li>
@@ -1730,8 +1754,8 @@
         </div>
         <div>
           <h3>Tone, dynamics &amp; fades</h3>
-          <p>New projects, added tracks, imports, and generated lab or module parts start clean: <strong>Dynamics</strong> is bypassed, reverb and delay send sliders are at <strong>0%</strong>, and the equalizer is flat. The Dynamics button enables the compressor; it is completely bypassed while off. Adjust the Tone gains, send percentages, or compressor only when you want them.</p>
-          <p>The Tone section is a <strong>four-band parametric EQ</strong> (Low, Low-mid, High-mid, High). Each band has its own <strong>Freq</strong> centre, <strong>Gain</strong> (±18 dB), and <strong>Width</strong> (Q) control. Higher Q means a narrower band; lower Q means broader. <strong>Flatten EQ</strong> zeros all four gains and is undoable.</p>
+          <p>New projects, added tracks, imports, and generated lab or module parts start clean: <strong>Dynamics</strong> is bypassed, reverb and delay send sliders are at <strong>0%</strong>, and the equalizer is flat. Existing projects keep their saved track settings; use the toolbar's <strong>Clean tracks</strong> button to reset Dynamics, Space sends, and EQ on every track at once (Undo restores). Setting compressor Ratio back to 1.0:1 also switches Dynamics off automatically.</p>
+          <p>The Tone section is a <strong>four-band parametric EQ</strong> (Bass, Low-mid, High-mid, Treble). Every band has a large <strong>Boost / Cut</strong> slider and dB number field (±18 dB), plus <strong>Freq</strong> and <strong>Width</strong> (Q) fields. <strong>Gain is the level change</strong> — moving Freq or Width while Gain is 0 dB produces no audible change. The response graph shows the combined curve. <strong>Flatten EQ</strong> zeros all gains; <strong>Reset bands</strong> restores the default frequencies and widths. Both are undoable.</p>
           <p>Select a clip to set <strong>Fade in</strong> or <strong>Fade out</strong>. Type a value in seconds in the number field; fades can run up to the clip length and the range slider expands with the clip. Fades apply to playback, WAV/MP3 exports, stems, Clip Vault previews, and project archives.</p>
         </div>
         <div>
@@ -1787,7 +1811,7 @@
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.8.2 · Music Architect</span>
+      <span class="dialog-note">Version 1.8.3 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1821,7 +1845,7 @@
 </div>
 
 <script src="/music/vendor/jszip.min.js"></script>
-<script src="/music/studio.js?v=1.8.2"></script>
+<script src="/music/studio.js?v=1.8.3"></script>
 <script>
 (function () {
   function grantAds() {

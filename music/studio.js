@@ -16,10 +16,10 @@
   const CLIP_MIN = 0.05;
   const MAX_FADE = 3600;
   const EQ_BAND_DEFAULTS = [
-    { name: 'Low', freq: 80, q: 0.8 },
+    { name: 'Bass', freq: 80, q: 0.8 },
     { name: 'Low-mid', freq: 250, q: 1.0 },
     { name: 'High-mid', freq: 1600, q: 1.0 },
-    { name: 'High', freq: 8000, q: 0.8 }
+    { name: 'Treble', freq: 8000, q: 0.8 }
   ];
   const MAX_HISTORY = 60;
   const TRACK_COLORS = ['#e4ae61', '#61d5ce', '#8aa2e6', '#e38278', '#b6c4a8'];
@@ -188,6 +188,7 @@
     zoomOutBtn: $('zoomOutBtn'),
     zoomInBtn: $('zoomInBtn'),
     newBtn: $('newBtn'),
+    cleanAllTracksBtn: $('cleanAllTracksBtn'),
     saveProjectBtn: $('saveProjectBtn'),
     openProjectBtn: $('openProjectBtn'),
     projectInput: $('projectInput'),
@@ -298,6 +299,8 @@
     trackDynamicsBtn: $('trackDynamicsBtn'),
     trackEqBands: $('trackEqBands'),
     trackEqFlatBtn: $('trackEqFlatBtn'),
+    trackEqResetBtn: $('trackEqResetBtn'),
+    eqResponseCanvas: $('eqResponseCanvas'),
     trackThreshold: $('trackThreshold'),
     trackThresholdVal: $('trackThresholdVal'),
     trackRatio: $('trackRatio'),
@@ -573,6 +576,16 @@
     return eq;
   }
 
+  function resetTrackProcessing(track) {
+    if (!track) return;
+    track.eq = makeEq();
+    track.comp = { enabled: false, threshold: 0, ratio: 1, attack: 0.02, release: 0.2 };
+    track.sends = { reverb: 0, delay: 0 };
+    track.automation = track.automation || defaultAutomationPoints();
+    track.automation.reverb = [];
+    track.automation.delay = [];
+  }
+
   function makeTrack(name, colorIndex) {
     return {
       id: newId('trk'),
@@ -629,6 +642,7 @@
     const comp = src.comp || {};
     const sends = src.sends || {};
     const compHasFlag = Object.prototype.hasOwnProperty.call(comp, 'enabled');
+    const ratio = clampNum(comp.ratio, 1, 20, compHasFlag ? 1 : 3);
     return {
       id: safeId(src.id, 'trk'),
       name: String(src.name || `Audio ${index + 1}`).slice(0, 60),
@@ -640,9 +654,9 @@
       solo: !!src.solo,
       eq: normalizeEq(src.eq),
       comp: {
-        enabled: compHasFlag ? !!comp.enabled : true,
+        enabled: (compHasFlag ? !!comp.enabled : true) && ratio > 1.0001,
         threshold: clampNum(comp.threshold, -48, 0, compHasFlag ? 0 : -18),
-        ratio: clampNum(comp.ratio, 1, 20, compHasFlag ? 1 : 3),
+        ratio,
         attack: clampNum(comp.attack, 0.001, 0.1, 0.02),
         release: clampNum(comp.release, 0.05, 1, 0.2)
       },
@@ -769,6 +783,7 @@
 
   const snapshotProject = () => deepClone(serializeProject());
   const eqBandRefs = [];
+  let eqResponseFrame = 0;
 
   let project = blankProject();
   const ui = {
@@ -4388,18 +4403,32 @@
     if (!el.trackEqBands) return;
     el.trackEqBands.innerHTML = EQ_BAND_DEFAULTS.map((band, index) => `
       <div class="eq-band" data-eq-band="${index}">
-        <div class="eq-band-head"><span>${escapeHtml(band.name)}</span><output id="eqBand${index}GainVal">+0.0 dB</output></div>
+        <div class="eq-band-head">
+          <span class="eq-band-name">${escapeHtml(band.name)}</span>
+          <div class="eq-band-gain-edit">
+            <input id="eqBand${index}GainInput" type="number" min="-18" max="18" step="0.5" value="0" inputmode="decimal" aria-label="${escapeHtml(band.name)} gain in dB" title="Boost or cut this band in dB">
+            <span>dB</span>
+          </div>
+        </div>
+        <div class="eq-gain-control">
+          <label for="eqBand${index}Gain">Boost / Cut</label>
+          <input id="eqBand${index}Gain" data-eq-band="${index}" data-eq-param="gain" type="range" min="-18" max="18" step="0.5" value="0" aria-label="${escapeHtml(band.name)} boost or cut">
+        </div>
         <div class="eq-band-controls">
           <div class="eq-control">
-            <label for="eqBand${index}Freq">Freq <output id="eqBand${index}FreqVal">${formatHz(band.freq)}</output></label>
+            <label for="eqBand${index}FreqInput">Freq</label>
+            <div class="eq-num-row">
+              <input id="eqBand${index}FreqInput" type="number" min="20" max="20000" step="1" value="${Math.round(band.freq)}" inputmode="decimal" aria-label="${escapeHtml(band.name)} frequency in Hz">
+              <span>Hz</span>
+            </div>
             <input id="eqBand${index}Freq" data-eq-band="${index}" data-eq-param="freq" type="range" min="0" max="1000" step="1" value="${Math.round(eqFrequencyToSlider(band.freq))}" aria-label="${escapeHtml(band.name)} frequency">
           </div>
           <div class="eq-control">
-            <label for="eqBand${index}Gain">Gain</label>
-            <input id="eqBand${index}Gain" data-eq-band="${index}" data-eq-param="gain" type="range" min="-18" max="18" step="0.5" value="0" aria-label="${escapeHtml(band.name)} gain">
-          </div>
-          <div class="eq-control">
-            <label for="eqBand${index}Q">Width <output id="eqBand${index}QVal">Q ${band.q.toFixed(1)}</output></label>
+            <label for="eqBand${index}QInput">Width</label>
+            <div class="eq-num-row">
+              <input id="eqBand${index}QInput" type="number" min="0.3" max="8" step="0.1" value="${band.q}" inputmode="decimal" aria-label="${escapeHtml(band.name)} width Q">
+              <span>Q</span>
+            </div>
             <input id="eqBand${index}Q" data-eq-band="${index}" data-eq-param="q" type="range" min="0.3" max="8" step="0.1" value="${band.q}" aria-label="${escapeHtml(band.name)} width Q">
           </div>
         </div>
@@ -4408,13 +4437,116 @@
     for (let index = 0; index < EQ_BAND_DEFAULTS.length; index += 1) {
       eqBandRefs.push({
         freq: $(`eqBand${index}Freq`),
-        freqVal: $(`eqBand${index}FreqVal`),
+        freqInput: $(`eqBand${index}FreqInput`),
         gain: $(`eqBand${index}Gain`),
-        gainVal: $(`eqBand${index}GainVal`),
+        gainInput: $(`eqBand${index}GainInput`),
         q: $(`eqBand${index}Q`),
-        qVal: $(`eqBand${index}QVal`)
+        qInput: $(`eqBand${index}QInput`)
       });
     }
+  }
+
+  function scheduleEqResponse(track) {
+    if (eqResponseFrame) cancelAnimationFrame(eqResponseFrame);
+    eqResponseFrame = requestAnimationFrame(() => {
+      eqResponseFrame = 0;
+      drawEqResponse(track || getSelectedTrack());
+    });
+  }
+
+  function drawEqResponse(track) {
+    const canvas = el.eqResponseCanvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 20 || rect.height < 20) return;
+    const width = Math.round(rect.width);
+    const height = Math.round(rect.height);
+    const dpr = window.devicePixelRatio || 1;
+    const pixelW = Math.round(width * dpr);
+    const pixelH = Math.round(height * dpr);
+    if (canvas.width !== pixelW || canvas.height !== pixelH) {
+      canvas.width = pixelW;
+      canvas.height = pixelH;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const padL = 27, padR = 7, padT = 7, padB = 17;
+    const plotW = Math.max(1, width - padL - padR);
+    const plotH = Math.max(1, height - padT - padB);
+    const dbMin = -18, dbMax = 18;
+    const xFor = (freq) => padL + (Math.log(clampNum(freq, 20, 20000, 1000) / 20) / Math.log(1000)) * plotW;
+    const yFor = (db) => padT + (1 - (clampNum(db, dbMin, dbMax, 0) - dbMin) / (dbMax - dbMin)) * plotH;
+    ctx.fillStyle = 'rgba(5,9,13,0.55)';
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = 'rgba(145,164,184,0.12)';
+    ctx.lineWidth = 1;
+    ctx.font = '8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.fillStyle = '#657486';
+    for (const freq of [100, 1000, 10000]) {
+      const x = Math.round(xFor(freq)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, height - padB);
+      ctx.stroke();
+      ctx.fillText(freq === 1000 ? '1k' : freq === 10000 ? '10k' : '100', x - 8, height - 4);
+    }
+    for (const db of [-12, 0, 12]) {
+      const y = Math.round(yFor(db)) + 0.5;
+      ctx.strokeStyle = db === 0 ? 'rgba(228,174,97,0.28)' : 'rgba(145,164,184,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(width - padR, y);
+      ctx.stroke();
+      ctx.fillStyle = '#657486';
+      ctx.fillText(`${db > 0 ? '+' : ''}${db}`, 2, y + 3);
+    }
+    const bands = track && track.eq && Array.isArray(track.eq.bands) ? track.eq.bands : [];
+    const count = 160;
+    const frequencies = new Float32Array(count);
+    const magnitude = new Float32Array(count).fill(1);
+    for (let i = 0; i < count; i += 1) {
+      frequencies[i] = 20 * Math.pow(1000, i / (count - 1));
+    }
+    if (bands.length && audio.ctx) {
+      for (const band of bands) {
+        try {
+          const filter = audio.ctx.createBiquadFilter();
+          filter.type = 'peaking';
+          filter.frequency.value = clampNum(band.freq, 20, 20000, 1000);
+          filter.Q.value = clampNum(band.q, 0.3, 8, 1);
+          filter.gain.value = clampNum(band.gain, -18, 18, 0);
+          const mag = new Float32Array(count);
+          const phase = new Float32Array(count);
+          filter.getFrequencyResponse(frequencies, mag, phase);
+          for (let i = 0; i < count; i += 1) magnitude[i] *= mag[i];
+        } catch (error) {
+          /* a suspended or unavailable context simply leaves the graph flat */
+        }
+      }
+    }
+    const points = [];
+    for (let i = 0; i < count; i += 1) {
+      const db = 20 * Math.log10(Math.max(0.00001, magnitude[i]));
+      points.push([padL + (i / (count - 1)) * plotW, yFor(db)]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], yFor(dbMin));
+    for (const point of points) ctx.lineTo(point[0], point[1]);
+    ctx.lineTo(points[count - 1][0], yFor(dbMin));
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(228,174,97,0.11)';
+    ctx.fill();
+    ctx.beginPath();
+    points.forEach((point, index) => {
+      if (index === 0) ctx.moveTo(point[0], point[1]);
+      else ctx.lineTo(point[0], point[1]);
+    });
+    ctx.strokeStyle = '#e4ae61';
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
   }
 
   function updateEqInspector(track) {
@@ -4423,16 +4555,27 @@
       if (!refs || !refs.freq) return;
       const fallback = EQ_BAND_DEFAULTS[index];
       const band = bands && bands[index] ? bands[index] : { freq: fallback.freq, gain: 0, q: fallback.q };
+      const gainLabel = formatDb(dbToGain(band.gain));
+      const widthLabel = `Q ${band.q.toFixed(1)}`;
       refs.freq.value = String(eqFrequencyToSlider(band.freq));
-      refs.freqVal.textContent = formatHz(band.freq);
+      refs.freqInput.value = String(Math.round(band.freq));
       refs.freq.setAttribute('aria-valuetext', formatHz(band.freq));
       refs.gain.value = String(band.gain);
-      refs.gainVal.textContent = formatDb(dbToGain(band.gain));
-      refs.gain.setAttribute('aria-valuetext', refs.gainVal.textContent);
+      refs.gainInput.value = String(Math.round(band.gain * 10) / 10);
+      refs.gain.setAttribute('aria-valuetext', gainLabel);
       refs.q.value = String(band.q);
-      refs.qVal.textContent = `Q ${band.q.toFixed(1)}`;
-      refs.q.setAttribute('aria-valuetext', `Q ${band.q.toFixed(1)}`);
+      refs.qInput.value = String(Math.round(band.q * 10) / 10);
+      refs.q.setAttribute('aria-valuetext', widthLabel);
     });
+    scheduleEqResponse(track);
+  }
+
+  function syncDynamicsButton(track) {
+    if (!el.trackDynamicsBtn) return;
+    const on = !!(track && track.comp && track.comp.enabled !== false);
+    el.trackDynamicsBtn.classList.toggle('on', on);
+    el.trackDynamicsBtn.setAttribute('aria-pressed', String(on));
+    el.trackDynamicsBtn.textContent = on ? 'Dynamics on' : 'Dynamics off';
   }
 
   function syncClipFadeUI(clip) {
@@ -4471,9 +4614,7 @@
       el.trackPan.value = String(track.pan);
       el.trackPanVal.textContent = formatPan(track.pan);
       updateEqInspector(track);
-      el.trackDynamicsBtn.classList.toggle('on', track.comp.enabled !== false);
-      el.trackDynamicsBtn.setAttribute('aria-pressed', String(track.comp.enabled !== false));
-      el.trackDynamicsBtn.textContent = track.comp.enabled !== false ? 'Dynamics on' : 'Dynamics off';
+      syncDynamicsButton(track);
       el.trackThreshold.value = String(track.comp.threshold);
       el.trackThresholdVal.textContent = `${Math.round(track.comp.threshold)} dB`;
       el.trackRatio.value = String(track.comp.ratio);
@@ -4871,6 +5012,24 @@
     renderAll();
     if (wasPlaying) play({ startPos: pos });
     return true;
+  }
+
+  function cleanAllTracks() {
+    if (recording) {
+      showToast('Stop recording before cleaning track processing.');
+      return;
+    }
+    if (!project.tracks.length) {
+      showToast('There are no tracks to clean.');
+      return;
+    }
+    const ok = structuralChange('Clean all tracks', () => {
+      for (const track of project.tracks) resetTrackProcessing(track);
+      for (const group of project.groups || []) {
+        group.sends = { reverb: 0, delay: 0 };
+      }
+    }, { rebuild: true });
+    if (ok) showToast('All tracks cleaned: Dynamics off, sends 0%, EQ flat. Undo restores.', 'ok', 4200);
   }
 
   function addEmptyTrack() {
@@ -8897,6 +9056,7 @@
       }
       if (!el.newDialog.open) el.newDialog.showModal();
     });
+    if (el.cleanAllTracksBtn) el.cleanAllTracksBtn.addEventListener('click', cleanAllTracks);
     el.saveProjectBtn.addEventListener('click', saveProjectArchive);
     el.openProjectBtn.addEventListener('click', () => {
       if (recording) {
@@ -9380,7 +9540,12 @@
         const track = getSelectedTrack();
         if (!track) return;
         beginEdit();
-        track.comp.enabled = track.comp.enabled === false;
+        const nextEnabled = track.comp.enabled === false;
+        track.comp.enabled = nextEnabled;
+        if (nextEnabled) {
+          if (track.comp.ratio <= 1.0001) track.comp.ratio = 3;
+          if (track.comp.threshold >= -0.5) track.comp.threshold = -18;
+        }
         endEdit(track.comp.enabled ? 'Enable compressor' : 'Bypass compressor');
         syncLiveGraph();
         updateInspector();
@@ -9398,11 +9563,23 @@
         updateInspector();
       });
     }
+    if (el.trackEqResetBtn) {
+      el.trackEqResetBtn.addEventListener('click', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        beginEdit();
+        track.eq = makeEq();
+        endEdit('Reset EQ bands');
+        syncLiveGraph();
+        updateInspector();
+      });
+    }
     bindTrackRange(el.trackThreshold, el.trackThresholdVal, (track, v) => {
       track.comp.threshold = clampNum(v, -48, 0, 0);
     }, (track) => `${Math.round(track.comp.threshold)} dB`, 'Adjust compressor threshold');
     bindTrackRange(el.trackRatio, el.trackRatioVal, (track, v) => {
       track.comp.ratio = clampNum(v, 1, 20, 1);
+      if (track.comp.ratio <= 1.0001) track.comp.enabled = false;
     }, (track) => `${track.comp.ratio.toFixed(1)} : 1`, 'Adjust compressor ratio');
     bindTrackRange(el.trackAttack, el.trackAttackVal, (track, v) => {
       track.comp.attack = clampNum(v, 0.001, 0.1, 0.02);
@@ -9501,6 +9678,7 @@
     }
     window.addEventListener('resize', () => {
       if (el.automationDialog && el.automationDialog.open) drawAutomationEditor();
+      scheduleEqResponse(getSelectedTrack());
     });
 
     // Clip parameters.
@@ -9787,7 +9965,14 @@
 
   function bindEqControls() {
     eqBandRefs.forEach((refs, index) => {
-      const bind = (input, param, label) => {
+      const apply = (band, param, raw, fromSlider) => {
+        if (!Number.isFinite(raw)) return false;
+        if (param === 'freq') band.freq = clampNum(Math.round(fromSlider ? eqSliderToFrequency(raw) : raw), 20, 20000, band.freq);
+        else if (param === 'gain') band.gain = clampNum(raw, -18, 18, band.gain);
+        else band.q = clampNum(raw, 0.3, 8, band.q);
+        return true;
+      };
+      const bindRange = (input, param) => {
         if (!input) return;
         input.addEventListener('input', () => {
           const track = getSelectedTrack();
@@ -9795,19 +9980,43 @@
           const raw = parseFloat(input.value);
           if (!Number.isFinite(raw)) return;
           beginEdit();
-          const band = track.eq.bands[index];
-          if (param === 'freq') band.freq = clampNum(eqSliderToFrequency(raw), 20, 20000, band.freq);
-          else if (param === 'gain') band.gain = clampNum(raw, -18, 18, band.gain);
-          else band.q = clampNum(raw, 0.3, 8, band.q);
+          apply(track.eq.bands[index], param, raw, true);
           syncEqLegacy(track.eq);
           updateEqInspector(track);
           syncLiveGraph();
         });
-        input.addEventListener('change', () => endEdit(label));
+        input.addEventListener('change', () => endEdit(`Adjust ${EQ_BAND_DEFAULTS[index].name} EQ ${param}`));
       };
-      bind(refs.freq, 'freq', `Adjust ${EQ_BAND_DEFAULTS[index].name} EQ frequency`);
-      bind(refs.gain, 'gain', `Adjust ${EQ_BAND_DEFAULTS[index].name} EQ gain`);
-      bind(refs.q, 'q', `Adjust ${EQ_BAND_DEFAULTS[index].name} EQ width`);
+      const bindNumber = (input, param, min, max) => {
+        if (!input) return;
+        input.addEventListener('change', () => {
+          const track = getSelectedTrack();
+          if (!track || !track.eq || !Array.isArray(track.eq.bands) || !track.eq.bands[index]) return;
+          const raw = parseFloat(input.value);
+          if (!Number.isFinite(raw)) {
+            updateEqInspector(track);
+            return;
+          }
+          beginEdit();
+          apply(track.eq.bands[index], param, clampNum(raw, min, max, 0), false);
+          syncEqLegacy(track.eq);
+          updateEqInspector(track);
+          endEdit(`Adjust ${EQ_BAND_DEFAULTS[index].name} EQ ${param}`);
+          syncLiveGraph();
+        });
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            input.blur();
+          }
+        });
+      };
+      bindRange(refs.freq, 'freq');
+      bindRange(refs.gain, 'gain');
+      bindRange(refs.q, 'q');
+      bindNumber(refs.freqInput, 'freq', 20, 20000);
+      bindNumber(refs.gainInput, 'gain', -18, 18);
+      bindNumber(refs.qInput, 'q', 0.3, 8);
     });
   }
 
@@ -9821,6 +10030,7 @@
       setter(track, parsed);
       output.textContent = formatter(track);
       if (input === el.trackVolume) updateTrackRowState(track);
+      if (input === el.trackRatio) syncDynamicsButton(track);
       syncLiveGraph();
     });
     input.addEventListener('change', () => endEdit(label));
@@ -10078,7 +10288,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.8.2',
+        version: '1.8.3',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
