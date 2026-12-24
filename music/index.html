@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excavationpro Studio — Free Browser Music Editor</title>
-<meta name="description" content="Free browser studio with loops, BPM fit, Clip Vault, automation, mix groups, stems, add-ons, and full project ZIPs. Audio stays local.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, automation, volume automation, group bus, stems, sections, tap tempo, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
+<meta name="description" content="Free browser studio with loops, BPM fit, Clip Vault, 4-band parametric EQ, automation, mix groups, stems, add-ons, and full project ZIPs. Audio stays local.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, automation, volume automation, group bus, stems, sections, tap tempo, parametric EQ, 4-band EQ, typed fade, clean defaults, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
@@ -64,7 +64,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=1.8.1">
+<link rel="stylesheet" href="/music/studio.css?v=1.8.2">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -121,7 +121,7 @@
         "Tone.js synth pack, Tuna chorus and phaser, master meter, Pitchy tuner, voice clarity, vinyl spin, wave morph, and pulse synth add-ons",
         "Whole-project and per-track add-on bypass switches",
         "Microphone recording",
-        "Per-track tone, compressor, reverb send, and delay send",
+        "Per-track 4-band parametric EQ, bypassable compressor, reverb send, and delay send",
         "Beat Lab step sequencer",
         "Synth Lab note grid",
         "Master limiter and output meter",
@@ -232,7 +232,17 @@
         {
           "@type": "Question",
           "name": "Do the effects appear in the exported mix?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Track tone, compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Track parametric EQ, bypassable compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render." }
+        },
+        {
+          "@type": "Question",
+          "name": "Do new tracks start clean?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. A blank session, an added empty track, an imported file, and newly generated lab or module tracks start with Dynamics bypassed, reverb and delay sends at 0%, and all four parametric EQ gains at 0 dB. The demo is a processed showcase; use New > Blank session for a clean start. The user can then enable compression, add sends, or shape the EQ." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I set longer clip fades?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Select a clip, then type a fade-in or fade-out time in seconds in the Channel tab. Fades can extend up to the selected clip's length. The range slider expands with the clip, and the typed value is used in playback, exports, stems, Clip Vault previews, and project archives. Short fades remain available for click control." }
         },
         {
           "@type": "Question",
@@ -654,6 +664,7 @@
                 Select a track in the arrangement to edit its level, tone, dynamics, and sends. A clip must be selected to change clip gain or fades.
               </div>
               <div id="channelControls">
+                <p class="info-note">New projects, added tracks, imports, and generated lab parts start clean: Dynamics bypassed, sends 0%, EQ flat.</p>
                 <section class="control-group">
                   <h3>Level &amp; position</h3>
                   <div class="control-row">
@@ -680,29 +691,25 @@
                   <p class="info-note" id="trackGroupNote">Grouped tracks share one bus fader, mute and solo. Group rows appear above the track list; new groups are one level.</p>
                 </section>
                 <section class="control-group">
-                  <h3>Tone · 3-band</h3>
-                  <div class="control-row">
-                    <label for="trackLow">Low shelf</label><output id="trackLowVal">0.0 dB</output>
-                    <input id="trackLow" type="range" min="-12" max="12" step="0.5" value="0">
+                  <h3>Tone · Parametric EQ</h3>
+                  <p class="info-note">Four overlapping peaking bands. Freq sets the centre, Gain adds or cuts up to 18 dB, and Width (Q) narrows or broadens the band.</p>
+                  <div class="toggle-row">
+                    <button class="chip-toggle" id="trackEqFlatBtn" type="button" title="Zero all four gains">Flatten EQ</button>
                   </div>
-                  <div class="control-row">
-                    <label for="trackMid">Mid presence</label><output id="trackMidVal">0.0 dB</output>
-                    <input id="trackMid" type="range" min="-12" max="12" step="0.5" value="0">
-                  </div>
-                  <div class="control-row">
-                    <label for="trackHigh">High shelf</label><output id="trackHighVal">0.0 dB</output>
-                    <input id="trackHigh" type="range" min="-12" max="12" step="0.5" value="0">
-                  </div>
+                  <div class="eq-bands" id="trackEqBands"></div>
                 </section>
                 <section class="control-group">
                   <h3>Dynamics</h3>
-                  <div class="control-row">
-                    <label for="trackThreshold">Threshold</label><output id="trackThresholdVal">-18 dB</output>
-                    <input id="trackThreshold" type="range" min="-48" max="0" step="1" value="-18">
+                  <div class="toggle-row">
+                    <button class="chip-toggle" id="trackDynamicsBtn" type="button" aria-pressed="false" title="Bypass or enable the compressor">Dynamics off</button>
                   </div>
                   <div class="control-row">
-                    <label for="trackRatio">Ratio</label><output id="trackRatioVal">3.0 : 1</output>
-                    <input id="trackRatio" type="range" min="1" max="20" step="0.5" value="3">
+                    <label for="trackThreshold">Threshold</label><output id="trackThresholdVal">0 dB</output>
+                    <input id="trackThreshold" type="range" min="-48" max="0" step="1" value="0">
+                  </div>
+                  <div class="control-row">
+                    <label for="trackRatio">Ratio</label><output id="trackRatioVal">1.0 : 1</output>
+                    <input id="trackRatio" type="range" min="1" max="20" step="0.5" value="1">
                   </div>
                   <div class="control-row">
                     <label for="trackAttack">Attack</label><output id="trackAttackVal">20 ms</output>
@@ -716,12 +723,12 @@
                 <section class="control-group">
                   <h3>Space · sends</h3>
                   <div class="control-row">
-                    <label for="trackReverb">Reverb send</label><output id="trackReverbVal">12%</output>
-                    <input id="trackReverb" type="range" min="0" max="1" step="0.01" value="0.12">
+                    <label for="trackReverb">Reverb send</label><output id="trackReverbVal">0%</output>
+                    <input id="trackReverb" type="range" min="0" max="1" step="0.01" value="0">
                   </div>
                   <div class="control-row">
-                    <label for="trackDelay">Delay send</label><output id="trackDelayVal">6%</output>
-                    <input id="trackDelay" type="range" min="0" max="1" step="0.01" value="0.06">
+                    <label for="trackDelay">Delay send</label><output id="trackDelayVal">0%</output>
+                    <input id="trackDelay" type="range" min="0" max="1" step="0.01" value="0">
                   </div>
                 </section>
                 <section class="control-group">
@@ -751,12 +758,22 @@
                         <label for="clipGain">Clip gain</label><output id="clipGainVal">0.0 dB</output>
                         <input id="clipGain" type="range" min="0" max="1.5" step="0.01" value="1">
                       </div>
-                      <div class="control-row">
-                        <label for="clipFadeIn">Fade in</label><output id="clipFadeInVal">5 ms</output>
+                      <div class="control-row fade-row">
+                        <label for="clipFadeIn">Fade in</label>
+                        <span class="fade-edit">
+                          <output id="clipFadeInVal">5 ms</output>
+                          <input id="clipFadeInInput" class="fade-number" type="number" min="0" max="1" step="0.001" value="0.005" inputmode="decimal" aria-label="Fade in seconds">
+                          <span class="fade-unit">s</span>
+                        </span>
                         <input id="clipFadeIn" type="range" min="0" max="0.5" step="0.005" value="0.005">
                       </div>
-                      <div class="control-row">
-                        <label for="clipFadeOut">Fade out</label><output id="clipFadeOutVal">20 ms</output>
+                      <div class="control-row fade-row">
+                        <label for="clipFadeOut">Fade out</label>
+                        <span class="fade-edit">
+                          <output id="clipFadeOutVal">20 ms</output>
+                          <input id="clipFadeOutInput" class="fade-number" type="number" min="0" max="1" step="0.001" value="0.02" inputmode="decimal" aria-label="Fade out seconds">
+                          <span class="fade-unit">s</span>
+                        </span>
                         <input id="clipFadeOut" type="range" min="0" max="0.5" step="0.005" value="0.02">
                       </div>
                       <div class="clip-actions">
@@ -770,7 +787,7 @@
                       </div>
                     </div>
                   </div>
-                  <p class="info-note">Edits apply on the next transport pass when a clip is playing. Level, tone, dynamics, and send sliders update the live graph immediately. Drag a clip vertically to move it to another track; Ctrl+C / Ctrl+X / Ctrl+V copy, cut, and paste.</p>
+                  <p class="info-note">Edits apply on the next transport pass when a clip is playing. Level, tone, dynamics, and send sliders update the live graph immediately. Fade fields accept seconds and can run up to the clip length. Drag a clip vertically to move it to another track; Ctrl+C / Ctrl+X / Ctrl+V copy, cut, and paste.</p>
                 </section>
               </div>
             </section>
@@ -1041,7 +1058,7 @@
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>
         <h3>Mix &amp; bounce</h3>
-        <p>Per-track three-band tone, compressor, reverb and delay sends, master limiter, mastering meter, one-level mix groups, and drawable automation for volume, pan, sends, and master volume. Render 16-bit/24-bit WAV or 320 kbps MP3, or export per-track pre-master stems as a ZIP.</p>
+        <p>Per-track four-band parametric EQ, bypassable compressor, reverb and delay sends, master limiter, mastering meter, one-level mix groups, and drawable automation for volume, pan, sends, and master volume. Render 16-bit/24-bit WAV or 320 kbps MP3, or export per-track pre-master stems as a ZIP.</p>
       </article>
       <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>
@@ -1072,13 +1089,13 @@
 
       <div class="note-aside">
         <h3>Field note: keep the architecture visible</h3>
-        <p>Before adding an effect, decide what the part is doing in the arrangement. A pad usually needs space, not presence. A bass usually needs weight, not treble. A drum bus usually needs control, not more level. The studio gives you one compressor, one three-band tone stage, and two shared sends per track so the decision stays legible. If the mix stops making sense, mute everything and bring the parts back in order of importance.</p>
+        <p>Before adding an effect, decide what the part is doing in the arrangement. A pad usually needs space, not presence. A bass usually needs weight, not treble. A drum bus usually needs control, not more level. The studio gives you one bypassable compressor, one four-band parametric EQ, and two shared sends per track so the decision stays legible. If the mix stops making sense, mute everything and bring the parts back in order of importance.</p>
       </div>
 
       <h2>Local-first is a feature, not a limitation</h2>
       <p>The audio engine is the browser's Web Audio API. Files are decoded into memory, the transport schedules them against the audio clock, and the export path rebuilds the whole signal graph inside an offline audio context. There is no server render queue, no account, and no upload step. The page can be used offline after it has loaded, apart from optional site assets such as fonts.</p>
       <p>Your session autosaves to IndexedDB on this device, including the audio buffers. That is convenient, but it is not a cloud backup. Clearing site data, using a different browser, or switching devices will not carry the session with it. Use <strong>Save ZIP</strong> to download a branded <code>.epstudio</code> full-project ZIP — containing the session state and each referenced audio clip as WAV — and use <strong>Open ZIP</strong> or drop it onto the Studio to load it again. Export finishes the stereo mixdown as 16-bit or 24-bit WAV, or as a 320 kbps MP3. All three are generated in the browser.</p>
-      <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The tone stage is a low shelf, a mid presence filter, and a high shelf. Dynamics use a compressor with threshold, ratio, attack, and release. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
+      <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The Tone section is a four-band parametric EQ with frequency, gain, and width (Q) for each band. Dynamics use a compressor with threshold, ratio, attack, and release; it starts bypassed on new tracks. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
 
       <h2>What the studio does not pretend to be</h2>
       <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input or piano-roll note editing, VST/AU plugin loading, automatic beat mapping of mixed-tempo material, automatic stem separation, or cloud project sync. Tempo fit works on tracks with one known tempo and skips mixed-tempo tracks. Its add-ons are separate local browser modules rather than native plugins. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
@@ -1140,7 +1157,15 @@
         </details>
         <details class="faq">
           <summary>Do the effects appear in the exported mix?</summary>
-          <p>Yes. Track tone, compression, reverb and delay sends, clip gain and fades, group buses, automation, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure. Stems ZIP uses the same graph per track with master gain/limiter, master automation, and project-bus add-ons bypassed.</p>
+          <p>Yes. Track 4-band parametric EQ, bypassable compression, reverb and delay sends, clip gain and fades, group buses, automation, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure. Stems ZIP uses the same graph per track with master gain/limiter, master automation, and project-bus add-ons bypassed.</p>
+        </details>
+        <details class="faq">
+          <summary>Do new tracks start clean?</summary>
+          <p>Yes. A blank session, an added empty track, an imported file, and newly generated lab or module tracks start with <strong>Dynamics</strong> bypassed, reverb and delay sends at <strong>0%</strong>, and all four parametric EQ gains at <strong>0 dB</strong>. The demo is a processed showcase; use <strong>New → Blank session</strong> for a clean start. You can then enable compression, add sends, or shape the EQ.</p>
+        </details>
+        <details class="faq">
+          <summary>Can I set longer clip fades?</summary>
+          <p>Yes. Select a clip, then type a fade-in or fade-out time in seconds in the Channel tab. Fades can extend up to the selected clip's length. The range slider expands with the clip, and the typed value is used in playback, exports, stems, Clip Vault previews, and project archives. Short fades remain available for click control.</p>
         </details>
         <details class="faq">
           <summary>Does it work on a phone?</summary>
@@ -1696,12 +1721,18 @@
           <h3>First pass</h3>
           <ol>
             <li>Use <strong>Open full editor</strong> or <strong>Pop out</strong> for the dedicated workspace, or stay in this embedded studio. Both use the same local session. The vertical <strong>Inspector</strong> tab at the right seam slides the side panel out and back, so you can give the tracks the full width and bring the panel back when needed.</li>
-            <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>.</li>
+            <li>Press <strong>Play</strong> to hear the demo, or choose <strong>New → Blank session</strong>. New sessions, added tracks, imports, and lab/module parts start clean: Dynamics bypassed, Space sends at 0%, and EQ flat.</li>
             <li>Open the <strong>Sounds</strong> tab in the inspector for <strong>Browse loops</strong>, <strong>Add new track</strong>, <strong>Import file</strong>, <strong>Beat Lab</strong>, <strong>Synth Lab</strong>, and <strong>Clip Vault</strong>. Drop an audio file onto the timeline too. Each file gets a track (the selected empty track is used first) and a clip at the import point. BPM Finder measures the tempo locally; the track line shows the estimate plus a <strong>Meta</strong> button for its waveform, tags, and scanner coverage.</li>
             <li>Drag a clip to move it; drag its left or right edge to trim; drag it vertically to another track. <strong>Split</strong> cuts at the playhead; <strong>Cut / Copy / Paste</strong> rearrange pieces. Use the zoom slider, the zoom buttons, or <kbd>+</kbd> / <kbd>-</kbd> for micro edits.</li>
             <li>Use <strong>Browse loops</strong>, <strong>Beat Lab</strong>, and <strong>Synth Lab</strong> for generated parts, then mix the tracks in the Channel tab. Loops and imports layer together at the current bar.</li>
             <li>Double-click the <strong>Sections</strong> lane to mark Intro/Verse/Chorus spans; drag them on the bar grid, rename by double-clicking, and use the <strong>Overview</strong> map to move around. Use <strong>Export</strong> for a WAV/MP3 mix or a <strong>Stems ZIP</strong>. Use <strong>Save ZIP</strong> for the full branded <code>.epstudio</code> project, and <strong>Open ZIP</strong> or drop it back onto the Studio to return.</li>
           </ol>
+        </div>
+        <div>
+          <h3>Tone, dynamics &amp; fades</h3>
+          <p>New projects, added tracks, imports, and generated lab or module parts start clean: <strong>Dynamics</strong> is bypassed, reverb and delay send sliders are at <strong>0%</strong>, and the equalizer is flat. The Dynamics button enables the compressor; it is completely bypassed while off. Adjust the Tone gains, send percentages, or compressor only when you want them.</p>
+          <p>The Tone section is a <strong>four-band parametric EQ</strong> (Low, Low-mid, High-mid, High). Each band has its own <strong>Freq</strong> centre, <strong>Gain</strong> (±18 dB), and <strong>Width</strong> (Q) control. Higher Q means a narrower band; lower Q means broader. <strong>Flatten EQ</strong> zeros all four gains and is undoable.</p>
+          <p>Select a clip to set <strong>Fade in</strong> or <strong>Fade out</strong>. Type a value in seconds in the number field; fades can run up to the clip length and the range slider expands with the clip. Fades apply to playback, WAV/MP3 exports, stems, Clip Vault previews, and project archives.</p>
         </div>
         <div>
           <h3>Keyboard</h3>
@@ -1756,7 +1787,7 @@
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.8.1 · Music Architect</span>
+      <span class="dialog-note">Version 1.8.2 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1790,7 +1821,7 @@
 </div>
 
 <script src="/music/vendor/jszip.min.js"></script>
-<script src="/music/studio.js?v=1.8.1"></script>
+<script src="/music/studio.js?v=1.8.2"></script>
 <script>
 (function () {
   function grantAds() {

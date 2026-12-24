@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const PROJECT_VERSION = 2;
+  const PROJECT_VERSION = 3;
   const SESSION_FORMAT = 'excavationpro-studio-session';
   const DB_NAME = 'epstudio';
   const DB_VERSION = 1;
@@ -14,6 +14,13 @@
   const VAULT_FORMAT = 'excavationpro-studio-clip-vault';
   const VAULT_VERSION = 1;
   const CLIP_MIN = 0.05;
+  const MAX_FADE = 3600;
+  const EQ_BAND_DEFAULTS = [
+    { name: 'Low', freq: 80, q: 0.8 },
+    { name: 'Low-mid', freq: 250, q: 1.0 },
+    { name: 'High-mid', freq: 1600, q: 1.0 },
+    { name: 'High', freq: 8000, q: 0.8 }
+  ];
   const MAX_HISTORY = 60;
   const TRACK_COLORS = ['#e4ae61', '#61d5ce', '#8aa2e6', '#e38278', '#b6c4a8'];
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -40,8 +47,8 @@
   const AUTOMATION_TARGETS = {
     volume: { scope: 'track', label: 'Volume', min: 0, max: 1.2, fallback: 0.8, unit: 'gain', color: '#e4ae61' },
     pan: { scope: 'track', label: 'Pan', min: -1, max: 1, fallback: 0, unit: 'pan', color: '#61d5ce' },
-    reverb: { scope: 'track', label: 'Reverb send', min: 0, max: 1, fallback: 0.12, unit: 'percent', color: '#8aa2e6' },
-    delay: { scope: 'track', label: 'Delay send', min: 0, max: 1, fallback: 0.06, unit: 'percent', color: '#e38278' },
+    reverb: { scope: 'track', label: 'Reverb send', min: 0, max: 1, fallback: 0, unit: 'percent', color: '#8aa2e6' },
+    delay: { scope: 'track', label: 'Delay send', min: 0, max: 1, fallback: 0, unit: 'percent', color: '#e38278' },
     masterVolume: { scope: 'master', label: 'Master volume', min: 0, max: 1.2, fallback: 0.82, unit: 'gain', color: '#e4ae61' }
   };
   const AUTOMATION_TRACK_TARGETS = ['volume', 'pan', 'reverb', 'delay'];
@@ -102,6 +109,9 @@
     return `${m}:${String(s).padStart(2, '0')}${decimals ? `.${frac}` : ''}`;
   };
   const formatMs = (seconds) => `${Math.round(seconds * 1000)} ms`;
+  const formatHz = (hz) => (hz < 1000 ? `${Math.round(hz)} Hz` : `${(hz / 1000).toFixed(2).replace(/\.?0+$/, '')} kHz`);
+  const eqFrequencyToSlider = (hz) => clamp(Math.log(clampNum(hz, 20, 20000, 1000) / 20) / Math.log(1000), 0, 1) * 1000;
+  const eqSliderToFrequency = (value) => 20 * Math.pow(1000, clampNum(value, 0, 1000, 0) / 1000);
   const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
   const midiToName = (midi) => `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
   const dbToGain = (db) => Math.pow(10, db / 20);
@@ -285,12 +295,9 @@
     trackMuteBtn: $('trackMuteBtn'),
     trackSoloBtn: $('trackSoloBtn'),
     trackArmBtn: $('trackArmBtn'),
-    trackLow: $('trackLow'),
-    trackLowVal: $('trackLowVal'),
-    trackMid: $('trackMid'),
-    trackMidVal: $('trackMidVal'),
-    trackHigh: $('trackHigh'),
-    trackHighVal: $('trackHighVal'),
+    trackDynamicsBtn: $('trackDynamicsBtn'),
+    trackEqBands: $('trackEqBands'),
+    trackEqFlatBtn: $('trackEqFlatBtn'),
     trackThreshold: $('trackThreshold'),
     trackThresholdVal: $('trackThresholdVal'),
     trackRatio: $('trackRatio'),
@@ -328,8 +335,10 @@
     clipGainVal: $('clipGainVal'),
     clipFadeIn: $('clipFadeIn'),
     clipFadeInVal: $('clipFadeInVal'),
+    clipFadeInInput: $('clipFadeInInput'),
     clipFadeOut: $('clipFadeOut'),
     clipFadeOutVal: $('clipFadeOutVal'),
+    clipFadeOutInput: $('clipFadeOutInput'),
     clipSplitBtn: $('clipSplitBtn'),
     clipDuplicateBtn: $('clipDuplicateBtn'),
     clipDeleteBtn: $('clipDeleteBtn'),
@@ -521,6 +530,49 @@
     return { gain: 0.82, limiter: true, reverbDecay: 2.6, delayFeedback: 0.32, automation: { volume: [] } };
   }
 
+  function syncEqLegacy(eq) {
+    if (!eq || !Array.isArray(eq.bands) || !eq.bands.length) return;
+    eq.low = eq.bands[0].gain;
+    eq.mid = eq.bands[2].gain;
+    eq.high = eq.bands[3].gain;
+  }
+
+  function makeEq() {
+    const eq = {
+      bands: EQ_BAND_DEFAULTS.map((band) => ({ freq: band.freq, gain: 0, q: band.q })),
+      low: 0,
+      mid: 0,
+      high: 0
+    };
+    return eq;
+  }
+
+  function normalizeEq(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const hasBands = Array.isArray(src.bands) && src.bands.length > 0;
+    const bands = EQ_BAND_DEFAULTS.map((fallback, index) => {
+      const item = hasBands ? (src.bands[index] || {}) : {};
+      if (hasBands) {
+        return {
+          freq: clampNum(item.freq, 20, 20000, fallback.freq),
+          gain: clampNum(item.gain, -18, 18, 0),
+          q: clampNum(item.q, 0.3, 8, fallback.q)
+        };
+      }
+      return { freq: fallback.freq, gain: 0, q: fallback.q };
+    });
+    if (!hasBands && (src.low !== undefined || src.mid !== undefined || src.high !== undefined)) {
+      // Old 3-band projects map onto the two outer bands and the upper-mid band.
+      bands[0] = { freq: 110, gain: clampNum(src.low, -18, 18, 0), q: 0.9 };
+      bands[1] = { freq: 250, gain: 0, q: 0.9 };
+      bands[2] = { freq: 1000, gain: clampNum(src.mid, -18, 18, 0), q: 0.9 };
+      bands[3] = { freq: 7800, gain: clampNum(src.high, -18, 18, 0), q: 0.9 };
+    }
+    const eq = { bands, low: 0, mid: 0, high: 0 };
+    syncEqLegacy(eq);
+    return eq;
+  }
+
   function makeTrack(name, colorIndex) {
     return {
       id: newId('trk'),
@@ -531,9 +583,9 @@
       pan: 0,
       mute: false,
       solo: false,
-      eq: { low: 0, mid: 0, high: 0 },
-      comp: { threshold: -18, ratio: 3, attack: 0.02, release: 0.2 },
-      sends: { reverb: 0.12, delay: 0.06 },
+      eq: makeEq(),
+      comp: { enabled: false, threshold: 0, ratio: 1, attack: 0.02, release: 0.2 },
+      sends: { reverb: 0, delay: 0 },
       automation: defaultAutomationPoints(),
       clips: []
     };
@@ -557,24 +609,26 @@
   }
 
   function normalizeClip(c, index) {
+    const duration = clampNum(c && c.duration, CLIP_MIN, 1e7, 1);
+    const fadeMax = Math.min(MAX_FADE, duration);
     return {
       id: safeId(c && c.id, 'clip'),
       bufferId: c && c.bufferId ? String(c.bufferId) : '',
       name: c && c.name ? String(c.name).slice(0, 90) : `Clip ${index + 1}`,
       start: clampNum(c && c.start, 0, 1e7, 0),
       offset: clampNum(c && c.offset, 0, 1e7, 0),
-      duration: clampNum(c && c.duration, CLIP_MIN, 1e7, 1),
+      duration,
       gain: clampNum(c && c.gain, 0, 1.5, 1),
-      fadeIn: clampNum(c && c.fadeIn, 0, 1, 0.005),
-      fadeOut: clampNum(c && c.fadeOut, 0, 1, 0.02)
+      fadeIn: clampNum(c && c.fadeIn, 0, fadeMax, 0.005),
+      fadeOut: clampNum(c && c.fadeOut, 0, fadeMax, 0.02)
     };
   }
 
   function normalizeTrack(t, index) {
     const src = t && typeof t === 'object' ? t : {};
-    const eq = src.eq || {};
     const comp = src.comp || {};
     const sends = src.sends || {};
+    const compHasFlag = Object.prototype.hasOwnProperty.call(comp, 'enabled');
     return {
       id: safeId(src.id, 'trk'),
       name: String(src.name || `Audio ${index + 1}`).slice(0, 60),
@@ -584,20 +638,17 @@
       pan: clampNum(src.pan, -1, 1, 0),
       mute: !!src.mute,
       solo: !!src.solo,
-      eq: {
-        low: clampNum(eq.low, -12, 12, 0),
-        mid: clampNum(eq.mid, -12, 12, 0),
-        high: clampNum(eq.high, -12, 12, 0)
-      },
+      eq: normalizeEq(src.eq),
       comp: {
-        threshold: clampNum(comp.threshold, -48, 0, -18),
-        ratio: clampNum(comp.ratio, 1, 20, 3),
+        enabled: compHasFlag ? !!comp.enabled : true,
+        threshold: clampNum(comp.threshold, -48, 0, compHasFlag ? 0 : -18),
+        ratio: clampNum(comp.ratio, 1, 20, compHasFlag ? 1 : 3),
         attack: clampNum(comp.attack, 0.001, 0.1, 0.02),
         release: clampNum(comp.release, 0.05, 1, 0.2)
       },
       sends: {
-        reverb: clampNum(sends.reverb, 0, 1, 0.12),
-        delay: clampNum(sends.delay, 0, 1, 0.06)
+        reverb: clampNum(sends.reverb, 0, 1, 0),
+        delay: clampNum(sends.delay, 0, 1, 0)
       },
       automation: normalizeTrackAutomation(src.automation),
       clips: Array.isArray(src.clips) ? src.clips.map(normalizeClip) : []
@@ -707,7 +758,7 @@
         pan: t.pan,
         mute: t.mute,
         solo: t.solo,
-        eq: { ...t.eq },
+        eq: deepClone(t.eq),
         comp: { ...t.comp },
         sends: { ...t.sends },
         automation: deepClone(t.automation || defaultAutomationPoints()),
@@ -717,6 +768,7 @@
   }
 
   const snapshotProject = () => deepClone(serializeProject());
+  const eqBandRefs = [];
 
   let project = blankProject();
   const ui = {
@@ -1451,6 +1503,7 @@
 
   function createClip(rec, opts = {}) {
     const duration = clampNum(opts.duration, CLIP_MIN, rec.duration, rec.duration);
+    const fadeMax = Math.min(MAX_FADE, duration);
     return {
       id: newId('clip'),
       bufferId: rec.id,
@@ -1459,8 +1512,8 @@
       offset: clampNum(opts.offset, 0, rec.duration, 0),
       duration,
       gain: clampNum(opts.gain, 0, 1.5, 1),
-      fadeIn: clampNum(opts.fadeIn, 0, 1, 0.005),
-      fadeOut: clampNum(opts.fadeOut, 0, 1, 0.02)
+      fadeIn: clampNum(opts.fadeIn, 0, fadeMax, 0.005),
+      fadeOut: clampNum(opts.fadeOut, 0, fadeMax, 0.02)
     };
   }
 
@@ -1776,10 +1829,17 @@
   function createTrackChain(graph, track) {
     const ctx = graph.ctx;
     const input = ctx.createGain();
-    const eqLow = ctx.createBiquadFilter();
-    const eqMid = ctx.createBiquadFilter();
-    const eqHigh = ctx.createBiquadFilter();
+    const eqFilters = EQ_BAND_DEFAULTS.map((band) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'peaking';
+      filter.frequency.value = band.freq;
+      filter.Q.value = band.q;
+      filter.gain.value = 0;
+      return filter;
+    });
     const comp = ctx.createDynamicsCompressor();
+    const compWet = ctx.createGain();
+    const compDry = ctx.createGain();
     const pan = ctx.createStereoPanner();
     const fader = ctx.createGain();
     const dry = ctx.createGain();
@@ -1788,24 +1848,24 @@
     const automationGain = ctx.createGain();
     automationGain.gain.value = 1;
     const analyser = graph.offline ? null : ctx.createAnalyser();
-    eqLow.type = 'lowshelf';
-    eqLow.frequency.value = 110;
-    eqMid.type = 'peaking';
-    eqMid.frequency.value = 1000;
-    eqMid.Q.value = 0.9;
-    eqHigh.type = 'highshelf';
-    eqHigh.frequency.value = 7800;
     dry.gain.value = 1;
+    compWet.gain.value = 0;
+    compDry.gain.value = 1;
     comp.knee.value = 8;
     if (analyser) {
       analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.58;
     }
-    input.connect(eqLow);
-    eqLow.connect(eqMid);
-    eqMid.connect(eqHigh);
-    eqHigh.connect(comp);
-    comp.connect(pan);
+    let eqTail = input;
+    for (const filter of eqFilters) {
+      eqTail.connect(filter);
+      eqTail = filter;
+    }
+    eqTail.connect(comp);
+    eqTail.connect(compDry);
+    comp.connect(compWet);
+    compWet.connect(pan);
+    compDry.connect(pan);
     pan.connect(fader);
     fader.connect(automationGain);
     const moduleChain = createModuleChain(graph, 'track', track.id);
@@ -1821,10 +1881,10 @@
     if (analyser) tail.connect(analyser);
     const nodes = {
       input,
-      eqLow,
-      eqMid,
-      eqHigh,
+      eqFilters,
       comp,
+      compWet,
+      compDry,
       pan,
       fader,
       automationGain,
@@ -1954,13 +2014,22 @@
     for (const track of project.tracks) {
       const nodes = graph.tracks.get(track.id);
       if (!nodes) continue;
-      setParam(nodes.eqLow.gain, track.eq.low, immediate);
-      setParam(nodes.eqMid.gain, track.eq.mid, immediate);
-      setParam(nodes.eqHigh.gain, track.eq.high, immediate);
+      const bands = track.eq && Array.isArray(track.eq.bands) ? track.eq.bands : [];
+      for (let index = 0; index < EQ_BAND_DEFAULTS.length; index += 1) {
+        const filter = nodes.eqFilters && nodes.eqFilters[index];
+        const band = bands[index] || { freq: EQ_BAND_DEFAULTS[index].freq, gain: 0, q: EQ_BAND_DEFAULTS[index].q };
+        if (!filter) continue;
+        setParam(filter.frequency, clampNum(band.freq, 20, 20000, EQ_BAND_DEFAULTS[index].freq), immediate);
+        setParam(filter.Q, clampNum(band.q, 0.3, 8, EQ_BAND_DEFAULTS[index].q), immediate);
+        setParam(filter.gain, clampNum(band.gain, -18, 18, 0), immediate);
+      }
       setParam(nodes.comp.threshold, track.comp.threshold, immediate);
       setParam(nodes.comp.ratio, track.comp.ratio, immediate);
       setParam(nodes.comp.attack, track.comp.attack, immediate);
       setParam(nodes.comp.release, track.comp.release, immediate);
+      const compEnabled = track.comp.enabled !== false;
+      setParam(nodes.compWet.gain, compEnabled ? 1 : 0, immediate);
+      setParam(nodes.compDry.gain, compEnabled ? 0 : 1, immediate);
       const automation = track.automation || defaultAutomationPoints();
       const volumeAutomated = !!(automation.volume && automation.volume.length);
       if (forceAll || !volumeAutomated) setParam(nodes.automationGain.gain, 1, immediate);
@@ -2029,8 +2098,8 @@
   function scheduleClipEnvelope(param, clip, relStart, relEnd, when) {
     const base = clip.gain;
     const dur = Math.max(CLIP_MIN, clip.duration);
-    const fadeIn = Math.min(Math.max(0, clip.fadeIn), dur / 2);
-    const fadeOut = Math.min(Math.max(0, clip.fadeOut), dur / 2);
+    const fadeIn = Math.min(Math.max(0, clip.fadeIn), dur);
+    const fadeOut = Math.min(Math.max(0, clip.fadeOut), dur);
     const at = (t) => {
       let factor = 1;
       if (fadeIn > 0 && t < fadeIn) factor = Math.min(factor, Math.max(0, t / fadeIn));
@@ -3544,8 +3613,9 @@
             clip.offset = offset;
             clip.duration = clamp(clip.duration * plan.ratio, CLIP_MIN, Math.max(CLIP_MIN, replacement.buffer.duration - offset));
             if (warpPositions) clip.start *= plan.ratio;
-            clip.fadeIn = clamp(clip.fadeIn * plan.ratio, 0, 1);
-            clip.fadeOut = clamp(clip.fadeOut * plan.ratio, 0, 1);
+            const fadeMax = Math.min(MAX_FADE, clip.duration);
+            clip.fadeIn = clamp(clip.fadeIn * plan.ratio, 0, fadeMax);
+            clip.fadeOut = clamp(clip.fadeOut * plan.ratio, 0, fadeMax);
           }
         }
       }, { rebuild: true });
@@ -4253,8 +4323,6 @@
       structuralChange(`Add ${def.name} clip`, () => {
         const track = makeTrack(trackNameUnique(def.name), nextColorIndex());
         track.gain = 0.74;
-        track.sends.reverb = 0.14;
-        track.sends.delay = 0.06;
         project.tracks.push(track);
         project.modules.tracks[track.id] = true;
         const clip = createClip(rec, {
@@ -4316,6 +4384,71 @@
     if (el.zoomLabel) el.zoomLabel.textContent = String(ui.zoom);
   }
 
+  function buildEqControls() {
+    if (!el.trackEqBands) return;
+    el.trackEqBands.innerHTML = EQ_BAND_DEFAULTS.map((band, index) => `
+      <div class="eq-band" data-eq-band="${index}">
+        <div class="eq-band-head"><span>${escapeHtml(band.name)}</span><output id="eqBand${index}GainVal">+0.0 dB</output></div>
+        <div class="eq-band-controls">
+          <div class="eq-control">
+            <label for="eqBand${index}Freq">Freq <output id="eqBand${index}FreqVal">${formatHz(band.freq)}</output></label>
+            <input id="eqBand${index}Freq" data-eq-band="${index}" data-eq-param="freq" type="range" min="0" max="1000" step="1" value="${Math.round(eqFrequencyToSlider(band.freq))}" aria-label="${escapeHtml(band.name)} frequency">
+          </div>
+          <div class="eq-control">
+            <label for="eqBand${index}Gain">Gain</label>
+            <input id="eqBand${index}Gain" data-eq-band="${index}" data-eq-param="gain" type="range" min="-18" max="18" step="0.5" value="0" aria-label="${escapeHtml(band.name)} gain">
+          </div>
+          <div class="eq-control">
+            <label for="eqBand${index}Q">Width <output id="eqBand${index}QVal">Q ${band.q.toFixed(1)}</output></label>
+            <input id="eqBand${index}Q" data-eq-band="${index}" data-eq-param="q" type="range" min="0.3" max="8" step="0.1" value="${band.q}" aria-label="${escapeHtml(band.name)} width Q">
+          </div>
+        </div>
+      </div>`).join('');
+    eqBandRefs.length = 0;
+    for (let index = 0; index < EQ_BAND_DEFAULTS.length; index += 1) {
+      eqBandRefs.push({
+        freq: $(`eqBand${index}Freq`),
+        freqVal: $(`eqBand${index}FreqVal`),
+        gain: $(`eqBand${index}Gain`),
+        gainVal: $(`eqBand${index}GainVal`),
+        q: $(`eqBand${index}Q`),
+        qVal: $(`eqBand${index}QVal`)
+      });
+    }
+  }
+
+  function updateEqInspector(track) {
+    const bands = track && track.eq && Array.isArray(track.eq.bands) ? track.eq.bands : null;
+    eqBandRefs.forEach((refs, index) => {
+      if (!refs || !refs.freq) return;
+      const fallback = EQ_BAND_DEFAULTS[index];
+      const band = bands && bands[index] ? bands[index] : { freq: fallback.freq, gain: 0, q: fallback.q };
+      refs.freq.value = String(eqFrequencyToSlider(band.freq));
+      refs.freqVal.textContent = formatHz(band.freq);
+      refs.freq.setAttribute('aria-valuetext', formatHz(band.freq));
+      refs.gain.value = String(band.gain);
+      refs.gainVal.textContent = formatDb(dbToGain(band.gain));
+      refs.gain.setAttribute('aria-valuetext', refs.gainVal.textContent);
+      refs.q.value = String(band.q);
+      refs.qVal.textContent = `Q ${band.q.toFixed(1)}`;
+      refs.q.setAttribute('aria-valuetext', `Q ${band.q.toFixed(1)}`);
+    });
+  }
+
+  function syncClipFadeUI(clip) {
+    const fadeRangeMax = Math.max(0.5, Math.min(MAX_FADE, clip.duration), clip.fadeIn, clip.fadeOut);
+    el.clipFadeIn.max = String(fadeRangeMax);
+    el.clipFadeOut.max = String(fadeRangeMax);
+    el.clipFadeInInput.max = String(Math.max(CLIP_MIN, Math.min(MAX_FADE, clip.duration)));
+    el.clipFadeOutInput.max = String(Math.max(CLIP_MIN, Math.min(MAX_FADE, clip.duration)));
+    el.clipFadeIn.value = String(clip.fadeIn);
+    el.clipFadeInVal.textContent = formatSeconds(clip.fadeIn);
+    el.clipFadeInInput.value = String(Math.round(clip.fadeIn * 1000) / 1000);
+    el.clipFadeOut.value = String(clip.fadeOut);
+    el.clipFadeOutVal.textContent = formatSeconds(clip.fadeOut);
+    el.clipFadeOutInput.value = String(Math.round(clip.fadeOut * 1000) / 1000);
+  }
+
   function updateInspector() {
     const track = getSelectedTrack();
     const found = getSelectedClip();
@@ -4337,12 +4470,10 @@
       el.trackVolumeVal.textContent = formatDb(track.gain);
       el.trackPan.value = String(track.pan);
       el.trackPanVal.textContent = formatPan(track.pan);
-      el.trackLow.value = String(track.eq.low);
-      el.trackLowVal.textContent = formatDb(dbToGain(track.eq.low));
-      el.trackMid.value = String(track.eq.mid);
-      el.trackMidVal.textContent = formatDb(dbToGain(track.eq.mid));
-      el.trackHigh.value = String(track.eq.high);
-      el.trackHighVal.textContent = formatDb(dbToGain(track.eq.high));
+      updateEqInspector(track);
+      el.trackDynamicsBtn.classList.toggle('on', track.comp.enabled !== false);
+      el.trackDynamicsBtn.setAttribute('aria-pressed', String(track.comp.enabled !== false));
+      el.trackDynamicsBtn.textContent = track.comp.enabled !== false ? 'Dynamics on' : 'Dynamics off';
       el.trackThreshold.value = String(track.comp.threshold);
       el.trackThresholdVal.textContent = `${Math.round(track.comp.threshold)} dB`;
       el.trackRatio.value = String(track.comp.ratio);
@@ -4366,10 +4497,7 @@
         el.clipControls.hidden = false;
         el.clipGain.value = String(clip.gain);
         el.clipGainVal.textContent = formatDb(clip.gain);
-        el.clipFadeIn.value = String(clip.fadeIn);
-        el.clipFadeInVal.textContent = formatMs(clip.fadeIn);
-        el.clipFadeOut.value = String(clip.fadeOut);
-        el.clipFadeOutVal.textContent = formatMs(clip.fadeOut);
+        syncClipFadeUI(clip);
       } else {
         el.clipSummary.textContent = 'No clip selected. Click a clip in the arrangement.';
         el.clipControls.hidden = true;
@@ -4956,12 +5084,12 @@
         start: clip.start + leftDuration,
         offset: clip.offset + leftDuration,
         duration: rightDuration,
-        fadeIn: Math.min(0.005, rightDuration / 2),
-        fadeOut: Math.min(clip.fadeOut, rightDuration / 2)
+        fadeIn: Math.min(0.005, rightDuration),
+        fadeOut: Math.min(clip.fadeOut, rightDuration)
       };
       clip.duration = leftDuration;
-      clip.fadeIn = Math.min(clip.fadeIn, leftDuration / 2);
-      clip.fadeOut = Math.min(0.005, leftDuration / 2);
+      clip.fadeIn = Math.min(clip.fadeIn, leftDuration);
+      clip.fadeOut = Math.min(0.005, leftDuration);
       track.clips.push(right);
       ui.selectedClipId = right.id;
     });
@@ -5778,27 +5906,12 @@
         track = makeTrack(trackNameUnique(baseName), nextColorIndex());
         if (isBeat) {
           track.gain = 0.86;
-          track.sends.reverb = 0.08;
-          track.sends.delay = 0.04;
-          track.eq.low = 0.5;
-          track.eq.mid = -0.5;
-          track.eq.high = 0.8;
-          track.comp.threshold = -16;
-          track.comp.ratio = 3.5;
-          track.comp.attack = 0.01;
-          track.comp.release = 0.18;
         } else if (presetName === 'Warm Pad') {
           track.gain = 0.7;
-          track.sends.reverb = 0.3;
-          track.sends.delay = 0.08;
         } else if (presetName === 'Sub Bass') {
           track.gain = 0.82;
-          track.sends.reverb = 0.03;
-          track.sends.delay = 0.02;
         } else {
           track.gain = 0.66;
-          track.sends.reverb = 0.16;
-          track.sends.delay = 0.14;
         }
         project.tracks.push(track);
       }
@@ -5891,6 +6004,8 @@
     const updatedAt = Number(raw.updatedAt);
     const confidence = Number(raw.bpmConfidence);
     const bpm = finiteBpm(raw.bpm);
+    const duration = Math.max(0, Number(raw.duration) || 0);
+    const fadeMax = Math.min(MAX_FADE, duration);
     return {
       id: String(raw.id),
       name: String(raw.name || 'Saved clip').slice(0, 90),
@@ -5899,13 +6014,13 @@
       favorite: !!raw.favorite,
       createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
       updatedAt: Number.isFinite(updatedAt) ? updatedAt : (Number.isFinite(createdAt) ? createdAt : Date.now()),
-      duration: Math.max(0, Number(raw.duration) || 0),
+      duration,
       sampleRate: Math.max(0, Number(raw.sampleRate) || 0),
       channels: Math.max(1, Math.round(Number(raw.channels) || 2)),
       peaks: rawPeaks ? { min: Array.from(rawPeaks.min, Number), max: Array.from(rawPeaks.max, Number) } : null,
       gain: clampNum(raw.gain, 0, 1.5, 1),
-      fadeIn: clampNum(raw.fadeIn, 0, 1, 0.005),
-      fadeOut: clampNum(raw.fadeOut, 0, 1, 0.02),
+      fadeIn: clampNum(raw.fadeIn, 0, fadeMax, 0.005),
+      fadeOut: clampNum(raw.fadeOut, 0, fadeMax, 0.02),
       bpm,
       bpmConfidence: Number.isFinite(confidence) ? clamp(confidence, 0, 1) : null,
       bpmSource: raw.bpmSource ? String(raw.bpmSource) : '',
@@ -6084,8 +6199,8 @@
         return { min: Array.from(peaks.min, Number), max: Array.from(peaks.max, Number) };
       })(),
       gain: clampNum(clip.gain, 0, 1.5, 1),
-      fadeIn: clampNum(clip.fadeIn, 0, 1, 0.005),
-      fadeOut: clampNum(clip.fadeOut, 0, 1, 0.02),
+      fadeIn: clampNum(clip.fadeIn, 0, Math.min(MAX_FADE, extracted.buffer.duration), 0.005),
+      fadeOut: clampNum(clip.fadeOut, 0, Math.min(MAX_FADE, extracted.buffer.duration), 0.02),
       bpm: finiteBpm(extracted.rec.bpm),
       bpmConfidence: Number.isFinite(extracted.rec.bpmConfidence) ? clamp(extracted.rec.bpmConfidence, 0, 1) : null,
       bpmSource: extracted.rec.bpmSource || '',
@@ -6209,8 +6324,8 @@
       source.buffer = buffer;
       const gain = audio.ctx.createGain();
       const base = clamp(item.gain, 0, 1.5) * 0.78;
-      const fadeIn = Math.min(Math.max(0, item.fadeIn), buffer.duration / 2);
-      const fadeOut = Math.min(Math.max(0, item.fadeOut), buffer.duration / 2);
+      const fadeIn = Math.min(Math.max(0, item.fadeIn), buffer.duration);
+      const fadeOut = Math.min(Math.max(0, item.fadeOut), buffer.duration);
       source.connect(gain);
       gain.connect(audio.graph.master.input);
       vaultPreview.source = source;
@@ -8393,7 +8508,7 @@
     zip.file('stems/README.txt', [
       'EXCAVATIONPRO STUDIO — STEMS ZIP',
       '',
-      'Each WAV is one track of the song, including its clip fades, track tone, compressor,',
+      'Each WAV is one track of the song, including its clip fades, track parametric EQ, compressor,',
       'track add-ons, group bus, and shared reverb/delay sends where routed.',
       '',
       'Master gain, the master limiter, master volume automation, and project-bus add-ons',
@@ -9259,20 +9374,35 @@
     bindTrackRange(el.trackPan, el.trackPanVal, (track, v) => {
       track.pan = clampNum(v, -1, 1, 0);
     }, (track) => formatPan(track.pan), 'Adjust track pan');
-    bindTrackRange(el.trackLow, el.trackLowVal, (track, v) => {
-      track.eq.low = clampNum(v, -12, 12, 0);
-    }, (track) => formatDb(dbToGain(track.eq.low)), 'Adjust low shelf');
-    bindTrackRange(el.trackMid, el.trackMidVal, (track, v) => {
-      track.eq.mid = clampNum(v, -12, 12, 0);
-    }, (track) => formatDb(dbToGain(track.eq.mid)), 'Adjust mid presence');
-    bindTrackRange(el.trackHigh, el.trackHighVal, (track, v) => {
-      track.eq.high = clampNum(v, -12, 12, 0);
-    }, (track) => formatDb(dbToGain(track.eq.high)), 'Adjust high shelf');
+    bindEqControls();
+    if (el.trackDynamicsBtn) {
+      el.trackDynamicsBtn.addEventListener('click', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        beginEdit();
+        track.comp.enabled = track.comp.enabled === false;
+        endEdit(track.comp.enabled ? 'Enable compressor' : 'Bypass compressor');
+        syncLiveGraph();
+        updateInspector();
+      });
+    }
+    if (el.trackEqFlatBtn) {
+      el.trackEqFlatBtn.addEventListener('click', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        beginEdit();
+        for (const band of track.eq.bands) band.gain = 0;
+        syncEqLegacy(track.eq);
+        endEdit('Flatten EQ');
+        syncLiveGraph();
+        updateInspector();
+      });
+    }
     bindTrackRange(el.trackThreshold, el.trackThresholdVal, (track, v) => {
-      track.comp.threshold = clampNum(v, -48, 0, -18);
+      track.comp.threshold = clampNum(v, -48, 0, 0);
     }, (track) => `${Math.round(track.comp.threshold)} dB`, 'Adjust compressor threshold');
     bindTrackRange(el.trackRatio, el.trackRatioVal, (track, v) => {
-      track.comp.ratio = clampNum(v, 1, 20, 3);
+      track.comp.ratio = clampNum(v, 1, 20, 1);
     }, (track) => `${track.comp.ratio.toFixed(1)} : 1`, 'Adjust compressor ratio');
     bindTrackRange(el.trackAttack, el.trackAttackVal, (track, v) => {
       track.comp.attack = clampNum(v, 0.001, 0.1, 0.02);
@@ -9281,10 +9411,10 @@
       track.comp.release = clampNum(v, 0.05, 1, 0.2);
     }, (track) => formatMs(track.comp.release), 'Adjust compressor release');
     bindTrackRange(el.trackReverb, el.trackReverbVal, (track, v) => {
-      track.sends.reverb = clampNum(v, 0, 1, 0.12);
+      track.sends.reverb = clampNum(v, 0, 1, 0);
     }, (track) => formatPercent(track.sends.reverb), 'Adjust reverb send');
     bindTrackRange(el.trackDelay, el.trackDelayVal, (track, v) => {
-      track.sends.delay = clampNum(v, 0, 1, 0.06);
+      track.sends.delay = clampNum(v, 0, 1, 0);
     }, (track) => formatPercent(track.sends.delay), 'Adjust delay send');
 
     el.trackMuteBtn.addEventListener('click', () => {
@@ -9377,12 +9507,8 @@
     bindClipRange(el.clipGain, el.clipGainVal, (clip, v) => {
       clip.gain = clampNum(v, 0, 1.5, 1);
     }, (clip) => formatDb(clip.gain), 'Adjust clip gain');
-    bindClipRange(el.clipFadeIn, el.clipFadeInVal, (clip, v) => {
-      clip.fadeIn = clampNum(v, 0, 0.5, 0.005);
-    }, (clip) => formatMs(clip.fadeIn), 'Adjust fade in');
-    bindClipRange(el.clipFadeOut, el.clipFadeOutVal, (clip, v) => {
-      clip.fadeOut = clampNum(v, 0, 0.5, 0.02);
-    }, (clip) => formatMs(clip.fadeOut), 'Adjust fade out');
+    bindClipFadeControl(el.clipFadeIn, el.clipFadeInInput, el.clipFadeInVal, 'fadeIn', 'Adjust fade in');
+    bindClipFadeControl(el.clipFadeOut, el.clipFadeOutInput, el.clipFadeOutVal, 'fadeOut', 'Adjust fade out');
     el.clipCutBtn.addEventListener('click', cutSelectedClip);
     el.clipCopyBtn.addEventListener('click', copySelectedClip);
     el.clipPasteBtn.addEventListener('click', pasteClipboardClip);
@@ -9659,6 +9785,32 @@
     return allowed.includes(value) ? value : fallback;
   }
 
+  function bindEqControls() {
+    eqBandRefs.forEach((refs, index) => {
+      const bind = (input, param, label) => {
+        if (!input) return;
+        input.addEventListener('input', () => {
+          const track = getSelectedTrack();
+          if (!track || !track.eq || !Array.isArray(track.eq.bands) || !track.eq.bands[index]) return;
+          const raw = parseFloat(input.value);
+          if (!Number.isFinite(raw)) return;
+          beginEdit();
+          const band = track.eq.bands[index];
+          if (param === 'freq') band.freq = clampNum(eqSliderToFrequency(raw), 20, 20000, band.freq);
+          else if (param === 'gain') band.gain = clampNum(raw, -18, 18, band.gain);
+          else band.q = clampNum(raw, 0.3, 8, band.q);
+          syncEqLegacy(track.eq);
+          updateEqInspector(track);
+          syncLiveGraph();
+        });
+        input.addEventListener('change', () => endEdit(label));
+      };
+      bind(refs.freq, 'freq', `Adjust ${EQ_BAND_DEFAULTS[index].name} EQ frequency`);
+      bind(refs.gain, 'gain', `Adjust ${EQ_BAND_DEFAULTS[index].name} EQ gain`);
+      bind(refs.q, 'q', `Adjust ${EQ_BAND_DEFAULTS[index].name} EQ width`);
+    });
+  }
+
   function bindTrackRange(input, output, setter, formatter, label) {
     input.addEventListener('input', () => {
       const track = getSelectedTrack();
@@ -9692,6 +9844,61 @@
       if (recording) return;
       endEdit(label);
       if (audio.transport.playing) resyncPlayback();
+    });
+  }
+
+  function bindClipFadeControl(rangeInput, numberInput, output, field, label) {
+    if (!rangeInput) return;
+    const limit = (clip) => Math.min(MAX_FADE, clip.duration);
+    const write = (clip, value) => {
+      clip[field] = clampNum(value, 0, limit(clip), clip[field]);
+      syncClipFadeUI(clip);
+    };
+    rangeInput.addEventListener('input', () => {
+      if (recording) {
+        showToast('Stop recording before editing the clip envelope.');
+        return;
+      }
+      const found = getSelectedClip();
+      if (!found) return;
+      const parsed = parseFloat(rangeInput.value);
+      if (!Number.isFinite(parsed)) return;
+      beginEdit();
+      write(found.clip, parsed);
+    });
+    rangeInput.addEventListener('change', () => {
+      if (recording) return;
+      endEdit(label);
+      if (audio.transport.playing) resyncPlayback();
+    });
+    if (!numberInput) return;
+    numberInput.addEventListener('input', () => {
+      const found = getSelectedClip();
+      const parsed = parseFloat(numberInput.value);
+      if (found && Number.isFinite(parsed)) output.textContent = formatSeconds(clampNum(parsed, 0, limit(found.clip), 0));
+    });
+    numberInput.addEventListener('change', () => {
+      if (recording) {
+        showToast('Stop recording before editing the clip envelope.');
+        return;
+      }
+      const found = getSelectedClip();
+      if (!found) return;
+      const parsed = parseFloat(numberInput.value);
+      if (!Number.isFinite(parsed)) {
+        syncClipFadeUI(found.clip);
+        return;
+      }
+      beginEdit();
+      write(found.clip, parsed);
+      endEdit(label);
+      if (audio.transport.playing) resyncPlayback();
+    });
+    numberInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        numberInput.blur();
+      }
     });
   }
 
@@ -9841,6 +10048,7 @@
       initSessionSync();
       audio.ctx = createLiveContext();
       initLabs();
+      buildEqControls();
       bindEvents();
       await loadModuleRegistry();
       let restored = false;
@@ -9870,7 +10078,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.8.1',
+        version: '1.8.2',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
