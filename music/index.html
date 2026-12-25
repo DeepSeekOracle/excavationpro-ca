@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Excavationpro Studio — Free Browser Music Editor</title>
-<meta name="description" content="Free browser studio with loops, BPM fit, Clip Vault, 4-band parametric EQ, automation, mix groups, stems, add-ons, and full project ZIPs. Audio stays local.">
-<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, automation, volume automation, group bus, stems, sections, tap tempo, parametric EQ, 4-band EQ, typed fade, clean defaults, clean tracks, EQ response graph, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
+<title>Excavationpro Studio — MIDI, AI Portal &amp; Free Music Editor</title>
+<meta name="description" content="Free browser studio with MIDI piano roll, synth tracks, MIDI files, loops, 4-band EQ, stems, and a LYGO AI Portal. Audio and MIDI stay local.">
+<meta name="keywords" content="browser music editor, free DAW, online music studio, multi-track editor, loop library, clip vault, bookmark clips, snippet library, project ZIP, epstudio, BPM finder, BPM detection, time stretch, tempo fit, metadata scanner, waveform editor, add-on modules, synth modules, automation, volume automation, group bus, stems, sections, tap tempo, parametric EQ, 4-band EQ, typed fade, clean defaults, clean tracks, EQ response graph, MIDI editor, piano roll, MIDI track, MIDI import, MIDI export, Standard MIDI File, synth drums, LYGO AI Portal, AI music agent, artist AI, Tone.js, Tuna chorus, phaser, master meter, pitch tuner, voice clarity, vinyl, wave morph, web audio, Excavationpro, Justin Helmer, Music Architect, full editor, Beat Lab, Synth Lab, WAV export, MP3 export">
 <meta name="author" content="Justin Helmer / Excavationpro / Lightfather">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#05080c">
@@ -25,6 +25,9 @@
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0646320966060599" crossorigin="anonymous"></script>
 <link rel="canonical" href="https://excavationpro.ca/music/">
 <link rel="alternate" href="https://excavationpro.ca/music/" hreflang="en">
+<link rel="alternate" type="application/json" href="/music/ai/manifest.json" title="LYGO Music Agent manifest">
+<link rel="alternate" type="text/plain" href="/music/ai/charter.txt" title="LYGO Music Agent charter">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="LLM-readable site guide">
 <link rel="sitemap" href="https://excavationpro.ca/sitemap.xml">
 <link rel="me" href="https://x.com/Excavationpro">
 <link rel="me" href="https://bsky.app/profile/excavationpro.bsky.social">
@@ -64,7 +67,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=1.8.3">
+<link rel="stylesheet" href="/music/studio.css?v=1.9.0">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -97,7 +100,7 @@
       "browserRequirements": "Requires JavaScript and the Web Audio API",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CAD" },
-      "description": "A free browser music editor with built-in loops, BPM fit and pitch-preserving time-stretching, a browser-local Clip Vault, song sections, automation lanes, group buses, stems export, metadata scanning, free add-on synth and mastering modules, arranging, recording, mixing, full project ZIPs, and WAV/MP3 export.",
+      "description": "A free browser music editor with MIDI piano roll, synthesizer tracks, Standard MIDI File import/export, built-in loops, BPM fit and pitch-preserving time-stretching, a browser-local Clip Vault, song sections, automation lanes, group buses, stems export, metadata scanning, free add-on synth and mastering modules, arranging, recording, mixing, full project ZIPs, WAV/MP3 export, and a consent-gated LYGO AI Portal.",
       "featureList": [
         "Multi-track audio arrangement",
         "Trim, drag, split, cut, copy, paste, and duplicate clips",
@@ -124,12 +127,17 @@
         "Per-track 4-band parametric EQ, bypassable compressor, reverb send, and delay send",
         "Beat Lab step sequencer",
         "Synth Lab note grid",
+        "MIDI tracks and piano-roll note editing with typed pitch, start, length, and velocity",
+        "Nine MIDI instruments including piano, electric piano, guitar, strings, pad, bass, pluck, lead, and synth drums",
+        "Standard MIDI File import/export and local MIDI rendering through the track chain",
+        "Web MIDI In monitoring for hardware auditioning",
+        "LYGO AI Portal alignment lock, scoped agent MIDI API, human write consent, and human AI plan console",
         "Master limiter and output meter",
         "16-bit and 24-bit WAV mixdown",
         "320 kbps MP3 mixdown",
         "Local autosave, branded project ZIP archives, and separate Clip Vault export",
         "Idle-window local session sync",
-        "No account and no audio upload"
+        "No account, no audio upload, and no network MIDI export"
       ],
       "author": { "@id": "https://excavationpro.ca/#person" },
       "publisher": { "@id": "https://excavationpro.ca/#person" }
@@ -138,8 +146,8 @@
       "@type": "WebPage",
       "@id": "https://excavationpro.ca/music/#webpage",
       "url": "https://excavationpro.ca/music/",
-      "name": "Excavationpro Studio — Free Browser Music Editor",
-      "description": "Free browser studio for loops, BPM fit and time-stretch, a Clip Vault, sections, automation, mix groups, stems, add-on synth modules, arranging, recording, mixing, and full project ZIPs. Local audio, full editor mode, and WAV/MP3/stems export from Excavationpro.",
+      "name": "Excavationpro Studio — Free Browser Music Editor with MIDI and LYGO AI Portal",
+      "description": "Free browser studio with MIDI piano roll, synth instruments, Standard MIDI Files, loops, BPM fit, Clip Vault, automation, mix groups, stems, add-ons, recording, full project ZIPs, WAV/MP3/stems export, and a consent-gated LYGO AI Portal. Local audio and MIDI.",
       "isPartOf": { "@id": "https://excavationpro.ca/#website" },
       "about": { "@id": "https://excavationpro.ca/music/#studio" },
       "primaryImageOfPage": {
@@ -232,7 +240,17 @@
         {
           "@type": "Question",
           "name": "Do the effects appear in the exported mix?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Track parametric EQ, bypassable compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Track parametric EQ, bypassable compression, reverb and delay sends, clip gain and fades, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render. MIDI tracks render into their clip buffers before the same track chain, so they export with the rest of the mix." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I make MIDI in the browser?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. MIDI Studio provides MIDI tracks, a piano roll, typed pitch/start/length/velocity fields, nine synthesizer instruments including a synth drum kit, quantization, audition, Standard MIDI File import/export, and Web MIDI In monitoring. MIDI clips render locally and flow through the track chain, project ZIP, stems, and WAV/MP3 export. It does not record from MIDI hardware or support MIDI CC automation lanes." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can AI use Music Architect?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, through the LYGO AI Portal. For human-operated AI, copy the starter brief from /ai/ and paste the returned JSON plan into Studio → AI Portal → Human Console. Browser agents use window.EPStudio.agent after aligning at /ai/. Reads require the six-hour local lock. MIDI edits require a per-tab human write grant that resets on reload and when the AI Portal dialog closes. The API is allowlisted, local, rate-limited, and cannot clear the project, delete tracks, download, publish, or call the network. A lock is a processing receipt, not proof of good faith." }
         },
         {
           "@type": "Question",
@@ -351,6 +369,7 @@
   <path d="m12 5 7 7-7 7" /></symbol>
 <symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10" />
   <path d="M7 17 17 7" /></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M3 5h4"/><path d="M19 17v4"/><path d="M17 19h4"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" />
   <path d="m6 6 12 12" /></symbol>
 <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol>
@@ -557,6 +576,7 @@
         <div class="transport-right">
           <div class="out-meter-mini" aria-label="Master output level"><span>OUT</span><i><b id="masterMeterMini"></b></i></div>
           <button class="btn primary compact" id="exportBtn" type="button" title="Export the mix as WAV or MP3"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Export</span></button>
+          <button class="icon-btn" id="aiBtn" type="button" title="Open LYGO AI Portal" aria-label="Open LYGO AI Portal"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg></button>
           <button class="icon-btn" id="helpBtn" type="button" title="Help and shortcuts" aria-label="Help and shortcuts"><svg class="icon" aria-hidden="true"><use href="#i-circle-help"></use></svg></button>
         </div>
       </div>
@@ -571,6 +591,7 @@
           <button class="tool-btn accent" id="libraryBtn" type="button" title="Browse built-in loops and layer sounds"><svg class="icon" aria-hidden="true"><use href="#i-list-music"></use></svg>Loops</button>
           <button class="tool-btn accent" id="beatLabBtn" type="button" title="Build a drum loop from scratch"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Beat Lab</button>
           <button class="tool-btn accent" id="synthLabBtn" type="button" title="Build a bass, pad, pluck, or lead pattern"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>Synth Lab</button>
+          <button class="tool-btn accent" id="midiBtn" type="button" title="Open MIDI Studio: piano roll, instruments, and Standard MIDI Files"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>MIDI Studio</button>
         </div>
         <div class="tool-group">
           <button class="tool-btn" id="splitBtn" type="button" title="Split the selected clip at the playhead (S)" disabled><svg class="icon" aria-hidden="true"><use href="#i-split"></use></svg>Split</button>
@@ -617,6 +638,7 @@
               <button id="emptyImportBtn" type="button">Import audio</button>
               <button id="emptyBeatBtn" type="button">Beat Lab</button>
               <button id="emptySynthBtn" type="button">Synth Lab</button>
+              <button id="emptyMidiBtn" type="button">MIDI Studio</button>
             </div>
           </div>
           <div class="overview-strip" id="overviewStrip">
@@ -676,6 +698,15 @@
               </div>
               <div id="channelControls">
                 <p class="info-note">New projects, added tracks, imports, and generated lab parts start clean: Dynamics bypassed, sends 0%, EQ flat. Existing projects keep their stored settings — <strong>Clean tracks</strong> resets every track at once.</p>
+                <section class="control-group" id="midiChannelSection" hidden>
+                  <h3>MIDI · piano roll</h3>
+                  <div class="automation-control-row">
+                    <label for="trackInstrumentSelect">Instrument</label>
+                    <select id="trackInstrumentSelect"></select>
+                    <button class="btn compact" id="editMidiClipBtn" type="button">Open MIDI</button>
+                  </div>
+                  <p class="info-note" id="midiChannelNote">This is a MIDI track. Open MIDI Studio to draw notes, change instrument, or export a .mid file.</p>
+                </section>
                 <section class="control-group">
                   <h3>Level &amp; position</h3>
                   <div class="control-row">
@@ -899,6 +930,14 @@
                   <span class="sound-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg></span>
                   <span class="sound-tile-copy"><b>Synth Lab</b><small>Bass, pad, pluck or lead</small></span>
                 </button>
+                <button class="sound-tile" id="soundsMidiBtn" type="button">
+                  <span class="sound-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg></span>
+                  <span class="sound-tile-copy"><b>MIDI Studio</b><small>Piano roll, instruments, .mid</small></span>
+                </button>
+                <button class="sound-tile" id="soundsAiBtn" type="button">
+                  <span class="sound-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg></span>
+                  <span class="sound-tile-copy"><b>LYGO AI Portal</b><small>Align, lock in, MIDI agent</small></span>
+                </button>
                 <button class="sound-tile" id="soundsClipsBtn" type="button">
                   <span class="sound-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg></span>
                   <span class="sound-tile-copy"><b>Clip Vault</b><small>Saved intros, cuts and loops</small></span>
@@ -1067,6 +1106,16 @@
         <p>The loop library adds ready-made beats, bass, pads, and leads as new tracks. Beat Lab draws a drum pattern; Synth Lab turns a note grid into a bass, pad, pluck, or lead loop. Add-ons add a Pulse Synth and a Tone.js synth pack with keys, pad, bass, and drum engines.</p>
       </article>
       <article class="feature">
+        <svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>
+        <h3>MIDI Studio</h3>
+        <p>Create MIDI tracks and draw notes in a piano roll with typed pitch, start, length, and velocity. Nine instruments include piano, electric piano, guitar, strings, pad, bass, pluck, lead, and synth drums. Import and export Standard MIDI Files; MIDI clips render locally through the same EQ, dynamics, sends, automation, and export chain.</p>
+      </article>
+      <article class="feature">
+        <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+        <h3>LYGO AI Portal</h3>
+        <p>People can copy an AI brief and run a reviewed JSON plan. Browser agents read the charter, seal a local six-hour alignment lock, and use a scoped, rate-limited MIDI API. Reads need the lock; edits need a human toggle in the open tab. No network, no auto-publish.</p>
+      </article>
+      <article class="feature">
         <svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>
         <h3>Record</h3>
         <p>Arm a track, press Record, and capture a microphone take against the session. Clips land on the timeline where the take started.</p>
@@ -1095,6 +1144,8 @@
       </div>
       <p>Every imported track is also a small report. The line shows an estimated BPM from the local BPM Finder; <strong>Meta</strong> opens the waveform, file tags, encoder chain, generator markers, and scanner coverage. Set the project BPM anchor and range in the BPM tab to see which tracks sit on the grid and which are outside it. <strong>Tempo fit</strong> then time-stretches the selected track, or every known track, to the anchor while preserving pitch. The waveform zooms to 400 px/s for micro edits, and the track report draws both the project grid and the file's own beat grid.</p>
       <p>Every generator has an ordinary destination: the buffer. A Beat Lab pattern renders at the project tempo and appears as a clip you can move, trim, duplicate, or delete. Nothing is stored as an uneditable magic object, and nothing leaves the browser. That makes the studio a good place to sketch even if you plan to finish elsewhere.</p>
+      <p><strong>MIDI Studio is a real note workspace.</strong> Open it from the toolbar, the Sounds tab, or by double-clicking a MIDI clip. Create a track, choose one of nine synthesizers, and draw notes on the piano roll. Drag notes to move them, drag an edge to resize, use the typed pitch/start/length/velocity fields for exact values, quantize to the grid, and audition the clip. Standard MIDI File import maps channel/program data into MIDI tracks; export writes the project's MIDI tracks. The rendered audio travels through the same EQ, dynamics, sends, automation, groups, stems, and project ZIP as any other clip. MIDI hardware input is available for note auditioning through Web MIDI; it is not an audio recording path.</p>
+      <p><strong>The LYGO AI Portal is active, not a prompt-overlay.</strong> A person can copy a starter brief into their own AI, paste the returned JSON into the Studio's Human Console, review it, and run it once. A browser agent uses the same command set through <code>window.EPStudio.agent</code>. Agents align at <a href="/ai/">/ai/</a>, seal a six-hour local receipt, and can read MIDI state. Writes need a human toggle in the open Studio tab, reset on reload and on dialog close, and are limited to additive, undoable MIDI commands. There is no network call, no project-clear command, no auto-download, and no publish. The lock is a processing receipt, not proof of good faith.</p>
       <p><strong>Free add-ons are separate from the core.</strong> The <strong>Add-ons</strong> tab is a module board that loads whatever is installed under <code>music/modules/</code>: Pitch Tuner, Voice Clarity, Vinyl Spin, Wave Morph, Pulse Synth, Tone Synth, Master Meter, Tuna Chorus, and Tuna Phaser today. Every module can run on a track line or the project bus; the <strong>Whole project</strong> switch and each track-line switch bypass the entire add-on path. Modules are isolated local files, so adding another does not require changing the core editor. They are not VST/AU plugins.</p>
       <p><strong>Bookmarks and backups are separate jobs.</strong> The <strong>Clips</strong> tab is a browser-local <strong>Clip Vault</strong> for intros, one-shots, cuts, and loops. Right-click a clip and choose <strong>Save to Clips</strong> (or use the Channel-tab button), then organize it with folders, tags, favorites, search, and preview. Saved clips survive New sessions and can be added to any project at the playhead. <strong>Save ZIP</strong> downloads the full project as a branded <code>.epstudio</code> ZIP containing session data and every used audio buffer; drop it back onto the Studio or use <strong>Open ZIP</strong> to return. The vault has its own <strong>Export vault ZIP</strong> / <strong>Import vault</strong> so its bookmarks can travel too.</p>
       <p><strong>Structure, movement, and stems are part of the score.</strong> The <strong>Sections</strong> lane marks named spans on the bar grid; double-click empty lane to add one, double-click a label to rename it, drag it to move, drag its edge to resize, and use the <strong>Overview</strong> map to jump around. The Channel and Master tabs open drawable <strong>automation</strong> lanes for track volume, pan, reverb send, delay send, and master volume. Select <strong>Edit lane</strong>, click to add points, drag to shape them, and right-click a point to remove it. <strong>Mix groups</strong> route tracks through one shared bus fader, mute and solo; create or assign them from the Channel tab. In <strong>Export</strong>, choose <strong>Stems ZIP</strong> to render each non-empty track as a pre-master 24-bit WAV with its own manifest and README. Stems include track and group processing plus shared reverb/delay sends; master gain, limiter, master automation, and project-bus add-ons are bypassed so the stems can be summed.</p>
@@ -1114,7 +1165,7 @@
       <p>The Channel inspector covers volume, pan, mute, solo, and record arm. The Tone section is a four-band parametric EQ with frequency, gain, and width (Q) for each band. Dynamics use a compressor with threshold, ratio, attack, and release; it starts bypassed on new tracks. Reverb is a generated convolution room with adjustable decay, and delay is a tempo-locked stereo delay with adjustable feedback. The Master tab sets output gain, limiter state, reverb decay, delay feedback, and the loop range. All of it is applied to the offline render, not just to the monitor path.</p>
 
       <h2>What the studio does not pretend to be</h2>
-      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, MIDI hardware input or piano-roll note editing, VST/AU plugin loading, automatic beat mapping of mixed-tempo material, automatic stem separation, or cloud project sync. Tempo fit works on tracks with one known tempo and skips mixed-tempo tracks. Its add-ons are separate local browser modules rather than native plugins. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
+      <p>This is a browser workstation, not a clone of every commercial DAW. It does not offer cloud collaboration, accounts, a sample marketplace, VST/AU plugin loading, automatic beat mapping of mixed-tempo material, automatic stem separation, or cloud project sync. MIDI Studio has piano-roll note editing, synthesizer instruments, Standard MIDI File import/export, and Web MIDI In monitoring for auditioning; it does not record from MIDI hardware, support MIDI CC automation lanes, or build multi-song tempo maps. Tempo fit works on tracks with one known tempo, skips mixed-tempo tracks, and is disabled for MIDI clips. Its add-ons are separate local browser modules rather than native plugins. Audio import depends on the formats your browser can decode; most current Chromium and Firefox builds handle MP3, WAV, M4A/AAC, OGG/Opus, and FLAC, while Safari support varies by codec and OS. Recording depends on microphone permission and works best in headphones. Large sessions are bounded by memory and the browser tab, so save early if the arrangement gets long.</p>
       <p>Those limits are deliberate. A smaller surface means fewer hidden behaviours. If the tool says a clip is split or a fader moved, you can see the change in the session state and hear it in the next pass. The goal is not to replace a full studio; it is to make the first honest version of an idea possible, free, in a browser, with the structural tools intact.</p>
 
       <h2>Questions from the bench</h2>
@@ -1173,7 +1224,15 @@
         </details>
         <details class="faq">
           <summary>Do the effects appear in the exported mix?</summary>
-          <p>Yes. Track 4-band parametric EQ, bypassable compression, reverb and delay sends, clip gain and fades, group buses, automation, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure. Stems ZIP uses the same graph per track with master gain/limiter, master automation, and project-bus add-ons bypassed.</p>
+          <p>Yes. Track 4-band parametric EQ, bypassable compression, reverb and delay sends, clip gain and fades, group buses, automation, and the master limiter are rebuilt in an offline audio context for the WAV or MP3 render. The export path is the same signal graph as playback, rendered without real-time scheduling pressure. MIDI tracks render into their clip buffers before the same chain. Stems ZIP uses the same graph per track with master gain/limiter, master automation, and project-bus add-ons bypassed.</p>
+        </details>
+        <details class="faq">
+          <summary>Can I make MIDI in the browser?</summary>
+          <p>Yes. <strong>MIDI Studio</strong> provides MIDI tracks, a piano roll, typed pitch/start/length/velocity fields, nine synthesizer instruments including a synth drum kit, quantization, audition, Standard MIDI File import/export, and <strong>Web MIDI In</strong> monitoring. MIDI clips render locally and flow through the track chain, project ZIP, stems, and WAV/MP3 export. It does not record from MIDI hardware or support MIDI CC automation lanes.</p>
+        </details>
+        <details class="faq">
+          <summary>Can AI use Music Architect?</summary>
+          <p>Yes, through the <strong>LYGO AI Portal</strong>. For human-operated AI, copy the starter brief from <a href="/ai/">/ai/</a> and paste the returned JSON plan into <strong>Studio → AI Portal → Human Console</strong>. Browser agents use <code>window.EPStudio.agent</code> after aligning at <a href="/ai/">/ai/</a>. Reads require the six-hour local lock. MIDI edits require a per-tab human write grant that resets on reload and when the AI Portal dialog closes. The API is allowlisted, local, rate-limited, and cannot clear the project, delete tracks, download, publish, or call the network. A lock is a processing receipt, not proof of good faith.</p>
         </details>
         <details class="faq">
           <summary>Do new tracks start clean?</summary>
@@ -1548,6 +1607,139 @@
   </div>
 </dialog>
 
+<dialog class="studio-dialog ai-dialog" id="aiDialog" aria-labelledby="aiTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">LYGO AI PORTAL / CONSENT-GATED AGENT ACCESS</p>
+      <h2 id="aiTitle">AI Portal</h2>
+      <p id="aiNote">People can bring their own AI. Agents can read the charter, align, and lock in here. Reads use the lock; writes need your permission in this tab. Agent API: no network, no auto-download, no auto-publish.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close AI Portal"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body ai-body">
+      <section class="ai-status-card" id="aiStatusCard">
+        <p class="ai-status-kicker">LYGO ALIGNMENT LOCK</p>
+        <h3 id="aiStatusTitle">No agent aligned</h3>
+        <p id="aiStatusText">Open the public alignment gate to read the charter and seal a six-hour local lock. The lock is a processing receipt, not proof of inner alignment.</p>
+        <div class="ai-status-actions">
+          <a class="btn compact primary" id="aiPortalLink" href="/ai/" target="_blank" rel="noopener">Open alignment portal</a>
+          <button class="btn compact" id="aiRefreshBtn" type="button">Refresh</button>
+          <button class="btn compact danger" id="aiUnlockBtn" type="button" hidden>Revoke lock</button>
+          <button class="btn compact ghost" id="aiCopyReceiptBtn" type="button" hidden>Copy receipt</button>
+        </div>
+        <pre class="ai-lock-details" id="aiLockDetails" hidden></pre>
+      </section>
+      <label class="ai-write-grant" id="aiWriteGrantRow" hidden>
+        <input id="aiAllowWrites" type="checkbox" autocomplete="off">
+        <span><strong>Allow the locked agent to edit MIDI in this tab.</strong> Resets on reload. Additive and undoable; no project clearing, deletion, publishing, or downloads.</span>
+      </label>
+      <div class="ai-two-col">
+        <section class="ai-card">
+          <p class="ai-card-kicker">1 / BRING YOUR OWN AI</p>
+          <h3>Generate a plan, review it, run it</h3>
+          <p>Copy the brief into your AI, paste its JSON into the human console below, and click Run once. This path is human-operated and does not need a browser agent lock.</p>
+          <div class="ai-card-actions">
+            <button class="btn compact" id="aiCopyBriefBtn" type="button">Copy AI brief</button>
+            <button class="btn compact ghost" id="aiLoadExampleBtn" type="button">Load example</button>
+          </div>
+        </section>
+        <section class="ai-card">
+          <p class="ai-card-kicker">2 / BROWSER AGENTS</p>
+          <h3>Align, lock, then compose</h3>
+          <p>The synchronous entrypoint is <code>window.EPStudio.agent</code>. Read methods require the lock. Write methods require the lock plus the human toggle above.</p>
+          <pre class="ai-code">const c = await EPStudio.agent.align({ agentId, displayName, role, intent });
+const proof = sha256(c.canonical);            // Web Crypto SHA-256 hex
+await EPStudio.agent.lock(c.challengeId, proof);
+await EPStudio.agent.execute(plan);           // reads only until write grant</pre>
+        </section>
+      </div>
+      <section class="ai-console">
+        <div class="ai-console-head">
+          <div>
+            <p class="ai-card-kicker">HUMAN CONSOLE</p>
+            <h3>Review and run one JSON plan</h3>
+          </div>
+          <span class="ai-console-status" id="aiConsoleStatus">Awaiting a plan</span>
+        </div>
+        <textarea id="aiConsoleInput" spellcheck="false" autocomplete="off" placeholder='{"protocol":"LYGO-MUSIC-AGENT-v1","commands":[]}' aria-label="AI JSON plan"></textarea>
+        <div class="ai-console-actions">
+          <button class="btn compact primary" id="aiConsoleRunBtn" type="button">Run plan</button>
+          <span class="ai-code-note">Allowlisted ops only · local only · undoable writes</span>
+        </div>
+        <pre class="ai-console-output" id="aiConsoleOutput">Nothing run yet.</pre>
+      </section>
+      <section class="ai-audit">
+        <p class="ai-card-kicker">AGENT ACTIVITY</p>
+        <h3>Recent commands in this tab</h3>
+        <ol id="aiAuditList"></ol>
+      </section>
+      <p class="info-note">Safety boundary: Music Architect is static and client-side. This gate is an alignment and consent ritual, not a firewall against an agent that already controls the browser. The agent command API is allowlisted, local, rate-limited, and never makes network requests, downloads, or publishes. The site itself still uses its normal optional ads and cookies. A hostile agent cannot be proven aligned by a hash; keep the write grant off unless you are watching.</p>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note">Δ9Φ963 · LYGO-MUSIC-AGENT-v1 · human remains publisher</span>
+      <div class="dialog-actions">
+        <a class="btn ghost compact" href="/music/ai/manifest.json" target="_blank" rel="noopener">Manifest</a>
+        <button class="btn primary compact" type="button" data-close-dialog>Done</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog wide midi-dialog" id="midiDialog" aria-labelledby="midiTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <p class="dialog-kicker">MIDI / PIANO ROLL / STANDARD MIDI FILES</p>
+      <h2 id="midiTitle">MIDI Studio</h2>
+      <p id="midiNote">Draw notes, pick a synthesizer, audition from the on-screen keys or a hardware MIDI input, and import or export Standard MIDI Files. Sound is generated locally with Web Audio.</p>
+      <button class="icon-btn dialog-x" type="button" data-close-dialog aria-label="Close MIDI Studio"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body midi-body">
+      <div class="midi-actions">
+        <label class="midi-field" for="midiNewBars"><span>New track</span><select id="midiNewBars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4" selected>4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="32">32 bars</option></select></label>
+        <label class="midi-field" for="midiInstrument"><span>Instrument</span><select id="midiInstrument"></select></label>
+        <button class="btn compact primary" id="midiNewTrackBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>New MIDI track</button>
+        <button class="btn compact" id="midiImportBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Import .mid</button>
+        <input id="midiImportInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+        <button class="btn compact" id="midiExportBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Export .mid</button>
+        <label class="midi-field" for="midiInputSelect"><span>MIDI In</span><select id="midiInputSelect"><option value="">Off</option></select></label>
+        <span class="midi-input-status" id="midiInputStatus">No MIDI input enabled</span>
+      </div>
+      <div class="midi-empty" id="midiEmpty" hidden>
+        <strong>No MIDI clips yet.</strong>
+        <p>Select an instrument and length, then create a MIDI track. You can also import a Standard MIDI File.</p>
+      </div>
+      <div class="midi-editor" id="midiEditor" hidden>
+        <div class="midi-toolbar">
+          <label class="midi-field" for="midiClipSelect"><span>MIDI clip</span><select id="midiClipSelect"></select></label>
+          <label class="midi-field" for="midiSnap"><span>Snap</span><select id="midiSnap"><option value="4">1 bar</option><option value="2">1/2</option><option value="1">1/4</option><option value="0.5" selected>1/8</option><option value="0.25">1/16</option><option value="0.125">1/32</option><option value="off">Off</option></select></label>
+          <button class="btn compact" id="midiNewClipBtn" type="button">New clip</button>
+          <button class="btn compact" id="midiQuantizeBtn" type="button">Quantize</button>
+          <button class="btn compact" id="midiAuditionBtn" type="button" aria-pressed="false">Audition</button>
+          <span class="midi-count" id="midiNoteCount">0 notes</span>
+        </div>
+        <div class="midi-roll-wrap" id="midiRollWrap">
+          <canvas id="midiCanvas" tabindex="0" role="application" aria-label="MIDI piano roll. Use the pointer to draw, move, resize, or delete notes."></canvas>
+        </div>
+        <div class="midi-selection" id="midiSelection">
+          <span class="midi-selected" id="midiSelectedLabel">No note selected</span>
+          <label class="midi-mini" for="midiNotePitch">Pitch <input id="midiNotePitch" type="number" min="0" max="127" step="1" inputmode="numeric" disabled></label>
+          <label class="midi-mini" for="midiNoteStart">Start (beats) <input id="midiNoteStart" type="number" min="0" step="0.01" inputmode="decimal" disabled></label>
+          <label class="midi-mini" for="midiNoteLength">Length (beats) <input id="midiNoteLength" type="number" min="0.01" step="0.01" inputmode="decimal" disabled></label>
+          <label class="midi-mini" for="midiNoteVelocity">Velocity <input id="midiNoteVelocity" type="number" min="1" max="127" step="1" inputmode="numeric" disabled></label>
+          <button class="btn compact" id="midiDeleteNoteBtn" type="button" disabled>Delete note</button>
+        </div>
+        <p class="info-note" id="midiEditorHint">Click an empty cell to add a note. Drag a note to move it; drag either edge to resize it. Right-click or press Delete to remove. The visible region is the part of the source this clip plays; trim the clip to change the window.</p>
+      </div>
+    </div>
+    <footer class="dialog-foot">
+      <span class="dialog-note" id="midiFooterNote">Local MIDI data · rendered with Web Audio · no upload</span>
+      <div class="dialog-actions">
+        <button class="btn ghost compact" id="midiHelpBtn" type="button" title="Open the MIDI help section">MIDI help</button>
+        <button class="btn primary compact" type="button" data-close-dialog>Done</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
 <dialog class="studio-dialog" id="automationDialog" aria-labelledby="automationTitle">
   <div class="dialog-shell">
     <header class="dialog-head">
@@ -1759,6 +1951,13 @@
           <p>Select a clip to set <strong>Fade in</strong> or <strong>Fade out</strong>. Type a value in seconds in the number field; fades can run up to the clip length and the range slider expands with the clip. Fades apply to playback, WAV/MP3 exports, stems, Clip Vault previews, and project archives.</p>
         </div>
         <div>
+          <h3 id="help-midi">MIDI Studio &amp; LYGO AI Portal</h3>
+          <p>Open <strong>MIDI Studio</strong> from the toolbar, the Sounds tab, or by double-clicking a MIDI clip. Choose an instrument and length, then create a MIDI track. Each MIDI clip is rendered locally with Web Audio and plays through the same track EQ, dynamics, sends, groups, and master chain as audio. <strong>Flatten</strong> or <strong>Reset bands</strong> do not affect MIDI notes.</p>
+          <p>The piano roll has nine instruments: Concert Piano, Electric Piano, Nylon Guitar, String Ensemble, Warm Pad, Sub Bass, Glass Pluck, Acid Lead, and Synth Drums. Click empty cells to add notes, drag to move them, drag either edge to resize, right-click or press Delete to remove, and use the typed pitch, start, length, and velocity fields for exact control. <strong>Quantize</strong> snaps notes to the selected grid and <strong>Audition</strong> plays the clip window. Web MIDI In is available for hardware auditioning after browser permission; it is a monitor, not an audio recording path.</p>
+          <p><strong>Import .mid</strong> reads Standard MIDI Files and creates MIDI tracks at their note times. <strong>Export .mid</strong> writes the MIDI tracks in the project at the project BPM; audio tracks are not included in a MIDI file. MIDI note times are stored in seconds, so audio-style tempo fit is disabled for MIDI clips. MIDI tracks and their rendered buffers travel with <strong>Save ZIP</strong>, autosave, WAV/MP3 exports, and stems.</p>
+          <p>The sparkle button opens the <strong>LYGO AI Portal</strong>. Agents align at <a href="/ai/">excavationpro.ca/ai/</a>, lock in for six hours, and then read MIDI state through <code>window.EPStudio.agent</code>. Reads require the lock. MIDI edits require the human <strong>Allow the locked agent to edit MIDI in this tab</strong> toggle and reset on reload or when the dialog closes. People can also copy the AI brief, let any assistant return a JSON plan, review it, and run it once in the Human Console. MIDI Studio has no network access, no code execution, no project-clear command, no track delete through the API, no auto-download, and no publishing. A hash lock is a processing receipt, not proof of good faith.</p>
+        </div>
+        <div>
           <h3>Keyboard</h3>
           <dl class="shortcut-list">
             <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
@@ -1811,7 +2010,7 @@
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.8.3 · Music Architect</span>
+      <span class="dialog-note">Version 1.9.0 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -1845,7 +2044,9 @@
 </div>
 
 <script src="/music/vendor/jszip.min.js"></script>
-<script src="/music/studio.js?v=1.8.3"></script>
+<script src="/music/agent-protocol.js?v=1.9.0"></script>
+<script src="/music/midi-file.js?v=1.9.0"></script>
+<script src="/music/studio.js?v=1.9.0"></script>
 <script>
 (function () {
   function grantAds() {

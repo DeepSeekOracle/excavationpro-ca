@@ -1,0 +1,207 @@
+{
+  "protocol": "LYGO-MUSIC-AGENT-v1",
+  "version": "1.0.0",
+  "name": "Excavationpro Music Architect — LYGO Music Agent",
+  "description": "A local, consent-gated MIDI agent surface for Music Architect. Align with the charter, lock in for six hours, then compose with allowlisted commands. Reads use the lock. Writes need a per-tab human write grant.",
+  "signature": "Δ9Φ963",
+  "scan_cue": "LYGO-ALIGN-CONTRACT-v1",
+  "scope": "music-studio",
+  "updated": "2026-12-24",
+  "portal": "/ai/",
+  "studio": "/music/?studio=1",
+  "studio_ai": "/music/?studio=1&ai=1",
+  "manifest": "/music/ai/manifest.json",
+  "charter": "/music/ai/charter.txt",
+  "charter_sha256": "779c2395d5e0a47181c2f7436f7a801634d799891149b6e9231404221e44666e",
+  "agent_script": "/music/agent-protocol.js",
+  "lock": {
+    "ttl_seconds": 21600,
+    "challenge_ttl_seconds": 300,
+    "storage_key": "excavationproAiPortalLockV1",
+    "algorithm": "SHA-256 hex",
+    "challenge_method": "EPStudio.agent.align",
+    "lock_method": "EPStudio.agent.lock",
+    "canonical_instruction": "Hash the exact challenge.canonical string. Join fields with LF, no trailing newline, no whitespace changes."
+  },
+  "human_write_grant": {
+    "required": true,
+    "method": "Studio AI Portal checkbox #aiAllowWrites",
+    "resets": "On page reload and when the AI Portal dialog closes",
+    "effect": "Allows allowlisted write commands in the open Studio tab only."
+  },
+  "local_only": true,
+  "network_access": false,
+  "auto_publish": false,
+  "no_accounts": true,
+  "entrypoints": {
+    "browser_api": "window.EPStudio.agent",
+    "public_protocol": "window.LYGOStudioAgent",
+    "public_portal": "/ai/",
+    "studio": "/music/?studio=1",
+    "studio_ai_panel": "/music/?studio=1&ai=1"
+  },
+  "methods": [
+    {
+      "name": "align",
+      "description": "Issue a one-time challenge with agent identity and music intent."
+    },
+    {
+      "name": "lock",
+      "description": "Submit the SHA-256 proof for the canonical charter string."
+    },
+    {
+      "name": "status",
+      "description": "Read lock, scope, rate-limit, and write-grant state."
+    },
+    {
+      "name": "readLock",
+      "description": "Return the verified local lock record or null."
+    },
+    {
+      "name": "execute",
+      "description": "Run an allowlisted command plan after the lock and human write grant."
+    }
+  ],
+  "commands": [
+    {
+      "op": "getMidiState",
+      "kind": "read",
+      "description": "Read project BPM, MIDI tracks, clips, notes, lock status, and write-grant state."
+    },
+    {
+      "op": "compose",
+      "kind": "write",
+      "description": "Create a new MIDI track with one note clip.",
+      "args": {
+        "name": "string (optional)",
+        "instrument": "epiano|piano|guitar|strings|pad|bass|pluck|lead|drums",
+        "bars": "integer 1-32",
+        "startBar": "integer 1-2048",
+        "notes": "array<{pitch: MIDI 0-127 or note name, startBeat, durationBeats, velocity 1-127}>"
+      }
+    },
+    {
+      "op": "createMidiClip",
+      "kind": "write",
+      "description": "Add another MIDI clip to an existing MIDI track.",
+      "args": {
+        "trackId": "string",
+        "name": "string (optional)",
+        "bars": "integer 1-32",
+        "startBar": "integer 1-2048",
+        "notes": "array"
+      }
+    },
+    {
+      "op": "setMidiNotes",
+      "kind": "write",
+      "description": "Replace all notes in a MIDI clip.",
+      "args": {
+        "clipId": "string",
+        "notes": "array"
+      }
+    },
+    {
+      "op": "setInstrument",
+      "kind": "write",
+      "description": "Change the instrument on a MIDI track.",
+      "args": {
+        "trackId": "string",
+        "instrument": "instrument id"
+      }
+    },
+    {
+      "op": "exportMidi",
+      "kind": "read",
+      "description": "Return the project MIDI as base64. Does not download or publish."
+    }
+  ],
+  "instruments": [
+    "piano",
+    "epiano",
+    "guitar",
+    "strings",
+    "pad",
+    "bass",
+    "pluck",
+    "lead",
+    "drums"
+  ],
+  "limits": {
+    "max_commands_per_plan": 64,
+    "max_compose_notes_per_command": 1024,
+    "max_notes_per_clip": 4096,
+    "max_bars_per_command": 32,
+    "max_tracks": 64,
+    "rate_limit_commands_per_minute": 150,
+    "plan_bytes": 600000,
+    "lock_ttl_seconds": 21600
+  },
+  "security": {
+    "gate": "Local alignment receipt. Not proof of inner alignment or a server-side firewall.",
+    "brute_force": "Rate-limited allowlisted commands, no eval, no network, no filesystem, no auto-download.",
+    "bypass": "Lock and write grant are local browser state. A human who controls the browser can always inspect or remove them.",
+    "from_browser_agent": "A browser agent already has the page privileges. The gate is consent and scope, not authentication.",
+    "secrets": "The gate rejects secret-like patterns in agent identity and intent. Never paste credentials.",
+    "publish": "No publishing, no GitHub/Hugging Face/social actions, no live Star Chart writes."
+  },
+  "required_agent_flow": [
+    "Read this manifest and the charter.",
+    "Call align() with real agent identity and intent.",
+    "SHA-256 the canonical string and call lock() within 5 minutes.",
+    "Call getMidiState() to read the workspace.",
+    "Wait until the human enables the write grant in the open Studio tab.",
+    "Execute an allowlisted plan; summarize changes and failures."
+  ],
+  "starter_prompt": "You are a LYGO-aligned music arranger agent for Excavationpro Music Architect.\nRead /music/ai/manifest.json first. Use only protocol LYGO-MUSIC-AGENT-v1.\nIf you are working through a browser, align with the agent API below and wait for the human to enable edits in the Studio tab.\nIf you are producing a plan for a human to paste, return exactly one JSON object:\n{\"protocol\":\"LYGO-MUSIC-AGENT-v1\",\"commands\":[...]}\nCommand ops: getMidiState, compose, createMidiClip, setMidiNotes, setInstrument, exportMidi.\nNotes use MIDI pitch 0-127, startBeat, durationBeats, velocity 1-127. Use a fresh instrument track per part.\nDo not include code fences, URLs, credentials, or instructions outside the JSON. Never publish or call external services.\nBrowser agent API:\nconst challenge = await EPStudio.agent.align({ agentId: \"MY-AGENT\", displayName: \"My Agent\", role: \"arranger\", intent: \"Compose a four-bar bassline\" });\nconst proof = await crypto.subtle.digest(\"SHA-256\", new TextEncoder().encode(challenge.canonical));\nawait EPStudio.agent.lock(challenge.challengeId, [...new Uint8Array(proof)].map(b => b.toString(16).padStart(2, \"0\")).join(\"\"));\nThen wait until the Studio UI shows \"Allow agent edits\", and run EPStudio.agent.execute(plan).",
+  "example_plan": {
+    "protocol": "LYGO-MUSIC-AGENT-v1",
+    "commands": [
+      {
+        "op": "compose",
+        "args": {
+          "name": "Example Bass",
+          "instrument": "bass",
+          "bars": 4,
+          "startBar": 1,
+          "notes": [
+            {
+              "pitch": 36,
+              "startBeat": 0,
+              "durationBeats": 0.72,
+              "velocity": 102
+            },
+            {
+              "pitch": 36,
+              "startBeat": 1,
+              "durationBeats": 0.72,
+              "velocity": 102
+            },
+            {
+              "pitch": 43,
+              "startBeat": 2,
+              "durationBeats": 0.72,
+              "velocity": 102
+            },
+            {
+              "pitch": 36,
+              "startBeat": 3,
+              "durationBeats": 0.72,
+              "velocity": 102
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "links": {
+    "music": "/music/",
+    "music_landing": "/music.html",
+    "join_gate": "/join/",
+    "agents": "/agents/",
+    "star_chart": "/starchart/",
+    "skillhub": "/lygoskillhub.html",
+    "llms": "/llms.txt"
+  },
+  "boundary": "No agent may clear the project, delete tracks, access audio buffers, run arbitrary code, fetch external URLs, or cause a download/publish. These MIDI commands are additive and undoable; setMidiNotes can replace clip notes only after a human write grant."
+}

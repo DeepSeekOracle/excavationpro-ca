@@ -1,0 +1,14 @@
+{
+  "protocol": "LYGO-MUSIC-AGENT-v1",
+  "name": "Excavationpro LYGO AI Portal",
+  "portal": "https://excavationpro.ca/ai/",
+  "manifest": "https://excavationpro.ca/music/ai/manifest.json",
+  "charter": "https://excavationpro.ca/music/ai/charter.txt",
+  "llms": "https://excavationpro.ca/llms.txt",
+  "studio": "https://excavationpro.ca/music/?studio=1",
+  "studio_ai": "https://excavationpro.ca/music/?studio=1&ai=1",
+  "local_only": true,
+  "human_write_grant": true,
+  "auto_publish": false,
+  "note": "Client-side alignment and consent gate for Music Architect. A lock is a processing receipt, not proof of inner alignment or a server-side firewall."
+}

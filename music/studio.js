@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const PROJECT_VERSION = 3;
+  const PROJECT_VERSION = 4;
   const SESSION_FORMAT = 'excavationpro-studio-session';
   const DB_NAME = 'epstudio';
   const DB_VERSION = 1;
@@ -22,6 +22,12 @@
     { name: 'Treble', freq: 8000, q: 0.8 }
   ];
   const MAX_HISTORY = 60;
+  const MIDI_INSTRUMENT_IDS = ['piano', 'epiano', 'guitar', 'strings', 'pad', 'bass', 'pluck', 'lead', 'drums'];
+  const MIDI_DEFAULT_INSTRUMENT = 'epiano';
+  const MIDI_NOTE_MIN = 0.01;
+  const MIDI_MAX_NOTES_PER_CLIP = 4096;
+  const MIDI_EDITOR_LOW = 24;
+  const MIDI_EDITOR_HIGH = 96;
   const TRACK_COLORS = ['#e4ae61', '#61d5ce', '#8aa2e6', '#e38278', '#b6c4a8'];
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const STUDIO_MODE = (() => {
@@ -189,6 +195,61 @@
     zoomInBtn: $('zoomInBtn'),
     newBtn: $('newBtn'),
     cleanAllTracksBtn: $('cleanAllTracksBtn'),
+    midiBtn: $('midiBtn'),
+    emptyMidiBtn: $('emptyMidiBtn'),
+    soundsMidiBtn: $('soundsMidiBtn'),
+    soundsAiBtn: $('soundsAiBtn'),
+    midiDialog: $('midiDialog'),
+    midiNewBars: $('midiNewBars'),
+    midiInstrument: $('midiInstrument'),
+    midiNewTrackBtn: $('midiNewTrackBtn'),
+    midiImportBtn: $('midiImportBtn'),
+    midiImportInput: $('midiImportInput'),
+    midiExportBtn: $('midiExportBtn'),
+    midiInputSelect: $('midiInputSelect'),
+    midiInputStatus: $('midiInputStatus'),
+    midiEmpty: $('midiEmpty'),
+    midiEditor: $('midiEditor'),
+    midiClipSelect: $('midiClipSelect'),
+    midiSnap: $('midiSnap'),
+    midiNewClipBtn: $('midiNewClipBtn'),
+    midiQuantizeBtn: $('midiQuantizeBtn'),
+    midiAuditionBtn: $('midiAuditionBtn'),
+    midiNoteCount: $('midiNoteCount'),
+    midiRollWrap: $('midiRollWrap'),
+    midiCanvas: $('midiCanvas'),
+    midiSelectedLabel: $('midiSelectedLabel'),
+    midiNotePitch: $('midiNotePitch'),
+    midiNoteStart: $('midiNoteStart'),
+    midiNoteLength: $('midiNoteLength'),
+    midiNoteVelocity: $('midiNoteVelocity'),
+    midiDeleteNoteBtn: $('midiDeleteNoteBtn'),
+    midiEditorHint: $('midiEditorHint'),
+    midiFooterNote: $('midiFooterNote'),
+    midiHelpBtn: $('midiHelpBtn'),
+    trackInstrumentSelect: $('trackInstrumentSelect'),
+    editMidiClipBtn: $('editMidiClipBtn'),
+    midiChannelSection: $('midiChannelSection'),
+    midiChannelNote: $('midiChannelNote'),
+    aiBtn: $('aiBtn'),
+    aiDialog: $('aiDialog'),
+    aiStatusCard: $('aiStatusCard'),
+    aiStatusTitle: $('aiStatusTitle'),
+    aiStatusText: $('aiStatusText'),
+    aiPortalLink: $('aiPortalLink'),
+    aiRefreshBtn: $('aiRefreshBtn'),
+    aiUnlockBtn: $('aiUnlockBtn'),
+    aiCopyReceiptBtn: $('aiCopyReceiptBtn'),
+    aiLockDetails: $('aiLockDetails'),
+    aiWriteGrantRow: $('aiWriteGrantRow'),
+    aiAllowWrites: $('aiAllowWrites'),
+    aiCopyBriefBtn: $('aiCopyBriefBtn'),
+    aiLoadExampleBtn: $('aiLoadExampleBtn'),
+    aiConsoleInput: $('aiConsoleInput'),
+    aiConsoleRunBtn: $('aiConsoleRunBtn'),
+    aiConsoleStatus: $('aiConsoleStatus'),
+    aiConsoleOutput: $('aiConsoleOutput'),
+    aiAuditList: $('aiAuditList'),
     saveProjectBtn: $('saveProjectBtn'),
     openProjectBtn: $('openProjectBtn'),
     projectInput: $('projectInput'),
@@ -590,6 +651,8 @@
     return {
       id: newId('trk'),
       name: name || 'Audio',
+      kind: 'audio',
+      instrument: '',
       color: TRACK_COLORS[Math.abs(colorIndex || 0) % TRACK_COLORS.length],
       groupId: '',
       gain: 0.8,
@@ -602,6 +665,38 @@
       automation: defaultAutomationPoints(),
       clips: []
     };
+  }
+
+  function makeMidiTrack(name, instrument, colorIndex) {
+    const track = makeTrack(name || 'MIDI', colorIndex);
+    track.kind = 'midi';
+    track.instrument = MIDI_INSTRUMENT_IDS.includes(String(instrument)) ? String(instrument) : MIDI_DEFAULT_INSTRUMENT;
+    return track;
+  }
+
+  function normalizeMidiInstrument(value) {
+    const id = String(value || '');
+    return MIDI_INSTRUMENT_IDS.includes(id) ? id : MIDI_DEFAULT_INSTRUMENT;
+  }
+
+  function normalizeMidiNotes(raw, sourceDuration) {
+    const max = Math.max(0, num(sourceDuration, 1));
+    const list = Array.isArray(raw) ? raw.slice(0, MIDI_MAX_NOTES_PER_CLIP) : [];
+    const notes = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const start = clampNum(item.start, 0, Math.max(0, max - MIDI_NOTE_MIN), 0);
+      const maxDuration = Math.max(MIDI_NOTE_MIN, max - start);
+      notes.push({
+        id: safeId(item.id, 'note'),
+        midi: Math.round(clampNum(item.midi, 0, 127, 60)),
+        start,
+        duration: clampNum(item.duration, MIDI_NOTE_MIN, maxDuration, Math.min(0.25, maxDuration)),
+        velocity: Math.round(clampNum(item.velocity, 1, 127, 100))
+      });
+    }
+    notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
+    return notes;
   }
 
   function blankProject() {
@@ -624,17 +719,28 @@
   function normalizeClip(c, index) {
     const duration = clampNum(c && c.duration, CLIP_MIN, 1e7, 1);
     const fadeMax = Math.min(MAX_FADE, duration);
-    return {
+    const kind = c && c.kind === 'midi' ? 'midi' : 'audio';
+    const offset = clampNum(c && c.offset, 0, 1e7, 0);
+    const sourceDuration = kind === 'midi'
+      ? Math.max(duration, offset + duration, clampNum(c && c.sourceDuration, duration, 1e7, Math.max(duration, offset + duration)))
+      : duration;
+    const clip = {
       id: safeId(c && c.id, 'clip'),
+      kind,
       bufferId: c && c.bufferId ? String(c.bufferId) : '',
       name: c && c.name ? String(c.name).slice(0, 90) : `Clip ${index + 1}`,
       start: clampNum(c && c.start, 0, 1e7, 0),
-      offset: clampNum(c && c.offset, 0, 1e7, 0),
+      offset,
       duration,
       gain: clampNum(c && c.gain, 0, 1.5, 1),
       fadeIn: clampNum(c && c.fadeIn, 0, fadeMax, 0.005),
       fadeOut: clampNum(c && c.fadeOut, 0, fadeMax, 0.02)
     };
+    if (kind === 'midi') {
+      clip.sourceDuration = sourceDuration;
+      clip.notes = normalizeMidiNotes(c && c.notes, sourceDuration);
+    }
+    return clip;
   }
 
   function normalizeTrack(t, index) {
@@ -643,9 +749,13 @@
     const sends = src.sends || {};
     const compHasFlag = Object.prototype.hasOwnProperty.call(comp, 'enabled');
     const ratio = clampNum(comp.ratio, 1, 20, compHasFlag ? 1 : 3);
+    const clips = Array.isArray(src.clips) ? src.clips.map(normalizeClip) : [];
+    const kind = src.kind === 'midi' || clips.some((clip) => clip.kind === 'midi') ? 'midi' : 'audio';
     return {
       id: safeId(src.id, 'trk'),
-      name: String(src.name || `Audio ${index + 1}`).slice(0, 60),
+      name: String(src.name || `${kind === 'midi' ? 'MIDI' : 'Audio'} ${index + 1}`).slice(0, 60),
+      kind,
+      instrument: kind === 'midi' ? normalizeMidiInstrument(src.instrument) : '',
       color: /^#[0-9a-f]{6}$/i.test(String(src.color || '')) ? String(src.color) : TRACK_COLORS[index % TRACK_COLORS.length],
       groupId: src.groupId ? String(src.groupId).slice(0, 96) : '',
       gain: clampNum(src.gain, 0, 1.2, 0.8),
@@ -665,7 +775,7 @@
         delay: clampNum(sends.delay, 0, 1, 0)
       },
       automation: normalizeTrackAutomation(src.automation),
-      clips: Array.isArray(src.clips) ? src.clips.map(normalizeClip) : []
+      clips
     };
   }
 
@@ -766,6 +876,8 @@
       tracks: project.tracks.map((t) => ({
         id: t.id,
         name: t.name,
+        kind: t.kind || 'audio',
+        instrument: t.instrument || '',
         color: t.color,
         groupId: t.groupId || '',
         gain: t.gain,
@@ -786,6 +898,32 @@
   let eqResponseFrame = 0;
 
   let project = blankProject();
+  const midiView = {
+    clipId: null,
+    selectedNoteId: null,
+    drag: null,
+    pxPerBeat: 32,
+    keyWidth: 64,
+    rulerHeight: 22,
+    rowHeight: 10,
+    low: MIDI_EDITOR_LOW,
+    high: MIDI_EDITOR_HIGH,
+    renderTimer: 0
+  };
+  const midiRenderState = new Map();
+  const midiRenderTokens = new Map();
+  let midiPreviewNoise = null;
+  let midiPreviewBus = null;
+  let midiAudition = null;
+  let midiPlayheadFrame = 0;
+  let aiWriteGranted = false;
+  let aiLastLockId = '';
+  let aiConsoleBusy = false;
+  let aiPollTimer = null;
+  const aiAudit = [];
+  const aiRateEvents = [];
+  let midiInputAccess = null;
+  const midiInputHandlers = new Map();
   const ui = {
     selectedTrackId: null,
     selectedClipId: null,
@@ -2448,6 +2586,14 @@
     ensureSelection();
     rebuildLiveGraph();
     renderAll();
+    if (el.midiDialog && el.midiDialog.open) refreshMidiStudio();
+    if (listMidiClips().length) {
+      syncMidiRenders().then(() => {
+        renderTracks();
+        scheduleOverviewRender();
+        if (el.midiDialog && el.midiDialog.open) refreshMidiStudio();
+      }).catch((error) => console.error('[Studio] MIDI undo render failed', error));
+    }
     if (wasPlaying) play({ startPos: pos });
   }
 
@@ -3286,7 +3432,7 @@
   function makeClipElement(track, clip) {
     const rec = getBufferRecord(clip.bufferId);
     const node = document.createElement('div');
-    node.className = 'clip';
+    node.className = `clip${clip.kind === 'midi' ? ' midi-clip' : ''}`;
     node.dataset.clipId = clip.id;
     node.dataset.trackId = track.id;
     node.style.left = `${clip.start * ui.zoom}px`;
@@ -3321,6 +3467,14 @@
       else if (event.target.closest('.clip-handle.right')) mode = 'trim-right';
       beginClipDrag(event, track, clip, node, mode);
     });
+    if (clip.kind === 'midi') {
+      node.addEventListener('dblclick', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        selectClip(track.id, clip.id);
+        openMidiStudio(clip.id);
+      });
+    }
     return node;
   }
 
@@ -3396,6 +3550,7 @@
 
   function getTempoFitPlan(track, targetBpm) {
     if (!track) return { ok: false, reason: 'Select a track line first.' };
+    if (track.clips.some((clip) => clip.kind === 'midi')) return { ok: false, reason: 'MIDI clips are note data. Use MIDI Studio to edit their timing.' };
     const sources = getTrackSources(track);
     if (!sources.length) return { ok: false, reason: 'No audio on this track yet.' };
     const bpms = [];
@@ -3803,7 +3958,7 @@
     for (const group of project.groups || []) fragment.appendChild(makeGroupRow(group));
     for (const track of project.tracks) {
       const row = document.createElement('div');
-      row.className = 'track-row';
+      row.className = `track-row${track.kind === 'midi' ? ' midi-track' : ''}`;
       row.dataset.trackId = track.id;
       row.style.setProperty('--tc', track.color);
       row.innerHTML = `
@@ -4644,6 +4799,7 @@
         el.clipControls.hidden = true;
       }
     }
+    updateMidiChannelSection(track || null, clip || null);
 
     const master = project.master;
     el.masterGain.value = String(master.gain);
@@ -4955,12 +5111,16 @@
       }
       if (mode === 'move' && dropTargetTrackId && dropTargetTrackId !== track.id) {
         const targetTrack = getTrack(dropTargetTrackId);
-        if (targetTrack) {
+        if (targetTrack && (clip.kind !== 'midi' || targetTrack.kind === 'midi')) {
           const index = track.clips.findIndex((c) => c.id === clip.id);
           if (index >= 0) track.clips.splice(index, 1);
           targetTrack.clips.push(clip);
           ui.selectedTrackId = targetTrack.id;
           ui.selectedClipId = clip.id;
+          if (clip.kind === 'midi') {
+            midiRenderState.delete(clip.id);
+            queueMidiRender(clip.id);
+          }
         }
       }
       endEdit(label);
@@ -5144,7 +5304,13 @@
         id: newId('clip'),
         start: found.clip.start + found.clip.duration
       };
+      if (copy.kind === 'midi') {
+        const clonedId = cloneMidiBufferRecord(copy.bufferId, copy.name);
+        if (clonedId) copy.bufferId = clonedId;
+        copy.notes = deepClone(copy.notes || []);
+      }
       found.track.clips.push(copy);
+      if (copy.kind === 'midi') midiRenderState.set(copy.id, midiClipSignature(copy, found.track));
       ui.selectedClipId = copy.id;
     });
     if (!ok) return;
@@ -5153,10 +5319,13 @@
 
   function storeClipClipboard(clip) {
     clipClipboard = {
+      kind: clip.kind || 'audio',
       bufferId: clip.bufferId,
       name: clip.name,
       offset: clip.offset,
       duration: clip.duration,
+      sourceDuration: clip.sourceDuration,
+      notes: clip.kind === 'midi' ? deepClone(clip.notes || []) : undefined,
       gain: clip.gain,
       fadeIn: clip.fadeIn,
       fadeOut: clip.fadeOut
@@ -5204,11 +5373,18 @@
       return;
     }
     const target = getSelectedTrack();
-    const needsTrack = !target;
+    let needsTrack = !target;
     const start = snapValue(ui.position);
     const ok = structuralChange('Paste clip', () => {
       let destination = target;
-      if (!destination) {
+      if (clipClipboard.kind === 'midi') {
+        if (!destination || destination.kind !== 'midi') {
+          destination = makeMidiTrack(trackNameUnique('Pasted MIDI'), MIDI_DEFAULT_INSTRUMENT, nextColorIndex());
+          project.tracks.push(destination);
+          project.modules.tracks[destination.id] = true;
+          needsTrack = true;
+        }
+      } else if (!destination) {
         destination = makeTrack(trackNameUnique('Pasted audio'), nextColorIndex());
         project.tracks.push(destination);
       }
@@ -5217,11 +5393,24 @@
         id: newId('clip'),
         start
       };
+      if (clip.kind === 'midi') {
+        const clonedId = cloneMidiBufferRecord(clip.bufferId, clip.name);
+        if (clonedId) clip.bufferId = clonedId;
+        clip.notes = deepClone(clipClipboard.notes || []);
+        clip.sourceDuration = clipClipboard.sourceDuration || Math.max(clip.duration, clip.offset + clip.duration);
+      } else {
+        delete clip.notes;
+        delete clip.sourceDuration;
+        delete clip.kind;
+        clip.kind = 'audio';
+      }
       destination.clips.push(clip);
+      if (clip.kind === 'midi') midiRenderState.delete(clip.id);
       ui.selectedTrackId = destination.id;
       ui.selectedClipId = clip.id;
     }, { rebuild: needsTrack });
     if (!ok) return;
+    if (clipClipboard && clipClipboard.kind === 'midi' && ui.selectedClipId) queueMidiRender(ui.selectedClipId);
     showToast('Clip pasted at the playhead.', 'ok', 1800);
   }
 
@@ -5246,10 +5435,16 @@
         fadeIn: Math.min(0.005, rightDuration),
         fadeOut: Math.min(clip.fadeOut, rightDuration)
       };
+      if (right.kind === 'midi') {
+        const clonedId = cloneMidiBufferRecord(right.bufferId, right.name);
+        if (clonedId) right.bufferId = clonedId;
+        right.notes = deepClone(right.notes || []);
+      }
       clip.duration = leftDuration;
       clip.fadeIn = Math.min(clip.fadeIn, leftDuration);
       clip.fadeOut = Math.min(0.005, leftDuration);
       track.clips.push(right);
+      if (right.kind === 'midi') midiRenderState.set(right.id, midiClipSignature(right, track));
       ui.selectedClipId = right.id;
     });
     if (!ok) return;
@@ -5396,6 +5591,94 @@
       }
     }
   };
+
+  const MIDI_INSTRUMENTS = {
+    piano: {
+      name: 'Concert Piano', kind: 'synth', gm: 0,
+      preset: {
+        layers: [
+          { wave: 'triangle', gain: 0.55, detune: -2 },
+          { wave: 'sine', gain: 0.34, detune: 5 }
+        ],
+        attack: 0.002, decay: 0.55, sustain: 0.12, release: 0.32,
+        cutoff: 3000, q: 0.5, cutoffEnd: 1100, filterDecay: 0.8, gain: 0.52
+      }
+    },
+    epiano: {
+      name: 'Electric Piano', kind: 'synth', gm: 4,
+      preset: {
+        layers: [
+          { wave: 'sine', gain: 0.62, detune: 0 },
+          { wave: 'triangle', gain: 0.34, detune: 7 },
+          { wave: 'sine', gain: 0.16, detune: -12 }
+        ],
+        attack: 0.004, decay: 0.42, sustain: 0.18, release: 0.28,
+        cutoff: 2500, q: 0.7, cutoffEnd: 1300, filterDecay: 0.55, gain: 0.42
+      }
+    },
+    guitar: {
+      name: 'Nylon Guitar', kind: 'synth', gm: 24,
+      preset: {
+        layers: [
+          { wave: 'triangle', gain: 0.58, detune: 0 },
+          { wave: 'sawtooth', gain: 0.16, detune: 4 }
+        ],
+        attack: 0.003, decay: 0.32, sustain: 0.08, release: 0.18,
+        cutoff: 2300, q: 0.8, cutoffEnd: 850, filterDecay: 0.42, gain: 0.42
+      }
+    },
+    strings: {
+      name: 'String Ensemble', kind: 'synth', gm: 48,
+      preset: {
+        layers: [
+          { wave: 'sawtooth', gain: 0.31, detune: -8 },
+          { wave: 'sawtooth', gain: 0.31, detune: 8 },
+          { wave: 'triangle', gain: 0.22, detune: 0 }
+        ],
+        attack: 0.24, decay: 0.4, sustain: 0.82, release: 0.5,
+        cutoff: 2100, q: 0.45, cutoffEnd: 1400, filterDecay: 1.1, gain: 0.23
+      }
+    },
+    pad: { name: 'Warm Pad', kind: 'synth', gm: 89, preset: SYNTH_PRESETS['Warm Pad'] },
+    bass: { name: 'Sub Bass', kind: 'synth', gm: 38, preset: SYNTH_PRESETS['Sub Bass'] },
+    pluck: { name: 'Glass Pluck', kind: 'synth', gm: 80, preset: SYNTH_PRESETS['Glass Pluck'] },
+    lead: { name: 'Acid Lead', kind: 'synth', gm: 81, preset: SYNTH_PRESETS['Acid Lead'] },
+    drums: { name: 'Synth Drums', kind: 'drums', gm: 0, preset: null }
+  };
+
+  function getMidiInstrument(instrumentId) {
+    const id = normalizeMidiInstrument(instrumentId);
+    return { id, ...MIDI_INSTRUMENTS[id] };
+  }
+
+  function midiInstrumentForGmProgram(program, channel) {
+    if (Number(channel) === 9) return 'drums';
+    const gm = Math.max(0, Math.min(127, Math.round(num(program, 0))));
+    if (gm <= 3) return 'piano';
+    if (gm <= 7) return 'epiano';
+    if (gm >= 24 && gm <= 31) return 'guitar';
+    if (gm >= 32 && gm <= 39) return 'bass';
+    if (gm >= 40 && gm <= 47) return 'strings';
+    if (gm >= 48 && gm <= 55) return 'strings';
+    if (gm >= 56 && gm <= 71) return 'lead';
+    if (gm >= 72 && gm <= 79) return 'pluck';
+    if (gm >= 80 && gm <= 87) return 'lead';
+    if (gm >= 88 && gm <= 95) return 'pad';
+    if (gm >= 104 && gm <= 111) return 'guitar';
+    if (gm >= 112 && gm <= 119) return 'drums';
+    return 'epiano';
+  }
+
+  function midiDrumLane(midi) {
+    const note = Math.round(num(midi, 36));
+    if (note === 35 || note === 36) return 'kick';
+    if (note === 37 || note === 38 || note === 40) return 'snare';
+    if (note === 39) return 'clap';
+    if (note === 42 || note === 44) return 'closedHat';
+    if ([46, 49, 51, 52, 53, 55, 57, 59].includes(note)) return 'openHat';
+    if (note >= 60 && note <= 69) return 'clap';
+    return 'closedHat';
+  }
 
   const LOOP_CATEGORY_META = {
     beats: { label: 'Beats', color: '#e4ae61', icon: 'drum' },
@@ -5637,6 +5920,51 @@
       }
     }
     return context.startRendering();
+  }
+
+  function scheduleMidiNoteVoice(ctx, dest, note, instrumentId, when, durationOverride, velocityOverride, noise) {
+    const instrument = getMidiInstrument(instrumentId);
+    const velocity = velocityOverride != null ? velocityOverride : note.velocity;
+    if (instrument.kind === 'drums') {
+      scheduleDrumHit(ctx, dest, midiDrumLane(note.midi), when, clampNum(velocity / 127, 0, 1, 0.8), noise);
+      return;
+    }
+    scheduleSynthVoice(
+      ctx,
+      dest,
+      note.midi,
+      when,
+      Math.max(MIDI_NOTE_MIN, durationOverride != null ? durationOverride : note.duration),
+      instrument.preset,
+      clampNum(velocity / 127, 0, 1, 0.8)
+    );
+  }
+
+  async function renderMidiSource(notes, instrumentId, sourceDuration, sampleRate) {
+    const rate = Math.max(8000, num(sampleRate, audio.ctx ? audio.ctx.sampleRate : 48000));
+    const duration = clampNum(sourceDuration, MIDI_NOTE_MIN, MAX_FADE, 4);
+    const context = new OfflineAudioContext(2, Math.max(1, Math.ceil(duration * rate)), rate);
+    const instrument = getMidiInstrument(instrumentId);
+    const noise = instrument.kind === 'drums' ? makeNoiseBuffer(context, 2) : null;
+    const ordered = (Array.isArray(notes) ? notes : []).slice().sort((a, b) => a.start - b.start || a.midi - b.midi);
+    for (const note of ordered) {
+      const start = clampNum(note.start, 0, Math.max(0, duration - MIDI_NOTE_MIN), 0);
+      const noteDuration = clampNum(note.duration, MIDI_NOTE_MIN, Math.max(MIDI_NOTE_MIN, duration - start), MIDI_NOTE_MIN);
+      scheduleMidiNoteVoice(context, context.destination, note, instrumentId, start + 0.002, noteDuration, note.velocity, noise);
+    }
+    return context.startRendering();
+  }
+
+  async function createMidiBufferRecord(notes, instrumentId, sourceDuration, name) {
+    const buffer = await renderMidiSource(notes, instrumentId, sourceDuration, audio.ctx.sampleRate);
+    return createBufferRecord(buffer, name || 'MIDI', null, {
+      bpm: project.bpm,
+      bpmConfidence: 1,
+      bpmSource: 'midi',
+      bpmStatus: 'ready',
+      origin: 'midi',
+      originDetail: getMidiInstrument(instrumentId).name
+    });
   }
 
   // ------------------------------------------------------------
@@ -6085,6 +6413,1909 @@
       ui.selectedClipId = clip.id;
     }, { rebuild: buildTrack });
     showToast(`${presetName} loop added at bar ${Math.round(start / barSec()) + 1}.`, 'ok', 2600);
+  }
+
+  // ------------------------------------------------------------
+  // MIDI Studio: data, render, and import/export
+  // ------------------------------------------------------------
+  function populateMidiInstrumentSelects() {
+    if (!el.midiInstrument || !el.trackInstrumentSelect) return;
+    const markup = MIDI_INSTRUMENT_IDS.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(MIDI_INSTRUMENTS[id].name)}</option>`).join('');
+    if (el.midiInstrument.options.length !== MIDI_INSTRUMENT_IDS.length) el.midiInstrument.innerHTML = markup;
+    if (el.trackInstrumentSelect.options.length !== MIDI_INSTRUMENT_IDS.length) el.trackInstrumentSelect.innerHTML = markup;
+    if (!el.midiInstrument.value) el.midiInstrument.value = MIDI_DEFAULT_INSTRUMENT;
+  }
+
+  function listMidiClips() {
+    const result = [];
+    for (const track of project.tracks) {
+      for (const clip of track.clips) {
+        if (clip.kind === 'midi') result.push({ track, clip });
+      }
+    }
+    return result;
+  }
+
+  function getMidiClipById(clipId) {
+    if (!clipId) return null;
+    for (const track of project.tracks) {
+      const clip = track.clips.find((item) => item.id === clipId);
+      if (clip) return { track, clip };
+    }
+    return null;
+  }
+
+  function getSelectedMidiClip() {
+    const found = getSelectedClip();
+    if (found && found.clip.kind === 'midi') return found;
+    const track = getSelectedTrack();
+    if (track && track.kind === 'midi') {
+      const clip = track.clips.find((item) => item.kind === 'midi');
+      if (clip) return { track, clip };
+    }
+    return null;
+  }
+
+  function midiExportClipTitle(track, clip) {
+    const bar = Math.max(1, Math.round(clip.start / barSec()) + 1);
+    return `${track.name} · ${clip.name} · bar ${bar}`;
+  }
+
+  function midiClipSignature(clip, track) {
+    return `${track.instrument}|${(clip.sourceDuration || 0).toFixed(4)}|${clip.notes.map((note) => `${note.midi},${note.start.toFixed(4)},${note.duration.toFixed(4)},${note.velocity}`).join(';')}`;
+  }
+
+  function cloneMidiBufferRecord(sourceId, name) {
+    const source = getBufferRecord(sourceId);
+    if (!source) return '';
+    const copy = {
+      ...source,
+      id: newId('buf'),
+      name: name || source.name,
+      buffer: source.buffer,
+      peaks: source.peaks
+    };
+    buffers.set(copy.id, copy);
+    return copy.id;
+  }
+
+  function adoptMidiRenderSignatures() {
+    midiRenderState.clear();
+    for (const { track, clip } of listMidiClips()) {
+      midiRenderState.set(clip.id, midiClipSignature(clip, track));
+    }
+  }
+
+  async function renderMidiClipFor(track, clip, options = {}) {
+    if (!track || !clip || clip.kind !== 'midi' || !audio.ctx) return;
+    const rec = getBufferRecord(clip.bufferId);
+    if (!rec) return;
+    const signature = midiClipSignature(clip, track);
+    if (!options.force && rec.origin === 'midi' && midiRenderState.get(clip.id) === signature) return;
+    const token = (midiRenderTokens.get(clip.id) || 0) + 1;
+    midiRenderTokens.set(clip.id, token);
+    const sourceDuration = clampNum(clip.sourceDuration, MIDI_NOTE_MIN, MAX_FADE, Math.max(clip.offset + clip.duration, clip.duration));
+    const buffer = await renderMidiSource(clip.notes, track.instrument, sourceDuration, audio.ctx.sampleRate);
+    if (midiRenderTokens.get(clip.id) !== token) return;
+    if (!getTrack(track.id) || !track.clips.some((item) => item.id === clip.id)) return;
+    rec.buffer = buffer;
+    rec.duration = buffer.duration;
+    rec.peaks = computePeaks(buffer);
+    rec.name = clip.name || rec.name;
+    rec.bpm = project.bpm;
+    rec.bpmConfidence = 1;
+    rec.bpmSource = 'midi';
+    rec.bpmStatus = 'ready';
+    rec.origin = 'midi';
+    rec.originDetail = getMidiInstrument(track.instrument).name;
+    rec.fileInfo = null;
+    rec.scanCtx = null;
+    rec.scanError = '';
+    clip.sourceDuration = buffer.duration;
+    midiRenderState.set(clip.id, midiClipSignature(clip, track));
+    savedBufferIds.delete(rec.id);
+    markDirty();
+    if (el.midiDialog && el.midiDialog.open && midiView.clipId === clip.id) drawMidiRoll();
+  }
+
+  async function syncMidiRenders() {
+    for (const { track, clip } of listMidiClips()) {
+      const rec = getBufferRecord(clip.bufferId);
+      if (!rec) continue;
+      if (midiRenderState.get(clip.id) === midiClipSignature(clip, track) && rec.origin === 'midi') continue;
+      await renderMidiClipFor(track, clip);
+    }
+  }
+
+  function queueMidiRender(clipId) {
+    if (midiView.renderTimer) window.clearTimeout(midiView.renderTimer);
+    midiView.renderTimer = window.setTimeout(() => {
+      midiView.renderTimer = 0;
+      syncMidiRenders().then(() => {
+        if (!exporting) {
+          renderTracks();
+          scheduleOverviewRender();
+        }
+      }).catch((error) => console.error('[Studio] MIDI render failed', error));
+    }, 130);
+  }
+
+  async function createMidiClipForTrack(track, options = {}) {
+    const duration = clampNum(options.duration, CLIP_MIN, MAX_FADE, 4 * barSec());
+    const sourceDuration = clampNum(options.sourceDuration || duration, duration, MAX_FADE, duration);
+    const notes = normalizeMidiNotes(options.notes, sourceDuration);
+    const name = options.name ? String(options.name).slice(0, 90) : `${getMidiInstrument(track.instrument).name} · ${Math.round(sourceDuration / barSec())} bars`;
+    const rec = await createMidiBufferRecord(notes, track.instrument, sourceDuration, name);
+    const clip = {
+      id: newId('clip'),
+      kind: 'midi',
+      bufferId: rec.id,
+      name,
+      start: clampNum(options.start, 0, 1e7, 0),
+      offset: 0,
+      duration,
+      sourceDuration,
+      gain: clampNum(options.gain, 0, 1.5, 1),
+      fadeIn: clampNum(options.fadeIn, 0, Math.min(MAX_FADE, duration), 0.005),
+      fadeOut: clampNum(options.fadeOut, 0, Math.min(MAX_FADE, duration), 0.02),
+      notes
+    };
+    midiRenderState.set(clip.id, midiClipSignature(clip, track));
+    return clip;
+  }
+
+  async function addMidiTrackFromControls(options = {}) {
+    if (recording) {
+      showToast('Stop recording before adding a MIDI track.');
+      return null;
+    }
+    if (!audio.ctx) {
+      showToast('Web Audio is not available in this browser.');
+      return null;
+    }
+    const instrument = normalizeMidiInstrument(options.instrument || (el.midiInstrument && el.midiInstrument.value));
+    const bars = clampNum(options.bars || (el.midiNewBars && el.midiNewBars.value), 1, 64, 4);
+    const start = nearestBar(options.start != null ? options.start : ui.position);
+    const duration = bars * barSec();
+    const trackLabel = options.name ? String(options.name).slice(0, 60) : getMidiInstrument(instrument).name;
+    const track = makeMidiTrack(trackNameUnique(trackLabel), instrument, nextColorIndex());
+    try {
+      const clip = await createMidiClipForTrack(track, {
+        name: options.clipName || `${bars}-bar MIDI`,
+        start,
+        duration,
+        notes: options.notes || []
+      });
+      const ok = structuralChange('Add MIDI track', () => {
+        project.tracks.push(track);
+        project.modules.tracks[track.id] = true;
+        track.clips.push(clip);
+        ui.selectedTrackId = track.id;
+        ui.selectedClipId = clip.id;
+      }, { rebuild: true });
+      if (!ok) return null;
+      if (options.open !== false) {
+        if (!el.midiDialog.open) openMidiStudio(clip.id);
+        else loadMidiClip(clip.id, true);
+      }
+      if (options.silent !== true) showToast(`MIDI track added at bar ${Math.round(start / barSec()) + 1}.`, 'ok', 2200);
+      return { track, clip };
+    } catch (error) {
+      console.error('[Studio] MIDI track creation failed', error);
+      showToast('Could not render the MIDI track.', 'error', 4200);
+      return null;
+    }
+  }
+
+  async function addMidiClipToExistingTrack() {
+    if (recording) {
+      showToast('Stop recording before adding a MIDI clip.');
+      return;
+    }
+    const found = currentMidiStudioClip();
+    const selected = getSelectedTrack();
+    const track = found ? found.track : (selected && selected.kind === 'midi' ? selected : null);
+    if (!track || track.kind !== 'midi') {
+      showToast('Select a MIDI track first, or create a new MIDI track.');
+      return;
+    }
+    const bars = clampNum(el.midiNewBars && el.midiNewBars.value, 1, 32, 4);
+    const duration = bars * barSec();
+    const start = nearestBar(ui.position);
+    try {
+      const clip = await createMidiClipForTrack(track, {
+        name: `${bars}-bar MIDI`,
+        start,
+        duration,
+        notes: []
+      });
+      const ok = structuralChange('Add MIDI clip', () => {
+        track.clips.push(clip);
+        ui.selectedTrackId = track.id;
+        ui.selectedClipId = clip.id;
+      });
+      if (!ok) return;
+      if (el.midiDialog.open) loadMidiClip(clip.id, true);
+      showToast(`New MIDI clip added at bar ${Math.round(start / barSec()) + 1}.`, 'ok', 2000);
+    } catch (error) {
+      console.error('[Studio] MIDI clip creation failed', error);
+      showToast('Could not render the new MIDI clip.', 'error', 3600);
+    }
+  }
+
+  async function setTrackInstrument(track, instrument) {
+    if (!track || track.kind !== 'midi') return;
+    const next = normalizeMidiInstrument(instrument);
+    if (track.instrument === next) {
+      if (el.midiInstrument) el.midiInstrument.value = next;
+      if (el.trackInstrumentSelect) el.trackInstrumentSelect.value = next;
+      return;
+    }
+    beginEdit();
+    track.instrument = next;
+    endEdit('Change MIDI instrument');
+    if (el.midiInstrument) el.midiInstrument.value = next;
+    if (el.trackInstrumentSelect) el.trackInstrumentSelect.value = next;
+    for (const clip of track.clips) if (clip.kind === 'midi') queueMidiRender(clip.id);
+    if (el.midiDialog && el.midiDialog.open && midiView.clipId && getMidiClipById(midiView.clipId)) drawMidiRoll();
+  }
+
+  function collectMidiExportTracks() {
+    const out = [];
+    for (const track of project.tracks) {
+      const notes = [];
+      for (const clip of track.clips) {
+        if (clip.kind !== 'midi') continue;
+        const windowStart = clip.offset;
+        const windowEnd = clip.offset + clip.duration;
+        for (const note of clip.notes || []) {
+          const noteEnd = note.start + note.duration;
+          const start = Math.max(note.start, windowStart);
+          const end = Math.min(noteEnd, windowEnd);
+          if (end <= start + 0.0005) continue;
+          notes.push({
+            midi: note.midi,
+            velocity: note.velocity,
+            startSeconds: clip.start + (start - clip.offset),
+            durationSeconds: Math.max(MIDI_NOTE_MIN, end - start)
+          });
+        }
+      }
+      if (!notes.length) continue;
+      const instrument = getMidiInstrument(track.instrument);
+      out.push({
+        name: track.name,
+        instrument: track.instrument,
+        gmProgram: instrument.gm,
+        notes: notes.sort((a, b) => a.startSeconds - b.startSeconds || a.midi - b.midi)
+      });
+    }
+    return out;
+  }
+
+  function buildMidiExport() {
+    if (!window.MidiFile || typeof window.MidiFile.write !== 'function') throw new Error('The MIDI file library is not loaded.');
+    const tracks = collectMidiExportTracks();
+    if (!tracks.length) throw new Error('There are no MIDI notes to export.');
+    const bytes = window.MidiFile.write({
+      bpm: project.bpm,
+      beatsPerBar: project.beatsPerBar,
+      ticksPerQuarter: 480,
+      tracks
+    });
+    return { bytes, tracks, filename: `${slugify(project.name)}.mid` };
+  }
+
+  function exportMidiFile() {
+    try {
+      const result = buildMidiExport();
+      downloadBlob(new Blob([result.bytes], { type: 'audio/midi' }), result.filename);
+      showToast(`MIDI file exported: ${result.filename} (${result.tracks.length} track${result.tracks.length === 1 ? '' : 's'}).`, 'ok', 3200);
+    } catch (error) {
+      showToast(error.message || 'No MIDI was exported.', 'error', 3600);
+    }
+  }
+
+  async function importMidiFile(file) {
+    if (!file) return;
+    if (recording) {
+      showToast('Stop recording before importing MIDI.');
+      return;
+    }
+    if (!window.MidiFile || typeof window.MidiFile.parse !== 'function') {
+      showToast('The MIDI file library did not load.', 'error', 4200);
+      return;
+    }
+    if (importBusy || exporting) {
+      showToast('Wait for the current import or export to finish.');
+      return;
+    }
+    importBusy = true;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const parsed = window.MidiFile.parse(bytes);
+      const groups = (parsed.tracks || []).filter((group) => group.notes && group.notes.length);
+      if (!groups.length) throw new Error('No playable note events were found in that MIDI file.');
+      const taken = new Set(project.tracks.map((track) => track.name));
+      const uniqueName = (base) => {
+        const candidate = String(base || 'MIDI').slice(0, 60);
+        if (!taken.has(candidate)) {
+          taken.add(candidate);
+          return candidate;
+        }
+        let n = 2;
+        while (taken.has(`${candidate} ${n}`)) n += 1;
+        const name = `${candidate} ${n}`;
+        taken.add(name);
+        return name;
+      };
+      const additions = [];
+      for (const group of groups) {
+        const instrument = midiInstrumentForGmProgram(group.program, group.channel);
+        const minStart = Math.min(...group.notes.map((note) => note.startSeconds));
+        const maxEnd = Math.max(...group.notes.map((note) => note.startSeconds + note.durationSeconds));
+        const sourceDuration = Math.max(MIDI_NOTE_MIN, maxEnd - minStart);
+        const notes = normalizeMidiNotes(group.notes.map((note) => ({
+          midi: note.midi,
+          start: Math.max(0, note.startSeconds - minStart),
+          duration: note.durationSeconds,
+          velocity: note.velocity
+        })), sourceDuration);
+        const track = makeMidiTrack(uniqueName(group.name), instrument, nextColorIndex());
+        const clip = await createMidiClipForTrack(track, {
+          name: 'Imported MIDI',
+          start: Math.max(0, minStart),
+          duration: sourceDuration,
+          sourceDuration,
+          notes
+        });
+        additions.push({ track, clip });
+      }
+      const noContent = project.tracks.every((track) => track.clips.length === 0);
+      const nextBpm = parsed.bpm >= 40 && parsed.bpm <= 240 ? parsed.bpm : project.bpm;
+      const ts = parsed.timeSignature || {};
+      const nextMeter = [3, 4, 5, 6].includes(Number(ts.numerator)) ? Number(ts.numerator) : project.beatsPerBar;
+      const ok = structuralChange('Import MIDI', () => {
+        if (noContent) {
+          project.bpm = nextBpm;
+          project.beatsPerBar = nextMeter;
+        }
+        for (const entry of additions) {
+          project.tracks.push(entry.track);
+          project.modules.tracks[entry.track.id] = true;
+          entry.track.clips.push(entry.clip);
+        }
+        const first = additions[0];
+        ui.selectedTrackId = first.track.id;
+        ui.selectedClipId = first.clip.id;
+      }, { rebuild: true });
+      if (!ok) return;
+      if (noContent) {
+        for (const entry of additions) {
+          const rec = getBufferRecord(entry.clip.bufferId);
+          if (rec) {
+            rec.bpm = project.bpm;
+            rec.bpmConfidence = 1;
+            rec.bpmSource = 'midi';
+            savedBufferIds.delete(rec.id);
+          }
+        }
+        markDirty();
+      }
+      adoptMidiRenderSignatures();
+      if (el.midiDialog.open) loadMidiClip(additions[0].clip.id, true);
+      showToast(`Imported ${additions.length} MIDI track${additions.length === 1 ? '' : 's'}${noContent ? ` at ${formatBpmValue(project.bpm)} BPM` : ''}.`, 'ok', 3600);
+    } catch (error) {
+      console.error('[Studio] MIDI import failed', error);
+      showToast(`Could not import MIDI: ${error.message || 'invalid file'}`, 'error', 5200);
+    } finally {
+      importBusy = false;
+      if (el.midiImportInput) el.midiImportInput.value = '';
+    }
+  }
+
+  // ------------------------------------------------------------
+  // MIDI Studio: dialog, piano roll, input, and audition
+  // ------------------------------------------------------------
+  function ensureMidiPreviewBus() {
+    if (!audio.ctx) return null;
+    if (!midiPreviewBus) {
+      midiPreviewBus = audio.ctx.createGain();
+      midiPreviewBus.gain.value = 0.72;
+      midiPreviewBus.connect(audio.ctx.destination);
+    }
+    return midiPreviewBus;
+  }
+
+  function previewMidiNote(track, note, durationOverride) {
+    if (!audio.ctx || !track || !note) return;
+    if (audio.ctx.state === 'suspended') {
+      audio.ctx.resume().catch(() => {});
+    }
+    const bus = ensureMidiPreviewBus();
+    if (!bus) return;
+    if (!midiPreviewNoise) midiPreviewNoise = makeNoiseBuffer(audio.ctx, 2);
+    const instrument = getMidiInstrument(track.instrument);
+    const duration = Math.max(0.05, durationOverride != null ? durationOverride : Math.min(1.2, note.duration || 0.4));
+    scheduleMidiNoteVoice(
+      audio.ctx,
+      bus,
+      { midi: note.midi, velocity: note.velocity || 100, duration },
+      track.instrument,
+      audio.ctx.currentTime + 0.01,
+      duration,
+      note.velocity || 100,
+      instrument.kind === 'drums' ? midiPreviewNoise : null
+    );
+  }
+
+  function stopMidiAudition() {
+    if (!midiAudition) return;
+    const playing = midiAudition;
+    midiAudition = null;
+    try { playing.source.stop(); } catch (error) { /* already stopped */ }
+    try { playing.source.disconnect(); } catch (error) { /* no-op */ }
+    try { playing.gain.disconnect(); } catch (error) { /* no-op */ }
+    if (midiPlayheadFrame) {
+      cancelAnimationFrame(midiPlayheadFrame);
+      midiPlayheadFrame = 0;
+    }
+    if (el.midiAuditionBtn) {
+      el.midiAuditionBtn.setAttribute('aria-pressed', 'false');
+      el.midiAuditionBtn.textContent = 'Audition';
+    }
+  }
+
+  function auditionPosition() {
+    if (!midiAudition || !audio.ctx) return null;
+    const elapsed = audio.ctx.currentTime - midiAudition.startTime;
+    if (elapsed < 0 || elapsed > midiAudition.duration) return null;
+    return midiAudition.offset + elapsed;
+  }
+
+  function animateMidiPlayhead() {
+    midiPlayheadFrame = 0;
+    if (!midiAudition || !el.midiDialog || !el.midiDialog.open) {
+      if (midiAudition) stopMidiAudition();
+      return;
+    }
+    if (midiView.clipId === midiAudition.clipId) drawMidiRoll();
+    if (audio.ctx.currentTime - midiAudition.startTime >= midiAudition.duration + 0.04) {
+      stopMidiAudition();
+      return;
+    }
+    midiPlayheadFrame = requestAnimationFrame(animateMidiPlayhead);
+  }
+
+  async function toggleMidiAudition() {
+    if (midiAudition) {
+      stopMidiAudition();
+      return;
+    }
+    const found = currentMidiStudioClip();
+    if (!found || !audio.ctx) return;
+    try {
+      if (audio.ctx.state === 'suspended') await audio.ctx.resume();
+      await renderMidiClipFor(found.track, found.clip);
+      const rec = getBufferRecord(found.clip.bufferId);
+      if (!rec) {
+        showToast('This MIDI clip has no rendered audio yet.', 'error', 3200);
+        return;
+      }
+      const source = audio.ctx.createBufferSource();
+      source.buffer = rec.buffer;
+      const gain = audio.ctx.createGain();
+      gain.gain.value = 0.9;
+      source.connect(gain);
+      gain.connect(audio.ctx.destination);
+      const when = audio.ctx.currentTime + 0.035;
+      source.start(when, found.clip.offset, found.clip.duration);
+      midiAudition = {
+        source,
+        gain,
+        clipId: found.clip.id,
+        startTime: when,
+        offset: found.clip.offset,
+        duration: found.clip.duration
+      };
+      source.onended = () => {
+        if (midiAudition && midiAudition.source === source) {
+          midiAudition = null;
+          if (el.midiAuditionBtn) {
+            el.midiAuditionBtn.setAttribute('aria-pressed', 'false');
+            el.midiAuditionBtn.textContent = 'Audition';
+          }
+          if (el.midiDialog && el.midiDialog.open) drawMidiRoll();
+        }
+        try { source.disconnect(); } catch (error) { /* no-op */ }
+        try { gain.disconnect(); } catch (error) { /* no-op */ }
+      };
+      if (el.midiAuditionBtn) {
+        el.midiAuditionBtn.setAttribute('aria-pressed', 'true');
+        el.midiAuditionBtn.textContent = 'Stop audition';
+      }
+      drawMidiRoll();
+      midiPlayheadFrame = requestAnimationFrame(animateMidiPlayhead);
+    } catch (error) {
+      console.error('[Studio] MIDI audition failed', error);
+      showToast('Could not audition this MIDI clip.', 'error', 3600);
+    }
+  }
+
+  function currentMidiStudioClip() {
+    return getMidiClipById(midiView.clipId);
+  }
+
+  function getSelectedMidiNote() {
+    const found = currentMidiStudioClip();
+    if (!found) return null;
+    return found.clip.notes.find((note) => note.id === midiView.selectedNoteId) || null;
+  }
+
+  function midiSnapBeats() {
+    if (!el.midiSnap) return 0.5;
+    if (el.midiSnap.value === 'off') return 0;
+    const value = parseFloat(el.midiSnap.value);
+    return Number.isFinite(value) && value > 0 ? value : 0.5;
+  }
+
+  function snapMidiTime(time) {
+    const step = midiSnapBeats() * beatSec();
+    if (!step) return Math.max(0, time);
+    return Math.max(0, Math.round(time / step) * step);
+  }
+
+  function midiPitchAtY(y) {
+    const row = Math.floor((y - midiView.rulerHeight) / midiView.rowHeight);
+    return midiView.high - row;
+  }
+
+  function midiRowLabel(midi, instrument) {
+    if (instrument && instrument.kind === 'drums') {
+      const lane = midiDrumLane(midi);
+      if (midi === 36 || midi === 35) return 'Kick';
+      if (midi === 38 || midi === 40) return 'Snare';
+      if (midi === 39) return 'Clap';
+      if (midi === 42 || midi === 44) return 'Closed hat';
+      if (midi === 46 || midi === 49) return 'Open hat';
+      return lane === 'closedHat' ? '' : lane;
+    }
+    return midi % 12 === 0 ? midiToName(midi) : '';
+  }
+
+  function populateMidiClipSelect() {
+    if (!el.midiClipSelect) return;
+    const clips = listMidiClips();
+    if (!clips.length) {
+      el.midiClipSelect.innerHTML = '<option value="">No MIDI clips</option>';
+      el.midiClipSelect.disabled = true;
+      return;
+    }
+    el.midiClipSelect.disabled = false;
+    el.midiClipSelect.innerHTML = clips.map(({ track, clip }) => `<option value="${escapeHtml(clip.id)}">${escapeHtml(midiExportClipTitle(track, clip))}</option>`).join('');
+    if (midiView.clipId && clips.some(({ clip }) => clip.id === midiView.clipId)) el.midiClipSelect.value = midiView.clipId;
+  }
+
+  function updateMidiSelectionFields() {
+    const found = currentMidiStudioClip();
+    const note = getSelectedMidiNote();
+    const has = !!(found && note);
+    if (el.midiNoteCount && found) el.midiNoteCount.textContent = `${found.clip.notes.length} note${found.clip.notes.length === 1 ? '' : 's'}`;
+    if (el.midiSelectedLabel) {
+      el.midiSelectedLabel.textContent = has
+        ? `${midiToName(note.midi)} · MIDI ${note.midi} · velocity ${note.velocity}`
+        : 'No note selected';
+    }
+    const fields = [el.midiNotePitch, el.midiNoteStart, el.midiNoteLength, el.midiNoteVelocity];
+    for (const field of fields) if (field) field.disabled = !has;
+    if (el.midiDeleteNoteBtn) el.midiDeleteNoteBtn.disabled = !has;
+    if (!has) return;
+    const beat = beatSec();
+    if (el.midiNotePitch) el.midiNotePitch.value = String(note.midi);
+    if (el.midiNoteStart) el.midiNoteStart.value = String(Math.round((note.start / beat) * 100) / 100);
+    if (el.midiNoteLength) el.midiNoteLength.value = String(Math.round((note.duration / beat) * 100) / 100);
+    if (el.midiNoteVelocity) el.midiNoteVelocity.value = String(note.velocity);
+  }
+
+  function refreshMidiStudio() {
+    populateMidiInstrumentSelects();
+    if (!el.midiDialog) return;
+    const found = getMidiClipById(midiView.clipId);
+    if (!found) midiView.clipId = null;
+    if (el.midiClipSelect) {
+      populateMidiClipSelect();
+      if (found) el.midiClipSelect.value = found.clip.id;
+    }
+    if (el.midiEmpty) el.midiEmpty.hidden = !!found;
+    if (el.midiEditor) el.midiEditor.hidden = !found;
+    if (el.midiExportBtn) el.midiExportBtn.disabled = !listMidiClips().length;
+    if (!found) {
+      if (el.midiNoteCount) el.midiNoteCount.textContent = '0 notes';
+      updateMidiSelectionFields();
+      return;
+    }
+    const { track, clip } = found;
+    if (el.midiInstrument) el.midiInstrument.value = track.instrument;
+    if (el.trackInstrumentSelect) el.trackInstrumentSelect.value = track.instrument;
+    if (el.midiNoteCount) el.midiNoteCount.textContent = `${clip.notes.length} note${clip.notes.length === 1 ? '' : 's'}`;
+    if (midiView.selectedNoteId && !clip.notes.some((note) => note.id === midiView.selectedNoteId)) midiView.selectedNoteId = null;
+    updateMidiSelectionFields();
+    window.requestAnimationFrame(() => {
+      drawMidiRoll();
+      if (!midiView.dialogScrolled) {
+        midiView.dialogScrolled = true;
+        const centerY = midiView.rulerHeight + (midiView.high - 60) * midiView.rowHeight;
+        el.midiRollWrap.scrollTop = Math.max(0, centerY - Math.max(80, el.midiRollWrap.clientHeight / 2) + midiView.rowHeight * 3);
+      }
+    });
+  }
+
+  function loadMidiClip(clipId, selectInProject = true) {
+    const found = getMidiClipById(clipId);
+    if (!found) return;
+    stopMidiAudition();
+    midiView.clipId = found.clip.id;
+    midiView.selectedNoteId = null;
+    midiView.dialogScrolled = false;
+    if (selectInProject) {
+      ui.selectedTrackId = found.track.id;
+      ui.selectedClipId = found.clip.id;
+      updateSelectionUI();
+      updateInspector();
+    }
+    refreshMidiStudio();
+  }
+
+  function openMidiStudio(preferredClipId) {
+    if (recording) {
+      showToast('Stop recording before opening MIDI Studio.');
+      return;
+    }
+    if (!el.midiDialog) return;
+    if (audio.transport.playing) stopTransportAt(currentPosition());
+    stopMidiAudition();
+    populateMidiInstrumentSelects();
+    const found = (preferredClipId && getMidiClipById(preferredClipId)) || getSelectedMidiClip() || listMidiClips()[0] || null;
+    midiView.clipId = found ? found.clip.id : null;
+    midiView.selectedNoteId = null;
+    midiView.dialogScrolled = false;
+    if (!el.midiDialog.open) el.midiDialog.showModal();
+    refreshMidiStudio();
+    if (el.midiCanvas) window.setTimeout(() => el.midiCanvas.focus(), 30);
+  }
+
+  function midiRollMetrics() {
+    const found = currentMidiStudioClip();
+    if (!found) return null;
+    const { clip } = found;
+    const beat = beatSec();
+    const beatsVisible = Math.max(0.25, clip.duration / beat);
+    const fitWidth = Math.max(300, (el.midiRollWrap ? el.midiRollWrap.clientWidth : 900) - midiView.keyWidth - 14);
+    midiView.pxPerBeat = clamp(fitWidth / Math.max(1, beatsVisible), 12, 72);
+    const pxPerSec = midiView.pxPerBeat / beat;
+    const gridW = Math.max(220, Math.ceil(beatsVisible * midiView.pxPerBeat));
+    return {
+      ...found,
+      pxPerSec,
+      gridW,
+      width: midiView.keyWidth + gridW,
+      height: midiView.rulerHeight + (midiView.high - midiView.low + 1) * midiView.rowHeight,
+      windowStart: clip.offset,
+      windowEnd: clip.offset + clip.duration
+    };
+  }
+
+  function midiRoundedRect(ctx, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawMidiRoll() {
+    const metrics = midiRollMetrics();
+    const canvas = el.midiCanvas;
+    if (!metrics || !canvas || !el.midiDialog || !el.midiDialog.open) return;
+    const { clip, track, pxPerSec, gridW, width, height } = metrics;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#060b10';
+    ctx.fillRect(0, 0, width, height);
+    const instrument = getMidiInstrument(track.instrument);
+    const rowHeight = midiView.rowHeight;
+    const rows = midiView.high - midiView.low + 1;
+    const gridX = midiView.keyWidth;
+    const top = midiView.rulerHeight;
+    for (let i = 0; i < rows; i += 1) {
+      const midi = midiView.high - i;
+      const y = top + i * rowHeight;
+      const blackKey = [1, 3, 6, 8, 10].includes(midi % 12);
+      ctx.fillStyle = blackKey ? '#080d13' : '#0f1822';
+      ctx.fillRect(gridX, y, gridW, rowHeight);
+      ctx.fillStyle = blackKey ? '#03070b' : '#1d2c3a';
+      ctx.fillRect(0, y, midiView.keyWidth, rowHeight);
+      ctx.fillStyle = 'rgba(160, 184, 208, 0.08)';
+      ctx.fillRect(gridX, y + rowHeight - 1, gridW, 1);
+      const label = midiRowLabel(midi, instrument);
+      if (label) {
+        ctx.fillStyle = instrument.kind === 'drums' ? '#d7c39f' : (blackKey ? '#8b9caf' : '#e2edf8');
+        ctx.font = instrument.kind === 'drums' ? '600 7px ui-monospace, monospace' : '600 8px ui-monospace, monospace';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 4, y + rowHeight / 2 + 0.5);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(0, y + rowHeight - 1, midiView.keyWidth, 1);
+    }
+    ctx.fillStyle = '#0b1219';
+    ctx.fillRect(0, 0, width, top);
+    ctx.fillStyle = 'rgba(228,174,97,0.35)';
+    ctx.fillRect(0, top - 1, width, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(gridX - 1, 0, 1, height);
+    const beat = beatSec();
+    const bar = barSec();
+    const snap = midiSnapBeats();
+    const firstBeat = Math.floor(metrics.windowStart / beat) - 1;
+    const lastBeat = Math.ceil(metrics.windowEnd / beat) + 1;
+    if (snap > 0 && snap < 1) {
+      const sub = snap * beat;
+      const firstSub = Math.floor(metrics.windowStart / sub) - 1;
+      const lastSub = Math.ceil(metrics.windowEnd / sub) + 1;
+      ctx.strokeStyle = 'rgba(115, 143, 170, 0.07)';
+      ctx.lineWidth = 1;
+      for (let n = firstSub; n <= lastSub; n += 1) {
+        const time = n * sub;
+        if (Math.abs(time / beat - Math.round(time / beat)) < 0.001) continue;
+        const x = Math.round(gridX + (time - metrics.windowStart) * pxPerSec) + 0.5;
+        if (x < gridX || x > width) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+    }
+    for (let n = firstBeat; n <= lastBeat; n += 1) {
+      const time = n * beat;
+      const x = gridX + (time - metrics.windowStart) * pxPerSec;
+      if (x < gridX - 1 || x > width + 1) continue;
+      const isBar = ((n % project.beatsPerBar) + project.beatsPerBar) % project.beatsPerBar === 0;
+      ctx.strokeStyle = isBar ? 'rgba(228, 174, 97, 0.28)' : 'rgba(120, 150, 180, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(x) + 0.5, top);
+      ctx.lineTo(Math.round(x) + 0.5, height);
+      ctx.stroke();
+      if (isBar) {
+        ctx.fillStyle = '#9babbc';
+        ctx.font = '600 8px ui-monospace, monospace';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(Math.floor(n / project.beatsPerBar) + 1), Math.round(x) + 4, top / 2 + 1);
+      }
+    }
+    const selected = midiView.selectedNoteId;
+    const notes = clip.notes.slice().sort((a, b) => a.start - b.start || a.midi - b.midi);
+    for (const note of notes) {
+      if (note.midi < midiView.low || note.midi > midiView.high) continue;
+      const x = gridX + (note.start - metrics.windowStart) * pxPerSec;
+      const noteWidth = Math.max(2, note.duration * pxPerSec);
+      if (x > width || x + noteWidth < gridX) continue;
+      const y = top + (midiView.high - note.midi) * rowHeight + 1;
+      const noteHeight = rowHeight - 2;
+      ctx.save();
+      ctx.globalAlpha = 0.42 + 0.58 * (clampNum(note.velocity, 1, 127, 100) / 127);
+      ctx.fillStyle = track.color || '#e4ae61';
+      midiRoundedRect(ctx, x, y, noteWidth, noteHeight, 2);
+      ctx.fill();
+      ctx.restore();
+      if (note.id === selected) {
+        ctx.strokeStyle = '#fff1d6';
+        ctx.lineWidth = 1.4;
+        midiRoundedRect(ctx, x + 0.5, y + 0.5, Math.max(1, noteWidth - 1), Math.max(1, noteHeight - 1), 2);
+        ctx.stroke();
+      }
+      if (noteWidth > 24) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, noteWidth, noteHeight);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(8, 12, 16, 0.82)';
+        ctx.font = '600 7px ui-monospace, monospace';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(instrument.kind === 'drums' ? midiDrumLane(note.midi) : midiToName(note.midi), x + 3, y + noteHeight / 2 + 0.5);
+        ctx.restore();
+      }
+    }
+    const play = auditionPosition();
+    if (play != null && midiAudition && midiAudition.clipId === clip.id) {
+      const x = gridX + (play - metrics.windowStart) * pxPerSec;
+      if (x >= gridX && x <= width) {
+        ctx.strokeStyle = '#8ef0e8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(x) + 0.5, top);
+        ctx.lineTo(Math.round(x) + 0.5, height);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(8, 12, 16, 0.25)';
+    ctx.fillRect(0, 0, 0, 0);
+  }
+
+  function midiHitNote(x, y, metrics) {
+    const found = currentMidiStudioClip();
+    if (!found) return null;
+    const gridX = midiView.keyWidth;
+    const top = midiView.rulerHeight;
+    if (x < gridX || y < top) return null;
+    const notes = found.clip.notes.slice().sort((a, b) => b.start - a.start);
+    for (const note of notes) {
+      if (note.midi < midiView.low || note.midi > midiView.high) continue;
+      const nx = gridX + (note.start - metrics.windowStart) * metrics.pxPerSec;
+      const nw = Math.max(2, note.duration * metrics.pxPerSec);
+      const ny = top + (midiView.high - note.midi) * midiView.rowHeight + 1;
+      const nh = midiView.rowHeight - 2;
+      if (x < Math.max(gridX, nx) || x > nx + nw || y < ny || y > ny + nh) continue;
+      let mode = 'move';
+      if (x <= nx + 6) mode = 'resize-left';
+      else if (x >= nx + nw - 6) mode = 'resize-right';
+      return { note, mode };
+    }
+    return null;
+  }
+
+  function midiSetNotePayload(note, patch) {
+    const before = { start: note.start, duration: note.duration, midi: note.midi };
+    const found = currentMidiStudioClip();
+    const sourceMax = found ? Math.max(MIDI_NOTE_MIN, found.clip.sourceDuration || found.clip.duration) : 1e7;
+    Object.assign(note, patch);
+    note.start = clampNum(note.start, 0, Math.max(0, sourceMax - MIDI_NOTE_MIN), before.start);
+    note.duration = clampNum(note.duration, MIDI_NOTE_MIN, Math.max(MIDI_NOTE_MIN, sourceMax - note.start), before.duration);
+    note.midi = Math.round(clampNum(note.midi, 0, 127, before.midi));
+    note.velocity = Math.round(clampNum(note.velocity, 1, 127, note.velocity || 100));
+  }
+
+  function beginMidiDrag(event, hit, note, metrics) {
+    const found = currentMidiStudioClip();
+    if (!found) return;
+    if (hit) {
+      midiView.selectedNoteId = note.id;
+      beginEdit();
+      midiView.drag = {
+        pointerId: event.pointerId,
+        mode: hit.mode,
+        noteId: note.id,
+        startX: event.clientX,
+        startY: event.clientY,
+        orig: { start: note.start, duration: note.duration, midi: note.midi },
+        clipId: found.clip.id
+      };
+      previewMidiNote(found.track, note);
+    } else {
+      const gridX = midiView.keyWidth;
+      const local = (event.clientX - metrics.clipRect.left - gridX) / metrics.pxPerSec;
+      const sourceTime = metrics.windowStart + Math.max(0, local);
+      const start = clamp(snapMidiTime(sourceTime), metrics.windowStart, Math.max(metrics.windowStart, metrics.windowEnd - MIDI_NOTE_MIN));
+      const pitch = clamp(midiPitchAtY(event.clientY - metrics.clipRect.top), midiView.low, midiView.high);
+      const snapBeats = midiSnapBeats() || 0.5;
+      const duration = Math.min(snapBeats * beatSec(), Math.max(MIDI_NOTE_MIN, metrics.windowEnd - start));
+      const newNote = {
+        id: newId('note'),
+        midi: pitch,
+        start,
+        duration: Math.max(MIDI_NOTE_MIN, duration),
+        velocity: 100
+      };
+      beginEdit();
+      found.clip.notes.push(newNote);
+      midiView.selectedNoteId = newNote.id;
+      midiView.drag = {
+        pointerId: event.pointerId,
+        mode: 'create',
+        noteId: newNote.id,
+        startX: event.clientX,
+        startY: event.clientY,
+        orig: { start: newNote.start, duration: newNote.duration, midi: newNote.midi },
+        clipId: found.clip.id
+      };
+      previewMidiNote(found.track, newNote);
+    }
+    try { el.midiCanvas.setPointerCapture(event.pointerId); } catch (error) { /* no-op */ }
+    updateMidiSelectionFields();
+    drawMidiRoll();
+  }
+
+  function handleMidiPointerDown(event) {
+    if (event.button !== 0) return;
+    const metrics = midiRollMetrics();
+    const found = currentMidiStudioClip();
+    const canvas = el.midiCanvas;
+    if (!metrics || !found || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    metrics.clipRect = rect;
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    if (x < midiView.keyWidth) {
+      if (y >= midiView.rulerHeight) {
+        const pitch = midiPitchAtY(y);
+        if (pitch >= midiView.low && pitch <= midiView.high) {
+          previewMidiNote(found.track, { midi: pitch, velocity: 100, duration: 0.35 }, 0.35);
+        }
+      }
+      return;
+    }
+    if (y < midiView.rulerHeight) return;
+    event.preventDefault();
+    stopMidiAudition();
+    const hit = midiHitNote(x, y, metrics);
+    if (hit) {
+      if (midiView.selectedNoteId !== hit.note.id) {
+        midiView.selectedNoteId = hit.note.id;
+        updateMidiSelectionFields();
+        drawMidiRoll();
+      }
+      beginMidiDrag(event, hit, hit.note, metrics);
+      return;
+    }
+    beginMidiDrag(event, null, null, metrics);
+  }
+
+  function handleMidiPointerMove(event) {
+    if (!midiView.drag) return;
+    if (event.pointerId !== midiView.drag.pointerId) return;
+    const found = getMidiClipById(midiView.drag.clipId);
+    if (!found) return;
+    const note = found.clip.notes.find((item) => item.id === midiView.drag.noteId);
+    if (!note) return;
+    const metrics = midiRollMetrics();
+    if (!metrics) return;
+    const dx = event.clientX - midiView.drag.startX;
+    const dy = event.clientY - midiView.drag.startY;
+    const orig = midiView.drag.orig;
+    const snap = midiSnapBeats();
+    if (midiView.drag.mode === 'create' || midiView.drag.mode === 'resize-right') {
+      const rawEnd = orig.start + (midiView.drag.mode === 'create' ? orig.duration : orig.duration) + dx / metrics.pxPerSec;
+      let end = snap ? snapMidiTime(rawEnd) : rawEnd;
+      end = clamp(end, orig.start + MIDI_NOTE_MIN, metrics.windowEnd);
+      midiSetNotePayload(note, { start: orig.start, duration: end - orig.start, midi: orig.midi });
+    } else if (midiView.drag.mode === 'resize-left') {
+      let start = snap ? snapMidiTime(orig.start + dx / metrics.pxPerSec) : orig.start + dx / metrics.pxPerSec;
+      const end = orig.start + orig.duration;
+      start = clamp(start, metrics.windowStart, end - MIDI_NOTE_MIN);
+      midiSetNotePayload(note, { start, duration: end - start, midi: orig.midi });
+    } else {
+      const rawStart = orig.start + dx / metrics.pxPerSec;
+      let start = snap ? snapMidiTime(rawStart) : rawStart;
+      start = clamp(start, metrics.windowStart, Math.max(metrics.windowStart, metrics.windowEnd - orig.duration));
+      const pitch = clamp(orig.midi - Math.round(dy / midiView.rowHeight), midiView.low, midiView.high);
+      midiSetNotePayload(note, { start, duration: orig.duration, midi: pitch });
+    }
+    updateMidiSelectionFields();
+    drawMidiRoll();
+  }
+
+  function finishMidiDrag(event) {
+    if (!midiView.drag) return;
+    if (event && event.pointerId != null && event.pointerId !== midiView.drag.pointerId) return;
+    const drag = midiView.drag;
+    const found = getMidiClipById(drag.clipId);
+    midiView.drag = null;
+    try { if (el.midiCanvas) el.midiCanvas.releasePointerCapture(drag.pointerId); } catch (error) { /* no-op */ }
+    if (!found) return;
+    const note = found.clip.notes.find((item) => item.id === drag.noteId);
+    if (!note) {
+      endEdit('Edit MIDI notes');
+      return;
+    }
+    endEdit(drag.mode === 'create' ? 'Add MIDI note' : drag.mode === 'move' ? 'Move MIDI note' : 'Resize MIDI note');
+    previewMidiNote(found.track, note);
+    queueMidiRender(found.clip.id);
+    updateMidiSelectionFields();
+    drawMidiRoll();
+  }
+
+  function deleteMidiSelectedNote() {
+    const found = currentMidiStudioClip();
+    const note = getSelectedMidiNote();
+    if (!found || !note) return;
+    beginEdit();
+    found.clip.notes = found.clip.notes.filter((item) => item.id !== note.id);
+    midiView.selectedNoteId = null;
+    endEdit('Delete MIDI note');
+    queueMidiRender(found.clip.id);
+    updateMidiSelectionFields();
+    drawMidiRoll();
+  }
+
+  function quantizeMidiNotes() {
+    const found = currentMidiStudioClip();
+    if (!found) return;
+    const snap = midiSnapBeats();
+    if (!snap) {
+      showToast('Choose a snap grid before quantizing.');
+      return;
+    }
+    const step = snap * beatSec();
+    beginEdit();
+    const sourceMax = found.clip.sourceDuration || found.clip.duration;
+    for (const note of found.clip.notes) {
+      const start = clamp(Math.round(note.start / step) * step, 0, Math.max(0, sourceMax - MIDI_NOTE_MIN));
+      const duration = clamp(Math.max(step, Math.round(note.duration / step) * step), MIDI_NOTE_MIN, Math.max(MIDI_NOTE_MIN, sourceMax - start));
+      midiSetNotePayload(note, { start, duration });
+    }
+    endEdit('Quantize MIDI notes');
+    queueMidiRender(found.clip.id);
+    updateMidiSelectionFields();
+    drawMidiRoll();
+    showToast(`Quantized to ${el.midiSnap.options[el.midiSnap.selectedIndex].textContent}.`, 'ok', 1800);
+  }
+
+  function bindMidiNoteField(input, handler) {
+    if (!input) return;
+    input.addEventListener('change', () => {
+      const found = currentMidiStudioClip();
+      const note = getSelectedMidiNote();
+      if (!found || !note) return;
+      const raw = parseFloat(input.value);
+      if (!Number.isFinite(raw)) {
+        updateMidiSelectionFields();
+        return;
+      }
+      beginEdit();
+      handler(found, note, raw);
+      endEdit('Edit MIDI note');
+      queueMidiRender(found.clip.id);
+      updateMidiSelectionFields();
+      drawMidiRoll();
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        input.blur();
+      }
+    });
+  }
+
+  function updateMidiChannelSection(track, clip) {
+    if (!el.midiChannelSection) return;
+    const isMidi = !!(track && (track.kind === 'midi' || (clip && clip.kind === 'midi')));
+    el.midiChannelSection.hidden = !isMidi;
+    if (!isMidi) return;
+    populateMidiInstrumentSelects();
+    if (el.trackInstrumentSelect) el.trackInstrumentSelect.value = track.instrument || MIDI_DEFAULT_INSTRUMENT;
+    if (el.editMidiClipBtn) {
+      el.editMidiClipBtn.disabled = !track;
+      el.editMidiClipBtn.textContent = track && track.clips.some((item) => item.kind === 'midi') ? 'Open MIDI' : 'New MIDI';
+    }
+    if (el.midiChannelNote) {
+      el.midiChannelNote.textContent = track && track.clips.some((item) => item.kind === 'midi')
+        ? `${getMidiInstrument(track.instrument).name}. Open MIDI Studio to edit notes, change instrument, or export a .mid file.`
+        : 'This MIDI track has no clip yet. Open MIDI Studio to create one.';
+    }
+  }
+
+  function openMidiHelp() {
+    if (!el.helpDialog || !el.helpDialog.open) {
+      if (el.helpBtn) el.helpBtn.click();
+    }
+    const section = document.getElementById('help-midi');
+    if (section) {
+      window.setTimeout(() => section.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+    }
+  }
+
+  function midiInputOptions(access) {
+    if (!el.midiInputSelect) return;
+    const previous = el.midiInputSelect.value;
+    const options = ['<option value="">Off</option>', '<option value="__enable__">Enable MIDI input…</option>'];
+    if (access) {
+      for (const input of access.inputs.values()) {
+        options.push(`<option value="${escapeHtml(input.id)}">${escapeHtml(input.name || 'MIDI input')}</option>`);
+      }
+    }
+    el.midiInputSelect.innerHTML = options.join('');
+    if (previous && Array.from(el.midiInputSelect.options).some((option) => option.value === previous)) el.midiInputSelect.value = previous;
+    if (el.midiInputStatus) el.midiInputStatus.textContent = access ? 'Selected input is monitored for auditioning.' : 'No MIDI input enabled';
+  }
+
+  function detachMidiInput() {
+    if (!midiInputAccess) return;
+    for (const [id, handler] of midiInputHandlers) {
+      const input = midiInputAccess.inputs.get(id);
+      if (input && input.onmidimessage === handler) input.onmidimessage = null;
+    }
+    midiInputHandlers.clear();
+  }
+
+  function attachMidiInput(inputId) {
+    detachMidiInput();
+    if (!inputId || !midiInputAccess) {
+      if (el.midiInputStatus) el.midiInputStatus.textContent = 'No MIDI input enabled';
+      return;
+    }
+    const input = midiInputAccess.inputs.get(inputId);
+    if (!input) return;
+    const handler = (event) => {
+      const data = event.data || [];
+      const status = data[0] & 0xf0;
+      const noteNumber = data[1] & 0x7f;
+      const velocity = data[2] & 0x7f;
+      if (status === 0x90 && velocity > 0) {
+        const found = currentMidiStudioClip() || getSelectedMidiClip();
+        if (found) previewMidiNote(found.track, { midi: noteNumber, velocity, duration: 0.45 }, 0.45);
+      }
+    };
+    input.onmidimessage = handler;
+    midiInputHandlers.set(inputId, handler);
+    if (el.midiInputStatus) el.midiInputStatus.textContent = `Listening: ${input.name || 'MIDI input'}`;
+  }
+
+  async function enableMidiInput() {
+    if (!navigator.requestMIDIAccess) {
+      if (el.midiInputStatus) el.midiInputStatus.textContent = 'Web MIDI is not available in this browser.';
+      showToast('This browser does not expose Web MIDI input.', '', 3400);
+      return;
+    }
+    try {
+      midiInputAccess = await navigator.requestMIDIAccess({ sysex: false });
+      midiInputAccess.onstatechange = () => midiInputOptions(midiInputAccess);
+      midiInputOptions(midiInputAccess);
+      const first = Array.from(midiInputAccess.inputs.values())[0];
+      if (first) {
+        if (el.midiInputSelect) el.midiInputSelect.value = first.id;
+        attachMidiInput(first.id);
+      } else if (el.midiInputStatus) {
+        el.midiInputStatus.textContent = 'MIDI access enabled; no input devices found.';
+      }
+    } catch (error) {
+      midiInputAccess = null;
+      midiInputOptions(null);
+      if (el.midiInputStatus) el.midiInputStatus.textContent = 'MIDI permission was not granted.';
+      showToast('MIDI input permission was not granted.', '', 3200);
+    }
+  }
+
+  function bindMidiStudioEvents() {
+    for (const button of [el.midiBtn, el.emptyMidiBtn, el.soundsMidiBtn]) {
+      if (button) button.addEventListener('click', () => openMidiStudio());
+    }
+    if (el.editMidiClipBtn) {
+      el.editMidiClipBtn.addEventListener('click', () => {
+        const found = getSelectedMidiClip() || listMidiClips()[0];
+        openMidiStudio(found ? found.clip.id : null);
+      });
+    }
+    if (el.midiNewTrackBtn) el.midiNewTrackBtn.addEventListener('click', () => addMidiTrackFromControls());
+    if (el.midiNewClipBtn) el.midiNewClipBtn.addEventListener('click', addMidiClipToExistingTrack);
+    if (el.midiImportBtn && el.midiImportInput) el.midiImportBtn.addEventListener('click', () => el.midiImportInput.click());
+    if (el.midiImportInput) el.midiImportInput.addEventListener('change', () => importMidiFile(el.midiImportInput.files && el.midiImportInput.files[0]));
+    if (el.midiExportBtn) el.midiExportBtn.addEventListener('click', exportMidiFile);
+    if (el.midiClipSelect) {
+      el.midiClipSelect.addEventListener('change', () => {
+        if (el.midiClipSelect.value) loadMidiClip(el.midiClipSelect.value, true);
+      });
+    }
+    if (el.midiInstrument) {
+      el.midiInstrument.addEventListener('change', () => {
+        const found = currentMidiStudioClip();
+        if (found) setTrackInstrument(found.track, el.midiInstrument.value);
+      });
+    }
+    if (el.trackInstrumentSelect) {
+      el.trackInstrumentSelect.addEventListener('change', () => {
+        const track = getSelectedTrack();
+        if (track && track.kind === 'midi') setTrackInstrument(track, el.trackInstrumentSelect.value);
+      });
+    }
+    if (el.midiSnap) el.midiSnap.addEventListener('change', drawMidiRoll);
+    if (el.midiQuantizeBtn) el.midiQuantizeBtn.addEventListener('click', quantizeMidiNotes);
+    if (el.midiAuditionBtn) el.midiAuditionBtn.addEventListener('click', toggleMidiAudition);
+    if (el.midiDeleteNoteBtn) el.midiDeleteNoteBtn.addEventListener('click', deleteMidiSelectedNote);
+    if (el.midiHelpBtn) el.midiHelpBtn.addEventListener('click', openMidiHelp);
+    bindMidiNoteField(el.midiNotePitch, (found, note, raw) => midiSetNotePayload(note, { midi: raw }));
+    bindMidiNoteField(el.midiNoteStart, (found, note, raw) => {
+      const windowStart = found.clip.offset;
+      const windowEnd = found.clip.offset + found.clip.duration;
+      const start = clamp(raw * beatSec(), windowStart, Math.max(windowStart, windowEnd - MIDI_NOTE_MIN));
+      const duration = clamp(note.duration, MIDI_NOTE_MIN, Math.max(MIDI_NOTE_MIN, windowEnd - start));
+      midiSetNotePayload(note, { start, duration });
+    });
+    bindMidiNoteField(el.midiNoteLength, (found, note, raw) => {
+      const windowEnd = found.clip.offset + found.clip.duration;
+      const duration = clamp(raw * beatSec(), MIDI_NOTE_MIN, Math.max(MIDI_NOTE_MIN, windowEnd - note.start));
+      midiSetNotePayload(note, { duration });
+    });
+    bindMidiNoteField(el.midiNoteVelocity, (found, note, raw) => midiSetNotePayload(note, { velocity: raw }));
+    if (el.midiCanvas) {
+      el.midiCanvas.addEventListener('pointerdown', handleMidiPointerDown);
+      el.midiCanvas.addEventListener('pointermove', handleMidiPointerMove);
+      el.midiCanvas.addEventListener('pointerup', finishMidiDrag);
+      el.midiCanvas.addEventListener('pointercancel', finishMidiDrag);
+      el.midiCanvas.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        const metrics = midiRollMetrics();
+        if (!metrics) return;
+        const rect = el.midiCanvas.getBoundingClientRect();
+        const hit = midiHitNote(event.clientX - rect.left, event.clientY - rect.top, metrics);
+        if (!hit) return;
+        midiView.selectedNoteId = hit.note.id;
+        updateMidiSelectionFields();
+        deleteMidiSelectedNote();
+      });
+      el.midiCanvas.addEventListener('keydown', (event) => {
+        if (event.target && /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
+        const note = getSelectedMidiNote();
+        if (!note) return;
+        const found = currentMidiStudioClip();
+        if (!found) return;
+        const step = (midiSnapBeats() || 0.5) * beatSec();
+        let handled = true;
+        if (event.key === 'Delete' || event.key === 'Backspace') deleteMidiSelectedNote();
+        else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          const delta = (event.key === 'ArrowUp' ? 1 : -1) * (event.shiftKey ? 12 : 1);
+          beginEdit();
+          midiSetNotePayload(note, { midi: note.midi + delta });
+          endEdit('Transpose MIDI note');
+          queueMidiRender(found.clip.id);
+          updateMidiSelectionFields();
+          drawMidiRoll();
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          beginEdit();
+          midiSetNotePayload(note, { start: note.start + (event.key === 'ArrowRight' ? 1 : -1) * step });
+          endEdit('Nudge MIDI note');
+          queueMidiRender(found.clip.id);
+          updateMidiSelectionFields();
+          drawMidiRoll();
+        } else {
+          handled = false;
+        }
+        if (handled) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      });
+    }
+    if (el.midiDialog) {
+      el.midiDialog.addEventListener('close', () => {
+        stopMidiAudition();
+        if (midiView.drag && history.pending) endEdit('MIDI gesture');
+        midiView.drag = null;
+        detachMidiInput();
+        if (el.midiInputSelect) el.midiInputSelect.value = '';
+        if (el.midiInputStatus) el.midiInputStatus.textContent = 'MIDI input off';
+        if (midiView.renderTimer) {
+          window.clearTimeout(midiView.renderTimer);
+          midiView.renderTimer = 0;
+          syncMidiRenders().catch(() => {});
+        }
+      });
+      el.midiDialog.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+        }
+      });
+    }
+    if (el.midiInputSelect) {
+      el.midiInputSelect.addEventListener('change', async () => {
+        const value = el.midiInputSelect.value;
+        if (value === '__enable__') {
+          await enableMidiInput();
+          return;
+        }
+        if (!value) {
+          detachMidiInput();
+          if (el.midiInputStatus) el.midiInputStatus.textContent = 'MIDI input off';
+          return;
+        }
+        if (!midiInputAccess) {
+          await enableMidiInput();
+          if (el.midiInputSelect && midiInputAccess) el.midiInputSelect.value = value;
+        }
+        attachMidiInput(value);
+      });
+    }
+    window.addEventListener('resize', () => {
+      if (el.midiDialog && el.midiDialog.open) drawMidiRoll();
+    });
+    midiInputOptions(null);
+  }
+
+  function initMidiStudio() {
+    populateMidiInstrumentSelects();
+    if (el.midiInstrument) el.midiInstrument.value = MIDI_DEFAULT_INSTRUMENT;
+    bindMidiStudioEvents();
+  }
+
+  // ------------------------------------------------------------
+  // LYGO AI Portal: local agent lock, human console, and agent API
+  // ------------------------------------------------------------
+  const AI_MAX_PLAN_BYTES = 600000;
+  const AI_MAX_COMMANDS = 64;
+  const AI_MAX_COMPOSE_NOTES = 1024;
+  const AI_RATE_LIMIT = 150;
+  const AI_RATE_WINDOW_MS = 60000;
+  const AI_OP_KINDS = {
+    getMidiState: 'read',
+    exportMidi: 'read',
+    compose: 'write',
+    createMidiClip: 'write',
+    setMidiNotes: 'write',
+    setInstrument: 'write'
+  };
+
+  function aiProtocol() {
+    return window.LYGOStudioAgent || null;
+  }
+
+  function aiError(message, code) {
+    const error = new Error(message);
+    error.code = code || 'AI_ERROR';
+    return error;
+  }
+
+  function bytesToBase64(bytes) {
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function aiPushAudit(entry) {
+    aiAudit.unshift({ time: Date.now(), ...entry });
+    if (aiAudit.length > 50) aiAudit.length = 50;
+    renderAiAudit();
+  }
+
+  function renderAiAudit() {
+    if (!el.aiAuditList) return;
+    el.aiAuditList.replaceChildren();
+    if (!aiAudit.length) {
+      const empty = document.createElement('li');
+      empty.textContent = 'No agent activity in this tab yet.';
+      el.aiAuditList.appendChild(empty);
+      return;
+    }
+    for (const entry of aiAudit) {
+      const item = document.createElement('li');
+      item.className = entry.ok ? 'ok' : 'fail';
+      item.textContent = `${new Date(entry.time).toLocaleTimeString()} · ${entry.source} · ${entry.op} · ${entry.ok ? 'ok' : `failed: ${entry.detail}`}`;
+      el.aiAuditList.appendChild(item);
+    }
+  }
+
+  async function aiGetLock() {
+    const proto = aiProtocol();
+    if (!proto) return null;
+    try { return await proto.readLock(); } catch (error) { return null; }
+  }
+
+  async function aiStatusObject() {
+    const proto = aiProtocol();
+    const lock = await aiGetLock();
+    const now = Date.now();
+    return {
+      protocol: proto ? proto.PROTOCOL : 'LYGO-MUSIC-AGENT-v1',
+      version: proto ? proto.VERSION : '1.0.0',
+      locked: !!lock,
+      agent: lock ? {
+        agentId: lock.agentId,
+        displayName: lock.displayName,
+        role: lock.role,
+        intent: lock.intent
+      } : null,
+      issuedAt: lock ? lock.issuedAt : null,
+      expiresAt: lock ? lock.expiresAt : null,
+      remainingSeconds: lock ? Math.max(0, Math.round((lock.expiresAt - now) / 1000)) : 0,
+      writeAllowed: !!(lock && aiWriteGranted),
+      writeGrant: aiWriteGranted,
+      readAllowed: !!lock,
+      localOnly: true,
+      autoPublish: false,
+      rateLimit: { commands: AI_RATE_LIMIT, windowSeconds: AI_RATE_WINDOW_MS / 1000 }
+    };
+  }
+
+  function aiStatusText(lock) {
+    if (!lock) return 'Open the public alignment gate to read the charter and seal a six-hour local lock. The lock is a processing receipt, not proof of inner alignment.';
+    const remaining = Math.max(0, Math.round((lock.expiresAt - Date.now()) / 60000));
+    return `${lock.displayName} (${lock.agentId}) · ${lock.role} · expires in ${remaining} min. Reads use this lock. MIDI edits are ${aiWriteGranted ? 'allowed in this tab' : 'blocked until you enable them below'}.`;
+  }
+
+  async function aiRefreshUi() {
+    if (!el.aiDialog || !el.aiDialog.open) return;
+    const proto = aiProtocol();
+    const lock = await aiGetLock();
+    if (!proto) {
+      if (el.aiStatusTitle) el.aiStatusTitle.textContent = 'AI portal script unavailable';
+      if (el.aiStatusText) el.aiStatusText.textContent = 'The LYGO agent protocol script did not load. Reload the Studio.';
+      return;
+    }
+    const changed = (lock ? lock.lockId : '') !== aiLastLockId;
+    aiLastLockId = lock ? lock.lockId : '';
+    if (changed) {
+      aiWriteGranted = false;
+      if (el.aiAllowWrites) el.aiAllowWrites.checked = false;
+    }
+    if (el.aiStatusCard) el.aiStatusCard.classList.toggle('is-locked', !!lock);
+    if (el.aiStatusTitle) el.aiStatusTitle.textContent = lock ? 'Aligned and locked' : 'No agent aligned';
+    if (el.aiStatusText) el.aiStatusText.textContent = aiStatusText(lock);
+    if (el.aiWriteGrantRow) el.aiWriteGrantRow.hidden = !lock;
+    if (el.aiUnlockBtn) el.aiUnlockBtn.hidden = !lock;
+    if (el.aiCopyReceiptBtn) el.aiCopyReceiptBtn.hidden = !lock;
+    if (el.aiLockDetails) {
+      el.aiLockDetails.hidden = !lock;
+      el.aiLockDetails.textContent = lock ? `${proto.receipt(lock)}\nintent=${lock.intent}` : '';
+    }
+    if (el.aiAllowWrites) {
+      el.aiAllowWrites.disabled = !lock;
+      el.aiAllowWrites.checked = !!(lock && aiWriteGranted);
+    }
+  }
+
+  async function aiAlign(input) {
+    const proto = aiProtocol();
+    if (!proto) throw aiError('The agent protocol script is not loaded.', 'PROTOCOL_MISSING');
+    return proto.align(input);
+  }
+
+  async function aiLock(challengeId, proof) {
+    const proto = aiProtocol();
+    if (!proto) throw aiError('The agent protocol script is not loaded.', 'PROTOCOL_MISSING');
+    const record = await proto.lock(challengeId, proof);
+    aiLastLockId = record.lockId;
+    aiWriteGranted = false;
+    if (el.aiDialog && el.aiDialog.open) await aiRefreshUi();
+    return record;
+  }
+
+  function aiRevoke() {
+    const proto = aiProtocol();
+    if (!proto) return false;
+    proto.revokeLock();
+    aiWriteGranted = false;
+    aiLastLockId = '';
+    if (el.aiAllowWrites) el.aiAllowWrites.checked = false;
+    if (el.aiDialog && el.aiDialog.open) aiRefreshUi();
+    showToast('Agent alignment lock revoked.', 'ok', 2200);
+    return true;
+  }
+
+  async function copyTextToClipboard(text, label) {
+    try {
+      await navigator.clipboard.writeText(String(text));
+    } catch (error) {
+      const area = document.createElement('textarea');
+      area.value = String(text);
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try { document.execCommand('copy'); } catch (copyError) { /* no-op */ }
+      area.remove();
+    }
+    showToast(`${label} copied.`, 'ok', 1800);
+  }
+
+  function aiExamplePlan() {
+    const bass = [36, 36, 43, 36, 34, 34, 41, 34, 36, 36, 43, 36, 38, 38, 45, 38]
+      .map((pitch, index) => ({ pitch, startBeat: index, durationBeats: 0.72, velocity: 102 }));
+    const drums = [];
+    for (const beat of [0, 2, 4, 6, 8, 10, 12, 14]) drums.push({ pitch: 36, startBeat: beat, durationBeats: 0.2, velocity: 118 });
+    for (const beat of [1, 5, 9, 13]) drums.push({ pitch: 38, startBeat: beat, durationBeats: 0.2, velocity: 102 });
+    for (let step = 0; step < 32; step += 1) drums.push({ pitch: 42, startBeat: step * 0.5, durationBeats: 0.12, velocity: step % 2 ? 72 : 88 });
+    return {
+      protocol: 'LYGO-MUSIC-AGENT-v1',
+      commands: [
+        { op: 'compose', args: { name: 'Agent Bass', instrument: 'bass', bars: 4, startBar: 1, notes: bass } },
+        { op: 'compose', args: { name: 'Agent Drums', instrument: 'drums', bars: 4, startBar: 1, notes: drums } }
+      ]
+    };
+  }
+
+  function loadAiExample() {
+    if (!el.aiConsoleInput) return;
+    el.aiConsoleInput.value = JSON.stringify(aiExamplePlan(), null, 2);
+    if (el.aiConsoleStatus) el.aiConsoleStatus.textContent = 'Example plan loaded';
+  }
+
+  function parseAiPlan(input) {
+    let plan = input;
+    if (typeof plan === 'string') {
+      if (plan.trim().length > AI_MAX_PLAN_BYTES) throw aiError('Plan is too large.', 'PLAN_TOO_LARGE');
+      try { plan = JSON.parse(plan); } catch (error) { throw aiError('Plan is not valid JSON.', 'INVALID_JSON'); }
+    }
+    if (Array.isArray(plan)) plan = { commands: plan };
+    if (!plan || typeof plan !== 'object') throw aiError('Plan must be a JSON object or array.', 'INVALID_PLAN');
+    if (plan.protocol && plan.protocol !== 'LYGO-MUSIC-AGENT-v1') throw aiError('Unknown protocol. Use LYGO-MUSIC-AGENT-v1.', 'PROTOCOL_MISMATCH');
+    if (!Array.isArray(plan.commands)) throw aiError('Plan must contain a commands array.', 'INVALID_PLAN');
+    if (!plan.commands.length) throw aiError('Plan has no commands.', 'EMPTY_PLAN');
+    if (plan.commands.length > AI_MAX_COMMANDS) throw aiError(`A plan may contain at most ${AI_MAX_COMMANDS} commands.`, 'TOO_MANY_COMMANDS');
+    const commands = plan.commands.map((command, index) => {
+      if (!command || typeof command !== 'object' || typeof command.op !== 'string') throw aiError(`Command ${index + 1} is missing an op.`, 'INVALID_COMMAND');
+      if (!Object.prototype.hasOwnProperty.call(AI_OP_KINDS, command.op)) throw aiError(`Command op “${command.op}” is not allowlisted.`, 'UNKNOWN_OP');
+      const args = command.args && typeof command.args === 'object' && !Array.isArray(command.args) ? command.args : {};
+      return { op: command.op, args };
+    });
+    return { protocol: 'LYGO-MUSIC-AGENT-v1', commands };
+  }
+
+  function aiConsumeRate(count) {
+    const now = Date.now();
+    while (aiRateEvents.length && now - aiRateEvents[0] > AI_RATE_WINDOW_MS) aiRateEvents.shift();
+    if (aiRateEvents.length + count > AI_RATE_LIMIT) throw aiError(`Rate limit: at most ${AI_RATE_LIMIT} commands per ${Math.round(AI_RATE_WINDOW_MS / 1000)} seconds.`, 'RATE_LIMITED');
+    for (let i = 0; i < count; i += 1) aiRateEvents.push(now);
+  }
+
+  function aiNotePitch(value) {
+    if (typeof value === 'string' && /^[A-Ga-g][#b]?-?\d$/.test(value.trim())) {
+      const match = value.trim().match(/^([A-Ga-g][#b]?)(-?\d)$/);
+      const base = NOTE_NAMES.indexOf(match[1].charAt(0).toUpperCase());
+      const accidental = match[1].slice(1) === '#' ? 1 : match[1].slice(1) === 'b' ? -1 : 0;
+      return (parseInt(match[2], 10) + 1) * 12 + base + accidental;
+    }
+    return Number(value);
+  }
+
+  function aiConvertNotes(rawNotes, sourceDuration) {
+    if (rawNotes == null) return [];
+    if (!Array.isArray(rawNotes)) throw aiError('notes must be an array.', 'INVALID_NOTES');
+    if (rawNotes.length > AI_MAX_COMPOSE_NOTES) throw aiError(`A MIDI clip may receive at most ${AI_MAX_COMPOSE_NOTES} notes per command.`, 'TOO_MANY_NOTES');
+    const beat = beatSec();
+    const converted = rawNotes.map((note, index) => {
+      if (!note || typeof note !== 'object') throw aiError(`Note ${index + 1} is not an object.`, 'INVALID_NOTE');
+      const pitch = aiNotePitch(note.pitch != null ? note.pitch : note.midi);
+      const startBeat = Number(note.startBeat != null ? note.startBeat : note.start);
+      const durationBeats = Number(note.durationBeats != null ? note.durationBeats : note.duration);
+      const velocity = note.velocity == null ? 100 : Number(note.velocity);
+      if (!Number.isFinite(pitch) || !Number.isFinite(startBeat) || !Number.isFinite(durationBeats) || !Number.isFinite(velocity)) {
+        throw aiError(`Note ${index + 1} needs pitch, startBeat, durationBeats, and velocity.`, 'INVALID_NOTE');
+      }
+      if (pitch < 0 || pitch > 127) throw aiError(`Note ${index + 1} pitch is outside MIDI 0–127.`, 'INVALID_NOTE');
+      if (startBeat < 0 || durationBeats <= 0) throw aiError(`Note ${index + 1} has an invalid start or duration.`, 'INVALID_NOTE');
+      return {
+        midi: pitch,
+        start: startBeat * beat,
+        duration: durationBeats * beat,
+        velocity
+      };
+    });
+    return normalizeMidiNotes(converted, sourceDuration);
+  }
+
+  function aiMidiSnapshot(lock) {
+    const beat = beatSec();
+    const bar = barSec();
+    return {
+      project: { name: project.name, bpm: project.bpm, beatsPerBar: project.beatsPerBar, barSeconds: bar, beatSeconds: beat },
+      writeGrant: aiWriteGranted,
+      agent: lock ? lock.agentId : null,
+      tracks: project.tracks.map((track) => {
+        const clips = track.clips.filter((clip) => clip.kind === 'midi');
+        if (!clips.length && track.kind !== 'midi') return null;
+        return {
+          id: track.id,
+          name: track.name,
+          kind: track.kind,
+          instrument: track.instrument,
+          clips: clips.map((clip) => ({
+            id: clip.id,
+            name: clip.name,
+            startSeconds: clip.start,
+            startBar: Math.round(clip.start / bar) + 1,
+            offsetSeconds: clip.offset,
+            durationSeconds: clip.duration,
+            sourceDurationSeconds: clip.sourceDuration,
+            notes: clip.notes.map((note) => ({
+              id: note.id,
+              pitch: note.midi,
+              startBeat: Math.round((note.start / beat) * 1000) / 1000,
+              durationBeats: Math.round((note.duration / beat) * 1000) / 1000,
+              velocity: note.velocity
+            }))
+          }))
+        };
+      }).filter(Boolean)
+    };
+  }
+
+  function aiBarToSeconds(value) {
+    return (Math.max(1, Math.round(Number(value) || 1)) - 1) * barSec();
+  }
+
+  function aiValidateBars(value, fallback = 4) {
+    const bars = Number(value == null ? fallback : value);
+    if (!Number.isFinite(bars) || Math.round(bars) !== bars || bars < 1 || bars > 32) throw aiError('bars must be an integer from 1 to 32.', 'INVALID_BARS');
+    return bars;
+  }
+
+  async function aiCompose(args) {
+    if (project.tracks.length >= 64) throw aiError('The session already has the maximum 64 tracks.', 'TRACK_LIMIT');
+    const instrument = String(args.instrument || MIDI_DEFAULT_INSTRUMENT);
+    if (!MIDI_INSTRUMENT_IDS.includes(instrument)) throw aiError(`Unknown instrument “${instrument}”.`, 'UNKNOWN_INSTRUMENT');
+    const bars = aiValidateBars(args.bars, 4);
+    const startBar = Math.max(1, Math.min(2048, Math.round(Number(args.startBar) || 1)));
+    const sourceDuration = bars * barSec();
+    const notes = aiConvertNotes(args.notes, sourceDuration);
+    const result = await addMidiTrackFromControls({
+      instrument,
+      bars,
+      start: aiBarToSeconds(startBar),
+      notes,
+      name: args.name ? String(args.name).slice(0, 60) : undefined,
+      open: false,
+      silent: true
+    });
+    if (!result) throw aiError('Could not render the requested MIDI track.', 'COMPOSE_FAILED');
+    return {
+      trackId: result.track.id,
+      clipId: result.clip.id,
+      name: result.track.name,
+      instrument: result.track.instrument,
+      bars,
+      startBar,
+      noteCount: result.clip.notes.length
+    };
+  }
+
+  async function aiCreateMidiClip(args) {
+    const track = getTrack(args.trackId);
+    if (!track || track.kind !== 'midi') throw aiError('trackId must identify a MIDI track.', 'UNKNOWN_TRACK');
+    const bars = aiValidateBars(args.bars, 4);
+    const startBar = Math.max(1, Math.min(2048, Math.round(Number(args.startBar) || 1)));
+    const sourceDuration = bars * barSec();
+    const notes = aiConvertNotes(args.notes, sourceDuration);
+    try {
+      const clip = await createMidiClipForTrack(track, {
+        name: args.name ? String(args.name).slice(0, 90) : `${bars}-bar MIDI`,
+        start: aiBarToSeconds(startBar),
+        duration: sourceDuration,
+        notes
+      });
+      const ok = structuralChange('Agent MIDI clip', () => {
+        track.clips.push(clip);
+        ui.selectedTrackId = track.id;
+        ui.selectedClipId = clip.id;
+      });
+      if (!ok) throw aiError('Could not add the MIDI clip.', 'CLIP_FAILED');
+      return { trackId: track.id, clipId: clip.id, name: clip.name, bars, startBar, noteCount: clip.notes.length };
+    } catch (error) {
+      if (error && error.code) throw error;
+      throw aiError(error.message || 'Could not create the MIDI clip.', 'CLIP_FAILED');
+    }
+  }
+
+  async function aiSetMidiNotes(args) {
+    const found = getMidiClipById(args.clipId);
+    if (!found || found.clip.kind !== 'midi') throw aiError('clipId must identify a MIDI clip.', 'UNKNOWN_CLIP');
+    const sourceDuration = found.clip.sourceDuration || found.clip.duration;
+    const notes = aiConvertNotes(args.notes, sourceDuration);
+    const ok = structuralChange('Agent MIDI notes', () => {
+      found.clip.notes = notes;
+    });
+    if (!ok) throw aiError('Could not update the MIDI notes.', 'NOTES_FAILED');
+    queueMidiRender(found.clip.id);
+    return { trackId: found.track.id, clipId: found.clip.id, noteCount: notes.length };
+  }
+
+  async function aiSetInstrument(args) {
+    const track = getTrack(args.trackId);
+    if (!track || track.kind !== 'midi') throw aiError('trackId must identify a MIDI track.', 'UNKNOWN_TRACK');
+    if (!MIDI_INSTRUMENT_IDS.includes(String(args.instrument))) throw aiError('Unknown instrument.', 'UNKNOWN_INSTRUMENT');
+    await setTrackInstrument(track, args.instrument);
+    return { trackId: track.id, instrument: track.instrument };
+  }
+
+  async function aiExportMidi() {
+    const built = buildMidiExport();
+    return {
+      filename: built.filename,
+      mimeType: 'audio/midi',
+      bytes: built.bytes.length,
+      trackCount: built.tracks.length,
+      base64: bytesToBase64(built.bytes)
+    };
+  }
+
+  async function aiExecuteCommand(command, lock) {
+    switch (command.op) {
+      case 'getMidiState':
+        return aiMidiSnapshot(lock);
+      case 'exportMidi':
+        return aiExportMidi();
+      case 'compose':
+        return aiCompose(command.args);
+      case 'createMidiClip':
+        return aiCreateMidiClip(command.args);
+      case 'setMidiNotes':
+        return aiSetMidiNotes(command.args);
+      case 'setInstrument':
+        return aiSetInstrument(command.args);
+      default:
+        throw aiError('Unknown command.', 'UNKNOWN_OP');
+    }
+  }
+
+  async function aiExecutePlan(input, options = {}) {
+    const human = options.human === true;
+    const source = options.source || (human ? 'human-console' : 'agent-api');
+    const proto = aiProtocol();
+    if (!proto) return { ok: false, code: 'PROTOCOL_MISSING', error: 'The LYGO agent protocol script is not loaded.' };
+    const lock = await aiGetLock();
+    if (!lock && !human) return { ok: false, code: 'LOCK_REQUIRED', error: 'Align and lock in at /ai/ before calling the agent API.' };
+    let plan;
+    try {
+      plan = parseAiPlan(input);
+      const hasWrite = plan.commands.some((command) => AI_OP_KINDS[command.op] === 'write');
+      if (!human && hasWrite && !aiWriteGranted) {
+        const error = { ok: false, code: 'WRITE_GRANT_REQUIRED', error: 'The human must enable "Allow the locked agent to edit MIDI in this tab" in the Studio AI Portal.' };
+        aiPushAudit({ source, agentId: lock ? lock.agentId : null, op: 'plan', ok: false, detail: error.code });
+        return error;
+      }
+      aiConsumeRate(plan.commands.length);
+    } catch (error) {
+      const failure = { ok: false, code: error.code || 'INVALID_PLAN', error: error.message || 'Invalid plan.' };
+      aiPushAudit({ source, agentId: lock ? lock.agentId : null, op: 'plan', ok: false, detail: failure.code });
+      return failure;
+    }
+    const results = [];
+    const agentId = human ? 'human-console' : (lock ? lock.agentId : null);
+    for (const command of plan.commands) {
+      try {
+        const data = await aiExecuteCommand(command, lock);
+        results.push({ op: command.op, ok: true, data });
+        aiPushAudit({ source, agentId, op: command.op, ok: true, detail: '' });
+      } catch (error) {
+        const code = error && error.code ? error.code : 'COMMAND_FAILED';
+        const message = error && error.message ? error.message : 'Command failed.';
+        results.push({ op: command.op, ok: false, code, error: message });
+        aiPushAudit({ source, agentId, op: command.op, ok: false, detail: `${code}: ${message}` });
+        return { ok: false, code, error: message, protocol: plan.protocol, agentId, writeGrant: aiWriteGranted, results };
+      }
+    }
+    return { ok: true, protocol: plan.protocol, agentId, writeGrant: aiWriteGranted, results };
+  }
+
+  function openAiPortal() {
+    if (!el.aiDialog) return;
+    if (!el.aiDialog.open) el.aiDialog.showModal();
+    if (el.aiConsoleOutput && !el.aiConsoleOutput.dataset.hasRun) {
+      el.aiConsoleOutput.textContent = 'Nothing run yet. Paste one JSON plan, review it, then click Run plan.';
+    }
+    aiRefreshUi();
+    if (typeof window.setInterval === 'function') {
+      if (aiPollTimer) window.clearInterval(aiPollTimer);
+      aiPollTimer = window.setInterval(() => {
+        if (el.aiDialog && el.aiDialog.open) aiRefreshUi();
+      }, 30000);
+    }
+  }
+
+  async function runAiConsole() {
+    if (!el.aiConsoleInput || aiConsoleBusy) return;
+    aiConsoleBusy = true;
+    if (el.aiConsoleStatus) el.aiConsoleStatus.textContent = 'Running…';
+    if (el.aiConsoleOutput) {
+      el.aiConsoleOutput.dataset.hasRun = '1';
+      el.aiConsoleOutput.textContent = 'Running the plan…';
+    }
+    try {
+      let parsed = el.aiConsoleInput.value;
+      parsed = JSON.parse(parsed);
+      const result = await aiExecutePlan(parsed, { human: true, source: 'human-console' });
+      if (el.aiConsoleStatus) el.aiConsoleStatus.textContent = result.ok ? 'Plan finished' : `Stopped: ${result.code || 'error'}`;
+      if (el.aiConsoleOutput) {
+        const display = result.ok
+          ? { ok: true, protocol: result.protocol, results: result.results }
+          : result;
+        el.aiConsoleOutput.textContent = JSON.stringify(display, null, 2);
+      }
+      if (result.ok) showToast('AI plan applied. Undo restores the prior project.', 'ok', 3200);
+      else showToast(result.error || 'The plan stopped.', 'error', 4200);
+    } catch (error) {
+      const message = error instanceof SyntaxError ? 'That is not valid JSON.' : (error.message || 'Could not run the plan.');
+      if (el.aiConsoleStatus) el.aiConsoleStatus.textContent = 'Stopped: invalid plan';
+      if (el.aiConsoleOutput) el.aiConsoleOutput.textContent = message;
+      showToast(message, 'error', 4200);
+    } finally {
+      aiConsoleBusy = false;
+    }
+  }
+
+  function bindAiPortalEvents() {
+    if (el.aiBtn) el.aiBtn.addEventListener('click', openAiPortal);
+    if (el.soundsAiBtn) el.soundsAiBtn.addEventListener('click', openAiPortal);
+    if (el.aiRefreshBtn) el.aiRefreshBtn.addEventListener('click', () => aiRefreshUi());
+    if (el.aiUnlockBtn) el.aiUnlockBtn.addEventListener('click', () => {
+      aiRevoke();
+      if (el.aiDialog && el.aiDialog.open) aiRefreshUi();
+    });
+    if (el.aiCopyReceiptBtn) el.aiCopyReceiptBtn.addEventListener('click', async () => {
+      const lock = await aiGetLock();
+      const proto = aiProtocol();
+      if (!lock || !proto) return;
+      copyTextToClipboard(proto.receipt(lock), 'Alignment receipt');
+    });
+    if (el.aiAllowWrites) el.aiAllowWrites.addEventListener('change', async () => {
+      const lock = await aiGetLock();
+      if (!lock) {
+        el.aiAllowWrites.checked = false;
+        aiWriteGranted = false;
+        await aiRefreshUi();
+        return;
+      }
+      aiWriteGranted = !!el.aiAllowWrites.checked;
+      await aiRefreshUi();
+      showToast(aiWriteGranted ? 'Locked agent may edit MIDI in this tab. Close AI Portal to revoke.' : 'Agent MIDI edits blocked.', aiWriteGranted ? 'ok' : '', 3200);
+    });
+    if (el.aiCopyBriefBtn) el.aiCopyBriefBtn.addEventListener('click', () => {
+      const proto = aiProtocol();
+      if (proto) copyTextToClipboard(proto.starterPrompt(), 'AI brief');
+    });
+    if (el.aiLoadExampleBtn) el.aiLoadExampleBtn.addEventListener('click', loadAiExample);
+    if (el.aiConsoleRunBtn) el.aiConsoleRunBtn.addEventListener('click', runAiConsole);
+    if (el.aiDialog) {
+      el.aiDialog.addEventListener('close', () => {
+        aiWriteGranted = false;
+        if (el.aiAllowWrites) el.aiAllowWrites.checked = false;
+        if (aiPollTimer) {
+          window.clearInterval(aiPollTimer);
+          aiPollTimer = null;
+        }
+      });
+    }
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'excavationproAiPortalLockV1' && el.aiDialog && el.aiDialog.open) {
+        aiLastLockId = '';
+        aiRefreshUi();
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (el.aiDialog && el.aiDialog.open) aiRefreshUi();
+    });
+  }
+
+  function initAiPortal() {
+    renderAiAudit();
+    bindAiPortalEvents();
+  }
+
+  function buildAgentApi() {
+    const proto = aiProtocol();
+    const api = {
+      protocol: proto ? proto.PROTOCOL : 'LYGO-MUSIC-AGENT-v1',
+      version: proto ? proto.VERSION : '1.0.0',
+      manifest: () => (proto ? proto.manifest() : null),
+      status: () => aiStatusObject(),
+      align: (input) => aiAlign(input),
+      lock: (challengeId, proof) => aiLock(challengeId, proof),
+      unlock: () => aiRevoke(),
+      readLock: () => aiGetLock(),
+      execute: (plan) => aiExecutePlan(plan, { human: false, source: 'agent-api' }),
+      clipboardReceipt: async () => {
+        const lock = await aiGetLock();
+        return lock && proto ? proto.receipt(lock) : '';
+      }
+    };
+    return api;
   }
 
   // ------------------------------------------------------------
@@ -8048,6 +10279,7 @@
       if (!item || !item.buffer) continue;
       createBufferRecord(item.buffer, item.name || 'Audio', item.id, item);
     }
+    adoptMidiRenderSignatures();
     ensureSelection();
     ui.selectedTrackId = project.tracks[0] ? project.tracks[0].id : null;
     ui.selectedClipId = null;
@@ -8093,6 +10325,7 @@
       createBufferRecord(item.buffer, item.name, item.id, item);
       savedBufferIds.add(item.id);
     }
+    adoptMidiRenderSignatures();
     ui.selectedTrackId = project.tracks[0] ? project.tracks[0].id : null;
     ui.selectedClipId = null;
     ui.armedTrackId = null;
@@ -8182,7 +10415,8 @@
         '',
         'It contains:',
         '- project.json — tracks, clips, mix, BPM, automation, groups, sections, modules, and project settings',
-        '- audio/*.wav — every audio buffer used by the project',
+        '- audio/*.wav — every audio buffer used by the project, including rendered MIDI clips',
+        '- MIDI clips keep their note data in project.json; the matching audio buffer is stored under audio/',
         '- manifest.json — project identity and version',
         '',
         'Keep this file to return to the full multitrack session on another machine.',
@@ -10260,6 +12494,8 @@
       initLabs();
       buildEqControls();
       bindEvents();
+      initMidiStudio();
+      initAiPortal();
       await loadModuleRegistry();
       let restored = false;
       try {
@@ -10288,7 +12524,7 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.8.3',
+        version: '1.9.0',
         getProject: () => snapshotProject(),
         getDiagnostics: () => ({
           bootComplete,
@@ -10342,6 +12578,10 @@
           savedBuffers: savedBufferIds.size
         })
       };
+      window.EPStudio.agent = buildAgentApi();
+      try {
+        if (new URLSearchParams(window.location.search).get('ai') === '1') window.setTimeout(openAiPortal, 60);
+      } catch (error) { /* URL parsing is optional */ }
       if (remoteSyncPendingAt > localSessionSavedAt) maybeSyncFromRemote();
       window.setTimeout(() => { getBpmDetector(); getMetaScanner(); }, 900);
       window.setTimeout(() => { backfillBufferBpms(); }, 1300);
