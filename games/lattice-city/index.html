@@ -28,7 +28,7 @@
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.6a" />
+  <link rel="stylesheet" href="./city.css?v=1.7a" />
   <script type="importmap">
     {
       "imports": {
@@ -196,6 +196,7 @@
           <button class="deck-tab" data-dock-tab="fleet" type="button">🚜 HEAVY FLEET</button>
         </div>
         <div class="deck-meta">
+          <button class="deck-fold-btn" id="btnRotateBuild" type="button" title="Rotate Building Front 90° (R)" style="width:auto;min-width:auto;height:24px;padding:0 9px;white-space:nowrap;font-size:10.5px;flex-shrink:0;">↻ Rotate (R)</button>
           <span class="active-tag" id="activeToolLabel">DIG</span>
           <button class="deck-fold-btn" id="btnDeckFold" type="button" title="Fold / Expand Build Deck">▾</button>
         </div>
@@ -230,6 +231,8 @@
           <div class="tool-grid">
             <button class="tool-btn t-ind" data-tool="mine_tower"><span class="t-ico">📡</span><strong>Mine Tower</strong><small>$450 · 6P 4W 4R</small></button>
             <button class="tool-btn t-ind" data-tool="diesel_gen"><span class="t-ico">⛽</span><strong>Oil Refinery</strong><small>$950 · Fuel+85MW</small></button>
+            <button class="tool-btn t-green" data-tool="wind_turbine"><span class="t-ico">🌀</span><strong>Wind Turbine</strong><small>$320 · +18MW Clean</small></button>
+            <button class="tool-btn t-sky" data-tool="solar_farm"><span class="t-ico">☀</span><strong>Solar Farm</strong><small>$520 · +32MW Clean</small></button>
             <button class="tool-btn t-ind" data-tool="smelter"><span class="t-ico">🔥</span><strong>Ore Smelter</strong><small>$1100 · →Parts</small></button>
             <button class="tool-btn t-green" data-tool="timber_mill"><span class="t-ico">🪵</span><strong>Timber Mill</strong><small>$650 · →Lumber</small></button>
             <button class="tool-btn t-earth" data-tool="depot"><span class="t-ico">🏗</span><strong>Rig Depot</strong><small>$1200 · Fleet Bay</small></button>
@@ -506,7 +509,7 @@
     </div>
   </div>
 
-  <script src="./radio.min.js?v=1.6a"></script>
-  <script type="module" src="./app.min.js?v=1.6a"></script>
+  <script src="./radio.min.js?v=1.7a"></script>
+  <script type="module" src="./app.min.js?v=1.7a"></script>
 </body>
 </html>
