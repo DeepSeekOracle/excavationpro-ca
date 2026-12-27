@@ -28,7 +28,7 @@
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.7a" />
+  <link rel="stylesheet" href="./city.css?v=1.8a" />
   <script type="importmap">
     {
       "imports": {
@@ -139,6 +139,7 @@
         <div class="pill g-sky" title="New Ocean Tiles Expanded into Land"><span>ISLAND</span><strong id="hudReclaimed" class="sky">+0</strong></div>
         <div class="pill g-civic" title="Citizens Housed / Capacity"><span>POP</span><strong id="hudPop">48/48</strong></div>
         <div class="pill g-civic" title="Operators & Facility Workers"><span>JOBS</span><strong id="hudJobs">46/122</strong></div>
+        <div class="pill g-amber" id="hudPowerPill" title="Grid Power Used / Capacity (MW)"><span>POWER</span><strong id="hudPower">0/85MW</strong></div>
         <div class="pill g-green" title="Colony Farm Food Supply"><span>FOOD</span><strong id="hudFood" class="ok">95</strong></div>
         <div class="pill g-green" title="Average Citizen Mood"><span>MOOD</span><strong id="hudMood">83%</strong></div>
         <div class="pill g-ind" title="Timber / Lumber for Housing"><span>WOOD</span><strong id="hudTimber">48</strong></div>
@@ -228,7 +229,7 @@
 
         <!-- TAB 2: HEAVY INDUSTRY, TIMBER & FUEL -->
         <section class="dock-sec" data-tab-panel="industry">
-          <div class="tool-grid">
+          <div class="tool-grid ind-row">
             <button class="tool-btn t-ind" data-tool="mine_tower"><span class="t-ico">📡</span><strong>Mine Tower</strong><small>$450 · 6P 4W 4R</small></button>
             <button class="tool-btn t-ind" data-tool="diesel_gen"><span class="t-ico">⛽</span><strong>Oil Refinery</strong><small>$950 · Fuel+85MW</small></button>
             <button class="tool-btn t-green" data-tool="wind_turbine"><span class="t-ico">🌀</span><strong>Wind Turbine</strong><small>$320 · +18MW Clean</small></button>
@@ -294,6 +295,10 @@
       <div class="chp-top"><span id="chpTitle">📋 Shoreline Reclamation</span><strong id="chpReward">+$850</strong></div>
       <div class="chp-bar"><i id="chpFill" style="width:0%"></i></div>
       <div class="chp-sub" id="chpSub">0 / 6 tiles</div>
+    </button>
+    <button class="alert-hud-pill" id="alertHudPill" type="button" style="display:none" title="Click to jump to active emergency">
+      <div class="ahp-top"><span id="ahpTitle">🔥 Active Emergency</span><strong id="ahpCount">1</strong></div>
+      <div class="ahp-sub" id="ahpSub">Click to jump to scene</div>
     </button>
 
     <div id="worldBadgeLayer" class="world-badge-layer" aria-hidden="true"></div>
@@ -509,7 +514,7 @@
     </div>
   </div>
 
-  <script src="./radio.min.js?v=1.7a"></script>
-  <script type="module" src="./app.min.js?v=1.7a"></script>
+  <script src="./radio.min.js?v=1.8a"></script>
+  <script type="module" src="./app.min.js?v=1.8a"></script>
 </body>
 </html>
