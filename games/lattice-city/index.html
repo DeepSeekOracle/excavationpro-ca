@@ -28,7 +28,7 @@
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.9a" />
+  <link rel="stylesheet" href="./city.css?v=2.0a" />
   <script type="importmap">
     {
       "imports": {
@@ -212,6 +212,8 @@
             <button class="tool-btn t-city" data-tool="road"><span class="t-ico">🛣</span><strong>City Street</strong><small>$12 · Cars &amp; Walkers</small></button>
             <button class="tool-btn t-earth" data-tool="gravel"><span class="t-ico">🪨</span><strong>Utility Road</strong><small>$6 · Heavy Equip Only</small></button>
             <button class="tool-btn t-green" data-tool="grass"><span class="t-ico">🌱</span><strong>Paint Grass</strong><small>$5 · Turf &amp; Lawns</small></button>
+            <button class="tool-btn t-green" data-tool="trees"><span class="t-ico">🌲</span><strong>Plant Trees</strong><small>$10 · Pine Grove</small></button>
+            <button class="tool-btn t-sea" data-tool="bridge"><span class="t-ico">🌉</span><strong>Sea Bridge</strong><small>$140 · 2P 3R</small></button>
             <button class="tool-btn t-util" data-tool="clear"><span class="t-ico">🧹</span><strong>Unmark</strong><small>Clear Zone Box</small></button>
             <button class="tool-btn t-danger" data-tool="bulldoze"><span class="t-ico">💥</span><strong>Demolish</strong><small>Clear Structure</small></button>
             <button class="tool-btn t-sky" data-tool="inspect"><span class="t-ico">🔍</span><strong>Blueprint</strong><small>Inspect Flow/Ore</small></button>
@@ -234,6 +236,7 @@
             <button class="tool-btn t-ind" data-tool="diesel_gen"><span class="t-ico">⛽</span><strong>Oil Refinery</strong><small>$950 · Fuel+85MW</small></button>
             <button class="tool-btn t-green" data-tool="wind_turbine"><span class="t-ico">🌀</span><strong>Wind Turbine</strong><small>$320 · +18MW Clean</small></button>
             <button class="tool-btn t-sky" data-tool="solar_farm"><span class="t-ico">☀</span><strong>Solar Farm</strong><small>$520 · +32MW Clean</small></button>
+            <button class="tool-btn t-green" data-tool="battery_bank"><span class="t-ico">🔋</span><strong>Battery Bank</strong><small>$400 · 40MW Store</small></button>
             <button class="tool-btn t-ind" data-tool="smelter"><span class="t-ico">🔥</span><strong>Ore Smelter</strong><small>$1100 · →Parts</small></button>
             <button class="tool-btn t-green" data-tool="timber_mill"><span class="t-ico">🪵</span><strong>Timber Mill</strong><small>$650 · →Lumber</small></button>
             <button class="tool-btn t-earth" data-tool="depot"><span class="t-ico">🏗</span><strong>Rig Depot</strong><small>$1200 · Fleet Bay</small></button>
@@ -445,6 +448,22 @@
           <input id="shareCodeIn" type="text" placeholder="Paste code (e.g. LC10-S12345) or seed number" />
           <button class="btn-amber" id="btnLoadShare" type="button">Load Archipelago</button>
         </div>
+        <div class="save-slots-box">
+          <strong style="font:800 10.5px/1.2 var(--ui);color:var(--amber-bright);">💾 SAVE SLOTS &amp; JSON BACKUP</strong>
+          <div class="save-slot-row" id="saveSlotRow">
+            <button class="top-btn active" type="button" data-save-slot="1">Slot 1</button>
+            <button class="top-btn" type="button" data-save-slot="2">Slot 2</button>
+            <button class="top-btn" type="button" data-save-slot="3">Slot 3</button>
+            <button class="btn-amber" id="btnSaveSlotNow" type="button">Save to Slot</button>
+            <button class="top-btn" id="btnLoadSlotNow" type="button">Load Slot</button>
+          </div>
+          <div class="muted" id="saveSlotMeta" style="font-size:10px;">Select a slot to save or load without overwriting other cities.</div>
+          <div class="hall-form">
+            <input id="saveJsonBox" type="text" placeholder="Exported JSON appears here or paste JSON to import" />
+            <button class="top-btn" id="btnExportJson" type="button">Export JSON</button>
+            <button class="top-btn" id="btnImportJson" type="button">Import JSON</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -515,7 +534,7 @@
     </div>
   </div>
 
-  <script src="./radio.min.js?v=1.9a"></script>
-  <script type="module" src="./app.min.js?v=1.9a"></script>
+  <script src="./radio.min.js?v=2.0a"></script>
+  <script type="module" src="./app.min.js?v=2.0a"></script>
 </body>
 </html>

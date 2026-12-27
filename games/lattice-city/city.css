@@ -413,11 +413,23 @@ body.menu-active .box-badge {
   gap: 4px;
 }
 .tool-grid.earth-row {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
 }
 .tool-grid.ind-row {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
 }
+.tool-grid.earth-row .tool-btn strong { font-size: 8.8px; }
+.tool-grid.earth-row .tool-btn small { font-size: 7.1px; }
+.tool-grid.ind-row .tool-btn strong { font-size: 9.2px; }
+.tool-grid.ind-row .tool-btn small { font-size: 7.4px; }
+.save-slots-box {
+  margin-top: 8px; padding: 10px 11px;
+  background: rgba(14, 25, 40, 0.88);
+  border: 1px solid #35506d; border-left: 3px solid var(--sky);
+  border-radius: 6px; display: flex; flex-direction: column; gap: 7px;
+}
+.save-slot-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.save-slot-row .top-btn.active { border-color: var(--cat-yellow); color: var(--amber-bright); background: #2c2410; }
 .tool-btn {
   position: relative;
   display: flex; flex-direction: column; align-items: center; text-align: center;
