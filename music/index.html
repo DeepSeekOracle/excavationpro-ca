@@ -67,7 +67,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=2.0.0">
+<link rel="stylesheet" href="/music/studio.css?v=2.1.0">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -563,6 +563,12 @@
             <button class="tp-btn" id="returnStartBtn" type="button" title="Return to start" aria-label="Return to start"><svg class="icon" aria-hidden="true"><use href="#i-skip-back"></use></svg></button>
             <button class="tp-btn tp-play" id="playBtn" type="button" title="Play / pause (Space)" aria-label="Play"><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg><span class="tp-label">Play</span></button>
             <button class="tp-btn tp-record" id="recordBtn" type="button" title="Record on the armed track (R)" aria-label="Record"><svg class="icon" aria-hidden="true"><use href="#i-circle"></use></svg><span class="tp-label">Record</span></button>
+          <select id="recCountInSelect" class="tp-select" title="Metronome count-in bars before recording" aria-label="Count-in bars">
+            <option value="0" selected>No CI</option>
+            <option value="1">1-bar CI</option>
+            <option value="2">2-bar CI</option>
+          </select>
+          <button class="tp-btn" id="recAutoPunchBtn" type="button" aria-pressed="false" title="Auto-punch recording inside the Loop region">Punch</button>
             <button class="tp-btn toggle-btn" id="loopToggle" type="button" title="Toggle loop (L)" aria-label="Loop" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat-2"></use></svg><span class="tp-label">Loop</span></button>
             <button class="tp-btn toggle-btn" id="metroToggle" type="button" title="Toggle metronome (M)" aria-label="Metronome" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-timer"></use></svg><span class="tp-label">Click</span></button>
           </div>
@@ -592,7 +598,9 @@
           <button class="tool-btn accent" id="beatLabBtn" type="button" title="Build a drum loop from scratch"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Beat Lab</button>
           <button class="tool-btn accent" id="synthLabBtn" type="button" title="Build a bass, pad, pluck, or lead pattern"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>Synth Lab</button>
           <button class="tool-btn accent" id="midiBtn" type="button" title="Open MIDI Studio: piano roll, instruments, and Standard MIDI Files"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>MIDI Studio</button>
-          <button class="tool-btn accent" id="turntableBtn" type="button" title="Open Scratch Turntable & DJ Mixer (T)">Turntable</button>
+          <button class="tool-btn accent" id="chopperBtn" type="button" title="Open 16-Pad MPC Sample Chopper &amp; Beat Slicer (P)">MPC Pads</button>
+          <button class="tool-btn accent" id="chordsBtn" type="button" title="Open Chord Progression Studio &amp; QWERTY Keyboard (K)">Chords</button>
+          <button class="tool-btn accent" id="turntableBtn" type="button" title="Open Dual-Deck Scratch Turntable &amp; DJ Mixer (T)">Turntable</button>
           <button class="tool-btn" id="mixerBtn" type="button" title="Toggle multi-track Mixer Console (M)" aria-expanded="false">Mixer</button>
         </div>
         <div class="tool-group">
@@ -739,6 +747,7 @@
                     <label for="trackGroupSelect">Route</label>
                     <select id="trackGroupSelect"></select>
                     <button class="btn compact" id="trackNewGroupBtn" type="button">New</button>
+                    <button class="btn compact" id="trackBounceBtn" type="button" title="Render this track with EQ, compressor, sidechain &amp; add-ons into one stereo audio clip">Bounce</button>
                   </div>
                   <p class="info-note" id="trackGroupNote">Grouped tracks share one bus fader, mute and solo. Group rows appear above the track list; new groups are one level.</p>
                 </section>
@@ -858,8 +867,38 @@
                         <button id="clipSplitBtn" type="button" title="Split at the playhead">Split</button>
                         <button id="clipDuplicateBtn" type="button" title="Duplicate the clip">Duplicate</button>
                         <button id="clipReverseBtn" type="button" title="Reverse clip audio non-destructively (Shift+R)">Reverse</button>
+                        <button id="clipBounceBtn" type="button" title="Bounce this clip with track processing into a clean stereo audio clip">Bounce</button>
                         <button id="clipSaveToVaultBtn" type="button" title="Save this clip to the Clip Vault">Save to Clips</button>
                         <button id="clipDeleteBtn" type="button" title="Delete the clip">Delete</button>
+                      </div>
+                      <div class="clip-dsp-box">
+                        <div class="clip-dsp-head">Pitch &amp; Time-Stretch (Signalsmith WASM)</div>
+                        <div class="control-row">
+                          <label for="clipPitchSemitones">Pitch</label><output id="clipPitchSemitonesVal">0 st</output>
+                          <input id="clipPitchSemitones" type="range" min="-12" max="12" step="1" value="0">
+                        </div>
+                        <div class="control-row">
+                          <label for="clipStretchRatio">Stretch</label><output id="clipStretchRatioVal">1.00×</output>
+                          <input id="clipStretchRatio" type="range" min="0.5" max="2.0" step="0.05" value="1">
+                        </div>
+                        <button class="btn compact" id="clipApplyStretchBtn" type="button" style="width:100%;margin-top:4px">Apply Pitch / Stretch</button>
+                      </div>
+                      <div class="clip-dsp-box vocal">
+                        <div class="clip-dsp-head">Vocal Pitch Snap (Pitchy + WASM)</div>
+                        <div class="clip-snap-grid">
+                          <select id="clipSnapKey" aria-label="Pitch snap key"></select>
+                          <select id="clipSnapScale" aria-label="Pitch snap scale">
+                            <option value="chromatic">Chromatic</option>
+                            <option value="major" selected>Major</option>
+                            <option value="minor">Minor</option>
+                          </select>
+                        </div>
+                        <div class="control-row" style="margin-top:5px">
+                          <label for="clipSnapStrength">Strength</label><output id="clipSnapStrengthVal">85%</output>
+                          <input id="clipSnapStrength" type="range" min="0" max="1" step="0.05" value="0.85">
+                        </div>
+                        <label class="clip-gate-check"><input id="clipSnapGate" type="checkbox" checked> Noise gate + 6.5 kHz de-ess</label>
+                        <button class="btn compact" id="clipPitchSnapBtn" type="button" style="width:100%;margin-top:5px">Apply Vocal Pitch Snap</button>
                       </div>
                     </div>
                   </div>
@@ -909,6 +948,31 @@
                   <span>Short-term <b id="masterLufsVal">— LUFS</b></span>
                 </div>
                 <div class="master-gr-meter" aria-hidden="true"><b id="masterGrBar"></b></div>
+              </section>
+              <section class="control-group">
+                <h3>Scope &amp; Reference A/B</h3>
+                <div class="toggle-row" style="margin-bottom:6px">
+                  <button class="chip-toggle on" id="masterScopeVecBtn" type="button">Vectorscope</button>
+                  <button class="chip-toggle" id="masterScopeSpecBtn" type="button">Spectrogram</button>
+                </div>
+                <canvas id="masterScopeCanvas" class="master-scope" width="280" height="106" aria-label="Master stereo vectorscope and spectrogram"></canvas>
+                <div class="master-phase-row">
+                  <span>Phase</span>
+                  <div class="master-phase-bar"><b id="masterPhaseBar"></b></div>
+                  <output id="masterPhaseVal">+1.00</output>
+                </div>
+                <div class="ref-box">
+                  <div class="ref-head">
+                    <span>Reference B (A/B compare · key B)</span>
+                  </div>
+                  <div class="ref-actions">
+                    <button class="btn compact" id="refLoadBtn" type="button">Load Ref</button>
+                    <input id="refFileInput" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" hidden>
+                    <button class="chip-toggle" id="refAbBtn" type="button" disabled>Playing A (Mix)</button>
+                  </div>
+                  <label class="clip-gate-check" style="margin-top:5px"><input id="refMatchLufsCheck" type="checkbox" checked> Auto loudness-match (LUFS)</label>
+                  <p class="info-note" id="refStatus" style="margin:4px 0 0">Drop a reference song to compare tonal balance &amp; punch.</p>
+                </div>
               </section>
               <section class="control-group">
                 <h3>Automation</h3>
@@ -2094,7 +2158,7 @@ await EPStudio.agent.execute(plan);           // reads only until write grant</p
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 2.0.0 · Music Architect</span>
+      <span class="dialog-note">Version 2.1.0 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -2131,122 +2195,216 @@ await EPStudio.agent.execute(plan);           // reads only until write grant</p
   <div class="dialog-shell">
     <header class="dialog-head">
       <div>
-        <p class="panel-kicker">EP-1200 PERFORMANCE DECK · <span id="ttEngineBadge">READY</span></p>
-        <h2 id="turntableTitle">Scratch Turntable &amp; DJ Mixer</h2>
+        <p class="panel-kicker">EP-1200 DUAL BATTLE RIG · <span id="ttEngineBadge">READY</span></p>
+        <h2 id="turntableTitle">Dual-Deck Scratch Turntable &amp; DJ Mixer</h2>
       </div>
-      <button class="icon-btn" type="button" data-close-dialog aria-label="Close turntable"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="chip-toggle active" id="ttViewToggle" type="button">Dual Deck</button>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Close turntable"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+      </div>
     </header>
-    <div class="dialog-body tt-layout">
-      <div class="tt-deck-col">
-        <div class="tt-platter-wrap">
-          <canvas id="ttPlatter" class="tt-platter" width="280" height="280" aria-label="Interactive vinyl platter. Drag to scratch forward and reverse."></canvas>
-          <div class="tt-deck-stats">
-            <strong id="ttSampleName">No sample loaded</strong>
-            <span id="ttTimeVal">0:00.0 / 0:00.0</span>
-            <span id="ttRpmVal">0.0 RPM</span>
-          </div>
-        </div>
-        <canvas id="ttWave" class="tt-wave" height="46" aria-label="Turntable waveform overview. Click to drop needle."></canvas>
-        <div class="tt-transport">
-          <button class="btn compact" id="ttPlayBtn" type="button">Start motor</button>
-          <button class="btn compact" id="ttBrakeBtn" type="button" title="Turntable power-down brake">Brake</button>
-          <button class="btn compact" id="ttSpinUpBtn" type="button" title="Spin up to full speed">Spin up</button>
-          <button class="btn compact" id="ttBackspinBtn" type="button" title="Fast reverse backspin burst">Backspin</button>
-        </div>
-        <div class="tt-pitch-row">
-          <label for="ttPitchRange">Pitch</label>
-          <input id="ttPitchRange" type="range" min="-1" max="1" step="0.005" value="0">
-          <output id="ttPitchVal">+0.0%</output>
-          <button class="chip-toggle" id="ttPitchRangeBtn" type="button">±8%</button>
-        </div>
-        <div class="tt-source-section">
-          <span class="tt-section-label">Battle Samples</span>
-          <div class="tt-sample-btns" id="ttSampleBtns"></div>
-          <div class="tt-load-row">
-            <select id="ttProjectClipSelect" aria-label="Choose a clip from the project"></select>
-            <button class="btn compact" id="ttLoadClipBtn" type="button">Load clip</button>
-            <button class="btn compact" id="ttLoadFileBtn" type="button">Local file</button>
-            <input id="ttFileInput" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" hidden>
-          </div>
-        </div>
-      </div>
-
-      <div class="tt-mixer-col">
-        <div class="tt-card">
-          <div class="tt-card-head">
-            <span>Battle Mixer · 3-Band Isolator &amp; Filter</span>
-            <span class="tt-filter-readout" id="ttFilterVal">Bypass</span>
-          </div>
-          <div class="tt-eq-grid">
-            <div class="tt-eq-col">
-              <label for="ttEqLow">Low</label>
-              <input id="ttEqLow" type="range" min="-18" max="12" step="0.5" value="0">
-              <button class="tt-kill-btn" id="ttKillLow" type="button">KILL</button>
-            </div>
-            <div class="tt-eq-col">
-              <label for="ttEqMid">Mid</label>
-              <input id="ttEqMid" type="range" min="-18" max="12" step="0.5" value="0">
-              <button class="tt-kill-btn" id="ttKillMid" type="button">KILL</button>
-            </div>
-            <div class="tt-eq-col">
-              <label for="ttEqHigh">High</label>
-              <input id="ttEqHigh" type="range" min="-18" max="12" step="0.5" value="0">
-              <button class="tt-kill-btn" id="ttKillHigh" type="button">KILL</button>
+    <div class="dialog-body tt-dual-wrap">
+      <div class="tt-decks-grid">
+        <div class="tt-deck-panel" data-deck="a">
+          <div class="tt-deck-head"><strong style="color:#e4ae61">DECK A</strong><span id="ttNameA">Empty</span><span id="ttTimeA">0:00.0 / 0:00.0</span><span id="ttRpmA">0.0 RPM</span></div>
+          <div class="tt-deck-top">
+            <canvas id="ttPlatterA" class="tt-platter-sm" width="216" height="216" aria-label="Deck A vinyl platter"></canvas>
+            <div class="tt-deck-eq">
+              <div class="tt-eq-mini"><label>L</label><input id="ttEqLowA" type="range" min="-18" max="12" step="0.5" value="0"><button id="ttKillLowA" class="tt-kill-btn" type="button">K</button></div>
+              <div class="tt-eq-mini"><label>M</label><input id="ttEqMidA" type="range" min="-18" max="12" step="0.5" value="0"><button id="ttKillMidA" class="tt-kill-btn" type="button">K</button></div>
+              <div class="tt-eq-mini"><label>H</label><input id="ttEqHighA" type="range" min="-18" max="12" step="0.5" value="0"><button id="ttKillHighA" class="tt-kill-btn" type="button">K</button></div>
+              <div class="tt-eq-mini"><label>F</label><input id="ttFilterA" type="range" min="-1" max="1" step="0.01" value="0"><span id="ttFilterValA" class="tt-fval">Off</span></div>
+              <div class="tt-eq-mini"><label>G</label><input id="ttLevelA" type="range" min="0" max="1.4" step="0.01" value="0.88"><button id="ttCutA" class="tt-cut-sm" type="button">CUT [C]</button></div>
+              <div class="master-meter" style="height:5px;margin-top:2px"><b id="ttMeterA"></b></div>
             </div>
           </div>
-          <div class="control-row" style="margin-top:8px">
-            <label for="ttFilter">DJ Filter (LPF ◄ ► HPF)</label>
-            <input id="ttFilter" type="range" min="-1" max="1" step="0.01" value="0">
+          <canvas id="ttWaveA" class="tt-wave-sm" height="34"></canvas>
+          <div class="tt-ctrl-row">
+            <button class="btn compact" id="ttPlayA" type="button">Play</button>
+            <button class="btn compact" id="ttBrakeA" type="button">Brake</button>
+            <button class="btn compact" id="ttBackspinA" type="button">Backspin</button>
+            <button class="btn compact" id="ttSyncA" type="button">Sync</button>
+            <button class="btn compact" id="ttNudgeMinusA" type="button">-</button>
+            <button class="btn compact" id="ttNudgePlusA" type="button">+</button>
           </div>
-          <div class="control-row">
-            <label for="ttLevel">Deck Gain</label>
-            <input id="ttLevel" type="range" min="0" max="1.4" step="0.01" value="0.9">
+          <div class="tt-pitch-row"><label>Pitch</label><input id="ttPitchA" type="range" min="-1" max="1" step="0.005" value="0"><output id="ttPitchValA">+0.0%</output><button class="chip-toggle" id="ttPitchRangeA" type="button">±8%</button></div>
+          <div class="tt-cue-row" id="ttCuesA">
+            <button type="button" class="tt-cue-btn" data-cue="0"><span>1</span><small>0:00.0</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="1"><span>2</span><small>—</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="2"><span>3</span><small>—</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="3"><span>4</span><small>—</small></button>
           </div>
-          <div class="master-meter"><b id="ttMeterBar"></b></div>
-        </div>
-
-        <div class="tt-card">
-          <div class="tt-card-head">
-            <span>Crossfader &amp; Transform Cut</span>
-            <div>
-              <button class="chip-toggle active" id="ttCurveBtn" type="button">Sharp cut</button>
-              <button class="chip-toggle" id="ttHamsterBtn" type="button" title="Reverse crossfader orientation">Hamster</button>
-            </div>
-          </div>
-          <div class="tt-xfader-row">
-            <button class="tt-cut-btn" id="ttCutBtn" type="button" title="Hold (or C / Space) to cut audio for chirps, crabs &amp; flares">CUT [C]</button>
-            <input id="ttCrossfader" class="tt-xfader" type="range" min="0" max="1" step="0.005" value="1" aria-label="Scratch crossfader">
-          </div>
-        </div>
-
-        <div class="tt-card">
-          <div class="tt-card-head">
-            <span>Hot Cues (keys 1–4)</span>
-            <button class="chip-toggle" id="ttCueSetToggle" type="button">Set mode</button>
-          </div>
-          <div class="tt-cue-row" id="ttCueRow">
-            <button type="button" class="tt-cue-btn" data-cue="0"><span>CUE 1</span><small>0:00.0</small></button>
-            <button type="button" class="tt-cue-btn" data-cue="1"><span>CUE 2</span><small>empty</small></button>
-            <button type="button" class="tt-cue-btn" data-cue="2"><span>CUE 3</span><small>empty</small></button>
-            <button type="button" class="tt-cue-btn" data-cue="3"><span>CUE 4</span><small>empty</small></button>
-          </div>
-          <div class="tt-card-head" style="margin-top:10px"><span>Beat-Synced Loop Roll (hold)</span></div>
-          <div class="tt-roll-row" id="ttRollRow">
+          <div class="tt-roll-row" id="ttRollsA">
             <button type="button" class="tt-roll-btn" data-roll="0.0625">1/16</button>
             <button type="button" class="tt-roll-btn" data-roll="0.125">1/8</button>
             <button type="button" class="tt-roll-btn" data-roll="0.25">1/4</button>
             <button type="button" class="tt-roll-btn" data-roll="0.5">1/2</button>
           </div>
+          <div class="tt-sample-btns" id="ttSamplesA"></div>
+          <div class="tt-load-row"><button class="btn compact" id="ttLoadClipA" type="button">Load selected clip</button><button class="btn compact" id="ttLoadFileA" type="button">File</button><input id="ttFileA" type="file" accept="audio/*" hidden></div>
         </div>
 
-        <div class="tt-card tt-rec-card">
-          <div class="tt-rec-row">
-            <label class="tt-sync-label"><input id="ttSyncCheck" type="checkbox" checked> Sync with song</label>
-            <button class="btn primary compact" id="ttRecBtn" type="button">Rec to Track</button>
+        <div class="tt-deck-panel deck-b" data-deck="b">
+          <div class="tt-deck-head"><strong style="color:#61d5ce">DECK B</strong><span id="ttNameB">Empty</span><span id="ttTimeB">0:00.0 / 0:00.0</span><span id="ttRpmB">0.0 RPM</span></div>
+          <div class="tt-deck-top">
+            <canvas id="ttPlatterB" class="tt-platter-sm" width="216" height="216" aria-label="Deck B vinyl platter"></canvas>
+            <div class="tt-deck-eq">
+              <div class="tt-eq-mini"><label>L</label><input id="ttEqLowB" type="range" min="-18" max="12" step="0.5" value="0"><button id="ttKillLowB" class="tt-kill-btn" type="button">K</button></div>
+              <div class="tt-eq-mini"><label>M</label><input id="ttEqMidB" type="range" min="-18" max="12" step="0.5" value="0"><button id="ttKillMidB" class="tt-kill-btn" type="button">K</button></div>
+              <div class="tt-eq-mini"><label>H</label><input id="ttEqHighB" type="range" min="-18" max="12" step="0.5" value="0"><button id="ttKillHighB" class="tt-kill-btn" type="button">K</button></div>
+              <div class="tt-eq-mini"><label>F</label><input id="ttFilterB" type="range" min="-1" max="1" step="0.01" value="0"><span id="ttFilterValB" class="tt-fval">Off</span></div>
+              <div class="tt-eq-mini"><label>G</label><input id="ttLevelB" type="range" min="0" max="1.4" step="0.01" value="0.88"><button id="ttCutB" class="tt-cut-sm" type="button">CUT [V]</button></div>
+              <div class="master-meter" style="height:5px;margin-top:2px"><b id="ttMeterB"></b></div>
+            </div>
           </div>
-          <p class="tt-rec-status" id="ttRecStatus">Drag vinyl to scratch · Hold C or Space to cut · Records clean scratches onto timeline.</p>
+          <canvas id="ttWaveB" class="tt-wave-sm" height="34"></canvas>
+          <div class="tt-ctrl-row">
+            <button class="btn compact" id="ttPlayB" type="button">Play</button>
+            <button class="btn compact" id="ttBrakeB" type="button">Brake</button>
+            <button class="btn compact" id="ttBackspinB" type="button">Backspin</button>
+            <button class="btn compact" id="ttSyncB" type="button">Sync</button>
+            <button class="btn compact" id="ttNudgeMinusB" type="button">-</button>
+            <button class="btn compact" id="ttNudgePlusB" type="button">+</button>
+          </div>
+          <div class="tt-pitch-row"><label>Pitch</label><input id="ttPitchB" type="range" min="-1" max="1" step="0.005" value="0"><output id="ttPitchValB">+0.0%</output><button class="chip-toggle" id="ttPitchRangeB" type="button">±8%</button></div>
+          <div class="tt-cue-row" id="ttCuesB">
+            <button type="button" class="tt-cue-btn" data-cue="0"><span>1</span><small>0:00.0</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="1"><span>2</span><small>—</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="2"><span>3</span><small>—</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="3"><span>4</span><small>—</small></button>
+          </div>
+          <div class="tt-roll-row" id="ttRollsB">
+            <button type="button" class="tt-roll-btn" data-roll="0.0625">1/16</button>
+            <button type="button" class="tt-roll-btn" data-roll="0.125">1/8</button>
+            <button type="button" class="tt-roll-btn" data-roll="0.25">1/4</button>
+            <button type="button" class="tt-roll-btn" data-roll="0.5">1/2</button>
+          </div>
+          <div class="tt-sample-btns" id="ttSamplesB"></div>
+          <div class="tt-load-row"><button class="btn compact" id="ttLoadClipB" type="button">Load selected clip</button><button class="btn compact" id="ttLoadFileB" type="button">File</button><input id="ttFileB" type="file" accept="audio/*" hidden></div>
         </div>
       </div>
+
+      <div class="tt-master-bar">
+        <div class="tt-xfader-zone">
+          <span style="color:#e4ae61;font:700 10px var(--font-mono)">A</span>
+          <input id="ttCrossfader" class="tt-xfader" type="range" min="0" max="1" step="0.005" value="0.5" aria-label="Deck A / Deck B battle crossfader">
+          <span style="color:#61d5ce;font:700 10px var(--font-mono)">B</span>
+          <button class="chip-toggle active" id="ttCurveBtn" type="button">Sharp cut</button>
+          <button class="chip-toggle" id="ttHamsterBtn" type="button">Hamster</button>
+        </div>
+        <div class="tt-rec-zone">
+          <select id="ttProjectClipSelect" aria-label="Choose a clip from project" style="max-width:190px;height:29px;border-radius:6px;border:1px solid var(--edge);background:#0d151e;color:var(--text);font-size:11px;padding:0 6px"></select>
+          <label class="tt-sync-label"><input id="ttSyncCheck" type="checkbox" checked> Sync song</label>
+          <button class="btn primary compact" id="ttRecBtn" type="button">Rec Mix to Track</button>
+          <span class="tt-rec-status" id="ttRecStatus" style="margin:0">Cuts: [C]=A [V]=B</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog chopper-dialog" id="chopperDialog" aria-labelledby="chopperTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <div>
+        <p class="panel-kicker">MPC BEAT SLICER · <span id="chopSourceName">READY</span></p>
+        <h2 id="chopperTitle">16-Pad MPC Sample Chopper</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close-dialog aria-label="Close MPC Chopper"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body chop-body">
+      <div class="chop-toolbar">
+        <button class="btn compact" id="chopSoulBtn" type="button">Soul Chop 96</button>
+        <button class="btn compact" id="chopBreakBtn" type="button">Dusty Break 96</button>
+        <select id="chopClipSelect" aria-label="Project audio clip"></select>
+        <button class="btn compact" id="chopLoadClipBtn" type="button">Load clip</button>
+        <button class="btn compact" id="chopLoadFileBtn" type="button">Local file</button>
+        <input id="chopFileInput" type="file" accept="audio/*" hidden>
+        <span style="flex:1"></span>
+        <label class="tt-sync-label" style="font-size:10px">Sens <input id="chopSensitivity" type="range" min="0" max="1" step="0.05" value="0.55" style="width:74px"></label>
+        <button class="btn compact" id="chopAutoBtn" type="button">Auto Slice</button>
+        <button class="btn compact" id="chopEven4Btn" type="button">÷4</button>
+        <button class="btn compact" id="chopEven8Btn" type="button">÷8</button>
+        <button class="btn compact" id="chopEven16Btn" type="button">÷16</button>
+      </div>
+      <canvas id="chopWave" class="chop-wave" height="110" aria-label="Draggable slice waveform"></canvas>
+      <div class="chop-grid-layout">
+        <div class="mpc-grid" id="chopPadGrid"></div>
+        <div class="chop-pad-panel">
+          <div class="tt-card-head"><span id="chopPadTitle">Pad 1 (1)</span></div>
+          <div class="control-row">
+            <label for="chopPadChoke">Choke Group</label>
+            <select id="chopPadChoke" style="width:90px;height:26px;border-radius:5px;border:1px solid var(--edge);background:#0d151e;color:var(--text);font-size:11px">
+              <option value="0">Off</option>
+              <option value="1" selected>Group 1</option>
+              <option value="2">Group 2</option>
+            </select>
+          </div>
+          <div class="control-row">
+            <label for="chopPadPitch">Pitch</label><output id="chopPadPitchVal">+0 st</output>
+            <input id="chopPadPitch" type="range" min="-12" max="12" step="1" value="0">
+          </div>
+          <div class="control-row">
+            <label for="chopPadFilter">LPF Cutoff</label><output id="chopPadFilterVal">18.0 kHz</output>
+            <input id="chopPadFilter" type="range" min="200" max="20000" step="100" value="18000">
+          </div>
+          <button class="chip-toggle" id="chopPadReverse" type="button" aria-pressed="false" style="width:100%;margin-top:6px">Reverse slice</button>
+          <div class="chop-rec-box">
+            <div class="control-row">
+              <label for="chopQuantize">Quantize</label>
+              <select id="chopQuantize" style="width:80px;height:26px;border-radius:5px;border:1px solid var(--edge);background:#0d151e;color:var(--text);font-size:11px">
+                <option value="off">Off</option>
+                <option value="1/8">1/8</option>
+                <option value="1/16" selected>1/16</option>
+              </select>
+            </div>
+            <label class="tt-sync-label" style="margin:6px 0"><input id="chopSyncCheck" type="checkbox" checked> Sync with song</label>
+            <button class="btn primary compact" id="chopRecBtn" type="button" style="width:100%">Rec Pads</button>
+            <p class="tt-rec-status" id="chopRecStatus">Keys: 1234 / QWER / ASDF / ZXCV · Drag yellow lines to adjust slices.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="studio-dialog chords-dialog" id="chordsDialog" aria-labelledby="chordsTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <div>
+        <p class="panel-kicker">HARMONY &amp; PERFORMANCE</p>
+        <h2 id="chordsTitle">Chord Progression Studio &amp; QWERTY Keys</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close-dialog aria-label="Close Chords Studio"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body chk-body">
+      <div class="chk-controls">
+        <label>Key <select id="chkKey"></select></label>
+        <label>Scale <select id="chkScale"><option value="major">Major</option><option value="minor" selected>Minor</option><option value="dorian">Dorian</option><option value="harmonic">Harmonic Minor</option><option value="phrygian">Phrygian</option></select></label>
+        <label>Voicing <select id="chkVoicing"><option value="triad">Triads</option><option value="7th" selected>7ths</option><option value="9th">Neo-Soul 9ths</option><option value="power">Power</option></select></label>
+        <label>Pattern <select id="chkPattern"><option value="whole" selected>Whole Bar</option><option value="stabs">Stabs</option><option value="strum">Strum</option><option value="arpUp">Arp Up</option><option value="arpDown">Arp Down</option></select></label>
+        <label>Instrument <select id="chkInstrument"><option value="epiano" selected>Electric Piano</option><option value="piano">Piano</option><option value="pad">Warm Pad</option><option value="guitar">Guitar</option><option value="strings">Strings</option><option value="pluck">Pluck</option><option value="lead">Lead</option><option value="bass">Bass</option></select></label>
+      </div>
+      <div class="chk-presets" id="chkPresets"></div>
+      <div class="chk-chord-pads" id="chkChordPads"></div>
+      <div class="chk-prog-wrap">
+        <div class="chk-prog" id="chkProgression"></div>
+        <div class="chk-prog-actions">
+          <button class="btn compact" id="chkClearProgBtn" type="button">Clear</button>
+          <button class="btn primary compact" id="chkAddTimelineBtn" type="button">Add to Timeline</button>
+        </div>
+      </div>
+      <div class="chk-piano-head">
+        <span>Live QWERTY Synth Keyboard (A–K white · W/E/T/Y/U black · Z/X octave)</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="btn compact" id="chkOctDownBtn" type="button">− Oct</button>
+          <strong id="chkOctaveVal" style="color:var(--amber-bright);font:700 11px var(--font-mono)">C4</strong>
+          <button class="btn compact" id="chkOctUpBtn" type="button">+ Oct</button>
+          <button class="btn primary compact" id="chkRecMidiBtn" type="button">Rec MIDI Live</button>
+        </div>
+      </div>
+      <div class="chk-piano" id="chkPiano"></div>
+      <p class="tt-rec-status" id="chkRecStatus">Click a chord pad to audition &amp; add · Click piano keys or type A–K to play live.</p>
     </div>
   </div>
 </dialog>
@@ -2254,8 +2412,10 @@ await EPStudio.agent.execute(plan);           // reads only until write grant</p
 <script src="/music/vendor/jszip.min.js"></script>
 <script src="/music/agent-protocol.js?v=1.9.0"></script>
 <script src="/music/midi-file.js?v=1.9.0"></script>
-<script src="/music/turntable.js?v=2.0.0"></script>
-<script src="/music/studio.js?v=2.0.0"></script>
+<script src="/music/chopper.js?v=2.1.0"></script>
+<script src="/music/chords-keys.js?v=2.1.0"></script>
+<script src="/music/turntable.js?v=2.1.0"></script>
+<script src="/music/studio.js?v=2.1.0"></script>
 <script>
 (function () {
   function grantAds() {

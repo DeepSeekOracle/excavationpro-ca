@@ -1,5 +1,6 @@
-/* Excavationpro Studio — Interactive Scratch Turntable & Battle DJ Mixer
-   Zero network dependencies. Connects to Studio Web Audio context via window.EPStudioTurntable.init(api). */
+/* Excavationpro Studio — Dual-Deck Scratch Turntable & Battle DJ Mixer (v2.1.0)
+   Two independent AudioWorklet vinyl decks (Deck A + Deck B) feeding a summed battle crossfader,
+   3-band isolator EQs, LPF/HPF filters, hot cues, loop rolls, BPM sync/nudge, and live mix recording. */
 (function () {
   'use strict';
 
@@ -10,40 +11,30 @@
     { id: 'break', label: 'Funk Break', detail: 'BPM-synced crisp breakbeat loop' },
     { id: 'acid303', label: 'Acid 303', detail: 'Squelchy resonant bassline riff' }
   ];
-
   const PITCH_RANGES = [0.08, 0.16, 0.5];
 
-  function clamp(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-  }
-
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function formatTime(s) {
     const t = Math.max(0, Number.isFinite(s) ? s : 0);
-    const m = Math.floor(t / 60);
-    const sec = Math.floor(t % 60);
-    const tenth = Math.floor((t - Math.floor(t)) * 10);
-    return `${m}:${String(sec).padStart(2, '0')}.${tenth}`;
+    return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t % 1) * 10)}`;
   }
 
   function computeWavePeaks(buffer, buckets) {
-    const len = buffer.length;
     const min = new Float32Array(buckets);
     const max = new Float32Array(buckets);
     const left = buffer.getChannelData(0);
     const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
-    const step = Math.max(1, len / buckets);
+    const step = Math.max(1, buffer.length / buckets);
     for (let i = 0; i < buckets; i += 1) {
       const a = Math.floor(i * step);
-      const b = Math.min(len, Math.ceil((i + 1) * step));
-      let lo = 0;
-      let hi = 0;
+      const b = Math.min(buffer.length, Math.ceil((i + 1) * step));
+      let lo = 0, hi = 0;
       for (let j = a; j < b; j += 1) {
         const v = (left[j] + right[j]) * 0.5;
         if (v < lo) lo = v;
         if (v > hi) hi = v;
       }
-      min[i] = lo;
-      max[i] = hi;
+      min[i] = lo; max[i] = hi;
     }
     return { min, max };
   }
@@ -53,292 +44,136 @@
     const beat = 60 / clamp(bpm || 96, 50, 200);
     const dur = id === 'break' || id === 'acid303' ? beat * 4 : (id === 'fresh' ? 1.8 : 1.4);
     const off = new OfflineAudioContext(2, Math.max(1, Math.ceil(dur * rate)), rate);
-
-    const addCrackle = (dest, level) => {
-      const len = off.length;
-      const buf = off.createBuffer(2, len, rate);
+    const addCrackle = (level) => {
+      const buf = off.createBuffer(2, off.length, rate);
       for (let ch = 0; ch < 2; ch += 1) {
         const d = buf.getChannelData(ch);
         let seed = 0x517cc1b7 ^ (ch * 0x9e3779b9);
-        for (let i = 0; i < len; i += 1) {
+        for (let i = 0; i < off.length; i += 1) {
           seed = (seed * 1664525 + 1013904223) >>> 0;
           const r = seed / 4294967296;
           d[i] = (r > 0.9985 ? (r - 0.9985) * 400 : 0) + (r - 0.5) * 0.015;
         }
       }
-      const src = off.createBufferSource();
-      src.buffer = buf;
-      const g = off.createGain();
-      g.gain.value = level;
-      src.connect(g);
-      g.connect(dest);
-      src.start(0);
+      const s = off.createBufferSource(); s.buffer = buf;
+      const g = off.createGain(); g.gain.value = level;
+      s.connect(g); g.connect(off.destination); s.start(0);
     };
 
     if (id === 'fresh') {
-      // Classic formant-filtered "Ahh... Fresh!" dual vocal scratch hit.
       const makeAhh = (start, len, baseFreq, f1, f2) => {
-        const osc1 = off.createOscillator();
-        const osc2 = off.createOscillator();
-        osc1.type = 'sawtooth';
-        osc2.type = 'sawtooth';
-        osc1.frequency.setValueAtTime(baseFreq, start);
-        osc1.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, start + len);
-        osc2.frequency.setValueAtTime(baseFreq * 1.006, start);
-        osc2.frequency.exponentialRampToValueAtTime(baseFreq * 0.925, start + len);
-        const bp1 = off.createBiquadFilter();
-        bp1.type = 'bandpass';
-        bp1.frequency.setValueAtTime(f1, start);
-        bp1.frequency.linearRampToValueAtTime(f1 * 0.85, start + len);
-        bp1.Q.value = 6.5;
-        const bp2 = off.createBiquadFilter();
-        bp2.type = 'bandpass';
-        bp2.frequency.setValueAtTime(f2, start);
-        bp2.Q.value = 7.5;
+        const o1 = off.createOscillator(), o2 = off.createOscillator();
+        o1.type = o2.type = 'sawtooth';
+        o1.frequency.setValueAtTime(baseFreq, start); o1.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, start + len);
+        o2.frequency.setValueAtTime(baseFreq * 1.006, start); o2.frequency.exponentialRampToValueAtTime(baseFreq * 0.925, start + len);
+        const bp1 = off.createBiquadFilter(); bp1.type = 'bandpass'; bp1.frequency.value = f1; bp1.Q.value = 6.5;
+        const bp2 = off.createBiquadFilter(); bp2.type = 'bandpass'; bp2.frequency.value = f2; bp2.Q.value = 7.5;
         const env = off.createGain();
-        env.gain.setValueAtTime(0.0001, start);
-        env.gain.linearRampToValueAtTime(0.85, start + 0.018);
-        env.gain.setValueAtTime(0.72, start + len * 0.72);
-        env.gain.exponentialRampToValueAtTime(0.0001, start + len);
-        osc1.connect(bp1);
-        osc2.connect(bp1);
-        osc1.connect(bp2);
-        osc2.connect(bp2);
-        bp1.connect(env);
-        bp2.connect(env);
-        env.connect(off.destination);
-        osc1.start(start);
-        osc2.start(start);
-        osc1.stop(start + len + 0.02);
-        osc2.stop(start + len + 0.02);
+        env.gain.setValueAtTime(0.0001, start); env.gain.linearRampToValueAtTime(0.85, start + 0.018);
+        env.gain.setValueAtTime(0.72, start + len * 0.72); env.gain.exponentialRampToValueAtTime(0.0001, start + len);
+        o1.connect(bp1); o2.connect(bp1); o1.connect(bp2); o2.connect(bp2);
+        bp1.connect(env); bp2.connect(env); env.connect(off.destination);
+        o1.start(start); o2.start(start); o1.stop(start + len + 0.02); o2.stop(start + len + 0.02);
       };
       makeAhh(0.04, 0.72, 165, 760, 1280);
       makeAhh(0.92, 0.24, 240, 1850, 2900);
-      // Add crisp "sh" burst for the "Fresh" consonant.
-      const nBuf = off.createBuffer(1, Math.ceil(rate * 0.14), rate);
-      const nd = nBuf.getChannelData(0);
-      for (let i = 0; i < nd.length; i += 1) nd[i] = Math.random() * 2 - 1;
-      const nSrc = off.createBufferSource();
-      nSrc.buffer = nBuf;
-      const hp = off.createBiquadFilter();
-      hp.type = 'bandpass';
-      hp.frequency.value = 4200;
-      hp.Q.value = 1.6;
-      const nG = off.createGain();
-      nG.gain.setValueAtTime(0.0001, 0.86);
-      nG.gain.linearRampToValueAtTime(0.45, 0.89);
-      nG.gain.exponentialRampToValueAtTime(0.0001, 1.0);
-      nSrc.connect(hp);
-      hp.connect(nG);
-      nG.connect(off.destination);
-      nSrc.start(0.86);
-      addCrackle(off.destination, 0.16);
+      addCrackle(0.14);
     } else if (id === 'horn') {
-      const freqs = [220, 277.18, 329.63, 440, 554.37];
-      const master = off.createGain();
-      master.gain.setValueAtTime(0.0001, 0.02);
-      master.gain.linearRampToValueAtTime(0.32, 0.045);
-      master.gain.setValueAtTime(0.28, 0.42);
-      master.gain.exponentialRampToValueAtTime(0.0001, 1.18);
-      const lp = off.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(3400, 0.02);
-      lp.frequency.exponentialRampToValueAtTime(650, 1.15);
-      lp.Q.value = 2.8;
-      master.connect(lp);
-      lp.connect(off.destination);
-      freqs.forEach((f, idx) => {
-        const osc = off.createOscillator();
-        osc.type = 'sawtooth';
-        osc.frequency.value = f * (1 + (idx - 2) * 0.003);
-        const pan = off.createStereoPanner();
-        pan.pan.value = (idx - 2) * 0.25;
-        osc.connect(pan);
-        pan.connect(master);
-        osc.start(0.02);
-        osc.stop(1.22);
+      const m = off.createGain();
+      m.gain.setValueAtTime(0.0001, 0.02); m.gain.linearRampToValueAtTime(0.32, 0.045);
+      m.gain.exponentialRampToValueAtTime(0.0001, 1.18);
+      const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(3400, 0.02); lp.frequency.exponentialRampToValueAtTime(650, 1.15); lp.Q.value = 2.8;
+      m.connect(lp); lp.connect(off.destination);
+      [220, 277.18, 329.63, 440, 554.37].forEach((f, idx) => {
+        const o = off.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * (1 + (idx - 2) * 0.003);
+        const p = off.createStereoPanner(); p.pan.value = (idx - 2) * 0.25;
+        o.connect(p); p.connect(m); o.start(0.02); o.stop(1.22);
       });
-      addCrackle(off.destination, 0.2);
+      addCrackle(0.18);
     } else if (id === 'laser808') {
-      const kick = off.createOscillator();
-      kick.type = 'sine';
-      kick.frequency.setValueAtTime(160, 0.02);
-      kick.frequency.exponentialRampToValueAtTime(42, 0.16);
-      kick.frequency.exponentialRampToValueAtTime(34, 0.9);
-      const kEnv = off.createGain();
-      kEnv.gain.setValueAtTime(0.0001, 0.02);
-      kEnv.gain.linearRampToValueAtTime(0.95, 0.026);
-      kEnv.gain.exponentialRampToValueAtTime(0.0001, 1.0);
-      kick.connect(kEnv);
-      kEnv.connect(off.destination);
-      kick.start(0.02);
-      kick.stop(1.05);
-      const zap = off.createOscillator();
-      zap.type = 'sawtooth';
-      zap.frequency.setValueAtTime(1950, 0.56);
-      zap.frequency.exponentialRampToValueAtTime(140, 1.02);
-      const zLp = off.createBiquadFilter();
-      zLp.type = 'lowpass';
-      zLp.frequency.setValueAtTime(5200, 0.56);
-      zLp.frequency.exponentialRampToValueAtTime(420, 1.02);
-      zLp.Q.value = 10;
-      const zEnv = off.createGain();
-      zEnv.gain.setValueAtTime(0.0001, 0.56);
-      zEnv.gain.linearRampToValueAtTime(0.42, 0.575);
-      zEnv.gain.exponentialRampToValueAtTime(0.0001, 1.06);
-      zap.connect(zLp);
-      zLp.connect(zEnv);
-      zEnv.connect(off.destination);
-      zap.start(0.56);
-      zap.stop(1.08);
+      const k = off.createOscillator(); k.type = 'sine';
+      k.frequency.setValueAtTime(160, 0.02); k.frequency.exponentialRampToValueAtTime(36, 0.75);
+      const kg = off.createGain(); kg.gain.setValueAtTime(0.0001, 0.02); kg.gain.linearRampToValueAtTime(0.95, 0.026); kg.gain.exponentialRampToValueAtTime(0.0001, 1.0);
+      k.connect(kg); kg.connect(off.destination); k.start(0.02); k.stop(1.05);
+      const z = off.createOscillator(); z.type = 'sawtooth'; z.frequency.setValueAtTime(1950, 0.56); z.frequency.exponentialRampToValueAtTime(140, 1.02);
+      const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(5200, 0.56); lp.frequency.exponentialRampToValueAtTime(420, 1.02); lp.Q.value = 10;
+      const zg = off.createGain(); zg.gain.setValueAtTime(0.0001, 0.56); zg.gain.linearRampToValueAtTime(0.42, 0.575); zg.gain.exponentialRampToValueAtTime(0.0001, 1.06);
+      z.connect(lp); lp.connect(zg); zg.connect(off.destination); z.start(0.56); z.stop(1.08);
     } else if (id === 'break') {
       const nBuf = off.createBuffer(1, Math.ceil(rate * 0.25), rate);
-      const nd = nBuf.getChannelData(0);
-      for (let i = 0; i < nd.length; i += 1) nd[i] = Math.random() * 2 - 1;
+      const nd = nBuf.getChannelData(0); for (let i = 0; i < nd.length; i += 1) nd[i] = Math.random() * 2 - 1;
       const step = beat / 4;
-      const kickSteps = [0, 3, 6, 10];
-      const snareSteps = [4, 12, 14];
       for (let s = 0; s < 16; s += 1) {
         const t = s * step;
-        if (kickSteps.includes(s)) {
-          const o = off.createOscillator();
-          o.frequency.setValueAtTime(148, t);
-          o.frequency.exponentialRampToValueAtTime(48, t + 0.11);
-          const g = off.createGain();
-          g.gain.setValueAtTime(0.95, t);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-          o.connect(g);
-          g.connect(off.destination);
-          o.start(t);
-          o.stop(t + 0.2);
+        if ([0, 3, 6, 10].includes(s)) {
+          const o = off.createOscillator(); o.frequency.setValueAtTime(148, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.11);
+          const g = off.createGain(); g.gain.setValueAtTime(0.95, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+          o.connect(g); g.connect(off.destination); o.start(t); o.stop(t + 0.2);
         }
-        if (snareSteps.includes(s)) {
-          const src = off.createBufferSource();
-          src.buffer = nBuf;
-          const bp = off.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.value = 1850;
-          bp.Q.value = 0.9;
-          const g = off.createGain();
-          g.gain.setValueAtTime(s === 14 ? 0.35 : 0.65, t);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-          src.connect(bp);
-          bp.connect(g);
-          g.connect(off.destination);
-          src.start(t);
+        if ([4, 12, 14].includes(s)) {
+          const src = off.createBufferSource(); src.buffer = nBuf;
+          const bp = off.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1850; bp.Q.value = 0.9;
+          const g = off.createGain(); g.gain.setValueAtTime(s === 14 ? 0.35 : 0.65, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+          src.connect(bp); bp.connect(g); g.connect(off.destination); src.start(t);
         }
-        const hSrc = off.createBufferSource();
-        hSrc.buffer = nBuf;
-        const hp = off.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.value = 7200;
-        const hg = off.createGain();
-        hg.gain.setValueAtTime(s % 2 === 0 ? 0.2 : 0.1, t);
-        hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-        hSrc.connect(hp);
-        hp.connect(hg);
-        hg.connect(off.destination);
-        hSrc.start(t);
+        const hs = off.createBufferSource(); hs.buffer = nBuf;
+        const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7200;
+        const hg = off.createGain(); hg.gain.setValueAtTime(s % 2 === 0 ? 0.2 : 0.1, t); hg.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+        hs.connect(hp); hp.connect(hg); hg.connect(off.destination); hs.start(t);
       }
-      addCrackle(off.destination, 0.12);
+      addCrackle(0.1);
     } else {
-      // Acid 303 riff.
       const step = beat / 4;
-      const notes = [36, 36, 48, 36, 43, 36, 39, 41, 36, 48, 43, 39, 41, 36, 46, 43];
-      for (let i = 0; i < notes.length; i += 1) {
+      [36, 36, 48, 36, 43, 36, 39, 41, 36, 48, 43, 39, 41, 36, 46, 43].forEach((m, i) => {
         const t = i * step;
-        const f = 440 * Math.pow(2, (notes[i] - 69) / 12);
-        const o = off.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = f;
-        const lp = off.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.Q.value = 11.5;
-        lp.frequency.setValueAtTime(2200, t);
-        lp.frequency.exponentialRampToValueAtTime(240, t + step * 0.85);
-        const g = off.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.45, t + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + step * 0.9);
-        o.connect(lp);
-        lp.connect(g);
-        g.connect(off.destination);
-        o.start(t);
-        o.stop(t + step);
-      }
+        const o = off.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+        const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 11.5; lp.frequency.setValueAtTime(2200, t); lp.frequency.exponentialRampToValueAtTime(240, t + step * 0.85);
+        const g = off.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.45, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + step * 0.9);
+        o.connect(lp); lp.connect(g); g.connect(off.destination); o.start(t); o.stop(t + step);
+      });
     }
-
     return off.startRendering();
   }
 
-  function createFallbackScratchNode(ctx, onState) {
+  function createFallbackNode(ctx, onState) {
     const node = ctx.createScriptProcessor(1024, 0, 2);
-    const st = {
-      left: new Float32Array(0),
-      right: new Float32Array(0),
-      bufRate: ctx.sampleRate,
-      length: 0,
-      pos: 0,
-      vel: 0,
-      playing: false,
-      pitchRate: 1,
-      handDown: false,
-      handVel: 0,
-      brakeActive: false,
-      backspinActive: false,
-      loop: true,
-      loopRoll: { active: false, start: 0, end: 0 }
-    };
+    const st = { left: new Float32Array(0), right: new Float32Array(0), bufRate: ctx.sampleRate, length: 0, pos: 0, vel: 0, playing: false, pitchRate: 1, handDown: false, handVel: 0, brake: false, backspin: false, loopRoll: { active: false, start: 0, end: 0 } };
     const read = (arr, p) => {
       if (!st.length) return 0;
-      const i = Math.floor(p);
-      const frac = p - i;
-      const wrap = (k) => {
-        if (st.loop || st.loopRoll.active) {
-          const m = k % st.length;
-          return m < 0 ? m + st.length : m;
-        }
-        return clamp(k, 0, st.length - 1);
-      };
-      return arr[wrap(i)] * (1 - frac) + arr[wrap(i + 1)] * frac;
+      const i = Math.floor(p), frac = p - i;
+      const w = (k) => ((k % st.length) + st.length) % st.length;
+      return arr[w(i)] * (1 - frac) + arr[w(i + 1)] * frac;
     };
     node.onaudioprocess = (ev) => {
-      const outL = ev.outputBuffer.getChannelData(0);
-      const outR = ev.outputBuffer.getChannelData(1);
-      if (!st.length) {
-        outL.fill(0);
-        outR.fill(0);
-        return;
-      }
+      const oL = ev.outputBuffer.getChannelData(0), oR = ev.outputBuffer.getChannelData(1);
+      if (!st.length) { oL.fill(0); oR.fill(0); return; }
       const scale = st.bufRate / ctx.sampleRate;
-      for (let i = 0; i < outL.length; i += 1) {
+      for (let i = 0; i < oL.length; i += 1) {
         if (st.handDown) st.vel += (st.handVel - st.vel) * 0.25;
-        else if (st.backspinActive) { st.vel *= 0.9999; if (Math.abs(st.vel) < 0.08) { st.backspinActive = false; st.vel = 0; } }
-        else if (st.brakeActive) { st.vel *= 0.9998; if (Math.abs(st.vel) < 0.01) { st.brakeActive = false; st.vel = 0; } }
-        else { const target = st.playing ? st.pitchRate : 0; st.vel += (target - st.vel) * 0.004; }
-        outL[i] = Math.abs(st.vel) > 0.0005 ? read(st.left, st.pos) : 0;
-        outR[i] = Math.abs(st.vel) > 0.0005 ? read(st.right, st.pos) : 0;
+        else if (st.backspin) { st.vel *= 0.9999; if (Math.abs(st.vel) < 0.08) { st.backspin = false; st.vel = 0; } }
+        else if (st.brake) { st.vel *= 0.9998; if (Math.abs(st.vel) < 0.01) { st.brake = false; st.vel = 0; } }
+        else { st.vel += ((st.playing ? st.pitchRate : 0) - st.vel) * 0.004; }
+        oL[i] = Math.abs(st.vel) > 0.0005 ? read(st.left, st.pos) : 0;
+        oR[i] = Math.abs(st.vel) > 0.0005 ? read(st.right, st.pos) : 0;
         st.pos += st.vel * scale;
         if (st.loopRoll.active) {
           if (st.pos >= st.loopRoll.end) st.pos = st.loopRoll.start;
           else if (st.pos < st.loopRoll.start) st.pos = st.loopRoll.end - 1;
-        } else if (st.loop) {
+        } else {
           if (st.pos >= st.length) st.pos -= st.length;
           else if (st.pos < 0) st.pos += st.length;
         }
       }
-      if (onState) onState({ pos: st.pos / st.bufRate, duration: st.length / st.bufRate, vel: st.vel, playing: st.playing, handDown: st.handDown });
+      if (onState) onState({ pos: st.pos / st.bufRate, duration: st.length / st.bufRate, vel: st.vel, playing: st.playing });
     };
     return {
       node,
       post(msg) {
-        if (msg.type === 'load') {
-          st.left = msg.left; st.right = msg.right; st.bufRate = msg.sampleRate || ctx.sampleRate;
-          st.length = Math.min(st.left.length, st.right.length); st.pos = 0; st.vel = 0;
-        } else if (msg.type === 'play') { st.playing = true; st.brakeActive = false; }
-        else if (msg.type === 'stop') { st.playing = false; }
-        else if (msg.type === 'brake') { st.brakeActive = true; st.playing = false; }
-        else if (msg.type === 'backspin') { st.backspinActive = true; st.vel = -(msg.velocity || 5.2); }
+        if (msg.type === 'load') { st.left = msg.left; st.right = msg.right; st.bufRate = msg.sampleRate || ctx.sampleRate; st.length = Math.min(st.left.length, st.right.length); st.pos = 0; st.vel = 0; }
+        else if (msg.type === 'play') { st.playing = true; st.brake = false; }
+        else if (msg.type === 'stop') st.playing = false;
+        else if (msg.type === 'brake') { st.brake = true; st.playing = false; }
+        else if (msg.type === 'backspin') { st.backspin = true; st.vel = -(msg.velocity || 5.4); }
         else if (msg.type === 'pitch') st.pitchRate = msg.rate;
         else if (msg.type === 'hand') { st.handDown = !!msg.down; if (st.handDown && Number.isFinite(msg.vel)) st.handVel = msg.vel; }
         else if (msg.type === 'cue') { if (st.length) st.pos = clamp((msg.seconds || 0) * st.bufRate, 0, st.length - 1); }
@@ -347,7 +182,7 @@
             const s = clamp((msg.start || 0) * st.bufRate, 0, st.length - 64);
             st.loopRoll = { active: true, start: s, end: Math.min(st.length, s + (msg.length || 0.25) * st.bufRate) };
           } else st.loopRoll.active = false;
-        } else if (msg.type === 'loop') st.loop = !!msg.enabled;
+        }
       }
     };
   }
@@ -357,856 +192,571 @@
       const dialog = document.getElementById('turntableDialog');
       if (!dialog) return null;
 
-      const el = {
+      const globalEl = {
         openBtn: document.getElementById('turntableBtn'),
-        platter: document.getElementById('ttPlatter'),
-        wave: document.getElementById('ttWave'),
-        sampleBtns: document.getElementById('ttSampleBtns'),
-        projectClipSelect: document.getElementById('ttProjectClipSelect'),
-        loadClipBtn: document.getElementById('ttLoadClipBtn'),
-        loadFileBtn: document.getElementById('ttLoadFileBtn'),
-        fileInput: document.getElementById('ttFileInput'),
-        playBtn: document.getElementById('ttPlayBtn'),
-        brakeBtn: document.getElementById('ttBrakeBtn'),
-        spinUpBtn: document.getElementById('ttSpinUpBtn'),
-        backspinBtn: document.getElementById('ttBackspinBtn'),
-        pitchRange: document.getElementById('ttPitchRange'),
-        pitchRangeBtn: document.getElementById('ttPitchRangeBtn'),
-        pitchVal: document.getElementById('ttPitchVal'),
-        timeVal: document.getElementById('ttTimeVal'),
-        rpmVal: document.getElementById('ttRpmVal'),
-        sampleName: document.getElementById('ttSampleName'),
+        viewToggle: document.getElementById('ttViewToggle'),
+        engineBadge: document.getElementById('ttEngineBadge'),
         crossfader: document.getElementById('ttCrossfader'),
         curveBtn: document.getElementById('ttCurveBtn'),
         hamsterBtn: document.getElementById('ttHamsterBtn'),
-        cutBtn: document.getElementById('ttCutBtn'),
-        eqLow: document.getElementById('ttEqLow'),
-        eqMid: document.getElementById('ttEqMid'),
-        eqHigh: document.getElementById('ttEqHigh'),
-        killLow: document.getElementById('ttKillLow'),
-        killMid: document.getElementById('ttKillMid'),
-        killHigh: document.getElementById('ttKillHigh'),
-        filter: document.getElementById('ttFilter'),
-        filterVal: document.getElementById('ttFilterVal'),
-        level: document.getElementById('ttLevel'),
-        meterBar: document.getElementById('ttMeterBar'),
-        cueRow: document.getElementById('ttCueRow'),
-        cueSetToggle: document.getElementById('ttCueSetToggle'),
-        rollRow: document.getElementById('ttRollRow'),
         syncCheck: document.getElementById('ttSyncCheck'),
         recBtn: document.getElementById('ttRecBtn'),
         recStatus: document.getElementById('ttRecStatus'),
-        engineBadge: document.getElementById('ttEngineBadge')
+        projectClipSelect: document.getElementById('ttProjectClipSelect')
       };
 
-      const state = {
-        initialized: false,
-        engineMode: 'uninit',
-        workletLoaded: false,
-        node: null,
-        post: null,
-        eqLow: null,
-        eqMid: null,
-        eqHigh: null,
-        djFilter: null,
-        deckGain: null,
-        crossGain: null,
-        analyser: null,
-        recTap: null,
-        recording: false,
-        recChunksL: [],
-        recChunksR: [],
-        recStartPos: 0,
-        recStartedAt: 0,
-        pos: 0,
-        duration: 0,
-        vel: 0,
-        angle: 0,
-        playing: false,
-        handDown: false,
-        pitchRangeIdx: 0,
-        pitchPct: 0,
-        sharpCurve: true,
-        hamster: false,
-        cutHeld: false,
-        kills: { low: false, mid: false, high: false },
-        cues: [0, null, null, null],
-        cueSetMode: false,
-        activeRoll: null,
-        peaks: null,
-        sampleCache: new Map(),
-        loadedName: 'None',
-        rafId: 0,
-        meterBuf: new Float32Array(512)
-      };
+      const sampleCache = new Map();
+      let workletLoaded = false;
+      let engineReady = false;
+      let sumGain = null;
+      let recTap = null;
+      let dualMode = true;
+      let sharpCurve = true;
+      let hamster = false;
+      let recording = false;
+      let recChunksL = [];
+      let recChunksR = [];
+      let recStartPos = 0;
+      let rafId = 0;
+      let lastFrame = performance.now();
 
-      const sampleRateOf = () => {
+      function makeDeckObj(id, accent) {
+        const sfx = id.toUpperCase();
+        return {
+          id,
+          accent,
+          engineMode: 'uninit',
+          node: null,
+          post: null,
+          eqLow: null,
+          eqMid: null,
+          eqHigh: null,
+          djFilter: null,
+          deckGain: null,
+          xfadeGain: null,
+          analyser: null,
+          meterBuf: new Float32Array(256),
+          pos: 0,
+          duration: 0,
+          vel: 0,
+          angle: 0,
+          playing: false,
+          pitchRangeIdx: 0,
+          pitchPct: 0,
+          cutHeld: false,
+          kills: { low: false, mid: false, high: false },
+          cues: [0, null, null, null],
+          activeRoll: null,
+          peaks: null,
+          loadedName: 'Empty',
+          el: {
+            platter: document.getElementById(`ttPlatter${sfx}`),
+            wave: document.getElementById(`ttWave${sfx}`),
+            name: document.getElementById(`ttName${sfx}`),
+            time: document.getElementById(`ttTime${sfx}`),
+            rpm: document.getElementById(`ttRpm${sfx}`),
+            playBtn: document.getElementById(`ttPlay${sfx}`),
+            brakeBtn: document.getElementById(`ttBrake${sfx}`),
+            backspinBtn: document.getElementById(`ttBackspin${sfx}`),
+            syncBtn: document.getElementById(`ttSync${sfx}`),
+            nudgeMinus: document.getElementById(`ttNudgeMinus${sfx}`),
+            nudgePlus: document.getElementById(`ttNudgePlus${sfx}`),
+            pitch: document.getElementById(`ttPitch${sfx}`),
+            pitchVal: document.getElementById(`ttPitchVal${sfx}`),
+            pitchRangeBtn: document.getElementById(`ttPitchRange${sfx}`),
+            eqLow: document.getElementById(`ttEqLow${sfx}`),
+            eqMid: document.getElementById(`ttEqMid${sfx}`),
+            eqHigh: document.getElementById(`ttEqHigh${sfx}`),
+            killLow: document.getElementById(`ttKillLow${sfx}`),
+            killMid: document.getElementById(`ttKillMid${sfx}`),
+            killHigh: document.getElementById(`ttKillHigh${sfx}`),
+            filter: document.getElementById(`ttFilter${sfx}`),
+            filterVal: document.getElementById(`ttFilterVal${sfx}`),
+            cutBtn: document.getElementById(`ttCut${sfx}`),
+            level: document.getElementById(`ttLevel${sfx}`),
+            meter: document.getElementById(`ttMeter${sfx}`),
+            samples: document.getElementById(`ttSamples${sfx}`),
+            loadClipBtn: document.getElementById(`ttLoadClip${sfx}`),
+            loadFileBtn: document.getElementById(`ttLoadFile${sfx}`),
+            fileInput: document.getElementById(`ttFile${sfx}`),
+            cues: document.getElementById(`ttCues${sfx}`),
+            rolls: document.getElementById(`ttRolls${sfx}`)
+          }
+        };
+      }
+
+      const decks = [makeDeckObj('a', '#e4ae61'), makeDeckObj('b', '#61d5ce')];
+      const deckA = decks[0];
+      const deckB = decks[1];
+
+      function computeDeckCrossGains() {
+        let x = clamp(parseFloat(globalEl.crossfader ? globalEl.crossfader.value : '0.5'), 0, 1);
+        if (hamster) x = 1 - x;
+        let gA, gB;
+        if (!dualMode) {
+          gA = 1;
+          gB = 0;
+        } else if (sharpCurve) {
+          // Battle curve: both decks open full in the middle, sharp cut at outer edges.
+          gA = x > 0.94 ? 0 : (x > 0.84 ? (0.94 - x) / 0.1 : 1);
+          gB = x < 0.06 ? 0 : (x < 0.16 ? (x - 0.06) / 0.1 : 1);
+        } else {
+          gA = Math.cos(x * Math.PI * 0.5);
+          gB = Math.sin(x * Math.PI * 0.5);
+        }
+        return [deckA.cutHeld ? 0 : gA, deckB.cutHeld ? 0 : gB];
+      }
+
+      function applyCrossfader() {
+        if (!engineReady) return;
         const ctx = api.getAudioContext();
-        return ctx ? ctx.sampleRate : 48000;
-      };
+        const now = ctx ? ctx.currentTime : 0;
+        const [gA, gB] = computeDeckCrossGains();
+        if (deckA.xfadeGain) deckA.xfadeGain.gain.setTargetAtTime(gA, now, 0.0025);
+        if (deckB.xfadeGain) deckB.xfadeGain.gain.setTargetAtTime(gB, now, 0.0025);
+      }
 
-      async function ensureAudioEngine() {
+      function applyDeckMixer(d) {
+        if (!engineReady || !d.eqLow) return;
+        const ctx = api.getAudioContext();
+        const now = ctx ? ctx.currentTime : 0;
+        d.eqLow.gain.setTargetAtTime(d.kills.low ? -40 : parseFloat(d.el.eqLow?.value || '0'), now, 0.01);
+        d.eqMid.gain.setTargetAtTime(d.kills.mid ? -40 : parseFloat(d.el.eqMid?.value || '0'), now, 0.01);
+        d.eqHigh.gain.setTargetAtTime(d.kills.high ? -40 : parseFloat(d.el.eqHigh?.value || '0'), now, 0.01);
+        const f = clamp(parseFloat(d.el.filter?.value || '0'), -1, 1);
+        if (Math.abs(f) < 0.04) {
+          d.djFilter.type = 'allpass';
+          if (d.el.filterVal) d.el.filterVal.textContent = 'Bypass';
+        } else if (f < 0) {
+          const freq = 180 * Math.pow(18000 / 180, 1 + f);
+          d.djFilter.type = 'lowpass'; d.djFilter.frequency.setTargetAtTime(freq, now, 0.012); d.djFilter.Q.value = 3.2;
+          if (d.el.filterVal) d.el.filterVal.textContent = `LPF ${Math.round(freq)}`;
+        } else {
+          const freq = 45 * Math.pow(6000 / 45, f);
+          d.djFilter.type = 'highpass'; d.djFilter.frequency.setTargetAtTime(freq, now, 0.012); d.djFilter.Q.value = 3.2;
+          if (d.el.filterVal) d.el.filterVal.textContent = `HPF ${Math.round(freq)}`;
+        }
+        d.deckGain.gain.setTargetAtTime(clamp(parseFloat(d.el.level?.value || '0.88'), 0, 1.4), now, 0.008);
+        applyCrossfader();
+      }
+
+      async function ensureEngine() {
         const ctx = api.getAudioContext();
         if (!ctx) return false;
         if (ctx.state === 'suspended') {
-          try { await ctx.resume(); } catch (e) { /* will unlock on gesture */ }
+          try { await ctx.resume(); } catch (e) { /* ok */ }
         }
-        if (state.initialized) {
-          // Re-verify destination wiring in case Studio rebuilt its live graph.
+        if (engineReady) {
           const masterIn = api.getMasterInput();
-          if (masterIn && state.crossGain) {
-            try { state.crossGain.disconnect(); } catch (e) { /* ignore */ }
-            state.crossGain.connect(masterIn);
-            if (state.analyser) state.crossGain.connect(state.analyser);
-            if (state.recTap) state.crossGain.connect(state.recTap);
+          if (masterIn && sumGain) {
+            try { sumGain.disconnect(); } catch (e) { /* ok */ }
+            sumGain.connect(masterIn);
+            if (recTap) sumGain.connect(recTap);
           }
           return true;
         }
-        const onState = (data) => {
-          state.pos = data.pos || 0;
-          state.duration = data.duration || 0;
-          state.vel = data.vel || 0;
-          state.playing = !!data.playing;
-          state.handDown = !!data.handDown;
+        sumGain = ctx.createGain();
+        sumGain.gain.value = 0.9;
+        recTap = ctx.createScriptProcessor(2048, 2, 2);
+        recTap.onaudioprocess = (ev) => {
+          ev.outputBuffer.getChannelData(0).fill(0);
+          ev.outputBuffer.getChannelData(1).fill(0);
+          if (!recording) return;
+          recChunksL.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+          recChunksR.push(new Float32Array(ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : ev.inputBuffer.getChannelData(0)));
         };
-        try {
-          if (ctx.audioWorklet) {
-            if (!state.workletLoaded) {
-              await ctx.audioWorklet.addModule('/music/scratch-worklet.js?v=2.0.0');
-              state.workletLoaded = true;
-            }
-            const worklet = new AudioWorkletNode(ctx, 'ep-scratch-processor', {
-              numberOfInputs: 0,
-              numberOfOutputs: 1,
-              outputChannelCount: [2]
-            });
-            worklet.port.onmessage = (ev) => {
-              if (ev.data && ev.data.type === 'state') onState(ev.data);
-            };
-            state.node = worklet;
-            state.post = (msg) => worklet.port.postMessage(msg);
-            state.engineMode = 'AudioWorklet';
-          } else {
-            throw new Error('no-worklet');
+        const sink = ctx.createGain(); sink.gain.value = 0;
+        const masterIn = api.getMasterInput();
+        sumGain.connect(masterIn || ctx.destination);
+        sumGain.connect(recTap);
+        recTap.connect(sink);
+        sink.connect(ctx.destination);
+
+        if (ctx.audioWorklet && !workletLoaded) {
+          try {
+            await ctx.audioWorklet.addModule('/music/scratch-worklet.js?v=2.1.0');
+            workletLoaded = true;
+          } catch (e) {
+            workletLoaded = false;
           }
-        } catch (err) {
-          const fb = createFallbackScratchNode(ctx, onState);
-          state.node = fb.node;
-          state.post = fb.post;
-          state.engineMode = 'Fallback';
         }
 
-        state.eqLow = ctx.createBiquadFilter();
-        state.eqLow.type = 'lowshelf';
-        state.eqLow.frequency.value = 260;
-        state.eqMid = ctx.createBiquadFilter();
-        state.eqMid.type = 'peaking';
-        state.eqMid.frequency.value = 1100;
-        state.eqMid.Q.value = 0.85;
-        state.eqHigh = ctx.createBiquadFilter();
-        state.eqHigh.type = 'highshelf';
-        state.eqHigh.frequency.value = 3800;
+        for (const d of decks) {
+          const onState = (data) => {
+            d.pos = data.pos || 0;
+            d.duration = data.duration || 0;
+            d.vel = data.vel || 0;
+            d.playing = !!data.playing;
+          };
+          if (workletLoaded) {
+            const w = new AudioWorkletNode(ctx, 'ep-scratch-processor', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+            w.port.onmessage = (ev) => { if (ev.data && ev.data.type === 'state') onState(ev.data); };
+            d.node = w;
+            d.post = (msg) => w.port.postMessage(msg);
+            d.engineMode = 'AudioWorklet';
+          } else {
+            const fb = createFallbackNode(ctx, onState);
+            d.node = fb.node;
+            d.post = fb.post;
+            d.engineMode = 'Fallback';
+          }
+          d.eqLow = ctx.createBiquadFilter(); d.eqLow.type = 'lowshelf'; d.eqLow.frequency.value = 260;
+          d.eqMid = ctx.createBiquadFilter(); d.eqMid.type = 'peaking'; d.eqMid.frequency.value = 1100; d.eqMid.Q.value = 0.85;
+          d.eqHigh = ctx.createBiquadFilter(); d.eqHigh.type = 'highshelf'; d.eqHigh.frequency.value = 3800;
+          d.djFilter = ctx.createBiquadFilter(); d.djFilter.type = 'allpass';
+          d.deckGain = ctx.createGain(); d.deckGain.gain.value = 0.88;
+          d.xfadeGain = ctx.createGain(); d.xfadeGain.gain.value = 0.8;
+          d.analyser = ctx.createAnalyser(); d.analyser.fftSize = 256;
+          d.node.connect(d.eqLow);
+          d.eqLow.connect(d.eqMid);
+          d.eqMid.connect(d.eqHigh);
+          d.eqHigh.connect(d.djFilter);
+          d.djFilter.connect(d.deckGain);
+          d.deckGain.connect(d.xfadeGain);
+          d.xfadeGain.connect(sumGain);
+          d.deckGain.connect(d.analyser);
+        }
 
-        state.djFilter = ctx.createBiquadFilter();
-        state.djFilter.type = 'allpass';
-        state.djFilter.frequency.value = 1000;
-        state.djFilter.Q.value = 1.0;
-
-        state.deckGain = ctx.createGain();
-        state.deckGain.gain.value = 0.9;
-        state.crossGain = ctx.createGain();
-        state.crossGain.gain.value = 1;
-        state.analyser = ctx.createAnalyser();
-        state.analyser.fftSize = 512;
-
-        // Recording tap placed post-crossfader so recorded stems contain clean scratches only.
-        state.recTap = ctx.createScriptProcessor(2048, 2, 2);
-        state.recTap.onaudioprocess = (ev) => {
-          const outL = ev.outputBuffer.getChannelData(0);
-          const outR = ev.outputBuffer.getChannelData(1);
-          outL.fill(0);
-          outR.fill(0);
-          if (!state.recording) return;
-          const inL = ev.inputBuffer.getChannelData(0);
-          const inR = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : inL;
-          state.recChunksL.push(new Float32Array(inL));
-          state.recChunksR.push(new Float32Array(inR));
-        };
-        const silentSink = ctx.createGain();
-        silentSink.gain.value = 0;
-
-        state.node.connect(state.eqLow);
-        state.eqLow.connect(state.eqMid);
-        state.eqMid.connect(state.eqHigh);
-        state.eqHigh.connect(state.djFilter);
-        state.djFilter.connect(state.deckGain);
-        state.deckGain.connect(state.crossGain);
-        const masterIn = api.getMasterInput();
-        state.crossGain.connect(masterIn || ctx.destination);
-        state.crossGain.connect(state.analyser);
-        state.crossGain.connect(state.recTap);
-        state.recTap.connect(silentSink);
-        silentSink.connect(ctx.destination);
-
-        state.initialized = true;
-        if (el.engineBadge) el.engineBadge.textContent = state.engineMode;
-        applyMixer();
+        engineReady = true;
+        if (globalEl.engineBadge) globalEl.engineBadge.textContent = `${deckA.engineMode} ×2`;
+        decks.forEach(applyDeckMixer);
         return true;
       }
 
-      function computeCrossGain() {
-        if (state.cutHeld) return 0;
-        let x = clamp(parseFloat(el.crossfader ? el.crossfader.value : '1'), 0, 1);
-        if (state.hamster) x = 1 - x;
-        if (state.sharpCurve) {
-          // Sharp battle scratch cut curve: opens steeply after 0.06.
-          return x < 0.03 ? 0 : (x < 0.14 ? (x - 0.03) / 0.11 : 1);
-        }
-        return Math.sin(x * Math.PI * 0.5);
+      async function loadDeckBuffer(d, buf, name) {
+        await ensureEngine();
+        d.peaks = computeWavePeaks(buf, 220);
+        d.duration = buf.duration;
+        d.pos = 0;
+        d.loadedName = name;
+        d.cues = [0, buf.duration * 0.25, buf.duration * 0.5, buf.duration * 0.75];
+        d.post({ type: 'load', left: new Float32Array(buf.getChannelData(0)), right: new Float32Array(buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0)), sampleRate: buf.sampleRate });
+        d.post({ type: 'pitch', rate: 1 + d.pitchPct });
+        if (d.el.name) d.el.name.textContent = name;
+        renderCues(d);
       }
 
-      function applyMixer() {
-        if (!state.initialized) return;
-        const ctx = api.getAudioContext();
-        const now = ctx ? ctx.currentTime : 0;
-        const lowGain = state.kills.low ? -40 : parseFloat(el.eqLow.value || '0');
-        const midGain = state.kills.mid ? -40 : parseFloat(el.eqMid.value || '0');
-        const highGain = state.kills.high ? -40 : parseFloat(el.eqHigh.value || '0');
-        state.eqLow.gain.setTargetAtTime(lowGain, now, 0.01);
-        state.eqMid.gain.setTargetAtTime(midGain, now, 0.01);
-        state.eqHigh.gain.setTargetAtTime(highGain, now, 0.01);
-
-        const f = clamp(parseFloat(el.filter.value || '0'), -1, 1);
-        if (Math.abs(f) < 0.04) {
-          state.djFilter.type = 'allpass';
-          state.djFilter.Q.value = 0.7;
-          if (el.filterVal) el.filterVal.textContent = 'Bypass';
-        } else if (f < 0) {
-          state.djFilter.type = 'lowpass';
-          const freq = 180 * Math.pow(18000 / 180, 1 + f);
-          state.djFilter.frequency.setTargetAtTime(freq, now, 0.012);
-          state.djFilter.Q.setTargetAtTime(3.2, now, 0.012);
-          if (el.filterVal) el.filterVal.textContent = `LPF ${Math.round(freq)} Hz`;
-        } else {
-          state.djFilter.type = 'highpass';
-          const freq = 45 * Math.pow(6000 / 45, f);
-          state.djFilter.frequency.setTargetAtTime(freq, now, 0.012);
-          state.djFilter.Q.setTargetAtTime(3.2, now, 0.012);
-          if (el.filterVal) el.filterVal.textContent = `HPF ${Math.round(freq)} Hz`;
-        }
-        state.deckGain.gain.setTargetAtTime(clamp(parseFloat(el.level.value || '0.9'), 0, 1.5), now, 0.008);
-        state.crossGain.gain.setTargetAtTime(computeCrossGain(), now, 0.0025);
-      }
-
-      async function loadAudioBuffer(buffer, name) {
-        await ensureAudioEngine();
-        const left = new Float32Array(buffer.getChannelData(0));
-        const right = new Float32Array(buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : buffer.getChannelData(0));
-        state.peaks = computeWavePeaks(buffer, 320);
-        state.duration = buffer.duration;
-        state.pos = 0;
-        state.loadedName = name;
-        state.cues = [0, buffer.duration * 0.25, buffer.duration * 0.5, buffer.duration * 0.75];
-        state.post({ type: 'load', left, right, sampleRate: buffer.sampleRate });
-        state.post({ type: 'pitch', rate: 1 + state.pitchPct });
-        if (el.sampleName) el.sampleName.textContent = name;
-        renderCues();
-        drawWave();
-      }
-
-      async function loadBuiltinSample(id) {
-        const def = SAMPLE_DEFS.find((d) => d.id === id);
+      async function loadDeckSample(d, id) {
+        const def = SAMPLE_DEFS.find((s) => s.id === id);
         if (!def) return;
-        for (const b of el.sampleBtns.querySelectorAll('button')) {
-          b.classList.toggle('active', b.dataset.sample === id);
-        }
         const key = `${id}:${Math.round(api.getBpm() || 96)}`;
-        let buf = state.sampleCache.get(key);
+        let buf = sampleCache.get(key);
         if (!buf) {
-          buf = await synthBattleSample(id, sampleRateOf(), api.getBpm());
-          state.sampleCache.set(key, buf);
+          buf = await synthBattleSample(id, api.getAudioContext()?.sampleRate || 48000, api.getBpm());
+          sampleCache.set(key, buf);
         }
-        await loadAudioBuffer(buf, def.label);
+        await loadDeckBuffer(d, buf, def.label);
+        if (d.el.samples) {
+          for (const b of d.el.samples.querySelectorAll('button')) b.classList.toggle('active', b.dataset.sample === id);
+        }
       }
 
-      function populateProjectClips() {
-        if (!el.projectClipSelect) return;
-        const proj = api.getProject();
-        const opts = ['<option value="">Pick a project clip…</option>'];
-        if (proj && Array.isArray(proj.tracks)) {
-          for (const t of proj.tracks) {
-            for (const c of t.clips) {
-              opts.push(`<option value="${c.id}">${t.name} — ${c.name}</option>`);
-            }
-          }
-        }
-        el.projectClipSelect.innerHTML = opts.join('');
-      }
-
-      function renderCues() {
-        if (!el.cueRow) return;
-        const btns = el.cueRow.querySelectorAll('button[data-cue]');
-        btns.forEach((btn) => {
-          const i = Number(btn.dataset.cue);
-          const v = state.cues[i];
-          btn.classList.toggle('set', v != null);
-          btn.title = v != null ? `Cue ${i + 1}: ${formatTime(v)} (Shift+click to overwrite)` : `Click to store Cue ${i + 1}`;
-          btn.innerHTML = `<span>CUE ${i + 1}</span><small>${v != null ? formatTime(v) : 'empty'}</small>`;
+      function renderCues(d) {
+        if (!d.el.cues) return;
+        d.el.cues.querySelectorAll('button[data-cue]').forEach((b) => {
+          const i = Number(b.dataset.cue);
+          const v = d.cues[i];
+          b.classList.toggle('set', v != null);
+          b.innerHTML = `<span>${i + 1}</span><small>${v != null ? formatTime(v) : '—'}</small>`;
         });
       }
 
-      function updateTransportUi() {
-        if (el.playBtn) {
-          el.playBtn.classList.toggle('active', state.playing);
-          el.playBtn.textContent = state.playing ? 'Stop motor' : 'Start motor';
-        }
-        if (el.timeVal) el.timeVal.textContent = `${formatTime(state.pos)} / ${formatTime(state.duration)}`;
-        if (el.rpmVal) el.rpmVal.textContent = `${(state.vel * 33.3).toFixed(1)} RPM`;
-      }
-
-      function drawPlatter() {
-        const canvas = el.platter;
-        if (!canvas) return;
-        const size = 280;
+      function drawPlatter(d) {
+        const c = d.el.platter;
+        if (!c) return;
+        const size = 216;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
-          canvas.width = size * dpr;
-          canvas.height = size * dpr;
-        }
-        const ctx = canvas.getContext('2d');
+        if (c.width !== size * dpr || c.height !== size * dpr) { c.width = size * dpr; c.height = size * dpr; }
+        const ctx = c.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const cx = size / 2;
-        const cy = size / 2;
-        const r = 128;
+        const cx = size / 2, cy = size / 2, r = 96;
         ctx.clearRect(0, 0, size, size);
+        ctx.beginPath(); ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#090e14'; ctx.fill();
+        ctx.strokeStyle = d.accent; ctx.globalAlpha = 0.45; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
 
-        // Platter rim bezel + strobe dots.
-        ctx.beginPath();
-        ctx.arc(cx, cy, r + 8, 0, Math.PI * 2);
-        ctx.fillStyle = '#0a0f15';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(228,174,97,0.3)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        for (let i = 0; i < 48; i += 1) {
-          const a = (i / 48) * Math.PI * 2 + state.angle * 0.4;
-          const dx = cx + Math.cos(a) * (r + 4);
-          const dy = cy + Math.sin(a) * (r + 4);
-          ctx.fillStyle = i % 4 === 0 ? 'rgba(255,209,143,0.7)' : 'rgba(145,164,184,0.35)';
-          ctx.fillRect(dx - 1, dy - 1, 2, 2);
-        }
-
-        // Vinyl disc.
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(state.angle);
-        const vg = ctx.createRadialGradient(0, 0, 38, 0, 0, r);
-        vg.addColorStop(0, '#0d1117');
-        vg.addColorStop(0.5, '#181e27');
-        vg.addColorStop(1, '#0b0e13');
-        ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
-        ctx.fillStyle = vg;
-        ctx.fill();
-
-        // Micro grooves.
-        ctx.strokeStyle = 'rgba(255,255,255,0.045)';
-        ctx.lineWidth = 1;
-        for (let gr = 48; gr < r - 4; gr += 4.5) {
-          ctx.beginPath();
-          ctx.arc(0, 0, gr, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
-        // Specular sheen wedges.
-        ctx.fillStyle = 'rgba(255,255,255,0.045)';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, r - 2, -0.5, 0.08);
-        ctx.closePath();
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, r - 2, Math.PI - 0.5, Math.PI + 0.08);
-        ctx.closePath();
-        ctx.fill();
-
-        // White battle cue tape marker!
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-3.5, -r + 12, 7, 34);
-        ctx.fillStyle = '#61d5ce';
-        ctx.fillRect(-2, -r + 48, 4, 24);
-
-        // Center amber/obsidian label.
-        ctx.beginPath();
-        ctx.arc(0, 0, 42, 0, Math.PI * 2);
-        ctx.fillStyle = '#e4ae61';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(0, 0, 34, 0, Math.PI * 2);
-        ctx.fillStyle = '#111922';
-        ctx.fill();
-        ctx.fillStyle = '#ffefd4';
-        ctx.font = '700 8px ui-monospace, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('EP-1200', 0, -14);
-        ctx.fillStyle = '#61d5ce';
-        ctx.font = '600 7px ui-monospace, monospace';
-        ctx.fillText('SCRATCH', 0, 19);
-        ctx.fillStyle = '#e4ae61';
-        ctx.fillRect(-22, -2, 12, 4);
-        ctx.fillRect(10, -2, 12, 4);
-
-        // Spindle.
-        ctx.beginPath();
-        ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#d7e0ea';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#070a0f';
-        ctx.fill();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(d.angle);
+        const g = ctx.createRadialGradient(0, 0, 26, 0, 0, r);
+        g.addColorStop(0, '#0d1117'); g.addColorStop(0.55, '#19202a'); g.addColorStop(1, '#0b0e13');
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1;
+        for (let gr = 36; gr < r - 3; gr += 4.5) { ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.fillStyle = '#fff'; ctx.fillRect(-3, -r + 8, 6, 26);
+        ctx.fillStyle = d.accent; ctx.fillRect(-1.5, -r + 36, 3, 18);
+        ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fillStyle = d.accent; ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fillStyle = '#111922'; ctx.fill();
+        ctx.fillStyle = '#ffefd4'; ctx.font = '700 8px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillText(`DECK ${d.id.toUpperCase()}`, 0, -5);
+        ctx.fillStyle = d.accent; ctx.font = '600 6.5px ui-monospace, monospace'; ctx.fillText('EP-1200', 0, 12);
+        ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fillStyle = '#dce4ee'; ctx.fill();
         ctx.restore();
 
-        // Tonearm tracking progress across record radius.
-        const progress = state.duration > 0 ? clamp(state.pos / state.duration, 0, 1) : 0;
-        const armAngle = 0.34 + progress * 0.24;
-        ctx.save();
-        ctx.translate(size - 22, 30);
-        ctx.rotate(armAngle);
-        ctx.strokeStyle = '#9aa8b8';
-        ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(-10, 170);
-        ctx.stroke();
-        ctx.fillStyle = '#e4ae61';
-        ctx.fillRect(-15, 166, 11, 20);
-        ctx.beginPath();
-        ctx.arc(0, 0, 11, 0, Math.PI * 2);
-        ctx.fillStyle = '#24313c';
-        ctx.fill();
-        ctx.strokeStyle = '#6b7e90';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        // Tonearm.
+        const prog = d.duration > 0 ? clamp(d.pos / d.duration, 0, 1) : 0;
+        ctx.save(); ctx.translate(size - 18, 22); ctx.rotate(0.32 + prog * 0.22);
+        ctx.strokeStyle = '#9aa8b8'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8, 128); ctx.stroke();
+        ctx.fillStyle = d.accent; ctx.fillRect(-12, 125, 9, 14);
         ctx.restore();
       }
 
-      function drawWave() {
-        const canvas = el.wave;
-        if (!canvas) return;
-        const rect = canvas.getBoundingClientRect();
-        const w = Math.max(200, Math.round(rect.width || 280));
-        const h = 46;
+      function drawWave(d) {
+        const c = d.el.wave;
+        if (!c) return;
+        const w = Math.max(180, Math.round(c.getBoundingClientRect().width || 240));
+        const h = 34;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-          canvas.width = w * dpr;
-          canvas.height = h * dpr;
-        }
-        const ctx = canvas.getContext('2d');
+        if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+        const ctx = c.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = 'rgba(6,10,16,0.9)';
-        ctx.fillRect(0, 0, w, h);
-        if (state.peaks) {
-          const n = state.peaks.min.length;
-          ctx.fillStyle = 'rgba(97,213,206,0.68)';
+        ctx.fillStyle = 'rgba(6,10,16,0.92)'; ctx.fillRect(0, 0, w, h);
+        if (d.peaks) {
+          const n = d.peaks.min.length;
+          ctx.fillStyle = d.accent; ctx.globalAlpha = 0.72;
           for (let x = 0; x < w; x += 1) {
             const idx = Math.floor((x / w) * n);
-            const lo = state.peaks.min[idx];
-            const hi = state.peaks.max[idx];
+            const lo = d.peaks.min[idx], hi = d.peaks.max[idx];
             ctx.fillRect(x, h / 2 - hi * (h * 0.42), 1, Math.max(1, (hi - lo) * (h * 0.42)));
           }
+          ctx.globalAlpha = 1;
         }
-        // Hot cue pins.
-        if (state.duration > 0) {
-          state.cues.forEach((c, i) => {
-            if (c == null) return;
-            const cx = (c / state.duration) * w;
-            ctx.fillStyle = '#e4ae61';
-            ctx.fillRect(cx - 1, 0, 2, h);
-            ctx.font = '700 8px ui-monospace, monospace';
-            ctx.fillText(String(i + 1), cx + 3, 9);
-          });
-          // Playhead needle.
-          const px = (state.pos / state.duration) * w;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px - 1, 0, 2, h);
+        if (d.duration > 0) {
+          d.cues.forEach((cv) => { if (cv != null) { ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.5; ctx.fillRect((cv / d.duration) * w, 0, 1.5, h); ctx.globalAlpha = 1; } });
+          ctx.fillStyle = '#fff'; ctx.fillRect((d.pos / d.duration) * w - 1, 0, 2, h);
         }
       }
 
-      let lastFrame = performance.now();
       function frame(now) {
-        if (!dialog.open) {
-          state.rafId = 0;
-          return;
-        }
+        if (!dialog.open) { rafId = 0; return; }
         const dt = Math.min(0.08, (now - lastFrame) / 1000);
         lastFrame = now;
-        // 33.33 RPM ≈ 3.49 rad/sec.
-        state.angle += state.vel * 3.49 * dt;
-        drawPlatter();
-        drawWave();
-        updateTransportUi();
-        if (state.analyser && el.meterBar) {
-          state.analyser.getFloatTimeDomainData(state.meterBuf);
-          let sum = 0;
-          for (let i = 0; i < state.meterBuf.length; i += 1) sum += state.meterBuf[i] * state.meterBuf[i];
-          const db = 20 * Math.log10(Math.sqrt(sum / state.meterBuf.length) + 1e-9);
-          el.meterBar.style.width = `${Math.round(clamp((db + 60) / 60, 0, 1) * 100)}%`;
+        for (const d of decks) {
+          d.angle += d.vel * 3.49 * dt;
+          drawPlatter(d);
+          drawWave(d);
+          if (d.el.playBtn) { d.el.playBtn.classList.toggle('active', d.playing); d.el.playBtn.textContent = d.playing ? 'Stop' : 'Play'; }
+          if (d.el.time) d.el.time.textContent = `${formatTime(d.pos)} / ${formatTime(d.duration)}`;
+          if (d.el.rpm) d.el.rpm.textContent = `${(d.vel * 33.3).toFixed(1)} RPM`;
+          if (d.analyser && d.el.meter) {
+            d.analyser.getFloatTimeDomainData(d.meterBuf);
+            let s = 0; for (let i = 0; i < d.meterBuf.length; i += 1) s += d.meterBuf[i] * d.meterBuf[i];
+            const db = 20 * Math.log10(Math.sqrt(s / d.meterBuf.length) + 1e-9);
+            d.el.meter.style.width = `${Math.round(clamp((db + 60) / 60, 0, 1) * 100)}%`;
+          }
         }
-        state.rafId = requestAnimationFrame(frame);
+        rafId = requestAnimationFrame(frame);
       }
 
-      function startLoop() {
-        if (state.rafId) return;
-        lastFrame = performance.now();
-        state.rafId = requestAnimationFrame(frame);
+      function populateClips() {
+        if (!globalEl.projectClipSelect) return;
+        const proj = api.getProject();
+        const opts = ['<option value="">Pick a project clip…</option>'];
+        for (const t of (proj && proj.tracks) || []) {
+          for (const c of t.clips) opts.push(`<option value="${c.id}">${t.name} — ${c.name}</option>`);
+        }
+        globalEl.projectClipSelect.innerHTML = opts.join('');
       }
 
-      // Scratch pointer drag (works smoothly with circular OR vertical/horizontal scrub).
-      if (el.platter) {
-        let dragging = false;
-        let lastAngle = 0;
-        let lastX = 0;
-        let lastY = 0;
-        let lastT = 0;
-        const angleAt = (ev) => {
-          const r = el.platter.getBoundingClientRect();
-          return Math.atan2(ev.clientY - (r.top + r.height / 2), ev.clientX - (r.left + r.width / 2));
-        };
-        const onMove = (ev) => {
-          if (!dragging || !state.post) return;
-          const now = performance.now();
-          const dt = Math.max(0.004, (now - lastT) / 1000);
-          let da = angleAt(ev) - lastAngle;
-          while (da > Math.PI) da -= Math.PI * 2;
-          while (da < -Math.PI) da += Math.PI * 2;
-          const dy = lastY - ev.clientY;
-          const dx = ev.clientX - lastX;
-          // Blend radial angle drag with vertical/horizontal jog fallback near center.
-          const angVel = da / (3.49 * dt);
-          const linVel = (dx * 0.012 + dy * 0.018) / dt;
-          const r = el.platter.getBoundingClientRect();
-          const dist = Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2));
-          const vel = clamp(dist > 28 ? angVel : linVel, -10, 10);
-          state.post({ type: 'hand', down: true, vel });
-          lastAngle = angleAt(ev);
-          lastX = ev.clientX;
-          lastY = ev.clientY;
-          lastT = now;
-        };
-        const onUp = () => {
-          if (!dragging) return;
-          dragging = false;
-          el.platter.classList.remove('scratching');
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
-          window.removeEventListener('pointercancel', onUp);
-          if (state.post) state.post({ type: 'hand', down: false });
-        };
-        el.platter.addEventListener('pointerdown', async (ev) => {
-          if (ev.button !== 0) return;
-          ev.preventDefault();
-          await ensureAudioEngine();
-          dragging = true;
-          lastAngle = angleAt(ev);
-          lastX = ev.clientX;
-          lastY = ev.clientY;
-          lastT = performance.now();
-          el.platter.classList.add('scratching');
-          state.post({ type: 'hand', down: true, vel: 0 });
-          window.addEventListener('pointermove', onMove);
-          window.addEventListener('pointerup', onUp);
-          window.addEventListener('pointercancel', onUp);
+      // Bind both decks identically.
+      decks.forEach((d) => {
+        if (d.el.samples) {
+          d.el.samples.innerHTML = SAMPLE_DEFS.map((s) => `<button type="button" class="tt-sample-btn" data-sample="${s.id}" title="${s.detail}">${s.label}</button>`).join('');
+          d.el.samples.addEventListener('click', (ev) => {
+            const b = ev.target.closest('button[data-sample]');
+            if (b) loadDeckSample(d, b.dataset.sample);
+          });
+        }
+        if (d.el.platter) {
+          let dragging = false, lastA = 0, lastX = 0, lastY = 0, lastT = 0;
+          const ang = (ev) => { const r = d.el.platter.getBoundingClientRect(); return Math.atan2(ev.clientY - (r.top + r.height / 2), ev.clientX - (r.left + r.width / 2)); };
+          const onMove = (ev) => {
+            if (!dragging || !d.post) return;
+            const now = performance.now(), dt = Math.max(0.004, (now - lastT) / 1000);
+            let da = ang(ev) - lastA; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+            const r = d.el.platter.getBoundingClientRect();
+            const dist = Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2));
+            const vel = clamp(dist > 22 ? da / (3.49 * dt) : ((ev.clientX - lastX) * 0.012 + (lastY - ev.clientY) * 0.018) / dt, -10, 10);
+            d.post({ type: 'hand', down: true, vel });
+            lastA = ang(ev); lastX = ev.clientX; lastY = ev.clientY; lastT = now;
+          };
+          const onUp = () => {
+            if (!dragging) return;
+            dragging = false; d.el.platter.classList.remove('scratching');
+            window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
+            if (d.post) d.post({ type: 'hand', down: false });
+          };
+          d.el.platter.addEventListener('pointerdown', async (ev) => {
+            if (ev.button !== 0) return; ev.preventDefault(); await ensureEngine();
+            dragging = true; lastA = ang(ev); lastX = ev.clientX; lastY = ev.clientY; lastT = performance.now();
+            d.el.platter.classList.add('scratching'); d.post({ type: 'hand', down: true, vel: 0 });
+            window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
+          });
+        }
+        if (d.el.wave) {
+          d.el.wave.addEventListener('pointerdown', async (ev) => {
+            if (!d.duration) return; await ensureEngine();
+            const r = d.el.wave.getBoundingClientRect();
+            d.post({ type: 'cue', seconds: clamp((ev.clientX - r.left) / r.width, 0, 1) * d.duration, play: d.playing });
+          });
+        }
+        if (d.el.playBtn) d.el.playBtn.addEventListener('click', async () => { await ensureEngine(); d.playing = !d.playing; d.post({ type: d.playing ? 'play' : 'stop' }); });
+        if (d.el.brakeBtn) d.el.brakeBtn.addEventListener('click', async () => { await ensureEngine(); d.post({ type: 'brake' }); });
+        if (d.el.backspinBtn) d.el.backspinBtn.addEventListener('click', async () => { await ensureEngine(); d.post({ type: 'backspin', velocity: 5.8 }); });
+        if (d.el.syncBtn) d.el.syncBtn.addEventListener('click', async () => {
+          await ensureEngine();
+          const other = d === deckA ? deckB : deckA;
+          d.pitchPct = other.pitchPct;
+          if (d.el.pitch) d.el.pitch.value = String(d.pitchPct / PITCH_RANGES[d.pitchRangeIdx]);
+          if (d.el.pitchVal) d.el.pitchVal.textContent = `${d.pitchPct >= 0 ? '+' : ''}${(d.pitchPct * 100).toFixed(1)}%`;
+          d.post({ type: 'pitch', rate: 1 + d.pitchPct });
+          api.showToast(`Deck ${d.id.toUpperCase()} synced to Deck ${other.id.toUpperCase()}.`, 'ok', 1400);
         });
-      }
+        const nudge = (dir) => {
+          if (!d.post) return;
+          d.post({ type: 'pitch', rate: 1 + d.pitchPct + dir * 0.04 });
+          window.setTimeout(() => d.post({ type: 'pitch', rate: 1 + d.pitchPct }), 160);
+        };
+        if (d.el.nudgeMinus) d.el.nudgeMinus.addEventListener('click', () => nudge(-1));
+        if (d.el.nudgePlus) d.el.nudgePlus.addEventListener('click', () => nudge(1));
 
-      // Click waveform bar to needle-drop.
-      if (el.wave) {
-        el.wave.addEventListener('pointerdown', async (ev) => {
-          if (!state.duration) return;
-          await ensureAudioEngine();
-          const r = el.wave.getBoundingClientRect();
-          const p = clamp((ev.clientX - r.left) / r.width, 0, 1);
-          state.post({ type: 'cue', seconds: p * state.duration, play: state.playing });
+        const updPitch = () => {
+          d.pitchPct = parseFloat(d.el.pitch?.value || '0') * PITCH_RANGES[d.pitchRangeIdx];
+          if (d.el.pitchVal) d.el.pitchVal.textContent = `${d.pitchPct >= 0 ? '+' : ''}${(d.pitchPct * 100).toFixed(1)}%`;
+          if (d.post) d.post({ type: 'pitch', rate: 1 + d.pitchPct });
+        };
+        if (d.el.pitch) { d.el.pitch.addEventListener('input', updPitch); d.el.pitch.addEventListener('dblclick', () => { d.el.pitch.value = '0'; updPitch(); }); }
+        if (d.el.pitchRangeBtn) d.el.pitchRangeBtn.addEventListener('click', () => {
+          d.pitchRangeIdx = (d.pitchRangeIdx + 1) % PITCH_RANGES.length;
+          d.el.pitchRangeBtn.textContent = `±${Math.round(PITCH_RANGES[d.pitchRangeIdx] * 100)}%`;
+          updPitch();
         });
-      }
-
-      // Built-in battle samples.
-      if (el.sampleBtns) {
-        el.sampleBtns.innerHTML = SAMPLE_DEFS.map((d) =>
-          `<button type="button" class="tt-sample-btn" data-sample="${d.id}" title="${d.detail}">${d.label}</button>`
-        ).join('');
-        el.sampleBtns.addEventListener('click', (ev) => {
-          const btn = ev.target.closest('button[data-sample]');
-          if (btn) loadBuiltinSample(btn.dataset.sample);
+        [d.el.eqLow, d.el.eqMid, d.el.eqHigh, d.el.filter, d.el.level].forEach((s) => {
+          if (s) s.addEventListener('input', () => applyDeckMixer(d));
+          if (s) s.addEventListener('dblclick', () => { s.value = s === d.el.level ? '0.88' : '0'; applyDeckMixer(d); });
         });
-      }
-
-      if (el.loadClipBtn) {
-        el.loadClipBtn.addEventListener('click', async () => {
-          const id = el.projectClipSelect && el.projectClipSelect.value;
+        [['low', d.el.killLow], ['mid', d.el.killMid], ['high', d.el.killHigh]].forEach(([k, b]) => {
+          if (b) b.addEventListener('click', () => { d.kills[k] = !d.kills[k]; b.classList.toggle('active', d.kills[k]); applyDeckMixer(d); });
+        });
+        if (d.el.cutBtn) {
+          d.el.cutBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); d.cutHeld = true; d.el.cutBtn.classList.add('active'); applyCrossfader(); });
+          window.addEventListener('pointerup', () => { if (d.cutHeld) { d.cutHeld = false; d.el.cutBtn.classList.remove('active'); applyCrossfader(); } });
+        }
+        if (d.el.cues) d.el.cues.addEventListener('click', async (ev) => {
+          const b = ev.target.closest('button[data-cue]');
+          if (!b || !d.duration) return; await ensureEngine();
+          const i = Number(b.dataset.cue);
+          if (ev.shiftKey || d.cues[i] == null) { d.cues[i] = d.pos; renderCues(d); }
+          else d.post({ type: 'cue', seconds: d.cues[i], play: d.playing });
+        });
+        if (d.el.rolls) {
+          d.el.rolls.addEventListener('pointerdown', async (ev) => {
+            const b = ev.target.closest('button[data-roll]');
+            if (!b) return; ev.preventDefault(); await ensureEngine();
+            const len = Math.max(0.06, (60 / clamp(api.getBpm() || 96, 40, 240)) * 4 * parseFloat(b.dataset.roll));
+            d.activeRoll = b; b.classList.add('active');
+            d.post({ type: 'loopRoll', active: true, start: d.pos, length: len });
+          });
+          window.addEventListener('pointerup', () => {
+            if (!d.activeRoll) return;
+            d.activeRoll.classList.remove('active'); d.activeRoll = null;
+            if (d.post) d.post({ type: 'loopRoll', active: false });
+          });
+        }
+        if (d.el.loadClipBtn) d.el.loadClipBtn.addEventListener('click', async () => {
+          const id = globalEl.projectClipSelect?.value;
           let target = null;
-          if (id) {
-            const proj = api.getProject();
-            for (const t of proj.tracks || []) {
-              const found = t.clips.find((c) => c.id === id);
-              if (found) { target = found; break; }
-            }
-          } else {
-            const sel = api.getSelectedClip();
-            if (sel) target = sel.clip;
-          }
-          if (!target) {
-            api.showToast('Pick a project clip or select one on the timeline first.');
-            return;
-          }
+          if (id) { for (const t of api.getProject().tracks || []) { const c = t.clips.find((x) => x.id === id); if (c) { target = c; break; } } }
+          else { const s = api.getSelectedClip(); if (s) target = s.clip; }
+          if (!target) { api.showToast('Pick a clip first.'); return; }
           const rec = api.getBuffers().get(target.bufferId);
-          if (!rec || !rec.buffer) {
-            api.showToast('Selected clip audio is not ready.');
-            return;
-          }
-          await loadAudioBuffer(rec.buffer, target.name);
-          api.showToast(`Loaded “${target.name}” onto Turntable.`, 'ok', 1800);
+          if (rec && rec.buffer) await loadDeckBuffer(d, rec.buffer, target.name);
         });
-      }
-
-      if (el.loadFileBtn && el.fileInput) {
-        el.loadFileBtn.addEventListener('click', () => el.fileInput.click());
-        el.fileInput.addEventListener('change', async () => {
-          const file = el.fileInput.files && el.fileInput.files[0];
-          if (!file) return;
-          try {
-            await ensureAudioEngine();
-            const ctx = api.getAudioContext();
-            const ab = await file.arrayBuffer();
-            const buf = await ctx.decodeAudioData(ab);
-            await loadAudioBuffer(buf, file.name.replace(/\.[^.]+$/, ''));
-            api.showToast(`Loaded “${file.name}” onto Turntable.`, 'ok', 1800);
-          } catch (err) {
-            api.showToast('Could not decode audio file.', 'error', 3600);
-          }
-          el.fileInput.value = '';
-        });
-      }
-
-      // Motor transport.
-      if (el.playBtn) {
-        el.playBtn.addEventListener('click', async () => {
-          await ensureAudioEngine();
-          const next = !state.playing;
-          state.post({ type: next ? 'play' : 'stop' });
-          state.playing = next;
-          updateTransportUi();
-        });
-      }
-      if (el.brakeBtn) el.brakeBtn.addEventListener('click', async () => { await ensureAudioEngine(); state.post({ type: 'brake' }); });
-      if (el.spinUpBtn) el.spinUpBtn.addEventListener('click', async () => { await ensureAudioEngine(); state.post({ type: 'play' }); state.playing = true; });
-      if (el.backspinBtn) el.backspinBtn.addEventListener('click', async () => { await ensureAudioEngine(); state.post({ type: 'backspin', velocity: 5.8 }); });
-
-      const updatePitch = () => {
-        const range = PITCH_RANGES[state.pitchRangeIdx];
-        state.pitchPct = parseFloat(el.pitchRange.value || '0') * range;
-        if (el.pitchVal) el.pitchVal.textContent = `${state.pitchPct >= 0 ? '+' : ''}${(state.pitchPct * 100).toFixed(1)}%`;
-        if (state.post) state.post({ type: 'pitch', rate: 1 + state.pitchPct });
-      };
-      if (el.pitchRange) {
-        el.pitchRange.addEventListener('input', updatePitch);
-        el.pitchRange.addEventListener('dblclick', () => { el.pitchRange.value = '0'; updatePitch(); });
-      }
-      if (el.pitchRangeBtn) {
-        el.pitchRangeBtn.addEventListener('click', () => {
-          state.pitchRangeIdx = (state.pitchRangeIdx + 1) % PITCH_RANGES.length;
-          el.pitchRangeBtn.textContent = `±${Math.round(PITCH_RANGES[state.pitchRangeIdx] * 100)}%`;
-          updatePitch();
-        });
-      }
-
-      // Mixer controls.
-      if (el.crossfader) el.crossfader.addEventListener('input', applyMixer);
-      if (el.curveBtn) {
-        el.curveBtn.addEventListener('click', () => {
-          state.sharpCurve = !state.sharpCurve;
-          el.curveBtn.textContent = state.sharpCurve ? 'Sharp cut' : 'Smooth';
-          el.curveBtn.classList.toggle('active', state.sharpCurve);
-          applyMixer();
-        });
-      }
-      if (el.hamsterBtn) {
-        el.hamsterBtn.addEventListener('click', () => {
-          state.hamster = !state.hamster;
-          el.hamsterBtn.classList.toggle('active', state.hamster);
-          applyMixer();
-        });
-      }
-      if (el.cutBtn) {
-        const setCut = (on) => {
-          state.cutHeld = on;
-          el.cutBtn.classList.toggle('active', on);
-          applyMixer();
-        };
-        el.cutBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setCut(true); });
-        window.addEventListener('pointerup', () => { if (state.cutHeld) setCut(false); });
-      }
-      for (const s of [el.eqLow, el.eqMid, el.eqHigh, el.filter, el.level]) {
-        if (s) s.addEventListener('input', applyMixer);
-        if (s) s.addEventListener('dblclick', () => { s.value = s === el.level ? '0.9' : '0'; applyMixer(); });
-      }
-      [['low', el.killLow], ['mid', el.killMid], ['high', el.killHigh]].forEach(([band, btn]) => {
-        if (!btn) return;
-        btn.addEventListener('click', () => {
-          state.kills[band] = !state.kills[band];
-          btn.classList.toggle('active', state.kills[band]);
-          applyMixer();
-        });
+        if (d.el.loadFileBtn && d.el.fileInput) {
+          d.el.loadFileBtn.addEventListener('click', () => d.el.fileInput.click());
+          d.el.fileInput.addEventListener('change', async () => {
+            const f = d.el.fileInput.files?.[0]; if (!f) return;
+            try { await ensureEngine(); const buf = await api.getAudioContext().decodeAudioData(await f.arrayBuffer()); await loadDeckBuffer(d, buf, f.name.replace(/\.[^.]+$/, '')); }
+            catch (e) { api.showToast('Could not decode audio file.', 'error', 3400); }
+            d.el.fileInput.value = '';
+          });
+        }
       });
 
-      // Hot cues.
-      if (el.cueSetToggle) {
-        el.cueSetToggle.addEventListener('click', () => {
-          state.cueSetMode = !state.cueSetMode;
-          el.cueSetToggle.classList.toggle('active', state.cueSetMode);
-        });
-      }
-      if (el.cueRow) {
-        el.cueRow.addEventListener('click', async (ev) => {
-          const btn = ev.target.closest('button[data-cue]');
-          if (!btn || !state.duration) return;
-          await ensureAudioEngine();
-          const i = Number(btn.dataset.cue);
-          if (state.cueSetMode || ev.shiftKey || state.cues[i] == null) {
-            state.cues[i] = state.pos;
-            renderCues();
-            api.showToast(`Cue ${i + 1} set at ${formatTime(state.pos)}.`, 'ok', 1400);
-          } else {
-            state.post({ type: 'cue', seconds: state.cues[i], play: state.playing });
-          }
-        });
-      }
+      if (globalEl.crossfader) globalEl.crossfader.addEventListener('input', applyCrossfader);
+      if (globalEl.curveBtn) globalEl.curveBtn.addEventListener('click', () => { sharpCurve = !sharpCurve; globalEl.curveBtn.textContent = sharpCurve ? 'Sharp cut' : 'Smooth'; globalEl.curveBtn.classList.toggle('active', sharpCurve); applyCrossfader(); });
+      if (globalEl.hamsterBtn) globalEl.hamsterBtn.addEventListener('click', () => { hamster = !hamster; globalEl.hamsterBtn.classList.toggle('active', hamster); applyCrossfader(); });
+      if (globalEl.viewToggle) globalEl.viewToggle.addEventListener('click', () => {
+        dualMode = !dualMode;
+        dialog.classList.toggle('single-deck', !dualMode);
+        globalEl.viewToggle.textContent = dualMode ? 'Dual Deck' : 'Single Deck';
+        applyCrossfader();
+      });
 
-      // Beat-synced loop rolls.
-      if (el.rollRow) {
-        const startRoll = async (btn) => {
-          await ensureAudioEngine();
-          const div = parseFloat(btn.dataset.roll || '0.25');
-          const barSec = (60 / clamp(api.getBpm() || 96, 40, 240)) * 4;
-          const len = Math.max(0.06, barSec * div);
-          state.activeRoll = btn;
-          for (const b of el.rollRow.querySelectorAll('button')) b.classList.toggle('active', b === btn);
-          state.post({ type: 'loopRoll', active: true, start: state.pos, length: len });
-        };
-        const stopRoll = () => {
-          if (!state.activeRoll) return;
-          state.activeRoll.classList.remove('active');
-          state.activeRoll = null;
-          if (state.post) state.post({ type: 'loopRoll', active: false });
-        };
-        el.rollRow.addEventListener('pointerdown', (ev) => {
-          const btn = ev.target.closest('button[data-roll]');
-          if (btn) { ev.preventDefault(); startRoll(btn); }
-        });
-        window.addEventListener('pointerup', stopRoll);
-      }
-
-      // Record scratches live to Studio timeline.
-      async function stopScratchRecording() {
-        if (!state.recording) return;
-        state.recording = false;
-        if (el.recBtn) { el.recBtn.classList.remove('active'); el.recBtn.textContent = 'Rec to Track'; }
-        if (el.syncCheck && el.syncCheck.checked && api.isProjectPlaying()) api.stopProjectSynced();
-        const total = state.recChunksL.reduce((sum, a) => sum + a.length, 0);
-        if (total < 1024) {
-          if (el.recStatus) el.recStatus.textContent = 'Too short — nothing saved.';
-          return;
-        }
+      async function stopMixRecording() {
+        if (!recording) return;
+        recording = false;
+        if (globalEl.recBtn) { globalEl.recBtn.classList.remove('active'); globalEl.recBtn.textContent = 'Rec Mix to Track'; }
+        if (globalEl.syncCheck?.checked && api.isProjectPlaying()) api.stopProjectSynced();
+        const total = recChunksL.reduce((s, a) => s + a.length, 0);
+        if (total < 1024) { if (globalEl.recStatus) globalEl.recStatus.textContent = 'Too short — nothing saved.'; return; }
         const ctx = api.getAudioContext();
         const buf = ctx.createBuffer(2, total, ctx.sampleRate);
-        const dstL = buf.getChannelData(0);
-        const dstR = buf.getChannelData(1);
+        const dstL = buf.getChannelData(0), dstR = buf.getChannelData(1);
         let off = 0;
-        for (let i = 0; i < state.recChunksL.length; i += 1) {
-          dstL.set(state.recChunksL[i], off);
-          dstR.set(state.recChunksR[i], off);
-          off += state.recChunksL[i].length;
-        }
-        state.recChunksL = [];
-        state.recChunksR = [];
-        const clipName = `Scratch · ${state.loadedName}`;
-        api.addRecordedClipToTrack(buf, clipName, state.recStartPos);
-        if (el.recStatus) el.recStatus.textContent = `Saved ${formatTime(buf.duration)} to timeline!`;
-        api.showToast(`Recorded scratch clip (${formatTime(buf.duration)}) to timeline.`, 'ok', 2800);
+        for (let i = 0; i < recChunksL.length; i += 1) { dstL.set(recChunksL[i], off); dstR.set(recChunksR[i], off); off += recChunksL[i].length; }
+        recChunksL = []; recChunksR = [];
+        api.addRecordedClipToTrack(buf, `DJ Mix · ${deckA.loadedName} × ${deckB.loadedName}`, recStartPos);
+        if (globalEl.recStatus) globalEl.recStatus.textContent = `Saved ${formatTime(buf.duration)} dual-deck mix!`;
       }
 
-      if (el.recBtn) {
-        el.recBtn.addEventListener('click', async () => {
-          if (state.recording) {
-            await stopScratchRecording();
-            return;
-          }
-          await ensureAudioEngine();
-          state.recChunksL = [];
-          state.recChunksR = [];
-          state.recStartPos = api.getPlayhead ? api.getPlayhead() : 0;
-          state.recStartedAt = performance.now();
-          state.recording = true;
-          el.recBtn.classList.add('active');
-          el.recBtn.textContent = 'Stop Rec';
-          if (el.recStatus) el.recStatus.textContent = 'Recording scratch output…';
-          if (el.syncCheck && el.syncCheck.checked && !api.isProjectPlaying()) api.playProjectSynced();
-        });
-      }
+      if (globalEl.recBtn) globalEl.recBtn.addEventListener('click', async () => {
+        if (recording) { await stopMixRecording(); return; }
+        await ensureEngine();
+        recChunksL = []; recChunksR = [];
+        recStartPos = api.getPlayhead ? api.getPlayhead() : 0;
+        recording = true;
+        globalEl.recBtn.classList.add('active'); globalEl.recBtn.textContent = 'Stop Rec';
+        if (globalEl.recStatus) globalEl.recStatus.textContent = 'Recording dual-deck mix…';
+        if (globalEl.syncCheck?.checked && !api.isProjectPlaying()) api.playProjectSynced();
+      });
 
-      // Dialog open / keyboard transform cuts.
       async function open() {
-        populateProjectClips();
+        populateClips();
         if (!dialog.open) dialog.showModal();
-        startLoop();
-        await ensureAudioEngine();
-        if (!state.duration) await loadBuiltinSample('fresh');
+        if (!rafId) { lastFrame = performance.now(); rafId = requestAnimationFrame(frame); }
+        await ensureEngine();
+        if (!deckA.duration) await loadDeckSample(deckA, 'fresh');
+        if (!deckB.duration) await loadDeckSample(deckB, 'break');
       }
-
-      if (el.openBtn) el.openBtn.addEventListener('click', open);
+      if (globalEl.openBtn) globalEl.openBtn.addEventListener('click', open);
       dialog.addEventListener('close', () => {
-        if (state.recording) stopScratchRecording();
-        if (state.post) state.post({ type: 'stop' });
-        state.playing = false;
+        if (recording) stopMixRecording();
+        decks.forEach((d) => { d.playing = false; if (d.post) d.post({ type: 'stop' }); });
       });
       dialog.addEventListener('keydown', (ev) => {
-        const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : '';
+        const tag = ev.target?.tagName?.toLowerCase() || '';
         if (tag === 'input' || tag === 'select') return;
         const k = String(ev.key || '').toLowerCase();
-        if (k === 'c' || ev.code === 'Space') {
-          ev.preventDefault();
-          if (!state.cutHeld) { state.cutHeld = true; if (el.cutBtn) el.cutBtn.classList.add('active'); applyMixer(); }
-        } else if (k >= '1' && k <= '4' && state.duration) {
-          const idx = Number(k) - 1;
-          if (state.cues[idx] != null) state.post({ type: 'cue', seconds: state.cues[idx], play: state.playing });
-        }
+        if (k === 'c') { ev.preventDefault(); deckA.cutHeld = true; deckA.el.cutBtn?.classList.add('active'); applyCrossfader(); }
+        if (k === 'v') { ev.preventDefault(); deckB.cutHeld = true; deckB.el.cutBtn?.classList.add('active'); applyCrossfader(); }
       });
       dialog.addEventListener('keyup', (ev) => {
         const k = String(ev.key || '').toLowerCase();
-        if (k === 'c' || ev.code === 'Space') {
-          state.cutHeld = false;
-          if (el.cutBtn) el.cutBtn.classList.remove('active');
-          applyMixer();
-        }
+        if (k === 'c') { deckA.cutHeld = false; deckA.el.cutBtn?.classList.remove('active'); applyCrossfader(); }
+        if (k === 'v') { deckB.cutHeld = false; deckB.el.cutBtn?.classList.remove('active'); applyCrossfader(); }
       });
 
       return {
         open,
-        isReady: () => state.initialized,
-        getEngineMode: () => state.engineMode,
+        loadDeckSample: (which, id) => loadDeckSample(which === 'b' ? deckB : deckA, id),
+        isReady: () => engineReady,
         getState: () => ({
           open: dialog.open,
-          engine: state.engineMode,
-          loadedName: state.loadedName,
-          duration: state.duration,
-          pos: state.pos,
-          vel: state.vel,
-          playing: state.playing,
-          recording: state.recording
+          dualMode,
+          deckA: { engine: deckA.engineMode, name: deckA.loadedName, duration: deckA.duration, pos: deckA.pos, playing: deckA.playing },
+          deckB: { engine: deckB.engineMode, name: deckB.loadedName, duration: deckB.duration, pos: deckB.pos, playing: deckB.playing },
+          crossfader: parseFloat(globalEl.crossfader?.value || '0.5'),
+          recording
         })
       };
     }
