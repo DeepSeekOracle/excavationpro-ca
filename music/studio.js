@@ -405,6 +405,7 @@
     clipFadeOutInput: $('clipFadeOutInput'),
     clipSplitBtn: $('clipSplitBtn'),
     clipDuplicateBtn: $('clipDuplicateBtn'),
+    clipReverseBtn: $('clipReverseBtn'),
     clipDeleteBtn: $('clipDeleteBtn'),
     clipCutBtn: $('clipCutBtn'),
     clipCopyBtn: $('clipCopyBtn'),
@@ -416,10 +417,38 @@
     masterGainVal: $('masterGainVal'),
     masterLimiterBtn: $('masterLimiterBtn'),
     masterMeterBar: $('masterMeterBar'),
+    masterBassMonoBtn: $('masterBassMonoBtn'),
+    masterLimiterCeiling: $('masterLimiterCeiling'),
+    masterLimiterCeilingVal: $('masterLimiterCeilingVal'),
+    masterWarmth: $('masterWarmth'),
+    masterWarmthVal: $('masterWarmthVal'),
+    masterStereoWidth: $('masterStereoWidth'),
+    masterStereoWidthVal: $('masterStereoWidthVal'),
+    masterGrVal: $('masterGrVal'),
+    masterGrBar: $('masterGrBar'),
+    masterLufsVal: $('masterLufsVal'),
+    masterReverbPreset: $('masterReverbPreset'),
+    masterReverbPreDelay: $('masterReverbPreDelay'),
+    masterReverbPreDelayVal: $('masterReverbPreDelayVal'),
+    masterReverbDamp: $('masterReverbDamp'),
+    masterReverbDampVal: $('masterReverbDampVal'),
+    masterDelayDivision: $('masterDelayDivision'),
+    masterDelayPingPongBtn: $('masterDelayPingPongBtn'),
     masterReverb: $('masterReverb'),
     masterReverbVal: $('masterReverbVal'),
     masterDelayFeedback: $('masterDelayFeedback'),
     masterDelayFeedbackVal: $('masterDelayFeedbackVal'),
+    trackSidechainSource: $('trackSidechainSource'),
+    trackSidechainAmount: $('trackSidechainAmount'),
+    trackSidechainAmountVal: $('trackSidechainAmountVal'),
+    trackSidechainRelease: $('trackSidechainRelease'),
+    trackSidechainReleaseVal: $('trackSidechainReleaseVal'),
+    trackSidechainMeter: $('trackSidechainMeter'),
+    mixerBtn: $('mixerBtn'),
+    mixerDrawer: $('mixerDrawer'),
+    mixerCloseBtn: $('mixerCloseBtn'),
+    mixerStrips: $('mixerStrips'),
+    exportLoudness: $('exportLoudness'),
     loopStartBar: $('loopStartBar'),
     loopStartBarVal: $('loopStartBarVal'),
     loopEndBar: $('loopEndBar'),
@@ -591,7 +620,22 @@
   }
 
   function defaultMaster() {
-    return { gain: 0.82, limiter: true, reverbDecay: 2.6, delayFeedback: 0.32, automation: { volume: [] } };
+    return {
+      gain: 0.82,
+      limiter: true,
+      limiterCeiling: -1.0,
+      warmth: 0,
+      stereoWidth: 1,
+      bassMono: false,
+      reverbPreset: 'hall',
+      reverbDecay: 2.6,
+      reverbPreDelay: 0.015,
+      reverbDamp: 6500,
+      delayDivision: '1/8D',
+      delayFeedback: 0.32,
+      delayPingPong: false,
+      automation: { volume: [] }
+    };
   }
 
   function syncEqLegacy(eq) {
@@ -661,6 +705,7 @@
       solo: false,
       eq: makeEq(),
       comp: { enabled: false, threshold: 0, ratio: 1, attack: 0.02, release: 0.2 },
+      sidechain: { sourceTrackId: '', amount: 0, attack: 0.01, release: 0.18, threshold: -22 },
       sends: { reverb: 0, delay: 0 },
       automation: defaultAutomationPoints(),
       clips: []
@@ -732,6 +777,8 @@
       start: clampNum(c && c.start, 0, 1e7, 0),
       offset,
       duration,
+      loopSpan: kind === 'midi' ? 0 : clampNum(c && c.loopSpan, 0, 1e7, 0),
+      reversed: kind === 'midi' ? false : !!(c && c.reversed),
       gain: clampNum(c && c.gain, 0, 1.5, 1),
       fadeIn: clampNum(c && c.fadeIn, 0, fadeMax, 0.005),
       fadeOut: clampNum(c && c.fadeOut, 0, fadeMax, 0.02)
@@ -769,6 +816,13 @@
         ratio,
         attack: clampNum(comp.attack, 0.001, 0.1, 0.02),
         release: clampNum(comp.release, 0.05, 1, 0.2)
+      },
+      sidechain: {
+        sourceTrackId: src.sidechain && src.sidechain.sourceTrackId ? String(src.sidechain.sourceTrackId).slice(0, 96) : '',
+        amount: src.sidechain ? clampNum(src.sidechain.amount, 0, 1, 0) : 0,
+        attack: src.sidechain ? clampNum(src.sidechain.attack, 0.002, 0.08, 0.01) : 0.01,
+        release: src.sidechain ? clampNum(src.sidechain.release, 0.04, 0.6, 0.18) : 0.18,
+        threshold: src.sidechain ? clampNum(src.sidechain.threshold, -48, -4, -22) : -22
       },
       sends: {
         reverb: clampNum(sends.reverb, 0, 1, 0),
@@ -812,8 +866,17 @@
     const master = {
       gain: clampNum(masterSrc.gain, 0, 1.2, 0.82),
       limiter: masterSrc.limiter !== false,
+      limiterCeiling: clampNum(masterSrc.limiterCeiling, -3, -0.1, -1.0),
+      warmth: clampNum(masterSrc.warmth, 0, 1, 0),
+      stereoWidth: clampNum(masterSrc.stereoWidth, 0, 2, 1),
+      bassMono: !!masterSrc.bassMono,
+      reverbPreset: ['room', 'plate', 'hall', 'spring'].includes(masterSrc.reverbPreset) ? masterSrc.reverbPreset : 'hall',
       reverbDecay: clampNum(masterSrc.reverbDecay, 0.4, 6, 2.6),
+      reverbPreDelay: clampNum(masterSrc.reverbPreDelay, 0, 0.12, 0.015),
+      reverbDamp: clampNum(masterSrc.reverbDamp, 1200, 16000, 6500),
+      delayDivision: ['1/16', '1/8', '1/8D', '1/4', '1/2'].includes(masterSrc.delayDivision) ? masterSrc.delayDivision : '1/8D',
       delayFeedback: clampNum(masterSrc.delayFeedback, 0, 0.85, 0.32),
+      delayPingPong: !!masterSrc.delayPingPong,
       automation: normalizeMasterAutomation(masterSrc.automation)
     };
     const loopSrc = src.loop || {};
@@ -886,6 +949,7 @@
         solo: t.solo,
         eq: deepClone(t.eq),
         comp: { ...t.comp },
+        sidechain: t.sidechain ? { ...t.sidechain } : { sourceTrackId: '', amount: 0, attack: 0.01, release: 0.18, threshold: -22 },
         sends: { ...t.sends },
         automation: deepClone(t.automation || defaultAutomationPoints()),
         clips: t.clips.map((c) => ({ ...c }))
@@ -927,6 +991,7 @@
   const ui = {
     selectedTrackId: null,
     selectedClipId: null,
+    selectedClipIds: new Set(),
     armedTrackId: null,
     zoom: 60,
     snap: 'beat',
@@ -936,6 +1001,19 @@
     inspectorCollapsed: false,
     position: 0
   };
+  const reversedBufferCache = new WeakMap();
+  const reversedPeaksCache = new WeakMap();
+  let clipDragTipEl = null;
+  let turntableController = null;
+  let mixerOpen = false;
+  const mixerPeakHold = new Map();
+  const mixerClipped = new Set();
+  const bufferEnvelopeCache = new WeakMap();
+  let eqSpectrumFrameAt = 0;
+  let eqDragState = null;
+  let masterLufsSmooth = -60;
+  const eqFftData = new Float32Array(1024);
+  const lufsBuf = new Float32Array(2048);
   const buffers = new Map();
   const history = { undo: [], redo: [], pending: null };
   const audio = {
@@ -1664,6 +1742,8 @@
       start: clampNum(opts.start, 0, 1e7, 0),
       offset: clampNum(opts.offset, 0, rec.duration, 0),
       duration,
+      loopSpan: clampNum(opts.loopSpan, 0, 1e7, 0),
+      reversed: !!opts.reversed,
       gain: clampNum(opts.gain, 0, 1.5, 1),
       fadeIn: clampNum(opts.fadeIn, 0, fadeMax, 0.005),
       fadeOut: clampNum(opts.fadeOut, 0, fadeMax, 0.02)
@@ -1835,22 +1915,57 @@
     return new Ctor({ latencyHint: 'interactive' });
   }
 
-  function createImpulse(ctx, seconds) {
+  function delayBeatMultiplier(division) {
+    switch (division) {
+      case '1/16': return 0.25;
+      case '1/8': return 0.5;
+      case '1/8D': return 0.75;
+      case '1/4': return 1.0;
+      case '1/2': return 2.0;
+      default: return 0.75;
+    }
+  }
+
+  function makeWarmthCurve(amount) {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    const drive = 1 + clamp(amount, 0, 1) * 3.8;
+    const norm = Math.tanh(drive);
+    for (let i = 0; i < n; i += 1) {
+      const x = (i * 2) / (n - 1) - 1;
+      // Subtle asymmetric even-harmonic tape warmth.
+      curve[i] = Math.tanh((x + 0.04 * amount * x * x) * drive) / Math.max(0.0001, norm);
+    }
+    return curve;
+  }
+
+  function createImpulse(ctx, seconds, preset = 'hall') {
     const rate = ctx.sampleRate;
-    const length = Math.max(1, Math.floor(rate * clamp(seconds, 0.2, 8)));
+    const durScale = preset === 'room' ? 0.45 : preset === 'spring' ? 0.75 : preset === 'plate' ? 0.9 : 1.0;
+    const length = Math.max(1, Math.floor(rate * clamp(seconds * durScale, 0.2, 8)));
     const impulse = ctx.createBuffer(2, length, rate);
-    // Deterministic-ish tinny noise would sound synthetic; a little per-channel variance
-    // gives the room width without changing on every render of the same project.
+    const pow = preset === 'room' ? 3.8 : preset === 'plate' ? 2.1 : preset === 'spring' ? 2.4 : 2.6;
     for (let ch = 0; ch < 2; ch += 1) {
       const data = impulse.getChannelData(ch);
-      let seed = 0x9e3779b9 ^ (ch * 0x85ebca6b);
+      let seed = (preset === 'plate' ? 0xa53a9b17 : preset === 'spring' ? 0x61c88647 : 0x9e3779b9) ^ (ch * 0x85ebca6b);
+      let lp = 0;
       for (let i = 0; i < length; i += 1) {
         seed = (seed * 1664525 + 1013904223) >>> 0;
-        const noise = (seed / 4294967296) * 2 - 1;
+        let noise = (seed / 4294967296) * 2 - 1;
         const t = i / length;
-        const envelope = Math.pow(1 - t, 2.7);
-        const early = i < rate * 0.018 ? 0.72 : 1;
-        data[i] = noise * envelope * early;
+        let env = Math.pow(1 - t, pow);
+        if (preset === 'room') {
+          if (i < rate * 0.028 && i % 137 < 4) noise *= 1.85;
+        } else if (preset === 'plate') {
+          env *= Math.min(1, i / Math.max(1, rate * 0.008));
+        } else if (preset === 'spring') {
+          const chirp = Math.sin(t * Math.PI * (65 + ch * 4) + Math.sin(t * 22) * 3.2);
+          noise = noise * 0.55 + chirp * 0.45 * Math.pow(1 - t, 1.8);
+        } else if (i < rate * 0.018) {
+          env *= 0.72;
+        }
+        lp += (noise - lp) * (preset === 'plate' ? 0.82 : preset === 'room' ? 0.58 : 0.68);
+        data[i] = lp * env;
       }
     }
     return impulse;
@@ -1966,6 +2081,11 @@
     const dry = ctx.createGain();
     const reverbSend = ctx.createGain();
     const delaySend = ctx.createGain();
+    const analyser = graph.offline ? null : ctx.createAnalyser();
+    if (analyser) {
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.62;
+    }
     input.connect(pan);
     pan.connect(fader);
     fader.connect(dry);
@@ -1974,7 +2094,8 @@
     reverbSend.connect(graph.master.reverbInput);
     fader.connect(delaySend);
     delaySend.connect(graph.master.delayInput);
-    const nodes = { input, pan, fader, dry, reverbSend, delaySend };
+    if (analyser) fader.connect(analyser);
+    const nodes = { input, pan, fader, dry, reverbSend, delaySend, analyser };
     graph.groups.set(group.id, nodes);
     return nodes;
   }
@@ -2000,14 +2121,16 @@
     const delaySend = ctx.createGain();
     const automationGain = ctx.createGain();
     automationGain.gain.value = 1;
+    const sidechainGain = ctx.createGain();
+    sidechainGain.gain.value = 1;
     const analyser = graph.offline ? null : ctx.createAnalyser();
     dry.gain.value = 1;
     compWet.gain.value = 0;
     compDry.gain.value = 1;
     comp.knee.value = 8;
     if (analyser) {
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.58;
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.72;
     }
     let eqTail = input;
     for (const filter of eqFilters) {
@@ -2021,9 +2144,10 @@
     compDry.connect(pan);
     pan.connect(fader);
     fader.connect(automationGain);
+    automationGain.connect(sidechainGain);
     const moduleChain = createModuleChain(graph, 'track', track.id);
-    const tail = moduleChain ? moduleChain.output : automationGain;
-    if (moduleChain) automationGain.connect(moduleChain.input);
+    const tail = moduleChain ? moduleChain.output : sidechainGain;
+    if (moduleChain) sidechainGain.connect(moduleChain.input);
     tail.connect(dry);
     const group = track.groupId ? graph.groups.get(track.groupId) : null;
     dry.connect(group ? group.input : graph.master.input);
@@ -2041,6 +2165,7 @@
       pan,
       fader,
       automationGain,
+      sidechainGain,
       dry,
       reverbSend,
       delaySend,
@@ -2084,36 +2209,122 @@
       groups: new Map(),
       moduleInstances: [],
       limiterOn: true,
-      reverbDecay: null,
+      reverbKey: null,
+      warmthAmount: -1,
       master: {}
     };
     const master = graph.master;
     master.input = ctx.createGain();
+    master.widthDry = ctx.createGain();
+    master.widthWet = ctx.createGain();
+    // Mid/Side Stereo Width + <120Hz Bass Mono matrix.
+    master.msSplit = ctx.createChannelSplitter(2);
+    master.msMidL = ctx.createGain(); master.msMidL.gain.value = 0.5;
+    master.msMidR = ctx.createGain(); master.msMidR.gain.value = 0.5;
+    master.msSideL = ctx.createGain(); master.msSideL.gain.value = 0.5;
+    master.msSideR = ctx.createGain(); master.msSideR.gain.value = -0.5;
+    master.msSideGain = ctx.createGain(); master.msSideGain.gain.value = 1;
+    master.msSideHpf = ctx.createBiquadFilter(); master.msSideHpf.type = 'highpass'; master.msSideHpf.frequency.value = 20;
+    master.msSideInv = ctx.createGain(); master.msSideInv.gain.value = -1;
+    master.msMerge = ctx.createChannelMerger(2);
+    master.msSum = ctx.createGain();
+    master.msMidL.connect(master.msMerge, 0, 0);
+    master.msMidR.connect(master.msMerge, 0, 0);
+    master.msMidL.connect(master.msMerge, 0, 1);
+    master.msMidR.connect(master.msMerge, 0, 1);
+    master.msSplit.connect(master.msMidL, 0);
+    master.msSplit.connect(master.msMidR, 1);
+    master.msSplit.connect(master.msSideL, 0);
+    master.msSplit.connect(master.msSideR, 1);
+    master.msSideL.connect(master.msSideHpf);
+    master.msSideR.connect(master.msSideHpf);
+    master.msSideHpf.connect(master.msSideGain);
+    master.msSideGain.connect(master.msMerge, 0, 0);
+    master.msSideGain.connect(master.msSideInv);
+    master.msSideInv.connect(master.msMerge, 0, 1);
+    master.msMerge.connect(master.msSum);
+    master.msSum.connect(master.widthWet);
+
+    // Analog Tape/Tube Warmth (4x oversampled soft clipper, dry/wet blended).
+    master.warmthIn = ctx.createGain();
+    master.warmthDry = ctx.createGain();
+    master.warmthWet = ctx.createGain();
+    master.warmthShaper = ctx.createWaveShaper();
+    master.warmthShaper.oversample = '4x';
+    master.warmthShaper.curve = makeWarmthCurve(0);
+    master.warmthOut = ctx.createGain();
+    master.warmthIn.connect(master.warmthDry);
+    master.warmthIn.connect(master.warmthShaper);
+    master.warmthShaper.connect(master.warmthWet);
+    master.warmthDry.connect(master.warmthOut);
+    master.warmthWet.connect(master.warmthOut);
+
     master.volume = ctx.createGain();
     master.limiter = ctx.createDynamicsCompressor();
-    master.limiter.threshold.value = -2;
+    master.limiter.threshold.value = -1;
     master.limiter.knee.value = 0;
     master.limiter.ratio.value = 20;
-    master.limiter.attack.value = 0.003;
-    master.limiter.release.value = 0.16;
+    master.limiter.attack.value = 0.002;
+    master.limiter.release.value = 0.12;
     master.analyser = offline ? null : ctx.createAnalyser();
+    if (master.analyser) {
+      master.analyser.fftSize = 2048;
+      master.analyser.smoothingTimeConstant = 0.62;
+    }
+
+    // Upgraded Reverb: Input -> Pre-Delay -> 120Hz HPF -> Convolver -> Damping LPF -> Return
     master.reverbInput = ctx.createGain();
+    master.reverbPreDelay = ctx.createDelay(0.2);
+    master.reverbHpf = ctx.createBiquadFilter();
+    master.reverbHpf.type = 'highpass';
+    master.reverbHpf.frequency.value = 120;
     master.convolver = ctx.createConvolver();
+    master.reverbDamp = ctx.createBiquadFilter();
+    master.reverbDamp.type = 'lowpass';
+    master.reverbDamp.frequency.value = 6500;
     master.reverbReturn = ctx.createGain();
+    master.reverbReturn.gain.value = 0.95;
+    master.reverbInput.connect(master.reverbPreDelay);
+    master.reverbPreDelay.connect(master.reverbHpf);
+    master.reverbHpf.connect(master.convolver);
+    master.convolver.connect(master.reverbDamp);
+    master.reverbDamp.connect(master.reverbReturn);
+    master.reverbReturn.connect(master.input);
+
+    // Upgraded Dual-Line Stereo / Ping-Pong Delay
     master.delayInput = ctx.createGain();
-    master.delay = ctx.createDelay(2.2);
+    master.delay = ctx.createDelay(4.0);
+    master.delayR = ctx.createDelay(4.0);
     master.delayTone = ctx.createBiquadFilter();
     master.delayTone.type = 'lowpass';
     master.delayTone.frequency.value = 3600;
     master.delayTone.Q.value = 0.5;
+    master.delayToneR = ctx.createBiquadFilter();
+    master.delayToneR.type = 'lowpass';
+    master.delayToneR.frequency.value = 3400;
+    master.delayToneR.Q.value = 0.5;
     master.delayFeedback = ctx.createGain();
+    master.delayFeedbackR = ctx.createGain();
+    master.delayDirectFb = ctx.createGain();
+    master.delayCrossFb = ctx.createGain();
+    master.delayMerge = ctx.createChannelMerger(2);
     master.delayReturn = ctx.createGain();
-    master.reverbReturn.gain.value = 0.95;
     master.delayReturn.gain.value = 0.95;
-    if (master.analyser) {
-      master.analyser.fftSize = 256;
-      master.analyser.smoothingTimeConstant = 0.62;
-    }
+    master.delayInput.connect(master.delay);
+    master.delayInput.connect(master.delayDirectFb);
+    master.delayDirectFb.connect(master.delayR);
+    master.delay.connect(master.delayTone);
+    master.delayR.connect(master.delayToneR);
+    // Mono / normal feedback vs Ping-Pong cross-feedback.
+    master.delayTone.connect(master.delayFeedback);
+    master.delayToneR.connect(master.delayFeedbackR);
+    master.delayFeedback.connect(master.delayR);
+    master.delayFeedbackR.connect(master.delay);
+    master.delayTone.connect(master.delayMerge, 0, 0);
+    master.delayToneR.connect(master.delayMerge, 0, 1);
+    master.delayMerge.connect(master.delayReturn);
+    master.delayReturn.connect(master.input);
+
     if (stemMode) {
       master.input.connect(master.volume);
       master.volume.gain.value = 1;
@@ -2121,25 +2332,17 @@
       graph.limiterOn = false;
     } else {
       const projectModuleChain = createModuleChain(graph, 'project', null);
-      if (projectModuleChain) {
-        master.input.connect(projectModuleChain.input);
-        projectModuleChain.output.connect(master.volume);
-      } else {
-        master.input.connect(master.volume);
-      }
+      const postMod = projectModuleChain ? projectModuleChain.output : master.input;
+      if (projectModuleChain) master.input.connect(projectModuleChain.input);
+      postMod.connect(master.widthDry);
+      postMod.connect(master.msSplit);
+      master.widthDry.connect(master.warmthIn);
+      master.widthWet.connect(master.warmthIn);
+      master.warmthOut.connect(master.volume);
       master.volume.connect(master.limiter);
       master.limiter.connect(ctx.destination);
     }
     if (master.analyser) master.volume.connect(master.analyser);
-    master.reverbInput.connect(master.convolver);
-    master.convolver.connect(master.reverbReturn);
-    master.reverbReturn.connect(master.input);
-    master.delayInput.connect(master.delay);
-    master.delay.connect(master.delayTone);
-    master.delayTone.connect(master.delayFeedback);
-    master.delayFeedback.connect(master.delay);
-    master.delayTone.connect(master.delayReturn);
-    master.delayReturn.connect(master.input);
     for (const group of project.groups || []) createGroupChain(graph, group);
     for (const track of project.tracks) {
       if (onlyTrackId && track.id !== onlyTrackId) continue;
@@ -2157,13 +2360,43 @@
     if (!graph.stemMode) {
       if (forceAll || !masterVolumePoints.length) setParam(m.volume.gain, project.master.gain, immediate);
     }
-    if (graph.reverbDecay !== project.master.reverbDecay) {
-      m.convolver.buffer = createImpulse(ctx, project.master.reverbDecay);
-      graph.reverbDecay = project.master.reverbDecay;
+    const pm = project.master || defaultMaster();
+    const reverbKey = `${pm.reverbPreset || 'hall'}:${pm.reverbDecay}`;
+    if (graph.reverbKey !== reverbKey) {
+      m.convolver.buffer = createImpulse(ctx, pm.reverbDecay, pm.reverbPreset || 'hall');
+      graph.reverbKey = reverbKey;
     }
-    setParam(m.delay.delayTime, Math.max(0.02, beatSec() * 0.75), immediate);
-    setParam(m.delayFeedback.gain, project.master.delayFeedback, immediate);
-    if (!graph.stemMode) setLimiterRouting(graph, project.master.limiter);
+    if (m.reverbPreDelay) setParam(m.reverbPreDelay.delayTime, clampNum(pm.reverbPreDelay, 0, 0.12, 0.015), immediate);
+    if (m.reverbDamp) setParam(m.reverbDamp.frequency, clampNum(pm.reverbDamp, 1200, 16000, 6500), immediate);
+    const delayTime = clamp(beatSec() * delayBeatMultiplier(pm.delayDivision || '1/8D'), 0.02, 3.8);
+    setParam(m.delay.delayTime, delayTime, immediate);
+    if (m.delayR) setParam(m.delayR.delayTime, pm.delayPingPong ? delayTime * 1.0 : delayTime, immediate);
+    setParam(m.delayFeedback.gain, pm.delayFeedback, immediate);
+    if (m.delayFeedbackR) setParam(m.delayFeedbackR.gain, pm.delayFeedback, immediate);
+    if (m.delayDirectFb) setParam(m.delayDirectFb.gain, pm.delayPingPong ? 0 : 1, immediate);
+    if (!graph.stemMode) {
+      const width = clampNum(pm.stereoWidth, 0, 2, 1);
+      const useMs = Math.abs(width - 1) > 0.01 || !!pm.bassMono;
+      if (m.widthDry && m.widthWet) {
+        setParam(m.widthDry.gain, useMs ? 0 : 1, immediate);
+        setParam(m.widthWet.gain, useMs ? 1 : 0, immediate);
+        setParam(m.msSideGain.gain, width, immediate);
+        setParam(m.msSideHpf.frequency, pm.bassMono ? 120 : 20, immediate);
+      }
+      const warmth = clampNum(pm.warmth, 0, 1, 0);
+      if (m.warmthShaper && Math.abs(graph.warmthAmount - warmth) > 0.005) {
+        m.warmthShaper.curve = makeWarmthCurve(warmth);
+        graph.warmthAmount = warmth;
+      }
+      if (m.warmthDry && m.warmthWet) {
+        setParam(m.warmthDry.gain, 1 - warmth * 0.85, immediate);
+        setParam(m.warmthWet.gain, warmth * 0.85, immediate);
+      }
+      if (m.limiter) {
+        setParam(m.limiter.threshold, clampNum(pm.limiterCeiling, -3, -0.1, -1.0), immediate);
+      }
+      setLimiterRouting(graph, pm.limiter);
+    }
     for (const track of project.tracks) {
       const nodes = graph.tracks.get(track.id);
       if (!nodes) continue;
@@ -2248,31 +2481,141 @@
   // ------------------------------------------------------------
   // Transport and scheduling
   // ------------------------------------------------------------
-  function scheduleClipEnvelope(param, clip, relStart, relEnd, when) {
+  function getClipPlaybackBuffer(clip, rec) {
+    if (!rec || !rec.buffer) return null;
+    if (!clip || !clip.reversed || clip.kind === 'midi') return rec.buffer;
+    const src = rec.buffer;
+    const cached = reversedBufferCache.get(src);
+    if (cached) return cached;
+    const ctx = audio.ctx;
+    if (!ctx) return src;
+    const rev = ctx.createBuffer(src.numberOfChannels, src.length, src.sampleRate);
+    for (let ch = 0; ch < src.numberOfChannels; ch += 1) {
+      const from = src.getChannelData(ch);
+      const to = rev.getChannelData(ch);
+      const last = from.length - 1;
+      for (let i = 0; i <= last; i += 1) to[i] = from[last - i];
+    }
+    reversedBufferCache.set(src, rev);
+    return rev;
+  }
+
+  function getClipPeaks(clip, rec) {
+    if (!rec || !rec.peaks) return null;
+    if (!clip || !clip.reversed || clip.kind === 'midi') return rec.peaks;
+    const cached = reversedPeaksCache.get(rec.peaks);
+    if (cached) return cached;
+    const n = rec.peaks.min.length;
+    const min = new Float32Array(n);
+    const max = new Float32Array(n);
+    for (let i = 0; i < n; i += 1) {
+      min[i] = rec.peaks.min[n - 1 - i];
+      max[i] = rec.peaks.max[n - 1 - i];
+    }
+    const rev = { min, max };
+    reversedPeaksCache.set(rec.peaks, rev);
+    return rev;
+  }
+
+  function getClipTileLength(clip, bufferDuration) {
+    const natural = Math.max(CLIP_MIN, bufferDuration - clip.offset);
+    if (clip.loopSpan && clip.loopSpan > CLIP_MIN) {
+      return Math.max(CLIP_MIN, Math.min(clip.loopSpan, natural));
+    }
+    return natural;
+  }
+
+  function computeTrackOverlaps(track) {
+    const overlaps = [];
+    const byClip = new Map();
+    if (!track || !Array.isArray(track.clips) || track.clips.length < 2) return { overlaps, byClip };
+    const sorted = [...track.clips].sort((a, b) => a.start - b.start);
+    for (let i = 0; i < sorted.length; i += 1) {
+      const a = sorted[i];
+      const aEnd = a.start + a.duration;
+      for (let j = i + 1; j < sorted.length; j += 1) {
+        const b = sorted[j];
+        if (b.start >= aEnd - 0.015) break;
+        const ovStart = Math.max(a.start, b.start);
+        const ovEnd = Math.min(aEnd, b.start + b.duration);
+        const len = ovEnd - ovStart;
+        if (len < 0.015) continue;
+        overlaps.push({ a, b, start: ovStart, end: ovEnd, duration: len });
+        const aEntry = byClip.get(a.id) || { fadeInOv: 0, fadeOutOv: 0 };
+        aEntry.fadeOutOv = Math.max(aEntry.fadeOutOv, len);
+        byClip.set(a.id, aEntry);
+        const bEntry = byClip.get(b.id) || { fadeInOv: 0, fadeOutOv: 0 };
+        bEntry.fadeInOv = Math.max(bEntry.fadeInOv, len);
+        byClip.set(b.id, bEntry);
+      }
+    }
+    return { overlaps, byClip };
+  }
+
+  function buildEqualPowerCurve(samples, isFadeIn) {
+    const curve = new Float32Array(samples);
+    const last = Math.max(1, samples - 1);
+    for (let i = 0; i < samples; i += 1) {
+      const p = i / last;
+      curve[i] = isFadeIn ? Math.sin(p * Math.PI * 0.5) : Math.cos(p * Math.PI * 0.5);
+    }
+    return curve;
+  }
+
+  function scheduleClipEnvelope(param, clip, relStart, relEnd, when, overlapInfo) {
     const base = clip.gain;
     const dur = Math.max(CLIP_MIN, clip.duration);
-    const fadeIn = Math.min(Math.max(0, clip.fadeIn), dur);
-    const fadeOut = Math.min(Math.max(0, clip.fadeOut), dur);
+    const fadeIn = Math.min(Math.max(0, clip.fadeIn, overlapInfo ? overlapInfo.fadeInOv : 0), dur);
+    const fadeOut = Math.min(Math.max(0, clip.fadeOut, overlapInfo ? overlapInfo.fadeOutOv : 0), dur);
+    const equalPowerIn = !!(overlapInfo && overlapInfo.fadeInOv >= clip.fadeIn && overlapInfo.fadeInOv > 0.01);
+    const equalPowerOut = !!(overlapInfo && overlapInfo.fadeOutOv >= clip.fadeOut && overlapInfo.fadeOutOv > 0.01);
     const at = (t) => {
       let factor = 1;
-      if (fadeIn > 0 && t < fadeIn) factor = Math.min(factor, Math.max(0, t / fadeIn));
-      if (fadeOut > 0 && t > dur - fadeOut) factor = Math.min(factor, Math.max(0, (dur - t) / fadeOut));
+      if (fadeIn > 0 && t < fadeIn) {
+        const p = clamp(t / fadeIn, 0, 1);
+        factor = Math.min(factor, equalPowerIn ? Math.sin(p * Math.PI * 0.5) : p);
+      }
+      if (fadeOut > 0 && t > dur - fadeOut) {
+        const p = clamp((dur - t) / fadeOut, 0, 1);
+        factor = Math.min(factor, equalPowerOut ? Math.sin(p * Math.PI * 0.5) : p);
+      }
       return base * factor;
     };
     const start = Math.max(0, relStart);
     const end = Math.max(start, relEnd);
     const when0 = when;
     param.setValueAtTime(at(start), when0);
-    if (fadeIn > 0 && start < fadeIn && fadeIn < end) {
-      param.linearRampToValueAtTime(base, when0 + (fadeIn - start));
+    if (fadeIn > 0 && start < fadeIn && end > start) {
+      const fiEnd = Math.min(fadeIn, end);
+      const fiDur = fiEnd - start;
+      if (fiDur > 0.002) {
+        if (equalPowerIn) {
+          const steps = 16;
+          const curve = new Float32Array(steps);
+          for (let i = 0; i < steps; i += 1) curve[i] = at(start + (fiDur * i) / (steps - 1));
+          try { param.setValueCurveAtTime(curve, when0, fiDur); } catch (e) { param.linearRampToValueAtTime(at(fiEnd), when0 + fiDur); }
+        } else {
+          param.linearRampToValueAtTime(at(fiEnd), when0 + fiDur);
+        }
+      }
     }
     if (fadeOut > 0) {
       const fadeStart = dur - fadeOut;
       if (end > fadeStart) {
-        if (fadeStart > start) {
-          param.setValueAtTime(base, when0 + (fadeStart - start));
+        const foStart = Math.max(start, fadeStart);
+        const foOffset = foStart - start;
+        const foDur = end - foStart;
+        if (foOffset > 0.001) param.setValueAtTime(at(foStart), when0 + foOffset);
+        if (foDur > 0.002) {
+          if (equalPowerOut) {
+            const steps = 16;
+            const curve = new Float32Array(steps);
+            for (let i = 0; i < steps; i += 1) curve[i] = at(foStart + (foDur * i) / (steps - 1));
+            try { param.setValueCurveAtTime(curve, when0 + foOffset, foDur); } catch (e) { param.linearRampToValueAtTime(at(end), when0 + (end - start)); }
+          } else {
+            param.linearRampToValueAtTime(at(end), when0 + (end - start));
+          }
         }
-        param.linearRampToValueAtTime(at(end), when0 + (end - start));
       }
     }
   }
@@ -2293,35 +2636,71 @@
     for (const track of project.tracks) {
       const nodes = graph.tracks.get(track.id);
       if (!nodes) continue;
+      const { byClip } = computeTrackOverlaps(track);
       for (const clip of track.clips) {
         const rec = getBufferRecord(clip.bufferId);
         if (!rec) continue;
         const bufferDuration = rec.buffer.duration;
         if (clip.offset >= bufferDuration - 0.001) continue;
-        const effectiveDuration = Math.min(clip.duration, bufferDuration - clip.offset);
+        const playBuffer = getClipPlaybackBuffer(clip, rec) || rec.buffer;
+        const tileLen = getClipTileLength(clip, bufferDuration);
+        const isLooped = clip.kind !== 'midi' && clip.duration > tileLen + 0.005;
+        const effectiveDuration = isLooped ? clip.duration : Math.min(clip.duration, bufferDuration - clip.offset);
         const clipEnd = clip.start + effectiveDuration;
         if (clipEnd <= startPos || clip.start >= endPos) continue;
-        const overlapStart = Math.max(startPos, clip.start);
-        const overlapEnd = Math.min(endPos, clipEnd);
-        if (overlapEnd <= overlapStart + 0.003) continue;
-        const offset = clip.offset + (overlapStart - clip.start);
-        const duration = Math.min(overlapEnd - overlapStart, bufferDuration - offset);
-        if (duration <= 0.003) continue;
-        const source = ctx.createBufferSource();
-        source.buffer = rec.buffer;
-        const gain = ctx.createGain();
-        scheduleClipEnvelope(gain.gain, clip, overlapStart - clip.start, overlapEnd - clip.start, startCtx + (overlapStart - startPos));
-        source.connect(gain);
-        gain.connect(nodes.input);
-        const when = Math.max(ctx.currentTime, startCtx + (overlapStart - startPos));
-        try {
-          source.start(when, offset, duration);
-        } catch (error) {
-          console.warn('[Studio] could not schedule clip', error);
-          continue;
+        const ovInfo = byClip.get(clip.id) || null;
+        if (!isLooped) {
+          const overlapStart = Math.max(startPos, clip.start);
+          const overlapEnd = Math.min(endPos, clipEnd);
+          if (overlapEnd <= overlapStart + 0.003) continue;
+          const offset = clip.offset + (overlapStart - clip.start);
+          const duration = Math.min(overlapEnd - overlapStart, bufferDuration - offset);
+          if (duration <= 0.003) continue;
+          const source = ctx.createBufferSource();
+          source.buffer = playBuffer;
+          const gain = ctx.createGain();
+          scheduleClipEnvelope(gain.gain, clip, overlapStart - clip.start, overlapEnd - clip.start, startCtx + (overlapStart - startPos), ovInfo);
+          source.connect(gain);
+          gain.connect(nodes.input);
+          const when = Math.max(ctx.currentTime, startCtx + (overlapStart - startPos));
+          try { source.start(when, offset, duration); } catch (error) { console.warn('[Studio] could not schedule clip', error); continue; }
+          if (onItem) onItem({ node: source, gain });
+        } else {
+          const envStart = Math.max(startPos, clip.start);
+          const envEnd = Math.min(endPos, clipEnd);
+          if (envEnd <= envStart + 0.003) continue;
+          const envGain = ctx.createGain();
+          scheduleClipEnvelope(envGain.gain, clip, envStart - clip.start, envEnd - clip.start, startCtx + (envStart - startPos), ovInfo);
+          envGain.connect(nodes.input);
+          const firstTile = Math.max(0, Math.floor((envStart - clip.start) / tileLen));
+          const lastTile = Math.floor((envEnd - clip.start - 0.001) / tileLen);
+          for (let k = firstTile; k <= lastTile; k += 1) {
+            const tileStart = clip.start + k * tileLen;
+            const tileEnd = Math.min(clipEnd, tileStart + tileLen);
+            const segStart = Math.max(envStart, tileStart);
+            const segEnd = Math.min(envEnd, tileEnd);
+            if (segEnd <= segStart + 0.003) continue;
+            const bufOffset = clip.offset + (segStart - tileStart);
+            const segDur = Math.min(segEnd - segStart, bufferDuration - bufOffset);
+            if (segDur <= 0.003) continue;
+            const source = ctx.createBufferSource();
+            source.buffer = playBuffer;
+            const tileGain = ctx.createGain();
+            const when = Math.max(ctx.currentTime, startCtx + (segStart - startPos));
+            const seam = Math.min(0.004, segDur * 0.25);
+            tileGain.gain.setValueAtTime(k > 0 && segStart <= tileStart + 0.001 ? 0.0001 : 1, when);
+            if (k > 0 && segStart <= tileStart + 0.001) tileGain.gain.linearRampToValueAtTime(1, when + seam);
+            if (tileEnd < clipEnd - 0.001 && segEnd >= tileEnd - 0.001 && segDur > seam * 2) {
+              tileGain.gain.setValueAtTime(1, when + segDur - seam);
+              tileGain.gain.linearRampToValueAtTime(0.0001, when + segDur);
+            }
+            source.connect(tileGain);
+            tileGain.connect(envGain);
+            try { source.start(when, bufOffset, segDur); } catch (error) { continue; }
+            if (onItem) onItem({ node: source, gain: tileGain });
+          }
+          if (onItem) onItem({ node: null, gain: envGain });
         }
-        const item = { node: source, gain };
-        if (onItem) onItem(item);
       }
     }
   }
@@ -2354,10 +2733,86 @@
     }
   }
 
+  function getBufferEnvelope(rec) {
+    if (!rec || !rec.buffer) return null;
+    const cached = bufferEnvelopeCache.get(rec.buffer);
+    if (cached) return cached;
+    const src = rec.buffer;
+    const hopSec = 0.01;
+    const hop = Math.max(1, Math.floor(src.sampleRate * hopSec));
+    const bins = Math.max(1, Math.ceil(src.length / hop));
+    const env = new Float32Array(bins);
+    const ch0 = src.getChannelData(0);
+    const ch1 = src.numberOfChannels > 1 ? src.getChannelData(1) : ch0;
+    for (let b = 0; b < bins; b += 1) {
+      const a = b * hop;
+      const e = Math.min(src.length, a + hop);
+      let sum = 0;
+      for (let i = a; i < e; i += 1) {
+        const s = (ch0[i] + ch1[i]) * 0.5;
+        sum += s * s;
+      }
+      env[b] = Math.sqrt(sum / Math.max(1, e - a));
+    }
+    const result = { env, hopSec, duration: src.duration };
+    bufferEnvelopeCache.set(src, result);
+    return result;
+  }
+
+  function scheduleSidechainForRange(ctx, graph, startPos, startCtx, endPos) {
+    if (!graph || !(endPos > startPos + 0.01)) return;
+    const stepSec = 0.01;
+    const count = Math.max(2, Math.min(24000, Math.ceil((endPos - startPos) / stepSec) + 1));
+    for (const track of project.tracks) {
+      const nodes = graph.tracks.get(track.id);
+      if (!nodes || !nodes.sidechainGain) continue;
+      const sc = track.sidechain;
+      if (!sc || !sc.sourceTrackId || sc.amount <= 0.005) {
+        try { nodes.sidechainGain.gain.cancelScheduledValues(Math.max(0, startCtx)); } catch (e) { /* ok */ }
+        nodes.sidechainGain.gain.setValueAtTime(1, Math.max(0, startCtx));
+        continue;
+      }
+      const srcTrack = getTrack(sc.sourceTrackId);
+      if (!srcTrack || !srcTrack.clips.length) continue;
+      const threshLin = dbToGain(clampNum(sc.threshold, -48, -4, -22));
+      const atkCoeff = 1 - Math.exp(-stepSec / Math.max(0.002, sc.attack || 0.01));
+      const relCoeff = 1 - Math.exp(-stepSec / Math.max(0.03, sc.release || 0.18));
+      const curve = new Float32Array(count);
+      let envVal = 0;
+      for (let i = 0; i < count; i += 1) {
+        const t = startPos + (i / (count - 1)) * (endPos - startPos);
+        let trig = 0;
+        for (const c of srcTrack.clips) {
+          if (t < c.start || t > c.start + c.duration) continue;
+          const rec = getBufferRecord(c.bufferId);
+          const be = getBufferEnvelope(rec);
+          if (!be) continue;
+          const tileLen = c.kind === 'midi' ? Math.max(c.duration, 0.001) : getClipTileLength(c, be.duration);
+          const rel = (t - c.start) % tileLen;
+          let bufT = c.offset + rel;
+          if (c.reversed && c.kind !== 'midi') bufT = Math.max(0, be.duration - bufT);
+          const bin = Math.min(be.env.length - 1, Math.max(0, Math.floor(bufT / be.hopSec)));
+          trig = Math.max(trig, be.env[bin] * (c.gain || 1));
+        }
+        const over = trig > threshLin ? clamp((trig - threshLin) / Math.max(0.001, 0.55 - threshLin), 0, 1) : 0;
+        envVal += (over - envVal) * (over > envVal ? atkCoeff : relCoeff);
+        curve[i] = clamp(1 - envVal * clamp(sc.amount, 0, 1) * 0.92, 0.06, 1);
+      }
+      const when = Math.max(0, startCtx);
+      try {
+        nodes.sidechainGain.gain.cancelScheduledValues(when);
+        nodes.sidechainGain.gain.setValueCurveAtTime(curve, when, Math.max(0.01, endPos - startPos));
+      } catch (e) {
+        nodes.sidechainGain.gain.setValueAtTime(1, when);
+      }
+    }
+  }
+
   function scheduleRange(startPos, startCtx, endPos) {
     if (!audio.graph) return;
     scheduleRangeToGraph(audio.ctx, audio.graph, startPos, startCtx, endPos, trackScheduledItem);
     scheduleAutomationForRange(audio.ctx, audio.graph, startPos, startCtx, endPos);
+    scheduleSidechainForRange(audio.ctx, audio.graph, startPos, startCtx, endPos);
     scheduleClicks(startPos, startCtx, endPos);
   }
 
@@ -2541,6 +2996,13 @@
     updateRecordPill(pos);
     updateMeters();
     updateModuleReadouts();
+    if (ui.panel === 'channel' && el.eqResponseCanvas) {
+      const now = performance.now();
+      if (now - eqSpectrumFrameAt > 34) {
+        eqSpectrumFrameAt = now;
+        drawEqResponse(getSelectedTrack());
+      }
+    }
   }
 
   // ------------------------------------------------------------
@@ -3391,28 +3853,54 @@
     }
   }
 
+  function showClipDragTip(x, y, text) {
+    if (!clipDragTipEl) {
+      clipDragTipEl = document.createElement('div');
+      clipDragTipEl.id = 'clipDragTip';
+      clipDragTipEl.className = 'clip-drag-tip';
+      document.body.appendChild(clipDragTipEl);
+    }
+    clipDragTipEl.hidden = false;
+    clipDragTipEl.textContent = text;
+    clipDragTipEl.style.left = `${Math.min(window.innerWidth - 190, Math.max(10, x + 14))}px`;
+    clipDragTipEl.style.top = `${Math.max(10, y - 34)}px`;
+  }
+
+  function hideClipDragTip() {
+    if (clipDragTipEl) clipDragTipEl.hidden = true;
+  }
+
   function drawClipWave(canvas, clip, rec) {
     if (!canvas || !rec) return;
     const width = Math.max(8, clip.duration * ui.zoom);
-    const internalWidth = Math.max(8, Math.min(4096, Math.round(width * Math.min(window.devicePixelRatio || 1, 2))));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const internalWidth = Math.max(8, Math.min(4096, Math.round(width * dpr)));
     const internalHeight = 160;
     canvas.width = internalWidth;
     canvas.height = internalHeight;
     const c = canvas.getContext('2d');
     if (!c) return;
     c.clearRect(0, 0, internalWidth, internalHeight);
-    const peaks = rec.peaks;
+    const peaks = getClipPeaks(clip, rec);
+    if (!peaks) return;
     const n = peaks.min.length;
     const total = Math.max(rec.duration, 0.001);
-    const startRatio = clamp(clip.offset / total, 0, 1);
-    const endRatio = clamp((clip.offset + clip.duration) / total, 0, 1);
+    const tileLen = clip.kind === 'midi' ? Math.max(clip.duration, 0.001) : getClipTileLength(clip, total);
+    const isLooped = clip.kind !== 'midi' && clip.duration > tileLen + 0.005;
     const center = internalHeight / 2;
-    const scale = internalHeight * 0.37;
-    c.fillStyle = 'rgba(238, 244, 250, 0.74)';
+    const gainScale = clamp(clip.gain, 0, 1.5);
+    const scale = internalHeight * 0.37 * Math.min(gainScale, 1.25);
+
+    c.fillStyle = clip.reversed ? 'rgba(255, 206, 198, 0.78)' : 'rgba(238, 244, 250, 0.76)';
     for (let x = 0; x < internalWidth; x += 1) {
-      const t0 = startRatio + (endRatio - startRatio) * (x / internalWidth);
-      const t1 = startRatio + (endRatio - startRatio) * ((x + 1) / internalWidth);
-      let i0 = Math.floor(t0 * n);
+      const rel0 = clip.duration * (x / internalWidth);
+      const rel1 = clip.duration * ((x + 1) / internalWidth);
+      const local0 = isLooped ? (rel0 % tileLen) : rel0;
+      let local1 = isLooped ? (rel1 % tileLen) : rel1;
+      if (local1 <= local0) local1 = Math.min(tileLen, local0 + Math.max(0.001, rel1 - rel0));
+      const t0 = clamp((clip.offset + local0) / total, 0, 1);
+      const t1 = clamp((clip.offset + local1) / total, 0, 1);
+      const i0 = Math.floor(t0 * n);
       let i1 = Math.ceil(t1 * n);
       if (i1 <= i0) i1 = i0 + 1;
       let lo = 0;
@@ -3427,12 +3915,105 @@
     }
     c.fillStyle = 'rgba(255, 255, 255, 0.16)';
     c.fillRect(0, center, internalWidth, 1);
+
+    // Loop repeat seam markers & notches.
+    if (isLooped) {
+      c.save();
+      c.strokeStyle = 'rgba(97, 213, 206, 0.72)';
+      c.fillStyle = 'rgba(97, 213, 206, 0.85)';
+      c.lineWidth = Math.max(1, dpr);
+      c.setLineDash([6 * dpr, 5 * dpr]);
+      const repeats = Math.floor(clip.duration / tileLen);
+      for (let k = 1; k <= repeats; k += 1) {
+        const seamSec = k * tileLen;
+        if (seamSec >= clip.duration - 0.005) break;
+        const sx = (seamSec / clip.duration) * internalWidth;
+        c.beginPath();
+        c.moveTo(sx, 0);
+        c.lineTo(sx, internalHeight);
+        c.stroke();
+        c.setLineDash([]);
+        c.beginPath();
+        c.moveTo(sx - 6, 0);
+        c.lineTo(sx + 6, 0);
+        c.lineTo(sx, 12);
+        c.closePath();
+        c.fill();
+        c.setLineDash([6 * dpr, 5 * dpr]);
+      }
+      c.restore();
+    }
+
+    // Visual shaded fade-in & fade-out curves.
+    const fadeIn = Math.min(Math.max(0, clip.fadeIn || 0), clip.duration);
+    const fadeOut = Math.min(Math.max(0, clip.fadeOut || 0), clip.duration);
+    if (fadeIn > 0.015) {
+      const fx = Math.min(internalWidth, (fadeIn / clip.duration) * internalWidth);
+      c.save();
+      c.fillStyle = 'rgba(5, 9, 13, 0.42)';
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(fx, 0);
+      c.lineTo(0, internalHeight);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = 'rgba(255, 209, 143, 0.85)';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(0, internalHeight);
+      c.lineTo(fx, 2);
+      c.stroke();
+      c.restore();
+    }
+    if (fadeOut > 0.015) {
+      const fx = Math.max(0, internalWidth - (fadeOut / clip.duration) * internalWidth);
+      c.save();
+      c.fillStyle = 'rgba(5, 9, 13, 0.42)';
+      c.beginPath();
+      c.moveTo(internalWidth, 0);
+      c.lineTo(fx, 0);
+      c.lineTo(internalWidth, internalHeight);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = 'rgba(255, 209, 143, 0.85)';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(fx, 2);
+      c.lineTo(internalWidth, internalHeight);
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  function updateClipOverlays(node, clip) {
+    if (!node || !clip) return;
+    const widthPx = Math.max(12, clip.duration * ui.zoom);
+    const fadeInEl = node.querySelector('.clip-fade-handle.in');
+    const fadeOutEl = node.querySelector('.clip-fade-handle.out');
+    const gainEl = node.querySelector('.clip-gain-line');
+    if (fadeInEl) {
+      const px = clamp((clip.fadeIn / Math.max(clip.duration, CLIP_MIN)) * widthPx, 6, Math.max(6, widthPx - 12));
+      fadeInEl.style.left = `${px}px`;
+    }
+    if (fadeOutEl) {
+      const minRight = clip.kind === 'midi' ? 6 : 26;
+      const px = clamp((clip.fadeOut / Math.max(clip.duration, CLIP_MIN)) * widthPx, minRight, Math.max(minRight, widthPx - 12));
+      fadeOutEl.style.right = `${px}px`;
+    }
+    if (gainEl) {
+      const pct = clamp(1 - (clip.gain / 1.5), 0.08, 0.92) * 100;
+      gainEl.style.top = `${pct}%`;
+    }
+    const rec = getBufferRecord(clip.bufferId);
+    const isLooped = rec && clip.kind !== 'midi' && clip.duration > getClipTileLength(clip, rec.duration) + 0.005;
+    node.classList.toggle('looped', !!isLooped);
+    node.classList.toggle('reversed', !!clip.reversed);
   }
 
   function makeClipElement(track, clip) {
     const rec = getBufferRecord(clip.bufferId);
     const node = document.createElement('div');
-    node.className = `clip${clip.kind === 'midi' ? ' midi-clip' : ''}`;
+    node.className = `clip${clip.kind === 'midi' ? ' midi-clip' : ''}${clip.reversed ? ' reversed' : ''}`;
     node.dataset.clipId = clip.id;
     node.dataset.trackId = track.id;
     node.style.left = `${clip.start * ui.zoom}px`;
@@ -3445,12 +4026,33 @@
     label.textContent = clip.name;
     const left = document.createElement('span');
     left.className = 'clip-handle left';
+    left.title = 'Drag left edge to trim start (live waveform)';
     left.setAttribute('aria-hidden', 'true');
     const right = document.createElement('span');
     right.className = 'clip-handle right';
+    right.title = 'Drag right edge to trim end (live waveform)';
     right.setAttribute('aria-hidden', 'true');
-    node.append(canvas, label, left, right);
+    const fadeIn = document.createElement('span');
+    fadeIn.className = 'clip-fade-handle in';
+    fadeIn.title = 'Drag to adjust fade-in';
+    const fadeOut = document.createElement('span');
+    fadeOut.className = 'clip-fade-handle out';
+    fadeOut.title = 'Drag to adjust fade-out';
+    const gainLine = document.createElement('span');
+    gainLine.className = 'clip-gain-line';
+    gainLine.title = 'Drag vertically to adjust clip gain';
+
+    node.append(canvas, label, left, right, fadeIn, fadeOut, gainLine);
+    if (clip.kind !== 'midi') {
+      const loopRight = document.createElement('span');
+      loopRight.className = 'clip-handle loop-right';
+      loopRight.textContent = '↻';
+      loopRight.title = 'Drag top-right corner to loop-extend clip';
+      loopRight.setAttribute('aria-hidden', 'true');
+      node.appendChild(loopRight);
+    }
     if (rec) drawClipWave(canvas, clip, rec);
+    updateClipOverlays(node, clip);
 
     node.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
@@ -3461,10 +4063,32 @@
       event.stopPropagation();
       event.preventDefault();
       suppressLaneClickUntil = performance.now() + 450;
-      selectClip(track.id, clip.id);
+      if (event.shiftKey) {
+        if (!ui.selectedClipIds) ui.selectedClipIds = new Set();
+        if (ui.selectedClipIds.has(clip.id)) ui.selectedClipIds.delete(clip.id);
+        else ui.selectedClipIds.add(clip.id);
+        ui.selectedTrackId = track.id;
+        ui.selectedClipId = ui.selectedClipIds.has(clip.id) ? clip.id : ([...ui.selectedClipIds][0] || null);
+        updateSelectionUI();
+        updateInspector();
+        return;
+      }
+      if (!ui.selectedClipIds || !ui.selectedClipIds.has(clip.id)) {
+        selectClip(track.id, clip.id);
+      } else {
+        ui.selectedTrackId = track.id;
+        ui.selectedClipId = clip.id;
+        updateSelectionUI();
+        updateInspector();
+      }
       let mode = 'move';
-      if (event.target.closest('.clip-handle.left')) mode = 'trim-left';
+      if (event.target.closest('.clip-fade-handle.in')) mode = 'fade-in';
+      else if (event.target.closest('.clip-fade-handle.out')) mode = 'fade-out';
+      else if (event.target.closest('.clip-handle.loop-right')) mode = 'loop-right';
+      else if (event.target.closest('.clip-handle.left')) mode = 'trim-left';
       else if (event.target.closest('.clip-handle.right')) mode = 'trim-right';
+      else if (event.target.closest('.clip-gain-line')) mode = 'gain';
+      else if (event.altKey && clip.kind !== 'midi') mode = 'slip';
       beginClipDrag(event, track, clip, node, mode);
     });
     if (clip.kind === 'midi') {
@@ -4079,6 +4703,69 @@
       for (const clip of track.clips) {
         lane.appendChild(makeClipElement(track, clip));
       }
+      const { overlaps } = computeTrackOverlaps(track);
+      for (const ov of overlaps) {
+        const xf = document.createElement('div');
+        xf.className = 'clip-xfade';
+        xf.style.left = `${ov.start * ui.zoom}px`;
+        xf.style.width = `${Math.max(4, ov.duration * ui.zoom)}px`;
+        xf.title = `Equal-power crossfade (${formatSeconds(ov.duration)})`;
+        lane.appendChild(xf);
+      }
+      lane.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || !event.shiftKey) return;
+        if (event.target.closest('.clip')) return;
+        if (recording) return;
+        event.preventDefault();
+        event.stopPropagation();
+        suppressLaneClickUntil = performance.now() + 450;
+        const container = el.arrangerInner || el.tracks;
+        const cRect = container.getBoundingClientRect();
+        const x0 = event.clientX - cRect.left;
+        const y0 = event.clientY - cRect.top;
+        const box = document.createElement('div');
+        box.className = 'marquee-box';
+        box.style.left = `${x0}px`;
+        box.style.top = `${y0}px`;
+        box.style.width = '0px';
+        box.style.height = '0px';
+        container.appendChild(box);
+        const onMove = (me) => {
+          const x1 = me.clientX - cRect.left;
+          const y1 = me.clientY - cRect.top;
+          box.style.left = `${Math.min(x0, x1)}px`;
+          box.style.top = `${Math.min(y0, y1)}px`;
+          box.style.width = `${Math.abs(x1 - x0)}px`;
+          box.style.height = `${Math.abs(y1 - y0)}px`;
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          const bRect = box.getBoundingClientRect();
+          box.remove();
+          if (bRect.width < 4 && bRect.height < 4) return;
+          const next = new Set();
+          let firstTrack = null;
+          for (const clipEl of el.tracks.querySelectorAll('.clip')) {
+            const r = clipEl.getBoundingClientRect();
+            const hits = r.right > bRect.left && r.left < bRect.right && r.bottom > bRect.top && r.top < bRect.bottom;
+            if (hits) {
+              next.add(clipEl.dataset.clipId);
+              if (!firstTrack) firstTrack = clipEl.dataset.trackId;
+            }
+          }
+          if (next.size) {
+            ui.selectedClipIds = next;
+            ui.selectedClipId = [...next][0];
+            if (firstTrack) ui.selectedTrackId = firstTrack;
+            updateSelectionUI();
+            updateInspector();
+            showToast(`Selected ${next.size} clips.`, 'ok', 1600);
+          }
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
       renderTrackAutomationOverlay(lane, track);
       syncTrackRow(track, row);
       fragment.appendChild(row);
@@ -4087,12 +4774,14 @@
   }
 
   function updateSelectionUI() {
+    if (!ui.selectedClipIds) ui.selectedClipIds = new Set();
+    if (ui.selectedClipId && !ui.selectedClipIds.size) ui.selectedClipIds.add(ui.selectedClipId);
     if (el.tracks) {
       for (const row of el.tracks.querySelectorAll('.track-row')) {
         row.classList.toggle('selected', row.dataset.trackId === ui.selectedTrackId);
       }
       for (const clipEl of el.tracks.querySelectorAll('.clip')) {
-        clipEl.classList.toggle('selected', clipEl.dataset.clipId === ui.selectedClipId);
+        clipEl.classList.toggle('selected', clipEl.dataset.clipId === ui.selectedClipId || ui.selectedClipIds.has(clipEl.dataset.clipId));
       }
     }
     updateActionStates();
@@ -4110,6 +4799,7 @@
     const splitClipBtn = el.clipSplitBtn;
     if (splitClipBtn) splitClipBtn.disabled = !hasClip;
     if (el.clipDuplicateBtn) el.clipDuplicateBtn.disabled = !hasClip;
+    if (el.clipReverseBtn) el.clipReverseBtn.disabled = !hasClip;
     if (el.clipDeleteBtn) el.clipDeleteBtn.disabled = !hasClip;
     if (el.clipCutBtn) el.clipCutBtn.disabled = !hasClip;
     if (el.clipCopyBtn) el.clipCopyBtn.disabled = !hasClip;
@@ -4702,6 +5392,146 @@
     ctx.lineWidth = 1.6;
     ctx.lineJoin = 'round';
     ctx.stroke();
+
+    // Live 2048-FFT spectrum overlay behind interactive nodes.
+    const chain = track && audio.graph ? audio.graph.tracks.get(track.id) : null;
+    if (chain && chain.analyser && (audio.transport.playing || recording)) {
+      try {
+        if (eqFftData.length !== chain.analyser.frequencyBinCount) {
+          /* analyser sized differently; skip */
+        } else {
+          chain.analyser.getFloatFrequencyData(eqFftData);
+          const nyquist = (audio.ctx ? audio.ctx.sampleRate : 48000) * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(padL, padT + plotH);
+          let started = false;
+          for (let i = 1; i < eqFftData.length; i += 1) {
+            const freq = (i / eqFftData.length) * nyquist;
+            if (freq < 20 || freq > 20000) continue;
+            const x = xFor(freq);
+            const norm = clamp((eqFftData[i] + 92) / 76, 0, 1);
+            const y = padT + (1 - norm) * plotH;
+            if (!started) { ctx.lineTo(x, y); started = true; }
+            else ctx.lineTo(x, y);
+          }
+          ctx.lineTo(padL + plotW, padT + plotH);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(97, 213, 206, 0.16)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(97, 213, 206, 0.52)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      } catch (e) { /* safe fallback */ }
+    }
+
+    // Draggable numbered parametric EQ band nodes.
+    bands.forEach((band, index) => {
+      const bx = xFor(band.freq);
+      const by = yFor(band.gain);
+      const active = eqDragState && eqDragState.index === index;
+      ctx.beginPath();
+      ctx.arc(bx, by, active ? 8 : 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = active ? '#ffefd4' : '#0f1822';
+      ctx.fill();
+      ctx.strokeStyle = active ? '#61d5ce' : '#e4ae61';
+      ctx.lineWidth = active ? 2 : 1.6;
+      ctx.stroke();
+      ctx.fillStyle = active ? '#0b1117' : '#ffefd4';
+      ctx.font = '700 8px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(index + 1), bx, by + 0.5);
+    });
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  function bindEqCanvasInteractions() {
+    const canvas = el.eqResponseCanvas;
+    if (!canvas) return;
+    const padL = 27, padR = 7, padT = 7, padB = 17, dbMin = -18, dbMax = 18;
+    const getGeom = () => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        rect,
+        plotW: Math.max(1, rect.width - padL - padR),
+        plotH: Math.max(1, rect.height - padT - padB)
+      };
+    };
+    const freqAtX = (x, plotW) => clamp(20 * Math.pow(1000, clamp((x - padL) / plotW, 0, 1)), 20, 20000);
+    const dbAtY = (y, plotH) => clamp(dbMax - clamp((y - padT) / plotH, 0, 1) * (dbMax - dbMin), -18, 18);
+    const hitBand = (ev, track) => {
+      if (!track || !track.eq || !Array.isArray(track.eq.bands)) return -1;
+      const { rect, plotW, plotH } = getGeom();
+      const px = ev.clientX - rect.left;
+      const py = ev.clientY - rect.top;
+      let best = -1;
+      let bestDist = 18;
+      track.eq.bands.forEach((b, i) => {
+        const bx = padL + (Math.log(clampNum(b.freq, 20, 20000, 1000) / 20) / Math.log(1000)) * plotW;
+        const by = padT + (1 - (clampNum(b.gain, dbMin, dbMax, 0) - dbMin) / (dbMax - dbMin)) * plotH;
+        const d = Math.hypot(px - bx, py - by);
+        if (d < bestDist) { bestDist = d; best = i; }
+      });
+      return best;
+    };
+    canvas.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      const track = getSelectedTrack();
+      if (!track) return;
+      const idx = hitBand(ev, track);
+      if (idx < 0) return;
+      ev.preventDefault();
+      beginEdit();
+      eqDragState = { index: idx, trackId: track.id };
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
+    });
+    canvas.addEventListener('pointermove', (ev) => {
+      if (!eqDragState) return;
+      const track = getTrack(eqDragState.trackId);
+      if (!track || !track.eq || !track.eq.bands[eqDragState.index]) return;
+      const { rect, plotW, plotH } = getGeom();
+      const band = track.eq.bands[eqDragState.index];
+      band.freq = Math.round(freqAtX(ev.clientX - rect.left, plotW));
+      band.gain = Math.round(dbAtY(ev.clientY - rect.top, plotH) * 2) / 2;
+      syncEqLegacy(track.eq);
+      updateEqInspector(track);
+      syncLiveGraph();
+    });
+    const endDrag = () => {
+      if (!eqDragState) return;
+      eqDragState = null;
+      endEdit('Adjust EQ band');
+      drawEqResponse(getSelectedTrack());
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('dblclick', (ev) => {
+      const track = getSelectedTrack();
+      if (!track) return;
+      const idx = hitBand(ev, track);
+      if (idx < 0) return;
+      beginEdit();
+      track.eq.bands[idx].gain = 0;
+      syncEqLegacy(track.eq);
+      endEdit('Reset EQ band');
+      updateEqInspector(track);
+      syncLiveGraph();
+    });
+    canvas.addEventListener('wheel', (ev) => {
+      const track = getSelectedTrack();
+      if (!track) return;
+      const idx = hitBand(ev, track);
+      if (idx < 0) return;
+      ev.preventDefault();
+      beginEdit();
+      const band = track.eq.bands[idx];
+      band.q = Math.round(clamp(band.q + (ev.deltaY < 0 ? 0.2 : -0.2), 0.3, 8) * 10) / 10;
+      endEdit('Adjust EQ width');
+      updateEqInspector(track);
+      syncLiveGraph();
+    }, { passive: false });
   }
 
   function updateEqInspector(track) {
@@ -4782,6 +5612,20 @@
       el.trackReverbVal.textContent = formatPercent(track.sends.reverb);
       el.trackDelay.value = String(track.sends.delay);
       el.trackDelayVal.textContent = formatPercent(track.sends.delay);
+      if (el.trackSidechainSource) {
+        const sc = track.sidechain || { sourceTrackId: '', amount: 0, release: 0.18 };
+        const opts = ['<option value="">Off (no trigger)</option>'];
+        for (const t of project.tracks) {
+          if (t.id === track.id) continue;
+          opts.push(`<option value="${escapeHtml(t.id)}"${t.id === sc.sourceTrackId ? ' selected' : ''}>${escapeHtml(t.name)}</option>`);
+        }
+        el.trackSidechainSource.innerHTML = opts.join('');
+        el.trackSidechainSource.value = sc.sourceTrackId || '';
+        if (el.trackSidechainAmount) el.trackSidechainAmount.value = String(sc.amount || 0);
+        if (el.trackSidechainAmountVal) el.trackSidechainAmountVal.textContent = formatPercent(sc.amount || 0);
+        if (el.trackSidechainRelease) el.trackSidechainRelease.value = String(sc.release || 0.18);
+        if (el.trackSidechainReleaseVal) el.trackSidechainReleaseVal.textContent = formatMs(sc.release || 0.18);
+      }
       el.trackMuteBtn.classList.toggle('on', track.mute);
       el.trackMuteBtn.setAttribute('aria-pressed', String(track.mute));
       el.trackSoloBtn.classList.toggle('on', track.solo);
@@ -4807,8 +5651,38 @@
     el.masterLimiterBtn.classList.toggle('on', master.limiter);
     el.masterLimiterBtn.setAttribute('aria-pressed', String(master.limiter));
     el.masterLimiterBtn.textContent = master.limiter ? 'Limiter on' : 'Limiter off';
+    if (el.masterBassMonoBtn) {
+      el.masterBassMonoBtn.classList.toggle('on', !!master.bassMono);
+      el.masterBassMonoBtn.setAttribute('aria-pressed', String(!!master.bassMono));
+    }
+    if (el.masterLimiterCeiling) {
+      el.masterLimiterCeiling.value = String(master.limiterCeiling != null ? master.limiterCeiling : -1);
+      if (el.masterLimiterCeilingVal) el.masterLimiterCeilingVal.textContent = `${(master.limiterCeiling != null ? master.limiterCeiling : -1).toFixed(1)} dB`;
+    }
+    if (el.masterWarmth) {
+      el.masterWarmth.value = String(master.warmth || 0);
+      if (el.masterWarmthVal) el.masterWarmthVal.textContent = formatPercent(master.warmth || 0);
+    }
+    if (el.masterStereoWidth) {
+      el.masterStereoWidth.value = String(master.stereoWidth != null ? master.stereoWidth : 1);
+      if (el.masterStereoWidthVal) el.masterStereoWidthVal.textContent = formatPercent(master.stereoWidth != null ? master.stereoWidth : 1);
+    }
+    if (el.masterReverbPreset) el.masterReverbPreset.value = master.reverbPreset || 'hall';
     el.masterReverb.value = String(master.reverbDecay);
     el.masterReverbVal.textContent = `${master.reverbDecay.toFixed(1)} s`;
+    if (el.masterReverbPreDelay) {
+      el.masterReverbPreDelay.value = String(master.reverbPreDelay != null ? master.reverbPreDelay : 0.015);
+      if (el.masterReverbPreDelayVal) el.masterReverbPreDelayVal.textContent = formatMs(master.reverbPreDelay != null ? master.reverbPreDelay : 0.015);
+    }
+    if (el.masterReverbDamp) {
+      el.masterReverbDamp.value = String(master.reverbDamp != null ? master.reverbDamp : 6500);
+      if (el.masterReverbDampVal) el.masterReverbDampVal.textContent = formatHz(master.reverbDamp != null ? master.reverbDamp : 6500);
+    }
+    if (el.masterDelayDivision) el.masterDelayDivision.value = master.delayDivision || '1/8D';
+    if (el.masterDelayPingPongBtn) {
+      el.masterDelayPingPongBtn.classList.toggle('on', !!master.delayPingPong);
+      el.masterDelayPingPongBtn.setAttribute('aria-pressed', String(!!master.delayPingPong));
+    }
     el.masterDelayFeedback.value = String(master.delayFeedback);
     el.masterDelayFeedbackVal.textContent = formatPercent(master.delayFeedback);
     const bar = barSec();
@@ -4964,15 +5838,247 @@
       if (el.masterMeterMini) el.masterMeterMini.style.width = '0%';
       if (el.masterMeterBar) el.masterMeterBar.style.width = '0%';
       if (el.channelMeterBar) el.channelMeterBar.style.width = '0%';
+      if (el.masterGrBar) el.masterGrBar.style.width = '0%';
+      if (el.masterGrVal) el.masterGrVal.textContent = '0.0 dB';
+      if (el.masterLufsVal) el.masterLufsVal.textContent = '— LUFS';
+      if (el.trackSidechainMeter) el.trackSidechainMeter.style.width = '0%';
       return;
     }
-    const masterLevel = audio.transport.playing || recording ? readMeter(audio.graph.master.analyser) : 0;
+    const active = audio.transport.playing || recording;
+    const masterLevel = active ? readMeter(audio.graph.master.analyser) : 0;
     if (el.masterMeterMini) el.masterMeterMini.style.width = `${Math.round(masterLevel * 100)}%`;
     if (el.masterMeterBar) el.masterMeterBar.style.width = `${Math.round(masterLevel * 100)}%`;
+    if (el.masterGrBar && el.masterGrVal) {
+      const red = active && audio.graph.master.limiter && project.master.limiter ? Math.abs(audio.graph.master.limiter.reduction || 0) : 0;
+      el.masterGrBar.style.width = `${Math.round(clamp(red / 12, 0, 1) * 100)}%`;
+      el.masterGrVal.textContent = `${red > 0.05 ? '-' : ''}${red.toFixed(1)} dB`;
+    }
+    if (el.masterLufsVal) {
+      if (active && audio.graph.master.analyser) {
+        try {
+          audio.graph.master.analyser.getFloatTimeDomainData(lufsBuf);
+          let sum = 0;
+          for (let i = 0; i < lufsBuf.length; i += 1) sum += lufsBuf[i] * lufsBuf[i];
+          const instant = -0.691 + 10 * Math.log10(sum / lufsBuf.length + 1e-10);
+          masterLufsSmooth += (instant - masterLufsSmooth) * 0.14;
+          el.masterLufsVal.textContent = masterLufsSmooth > -65 ? `${masterLufsSmooth.toFixed(1)} LUFS` : '— LUFS';
+        } catch (e) { /* safe fallback */ }
+      } else {
+        el.masterLufsVal.textContent = '— LUFS';
+      }
+    }
     const track = getSelectedTrack();
     const chain = track && audio.graph.tracks.get(track.id);
-    const channelLevel = audio.transport.playing || recording ? (chain ? readMeter(chain.analyser) : 0) : 0;
+    const channelLevel = active ? (chain ? readMeter(chain.analyser) : 0) : 0;
     if (el.channelMeterBar) el.channelMeterBar.style.width = `${Math.round(channelLevel * 100)}%`;
+    if (el.trackSidechainMeter) {
+      const scGain = active && chain && chain.sidechainGain ? chain.sidechainGain.gain.value : 1;
+      el.trackSidechainMeter.style.width = `${Math.round(clamp(1 - scGain, 0, 1) * 100)}%`;
+    }
+    if (mixerOpen && el.mixerStrips) {
+      const updateStrip = (key, analyser) => {
+        const bar = el.mixerStrips.querySelector(`[data-mixer-meter="${key}"]`);
+        const led = el.mixerStrips.querySelector(`[data-mixer-clip="${key}"]`);
+        const lvl = active ? readMeter(analyser) : 0;
+        const prev = mixerPeakHold.get(key) || 0;
+        const hold = Math.max(lvl, prev * 0.94);
+        mixerPeakHold.set(key, hold);
+        if (lvl > 0.985) mixerClipped.add(key);
+        if (bar) bar.style.height = `${Math.round(lvl * 100)}%`;
+        if (led) led.classList.toggle('clipped', mixerClipped.has(key));
+      };
+      for (const t of project.tracks) {
+        const n = audio.graph.tracks.get(t.id);
+        updateStrip(`t:${t.id}`, n ? n.analyser : null);
+      }
+      for (const g of project.groups || []) {
+        const n = audio.graph.groups.get(g.id);
+        updateStrip(`g:${g.id}`, n ? n.analyser : null);
+      }
+      updateStrip('master', audio.graph.master.analyser);
+    }
+  }
+
+  function toggleMixerDrawer(forceState) {
+    if (!el.mixerDrawer) return;
+    mixerOpen = typeof forceState === 'boolean' ? forceState : !mixerOpen;
+    el.mixerDrawer.hidden = !mixerOpen;
+    if (el.mixerBtn) {
+      el.mixerBtn.classList.toggle('active', mixerOpen);
+      el.mixerBtn.setAttribute('aria-expanded', String(mixerOpen));
+    }
+    if (mixerOpen) renderMixerConsole();
+  }
+
+  function renderMixerConsole() {
+    if (!mixerOpen || !el.mixerStrips) return;
+    const html = [];
+    for (const t of project.tracks) {
+      const hasEq = t.eq && Array.isArray(t.eq.bands) && t.eq.bands.some((b) => Math.abs(b.gain) > 0.05);
+      const hasSc = t.sidechain && t.sidechain.sourceTrackId && t.sidechain.amount > 0.005;
+      const sel = t.id === ui.selectedTrackId ? ' selected' : '';
+      html.push(`
+        <div class="mx-strip${sel}" data-mx-kind="track" data-mx-id="${escapeHtml(t.id)}" style="--tc:${escapeHtml(t.color)}">
+          <div class="mx-strip-bar"></div>
+          <div class="mx-strip-name" data-mx-select="${escapeHtml(t.id)}" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</div>
+          <div class="mx-badges">${hasEq ? '<span class="mx-badge">EQ</span>' : ''}${hasSc ? '<span class="mx-badge sc">SC</span>' : ''}${t.comp && t.comp.enabled ? '<span class="mx-badge">CMP</span>' : ''}</div>
+          <div class="mx-send-row"><span>RV</span><input type="range" min="0" max="1" step="0.01" value="${t.sends.reverb}" data-mx-param="reverb" aria-label="${escapeHtml(t.name)} reverb send"></div>
+          <div class="mx-send-row"><span>DL</span><input type="range" min="0" max="1" step="0.01" value="${t.sends.delay}" data-mx-param="delay" aria-label="${escapeHtml(t.name)} delay send"></div>
+          <div class="mx-pan-row"><span>P</span><input type="range" min="-1" max="1" step="0.01" value="${t.pan}" data-mx-param="pan" aria-label="${escapeHtml(t.name)} pan"></div>
+          <div class="mx-fader-area">
+            <div class="mx-fader-wrap"><input class="mx-fader" type="range" min="0" max="1.2" step="0.01" value="${t.gain}" data-mx-param="gain" aria-label="${escapeHtml(t.name)} fader"></div>
+            <div class="mx-meter-col">
+              <div class="mx-clip-led${mixerClipped.has(`t:${t.id}`) ? ' clipped' : ''}" data-mixer-clip="t:${escapeHtml(t.id)}" title="Click to clear clip LED"></div>
+              <div class="mx-meter"><b data-mixer-meter="t:${escapeHtml(t.id)}"></b></div>
+            </div>
+          </div>
+          <div class="mx-db" data-mx-db="t:${escapeHtml(t.id)}">${escapeHtml(formatDb(t.gain))}</div>
+          <div class="mx-btns">
+            <button type="button" class="mute${t.mute ? ' on' : ''}" data-mx-btn="mute">M</button>
+            <button type="button" class="solo${t.solo ? ' on' : ''}" data-mx-btn="solo">S</button>
+            <button type="button" class="arm${ui.armedTrackId === t.id ? ' on' : ''}" data-mx-btn="arm">R</button>
+          </div>
+        </div>`);
+    }
+    for (const g of project.groups || []) {
+      html.push(`
+        <div class="mx-strip group-strip" data-mx-kind="group" data-mx-id="${escapeHtml(g.id)}" style="--tc:${escapeHtml(g.color)}">
+          <div class="mx-strip-bar"></div>
+          <div class="mx-strip-name" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
+          <div class="mx-badges"><span class="mx-badge">BUS</span></div>
+          <div class="mx-send-row"><span>RV</span><input type="range" min="0" max="1" step="0.01" value="${g.sends.reverb}" data-mx-param="reverb"></div>
+          <div class="mx-send-row"><span>DL</span><input type="range" min="0" max="1" step="0.01" value="${g.sends.delay}" data-mx-param="delay"></div>
+          <div class="mx-pan-row"><span>P</span><input type="range" min="-1" max="1" step="0.01" value="${g.pan}" data-mx-param="pan"></div>
+          <div class="mx-fader-area">
+            <div class="mx-fader-wrap"><input class="mx-fader" type="range" min="0" max="1.2" step="0.01" value="${g.gain}" data-mx-param="gain"></div>
+            <div class="mx-meter-col">
+              <div class="mx-clip-led${mixerClipped.has(`g:${g.id}`) ? ' clipped' : ''}" data-mixer-clip="g:${escapeHtml(g.id)}"></div>
+              <div class="mx-meter"><b data-mixer-meter="g:${escapeHtml(g.id)}"></b></div>
+            </div>
+          </div>
+          <div class="mx-db" data-mx-db="g:${escapeHtml(g.id)}">${escapeHtml(formatDb(g.gain))}</div>
+          <div class="mx-btns">
+            <button type="button" class="mute${g.mute ? ' on' : ''}" data-mx-btn="mute">M</button>
+            <button type="button" class="solo${g.solo ? ' on' : ''}" data-mx-btn="solo">S</button>
+          </div>
+        </div>`);
+    }
+    html.push(`
+      <div class="mx-strip master-strip" data-mx-kind="master" data-mx-id="master">
+        <div class="mx-strip-bar"></div>
+        <div class="mx-strip-name">MASTER</div>
+        <div class="mx-badges">${project.master.limiter ? '<span class="mx-badge sc">LIM</span>' : ''}${(project.master.warmth || 0) > 0.02 ? '<span class="mx-badge">SAT</span>' : ''}</div>
+        <div class="mx-fader-area">
+          <div class="mx-fader-wrap"><input class="mx-fader" type="range" min="0" max="1.2" step="0.01" value="${project.master.gain}" data-mx-param="gain" aria-label="Master fader"></div>
+          <div class="mx-meter-col">
+            <div class="mx-clip-led${mixerClipped.has('master') ? ' clipped' : ''}" data-mixer-clip="master" title="Click to clear clip LED"></div>
+            <div class="mx-meter"><b data-mixer-meter="master"></b></div>
+          </div>
+        </div>
+        <div class="mx-db" data-mx-db="master">${escapeHtml(formatDb(project.master.gain))}</div>
+      </div>`);
+    el.mixerStrips.innerHTML = html.join('');
+  }
+
+  function bindMixerConsoleEvents() {
+    if (!el.mixerStrips) return;
+    el.mixerStrips.addEventListener('click', (ev) => {
+      const clipLed = ev.target.closest('[data-mixer-clip]');
+      if (clipLed) {
+        mixerClipped.delete(clipLed.dataset.mixerClip);
+        clipLed.classList.remove('clipped');
+        return;
+      }
+      const selName = ev.target.closest('[data-mx-select]');
+      if (selName) {
+        selectTrack(selName.dataset.mxSelect);
+        renderMixerConsole();
+        return;
+      }
+      const btn = ev.target.closest('button[data-mx-btn]');
+      if (!btn) return;
+      const strip = btn.closest('.mx-strip');
+      if (!strip) return;
+      const kind = strip.dataset.mxKind;
+      const id = strip.dataset.mxId;
+      const action = btn.dataset.mxBtn;
+      if (kind === 'track') {
+        const t = getTrack(id);
+        if (!t) return;
+        if (action === 'arm') {
+          ui.armedTrackId = ui.armedTrackId === t.id ? null : t.id;
+        } else {
+          beginEdit();
+          t[action] = !t[action];
+          endEdit(action === 'mute' ? 'Mute track' : 'Solo track');
+        }
+        syncLiveGraph();
+        syncAllTrackRows();
+        updateInspector();
+        renderMixerConsole();
+      } else if (kind === 'group') {
+        const g = getGroup(id);
+        if (!g) return;
+        beginEdit();
+        g[action] = !g[action];
+        endEdit(action === 'mute' ? 'Mute group' : 'Solo group');
+        syncLiveGraph();
+        renderMixerConsole();
+      }
+    });
+    el.mixerStrips.addEventListener('input', (ev) => {
+      const input = ev.target.closest('input[data-mx-param]');
+      if (!input) return;
+      const strip = input.closest('.mx-strip');
+      if (!strip) return;
+      const kind = strip.dataset.mxKind;
+      const id = strip.dataset.mxId;
+      const param = input.dataset.mxParam;
+      const val = parseFloat(input.value);
+      if (!Number.isFinite(val)) return;
+      beginEdit();
+      if (kind === 'track') {
+        const t = getTrack(id);
+        if (!t) return;
+        if (param === 'gain') t.gain = clamp(val, 0, 1.2);
+        else if (param === 'pan') t.pan = clamp(val, -1, 1);
+        else if (param === 'reverb') t.sends.reverb = clamp(val, 0, 1);
+        else if (param === 'delay') t.sends.delay = clamp(val, 0, 1);
+        const dbEl = strip.querySelector(`[data-mx-db="t:${id}"]`);
+        if (dbEl && param === 'gain') dbEl.textContent = formatDb(t.gain);
+        updateTrackRowState(t);
+        if (ui.selectedTrackId === t.id) updateInspector();
+      } else if (kind === 'group') {
+        const g = getGroup(id);
+        if (!g) return;
+        if (param === 'gain') g.gain = clamp(val, 0, 1.2);
+        else if (param === 'pan') g.pan = clamp(val, -1, 1);
+        else if (param === 'reverb') g.sends.reverb = clamp(val, 0, 1);
+        else if (param === 'delay') g.sends.delay = clamp(val, 0, 1);
+        const dbEl = strip.querySelector(`[data-mx-db="g:${id}"]`);
+        if (dbEl && param === 'gain') dbEl.textContent = formatDb(g.gain);
+      } else if (kind === 'master' && param === 'gain') {
+        project.master.gain = clamp(val, 0, 1.2);
+        const dbEl = strip.querySelector('[data-mx-db="master"]');
+        if (dbEl) dbEl.textContent = formatDb(project.master.gain);
+        if (el.masterGain) {
+          el.masterGain.value = String(project.master.gain);
+          el.masterGainVal.textContent = formatDb(project.master.gain);
+        }
+      }
+      syncLiveGraph();
+    });
+    el.mixerStrips.addEventListener('change', (ev) => {
+      if (ev.target.closest('input[data-mx-param]')) endEdit('Mixer adjustment');
+    });
+    el.mixerStrips.addEventListener('dblclick', (ev) => {
+      const input = ev.target.closest('input[data-mx-param]');
+      if (!input) return;
+      const p = input.dataset.mxParam;
+      input.value = p === 'gain' ? '0.8' : '0';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
   }
 
   function renderAll(options = {}) {
@@ -4989,6 +6095,7 @@
     updateInspector();
     renderBpmPanel();
     renderModulesPanel();
+    if (mixerOpen) renderMixerConsole();
     if (ui.panel === 'clips') renderVaultPanel();
     updateTabUI();
     updateTransportUI();
@@ -5013,7 +6120,10 @@
     if (!getTrack(trackId)) return;
     if (options.clearClip !== false && ui.selectedTrackId !== trackId) {
       const found = findClipById(ui.selectedClipId);
-      if (!found || found.track.id !== trackId) ui.selectedClipId = null;
+      if (!found || found.track.id !== trackId) {
+        ui.selectedClipId = null;
+        if (ui.selectedClipIds) ui.selectedClipIds.clear();
+      }
     }
     ui.selectedTrackId = trackId;
     updateSelectionUI();
@@ -5027,35 +6137,72 @@
     if (!found || found.track.id !== trackId) return;
     ui.selectedTrackId = trackId;
     ui.selectedClipId = clipId;
+    if (!ui.selectedClipIds) ui.selectedClipIds = new Set();
+    ui.selectedClipIds.clear();
+    ui.selectedClipIds.add(clipId);
     updateSelectionUI();
     updateInspector();
   }
 
   // ------------------------------------------------------------
-  // Clip gestures
+  // Clip gestures (Soundtrap-style live edge trim, loop-extend, fade, gain, slip, multi-move)
   // ------------------------------------------------------------
   function beginClipDrag(event, track, clip, node, mode) {
     event.preventDefault();
     const startX = event.clientX;
     const startY = event.clientY;
-    const orig = { start: clip.start, offset: clip.offset, duration: clip.duration };
+    const orig = {
+      start: clip.start,
+      offset: clip.offset,
+      duration: clip.duration,
+      loopSpan: clip.loopSpan || 0,
+      fadeIn: clip.fadeIn || 0,
+      fadeOut: clip.fadeOut || 0,
+      gain: clip.gain || 1
+    };
     const rec = getBufferRecord(clip.bufferId);
     const maxDuration = rec ? rec.duration : (clip.offset + clip.duration);
+    const canvas = node.querySelector('canvas');
     const wasPlaying = audio.transport.playing;
     let moved = false;
     let dropTargetTrackId = track.id;
+    let waveRaf = 0;
+
+    // Multi-clip group move snapshots.
+    const multiPeers = [];
+    if (mode === 'move' && ui.selectedClipIds && ui.selectedClipIds.size > 1 && ui.selectedClipIds.has(clip.id)) {
+      for (const peerId of ui.selectedClipIds) {
+        if (peerId === clip.id) continue;
+        const found = findClipById(peerId);
+        if (!found) continue;
+        const peerEl = el.tracks ? el.tracks.querySelector(`.clip[data-clip-id="${peerId}"]`) : null;
+        multiPeers.push({ clip: found.clip, start0: found.clip.start, el: peerEl });
+      }
+    }
+
     beginEdit();
     node.classList.add('dragging');
     try { node.setPointerCapture(event.pointerId); } catch (error) { /* not fatal */ }
-    document.body.style.cursor = mode === 'move' ? 'grabbing' : 'ew-resize';
+    document.body.style.cursor = mode === 'move' ? 'grabbing' : (mode === 'gain' ? 'ns-resize' : 'ew-resize');
+
+    const scheduleWaveRedraw = () => {
+      if (waveRaf || !rec || !canvas) return;
+      waveRaf = window.requestAnimationFrame(() => {
+        waveRaf = 0;
+        drawClipWave(canvas, clip, rec);
+        updateClipOverlays(node, clip);
+      });
+    };
 
     const apply = () => {
       node.style.left = `${clip.start * ui.zoom}px`;
       node.style.width = `${Math.max(12, clip.duration * ui.zoom)}px`;
+      updateClipOverlays(node, clip);
+      if (mode !== 'move') scheduleWaveRedraw();
     };
 
     const updateDropTarget = (moveEvent) => {
-      if (mode !== 'move') return;
+      if (mode !== 'move' || multiPeers.length) return;
       const under = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
       const lane = under && under.closest ? under.closest('.lane') : null;
       const nextId = lane && lane.dataset.trackId ? lane.dataset.trackId : null;
@@ -5071,10 +6218,23 @@
       if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
       moved = true;
       const delta = dx / ui.zoom;
+      const bypassSnap = moveEvent.altKey || moveEvent.shiftKey;
+      const maybeSnap = (t) => (bypassSnap ? t : snapValue(t));
+      let tip = '';
+
       if (mode === 'move') {
-        clip.start = Math.max(0, snapValue(orig.start + delta));
+        const nextStart = Math.max(0, maybeSnap(orig.start + delta));
+        const shift = nextStart - orig.start;
+        clip.start = nextStart;
+        for (const peer of multiPeers) {
+          peer.clip.start = Math.max(0, peer.start0 + shift);
+          if (peer.el) peer.el.style.left = `${peer.clip.start * ui.zoom}px`;
+        }
+        tip = multiPeers.length
+          ? `Move ${multiPeers.length + 1} clips · ${formatTime(clip.start, 2)}`
+          : `${formatTime(clip.start, 2)} → ${formatTime(clip.start + clip.duration, 2)}`;
       } else if (mode === 'trim-left') {
-        let nextStart = snapValue(orig.start + delta);
+        let nextStart = maybeSnap(orig.start + delta);
         nextStart = Math.min(nextStart, orig.start + orig.duration - CLIP_MIN);
         nextStart = Math.max(nextStart, 0);
         const minLeft = orig.start - orig.offset;
@@ -5082,18 +6242,67 @@
         clip.start = nextStart;
         clip.offset = orig.offset + (nextStart - orig.start);
         clip.duration = Math.max(CLIP_MIN, orig.duration - (nextStart - orig.start));
+        clip.fadeIn = Math.min(clip.fadeIn, clip.duration);
+        clip.fadeOut = Math.min(clip.fadeOut, clip.duration);
+        tip = `Trim L · in ${clip.offset.toFixed(2)}s · len ${clip.duration.toFixed(2)}s`;
       } else if (mode === 'trim-right') {
-        let end = snapValue(orig.start + orig.duration + delta);
+        let end = maybeSnap(orig.start + orig.duration + delta);
         end = Math.max(orig.start + CLIP_MIN, end);
-        end = Math.min(end, orig.start + Math.max(CLIP_MIN, maxDuration - orig.offset));
+        const maxEnd = orig.loopSpan > CLIP_MIN
+          ? orig.start + 1e7
+          : orig.start + Math.max(CLIP_MIN, maxDuration - orig.offset);
+        end = Math.min(end, maxEnd);
         clip.duration = Math.max(CLIP_MIN, end - orig.start);
+        clip.fadeIn = Math.min(clip.fadeIn, clip.duration);
+        clip.fadeOut = Math.min(clip.fadeOut, clip.duration);
+        tip = `Trim R · len ${clip.duration.toFixed(2)}s`;
+      } else if (mode === 'loop-right') {
+        const baseSpan = orig.loopSpan > CLIP_MIN
+          ? orig.loopSpan
+          : Math.max(CLIP_MIN, Math.min(orig.duration, maxDuration - orig.offset));
+        let end = maybeSnap(orig.start + orig.duration + delta);
+        end = Math.max(orig.start + CLIP_MIN, end);
+        clip.duration = Math.max(CLIP_MIN, end - orig.start);
+        clip.loopSpan = clip.duration > baseSpan + 0.005 ? baseSpan : 0;
+        const loops = clip.duration / Math.max(baseSpan, CLIP_MIN);
+        tip = clip.loopSpan > 0
+          ? `Loop ×${loops.toFixed(2)} · ${clip.duration.toFixed(2)}s`
+          : `Unlooped · ${clip.duration.toFixed(2)}s`;
+      } else if (mode === 'fade-in') {
+        const nextFade = clamp(orig.fadeIn + delta, 0, Math.min(MAX_FADE, clip.duration));
+        clip.fadeIn = nextFade;
+        tip = `Fade in · ${formatSeconds(nextFade)}`;
+        if (el.clipFadeIn) syncClipFadeUI(clip);
+      } else if (mode === 'fade-out') {
+        const nextFade = clamp(orig.fadeOut - delta, 0, Math.min(MAX_FADE, clip.duration));
+        clip.fadeOut = nextFade;
+        tip = `Fade out · ${formatSeconds(nextFade)}`;
+        if (el.clipFadeOut) syncClipFadeUI(clip);
+      } else if (mode === 'gain') {
+        const nextGain = clamp(orig.gain - dy / 70, 0, 1.5);
+        clip.gain = nextGain;
+        tip = `Clip gain · ${formatDb(nextGain)}`;
+        if (el.clipGain) {
+          el.clipGain.value = String(nextGain);
+          el.clipGainVal.textContent = formatDb(nextGain);
+        }
+      } else if (mode === 'slip') {
+        const maxOffset = Math.max(0, maxDuration - Math.min(clip.duration, maxDuration));
+        clip.offset = clamp(orig.offset - delta, 0, maxOffset);
+        tip = `Slip · offset ${clip.offset.toFixed(2)}s`;
       }
       apply();
       updateDropTarget(moveEvent);
+      showClipDragTip(moveEvent.clientX, moveEvent.clientY, tip);
       el.clipSummary.textContent = `${clip.name} · ${formatTime(clip.start, 1)} → ${formatTime(clip.start + clip.duration, 1)} · ${clip.duration.toFixed(2)} s`;
     };
 
     const cleanup = () => {
+      if (waveRaf) {
+        window.cancelAnimationFrame(waveRaf);
+        waveRaf = 0;
+      }
+      hideClipDragTip();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
@@ -5103,13 +6312,23 @@
     };
 
     const finish = () => {
-      const label = mode === 'move' ? 'Move clip' : 'Trim clip';
+      const labelMap = {
+        move: multiPeers.length ? 'Move clips' : 'Move clip',
+        'trim-left': 'Trim clip left',
+        'trim-right': 'Trim clip right',
+        'loop-right': 'Loop extend clip',
+        'fade-in': 'Adjust fade in',
+        'fade-out': 'Adjust fade out',
+        gain: 'Adjust clip gain',
+        slip: 'Slip clip audio'
+      };
+      const label = labelMap[mode] || 'Edit clip';
       if (!moved) {
         cleanup();
         endEdit(label);
         return;
       }
-      if (mode === 'move' && dropTargetTrackId && dropTargetTrackId !== track.id) {
+      if (mode === 'move' && !multiPeers.length && dropTargetTrackId && dropTargetTrackId !== track.id) {
         const targetTrack = getTrack(dropTargetTrackId);
         if (targetTrack && (clip.kind !== 'midi' || targetTrack.kind === 'midi')) {
           const index = track.clips.findIndex((c) => c.id === clip.id);
@@ -5141,6 +6360,11 @@
       clip.start = orig.start;
       clip.offset = orig.offset;
       clip.duration = orig.duration;
+      clip.loopSpan = orig.loopSpan;
+      clip.fadeIn = orig.fadeIn;
+      clip.fadeOut = orig.fadeOut;
+      clip.gain = orig.gain;
+      for (const peer of multiPeers) peer.clip.start = peer.start0;
       endEdit('Clip gesture');
       renderAll();
     };
@@ -5284,37 +6508,70 @@
   }
 
   function deleteSelectedClip() {
-    const found = getSelectedClip();
-    if (!found) return;
-    const ok = structuralChange('Delete clip', () => {
-      const index = found.track.clips.findIndex((c) => c.id === found.clip.id);
-      if (index >= 0) found.track.clips.splice(index, 1);
+    const ids = ui.selectedClipIds && ui.selectedClipIds.size > 1
+      ? [...ui.selectedClipIds]
+      : (ui.selectedClipId ? [ui.selectedClipId] : []);
+    if (!ids.length) return;
+    const idSet = new Set(ids);
+    let removedCount = 0;
+    const ok = structuralChange(ids.length > 1 ? 'Delete clips' : 'Delete clip', () => {
+      for (const track of project.tracks) {
+        const before = track.clips.length;
+        track.clips = track.clips.filter((c) => !idSet.has(c.id));
+        removedCount += before - track.clips.length;
+      }
       ui.selectedClipId = null;
+      if (ui.selectedClipIds) ui.selectedClipIds.clear();
     });
     if (!ok) return;
-    showToast('Clip deleted.', 'ok', 1800);
+    showToast(removedCount > 1 ? `${removedCount} clips deleted.` : 'Clip deleted.', 'ok', 1800);
+  }
+
+  function reverseSelectedClip() {
+    const found = getSelectedClip();
+    if (!found) return;
+    if (found.clip.kind === 'midi') {
+      showToast('Reverse applies to audio clips.');
+      return;
+    }
+    const ok = structuralChange('Reverse clip', () => {
+      found.clip.reversed = !found.clip.reversed;
+    });
+    if (!ok) return;
+    showToast(found.clip.reversed ? 'Clip reversed.' : 'Clip restored to forward.', 'ok', 1800);
   }
 
   function duplicateSelectedClip() {
-    const found = getSelectedClip();
-    if (!found) return;
-    const ok = structuralChange('Duplicate clip', () => {
-      const copy = {
-        ...found.clip,
-        id: newId('clip'),
-        start: found.clip.start + found.clip.duration
-      };
-      if (copy.kind === 'midi') {
-        const clonedId = cloneMidiBufferRecord(copy.bufferId, copy.name);
-        if (clonedId) copy.bufferId = clonedId;
-        copy.notes = deepClone(copy.notes || []);
+    const ids = ui.selectedClipIds && ui.selectedClipIds.size > 1
+      ? [...ui.selectedClipIds]
+      : (ui.selectedClipId ? [ui.selectedClipId] : []);
+    if (!ids.length) return;
+    let lastId = null;
+    const nextIds = new Set();
+    const ok = structuralChange(ids.length > 1 ? 'Duplicate clips' : 'Duplicate clip', () => {
+      for (const id of ids) {
+        const found = findClipById(id);
+        if (!found) continue;
+        const copy = {
+          ...found.clip,
+          id: newId('clip'),
+          start: found.clip.start + found.clip.duration
+        };
+        if (copy.kind === 'midi') {
+          const clonedId = cloneMidiBufferRecord(copy.bufferId, copy.name);
+          if (clonedId) copy.bufferId = clonedId;
+          copy.notes = deepClone(copy.notes || []);
+        }
+        found.track.clips.push(copy);
+        if (copy.kind === 'midi') midiRenderState.set(copy.id, midiClipSignature(copy, found.track));
+        nextIds.add(copy.id);
+        lastId = copy.id;
       }
-      found.track.clips.push(copy);
-      if (copy.kind === 'midi') midiRenderState.set(copy.id, midiClipSignature(copy, found.track));
-      ui.selectedClipId = copy.id;
+      ui.selectedClipId = lastId;
+      ui.selectedClipIds = nextIds;
     });
     if (!ok) return;
-    showToast('Clip duplicated.', 'ok', 1800);
+    showToast(nextIds.size > 1 ? `${nextIds.size} clips duplicated.` : 'Clip duplicated.', 'ok', 1800);
   }
 
   function storeClipClipboard(clip) {
@@ -5324,6 +6581,8 @@
       name: clip.name,
       offset: clip.offset,
       duration: clip.duration,
+      loopSpan: clip.loopSpan || 0,
+      reversed: !!clip.reversed,
       sourceDuration: clip.sourceDuration,
       notes: clip.kind === 'midi' ? deepClone(clip.notes || []) : undefined,
       gain: clip.gain,
@@ -10831,6 +12090,79 @@
     el.exportRenderBtn.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Render ${label}`;
   }
 
+  // ITU-R BS.1770-4 K-weighted integrated loudness (400 ms blocks, 75% overlap, dual gate).
+  function computeIntegratedLufs(audioBuffer) {
+    if (!audioBuffer || !audioBuffer.length) return -90;
+    const sr = audioBuffer.sampleRate || 48000;
+    const nCh = Math.min(2, audioBuffer.numberOfChannels);
+    const len = audioBuffer.length;
+    const designPreFilter = (rate) => {
+      const f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
+      const K = Math.tan(Math.PI * f0 / rate);
+      const Vh = Math.pow(10, G / 20), Vb = Math.pow(Vh, 0.4996667741545416);
+      const a0 = 1 + K / Q + K * K;
+      return {
+        b0: (Vh + Vb * K / Q + K * K) / a0,
+        b1: 2 * (K * K - Vh) / a0,
+        b2: (Vh - Vb * K / Q + K * K) / a0,
+        a1: 2 * (K * K - 1) / a0,
+        a2: (1 - K / Q + K * K) / a0
+      };
+    };
+    const designRlbFilter = (rate) => {
+      const f0 = 38.13547087602444, Q = 0.5003270373238773;
+      const K = Math.tan(Math.PI * f0 / rate);
+      const a0 = 1 + K / Q + K * K;
+      return { b0: 1 / a0, b1: -2 / a0, b2: 1 / a0, a1: 2 * (K * K - 1) / a0, a2: (1 - K / Q + K * K) / a0 };
+    };
+    const applyBiquad = (src, c) => {
+      const out = new Float32Array(src.length);
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = 0; i < src.length; i += 1) {
+        const x = src[i];
+        const y = c.b0 * x + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+        x2 = x1; x1 = x; y2 = y1; y1 = y;
+        out[i] = y;
+      }
+      return out;
+    };
+    const pre = designPreFilter(sr);
+    const rlb = designRlbFilter(sr);
+    const weighted = [];
+    for (let ch = 0; ch < nCh; ch += 1) {
+      weighted.push(applyBiquad(applyBiquad(audioBuffer.getChannelData(ch), pre), rlb));
+    }
+    const block = Math.max(1, Math.round(sr * 0.4));
+    const step = Math.max(1, Math.round(sr * 0.1));
+    const zBlocks = [];
+    if (len < block) {
+      let sum = 0;
+      for (let ch = 0; ch < nCh; ch += 1) {
+        const d = weighted[ch];
+        for (let i = 0; i < len; i += 1) sum += d[i] * d[i];
+      }
+      const ms = sum / Math.max(1, len);
+      return ms > 1e-12 ? -0.691 + 10 * Math.log10(ms) : -90;
+    }
+    for (let start = 0; start + block <= len; start += step) {
+      let sum = 0;
+      for (let ch = 0; ch < nCh; ch += 1) {
+        const d = weighted[ch];
+        for (let i = start; i < start + block; i += 1) sum += d[i] * d[i];
+      }
+      zBlocks.push(sum / block);
+    }
+    const absThresh = Math.pow(10, (-70 + 0.691) / 10);
+    const gated1 = zBlocks.filter((z) => z > absThresh);
+    if (!gated1.length) return -90;
+    const mean1 = gated1.reduce((a, b) => a + b, 0) / gated1.length;
+    const relThresh = mean1 * Math.pow(10, -10 / 10);
+    const gated2 = gated1.filter((z) => z > relThresh);
+    if (!gated2.length) return -90;
+    const mean2 = gated2.reduce((a, b) => a + b, 0) / gated2.length;
+    return -0.691 + 10 * Math.log10(mean2);
+  }
+
   async function renderMix(start, end, includeTail, options = {}) {
     if (!(end > start + 0.01)) throw new Error('The export range is empty.');
     const rate = audio.ctx.sampleRate;
@@ -10840,21 +12172,44 @@
     const graph = buildGraph(context, true, options);
     scheduleRangeToGraph(context, graph, start, 0, end, null);
     scheduleAutomationForRange(context, graph, start, 0, end);
+    scheduleSidechainForRange(context, graph, start, 0, end);
     const rendered = await context.startRendering();
+    let lufs = computeIntegratedLufs(rendered);
     let peak = peakOf(rendered);
-    // A DynamicsCompressor is not a brickwall limiter. The float offline buffer can
-    // legitimately overshoot 0 dBFS on a hot arrangement; trim the whole mix once
-    // before PCM/MP3 conversion so the render never hard-clips. Stem exports keep
-    // their raw levels so they can be summed and remixed.
-    if (!options.stemMode && peak > 0.98) {
-      const trim = 0.98 / peak;
-      for (let ch = 0; ch < rendered.numberOfChannels; ch += 1) {
-        const data = rendered.getChannelData(ch);
-        for (let i = 0; i < data.length; i += 1) data[i] *= trim;
+    const target = !options.stemMode ? (options.loudnessTarget || 'raw') : 'raw';
+    if (!options.stemMode) {
+      let gain = 1;
+      let ceiling = 0.98;
+      if (target === '-14' && lufs > -60) {
+        gain = Math.min(dbToGain(-14 - lufs), 16);
+        ceiling = dbToGain(-1.0);
+      } else if (target === '-9' && lufs > -60) {
+        gain = Math.min(dbToGain(-9 - lufs), 24);
+        ceiling = dbToGain(-0.5);
+      } else if (target === '-1' && peak > 0.0001) {
+        gain = dbToGain(-1.0) / peak;
+        ceiling = dbToGain(-1.0);
       }
-      peak = peakOf(rendered);
+      if (Math.abs(gain - 1) > 0.002 || peak > ceiling) {
+        for (let ch = 0; ch < rendered.numberOfChannels; ch += 1) {
+          const data = rendered.getChannelData(ch);
+          for (let i = 0; i < data.length; i += 1) {
+            let v = data[i] * gain;
+            // Smooth soft-knee ceiling so loudness normalization never hard-clips.
+            const abs = Math.abs(v);
+            if (abs > ceiling * 0.85) {
+              const knee = ceiling * 0.15;
+              const over = abs - ceiling * 0.85;
+              v = Math.sign(v) * (ceiling * 0.85 + knee * Math.tanh(over / knee));
+            }
+            data[i] = clamp(v, -ceiling, ceiling);
+          }
+        }
+        peak = peakOf(rendered);
+        lufs = computeIntegratedLufs(rendered);
+      }
     }
-    return { buffer: rendered, peak, duration: rendered.duration };
+    return { buffer: rendered, peak, lufs, duration: rendered.duration };
   }
 
   async function renderStemsZip(start, end, includeTail, onProgress) {
@@ -11007,7 +12362,8 @@
         scheduleSupportPrompt(filename);
         return;
       }
-      const rendered = await renderMix(start, stop, tail);
+      const loudnessTarget = el.exportLoudness ? el.exportLoudness.value : 'raw';
+      const rendered = await renderMix(start, stop, tail, { loudnessTarget });
       let blob;
       let filename;
       if (format.kind === 'mp3') {
@@ -11030,13 +12386,14 @@
         filename = `${slugify(project.name)}${useLoop ? '-loop' : '-mix'}.wav`;
       }
       downloadBlob(blob, filename);
-      el.exportPeak.textContent = formatPeak(rendered.peak);
+      const lufsText = Number.isFinite(rendered.lufs) && rendered.lufs > -65 ? `${rendered.lufs.toFixed(1)} LUFS` : '—';
+      el.exportPeak.textContent = `${formatPeak(rendered.peak)} / ${lufsText}`;
       el.exportProgressBar.style.width = '100%';
       el.exportStatus.textContent = format.kind === 'mp3'
-        ? `Downloaded MP3 320 kbps · ${formatTime(rendered.duration, 1)} · peak ${formatPeak(rendered.peak)}`
-        : `Downloaded ${format.bitDepth}-bit WAV · ${formatTime(rendered.duration, 1)} · peak ${formatPeak(rendered.peak)}`;
+        ? `Downloaded MP3 320 kbps · ${formatTime(rendered.duration, 1)} · peak ${formatPeak(rendered.peak)} · ${lufsText}`
+        : `Downloaded ${format.bitDepth}-bit WAV · ${formatTime(rendered.duration, 1)} · peak ${formatPeak(rendered.peak)} · ${lufsText}`;
       el.exportFileName.textContent = filename;
-      showToast(`${format.kind === 'mp3' ? 'MP3' : 'WAV'} mixdown downloaded · peak ${formatPeak(rendered.peak)}.`, 'ok', 3200);
+      showToast(`${format.kind === 'mp3' ? 'MP3' : 'WAV'} mixdown downloaded · ${lufsText}.`, 'ok', 3200);
       scheduleSupportPrompt(filename);
     } catch (error) {
       console.error('[Studio] export failed', error);
@@ -11926,6 +13283,7 @@
     el.clipPasteBtn.addEventListener('click', pasteClipboardClip);
     el.clipSplitBtn.addEventListener('click', splitSelectedClip);
     el.clipDuplicateBtn.addEventListener('click', duplicateSelectedClip);
+    if (el.clipReverseBtn) el.clipReverseBtn.addEventListener('click', reverseSelectedClip);
     el.clipDeleteBtn.addEventListener('click', deleteSelectedClip);
 
     // Master.
@@ -11956,7 +13314,135 @@
       endEdit('Toggle master limiter');
       syncLiveGraph();
       updateInspector();
+      if (mixerOpen) renderMixerConsole();
     });
+    if (el.masterBassMonoBtn) {
+      el.masterBassMonoBtn.addEventListener('click', () => {
+        beginEdit();
+        project.master.bassMono = !project.master.bassMono;
+        endEdit('Toggle bass mono');
+        syncLiveGraph();
+        updateInspector();
+      });
+    }
+    if (el.masterLimiterCeiling) {
+      el.masterLimiterCeiling.addEventListener('input', () => {
+        beginEdit();
+        project.master.limiterCeiling = clampNum(el.masterLimiterCeiling.value, -3, -0.1, -1);
+        if (el.masterLimiterCeilingVal) el.masterLimiterCeilingVal.textContent = `${project.master.limiterCeiling.toFixed(1)} dB`;
+        syncLiveGraph();
+      });
+      el.masterLimiterCeiling.addEventListener('change', () => endEdit('Adjust limiter ceiling'));
+    }
+    if (el.masterWarmth) {
+      el.masterWarmth.addEventListener('input', () => {
+        beginEdit();
+        project.master.warmth = clampNum(el.masterWarmth.value, 0, 1, 0);
+        if (el.masterWarmthVal) el.masterWarmthVal.textContent = formatPercent(project.master.warmth);
+        syncLiveGraph();
+      });
+      el.masterWarmth.addEventListener('change', () => { endEdit('Adjust analog warmth'); if (mixerOpen) renderMixerConsole(); });
+    }
+    if (el.masterStereoWidth) {
+      el.masterStereoWidth.addEventListener('input', () => {
+        beginEdit();
+        project.master.stereoWidth = clampNum(el.masterStereoWidth.value, 0, 2, 1);
+        if (el.masterStereoWidthVal) el.masterStereoWidthVal.textContent = formatPercent(project.master.stereoWidth);
+        syncLiveGraph();
+      });
+      el.masterStereoWidth.addEventListener('change', () => endEdit('Adjust stereo width'));
+    }
+    if (el.masterReverbPreset) {
+      el.masterReverbPreset.addEventListener('change', () => {
+        beginEdit();
+        project.master.reverbPreset = el.masterReverbPreset.value;
+        endEdit('Change reverb preset');
+        syncLiveGraph();
+      });
+    }
+    if (el.masterReverbPreDelay) {
+      el.masterReverbPreDelay.addEventListener('input', () => {
+        beginEdit();
+        project.master.reverbPreDelay = clampNum(el.masterReverbPreDelay.value, 0, 0.12, 0.015);
+        if (el.masterReverbPreDelayVal) el.masterReverbPreDelayVal.textContent = formatMs(project.master.reverbPreDelay);
+        syncLiveGraph();
+      });
+      el.masterReverbPreDelay.addEventListener('change', () => endEdit('Adjust reverb pre-delay'));
+    }
+    if (el.masterReverbDamp) {
+      el.masterReverbDamp.addEventListener('input', () => {
+        beginEdit();
+        project.master.reverbDamp = clampNum(el.masterReverbDamp.value, 1200, 16000, 6500);
+        if (el.masterReverbDampVal) el.masterReverbDampVal.textContent = formatHz(project.master.reverbDamp);
+        syncLiveGraph();
+      });
+      el.masterReverbDamp.addEventListener('change', () => endEdit('Adjust reverb damping'));
+    }
+    if (el.masterDelayDivision) {
+      el.masterDelayDivision.addEventListener('change', () => {
+        beginEdit();
+        project.master.delayDivision = el.masterDelayDivision.value;
+        endEdit('Change delay division');
+        syncLiveGraph();
+      });
+    }
+    if (el.masterDelayPingPongBtn) {
+      el.masterDelayPingPongBtn.addEventListener('click', () => {
+        beginEdit();
+        project.master.delayPingPong = !project.master.delayPingPong;
+        endEdit('Toggle ping-pong delay');
+        syncLiveGraph();
+        updateInspector();
+      });
+    }
+    // Sidechain controls.
+    if (el.trackSidechainSource) {
+      el.trackSidechainSource.addEventListener('change', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        beginEdit();
+        track.sidechain = track.sidechain || { sourceTrackId: '', amount: 0, attack: 0.01, release: 0.18, threshold: -22 };
+        track.sidechain.sourceTrackId = el.trackSidechainSource.value || '';
+        if (track.sidechain.sourceTrackId && !track.sidechain.amount) track.sidechain.amount = 0.55;
+        endEdit('Set sidechain source');
+        updateInspector();
+        if (mixerOpen) renderMixerConsole();
+        if (audio.transport.playing) resyncPlayback();
+      });
+    }
+    if (el.trackSidechainAmount) {
+      el.trackSidechainAmount.addEventListener('input', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        beginEdit();
+        track.sidechain = track.sidechain || { sourceTrackId: '', amount: 0, attack: 0.01, release: 0.18, threshold: -22 };
+        track.sidechain.amount = clampNum(el.trackSidechainAmount.value, 0, 1, 0);
+        if (el.trackSidechainAmountVal) el.trackSidechainAmountVal.textContent = formatPercent(track.sidechain.amount);
+      });
+      el.trackSidechainAmount.addEventListener('change', () => {
+        endEdit('Adjust sidechain depth');
+        if (mixerOpen) renderMixerConsole();
+        if (audio.transport.playing) resyncPlayback();
+      });
+    }
+    if (el.trackSidechainRelease) {
+      el.trackSidechainRelease.addEventListener('input', () => {
+        const track = getSelectedTrack();
+        if (!track) return;
+        beginEdit();
+        track.sidechain = track.sidechain || { sourceTrackId: '', amount: 0, attack: 0.01, release: 0.18, threshold: -22 };
+        track.sidechain.release = clampNum(el.trackSidechainRelease.value, 0.04, 0.6, 0.18);
+        if (el.trackSidechainReleaseVal) el.trackSidechainReleaseVal.textContent = formatMs(track.sidechain.release);
+      });
+      el.trackSidechainRelease.addEventListener('change', () => {
+        endEdit('Adjust sidechain release');
+        if (audio.transport.playing) resyncPlayback();
+      });
+    }
+    if (el.mixerBtn) el.mixerBtn.addEventListener('click', () => toggleMixerDrawer());
+    if (el.mixerCloseBtn) el.mixerCloseBtn.addEventListener('click', () => toggleMixerDrawer(false));
+    bindMixerConsoleEvents();
+    bindEqCanvasInteractions();
     el.loopStartBar.addEventListener('change', commitLoopBars);
     el.loopEndBar.addEventListener('change', commitLoopBars);
 
@@ -12078,8 +13564,21 @@
         }
       } else if (key === 'l') {
         el.loopToggle.click();
-      } else if (key === 'm') {
+      } else if (key === 'm' && event.shiftKey) {
         el.metroToggle.click();
+      } else if (key === 'm') {
+        event.preventDefault();
+        toggleMixerDrawer();
+      } else if (key === 't') {
+        if (turntableController) {
+          event.preventDefault();
+          turntableController.open();
+        }
+      } else if (key === 'r' && event.shiftKey) {
+        if (ui.selectedClipId) {
+          event.preventDefault();
+          reverseSelectedClip();
+        }
       } else if (key === 'r') {
         if (recording) stopRecording();
         else startRecording();
@@ -12283,6 +13782,12 @@
       if (!Number.isFinite(parsed)) return;
       setter(found.clip, parsed);
       output.textContent = formatter(found.clip);
+      const clipEl = el.tracks ? el.tracks.querySelector(`.clip[data-clip-id="${found.clip.id}"]`) : null;
+      const rec = getBufferRecord(found.clip.bufferId);
+      if (clipEl && rec) {
+        drawClipWave(clipEl.querySelector('canvas'), found.clip, rec);
+        updateClipOverlays(clipEl, found.clip);
+      }
     });
     input.addEventListener('change', () => {
       if (recording) return;
@@ -12297,6 +13802,12 @@
     const write = (clip, value) => {
       clip[field] = clampNum(value, 0, limit(clip), clip[field]);
       syncClipFadeUI(clip);
+      const clipEl = el.tracks ? el.tracks.querySelector(`.clip[data-clip-id="${clip.id}"]`) : null;
+      const rec = getBufferRecord(clip.bufferId);
+      if (clipEl && rec) {
+        drawClipWave(clipEl.querySelector('canvas'), clip, rec);
+        updateClipOverlays(clipEl, clip);
+      }
     };
     rangeInput.addEventListener('input', () => {
       if (recording) {
@@ -12496,6 +14007,37 @@
       bindEvents();
       initMidiStudio();
       initAiPortal();
+      if (window.EPStudioTurntable) {
+        turntableController = window.EPStudioTurntable.init({
+          getAudioContext: () => audio.ctx,
+          getMasterInput: () => (audio.graph && audio.graph.master ? audio.graph.master.input : null),
+          getProject: () => project,
+          getBuffers: () => buffers,
+          getSelectedClip: () => getSelectedClip(),
+          getBpm: () => project.bpm,
+          playProjectSynced: () => { if (!audio.transport.playing) play({ startPos: currentPosition() }); },
+          stopProjectSynced: () => { if (audio.transport.playing) stopTransportAt(currentPosition()); },
+          isProjectPlaying: () => !!audio.transport.playing,
+          getPlayhead: () => currentPosition(),
+          addRecordedClipToTrack: (buffer, name, startPos) => {
+            structuralChange('Record scratch clip', () => {
+              let track = project.tracks.find((t) => t.name === 'Turntable Scratch');
+              if (!track) {
+                track = makeTrack('Turntable Scratch', nextColorIndex());
+                project.tracks.push(track);
+                project.modules.tracks[track.id] = true;
+              }
+              const rec = createBufferRecord(buffer, name, undefined, { origin: 'turntable', bpm: project.bpm, bpmSource: 'project', bpmStatus: 'ready' });
+              const clip = createClip(rec, { name, start: Math.max(0, startPos || 0), duration: buffer.duration });
+              track.clips.push(clip);
+              ui.selectedTrackId = track.id;
+              ui.selectedClipId = clip.id;
+              if (ui.selectedClipIds) { ui.selectedClipIds.clear(); ui.selectedClipIds.add(clip.id); }
+            }, { rebuild: true });
+          },
+          showToast
+        });
+      }
       await loadModuleRegistry();
       let restored = false;
       try {
@@ -12524,11 +14066,18 @@
       updateFullscreenUI();
       window.requestAnimationFrame(tick);
       window.EPStudio = {
-        version: '1.9.0',
+        version: '2.0.0',
         getProject: () => snapshotProject(),
+        renderMixForQa: (start, end, tail, opts) => renderMix(start, end, tail, opts),
+        getTurntableState: () => (turntableController ? turntableController.getState() : null),
         getDiagnostics: () => ({
           bootComplete,
           studioMode: STUDIO_MODE,
+          mixerOpen,
+          turntableReady: !!turntableController,
+          crossfades: project.tracks.reduce((sum, t) => sum + computeTrackOverlaps(t).overlaps.length, 0),
+          masterWarmth: project.master.warmth || 0,
+          delayPingPong: !!project.master.delayPingPong,
           contextState: audio.ctx ? audio.ctx.state : 'missing',
           sampleRate: audio.ctx ? audio.ctx.sampleRate : 0,
           currentTime: audio.ctx ? audio.ctx.currentTime : 0,

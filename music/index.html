@@ -67,7 +67,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=1.9.0">
+<link rel="stylesheet" href="/music/studio.css?v=2.0.0">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -592,6 +592,8 @@
           <button class="tool-btn accent" id="beatLabBtn" type="button" title="Build a drum loop from scratch"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Beat Lab</button>
           <button class="tool-btn accent" id="synthLabBtn" type="button" title="Build a bass, pad, pluck, or lead pattern"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>Synth Lab</button>
           <button class="tool-btn accent" id="midiBtn" type="button" title="Open MIDI Studio: piano roll, instruments, and Standard MIDI Files"><svg class="icon" aria-hidden="true"><use href="#i-piano"></use></svg>MIDI Studio</button>
+          <button class="tool-btn accent" id="turntableBtn" type="button" title="Open Scratch Turntable & DJ Mixer (T)">Turntable</button>
+          <button class="tool-btn" id="mixerBtn" type="button" title="Toggle multi-track Mixer Console (M)" aria-expanded="false">Mixer</button>
         </div>
         <div class="tool-group">
           <button class="tool-btn" id="splitBtn" type="button" title="Split the selected clip at the playhead (S)" disabled><svg class="icon" aria-hidden="true"><use href="#i-split"></use></svg>Split</button>
@@ -669,8 +671,16 @@
           </div>
           <div class="arranger-foot">
             <span id="sessionStats">0 tracks · 0 clips</span>
-            <span>Drag to move · edge-drag to trim · drop audio anywhere</span>
+            <span>Drag edges to trim · top-right to loop · corners to fade · Alt+drag to slip · Shift+click multi-select</span>
           </div>
+          <section class="mixer-drawer" id="mixerDrawer" hidden aria-label="Multi-track mixer console">
+            <div class="mixer-drawer-head">
+              <strong>Mixer Console</strong>
+              <span class="mixer-drawer-hint">Double-click faders/pan to reset · Click clip LED to clear</span>
+              <button class="btn compact" id="mixerCloseBtn" type="button">Close</button>
+            </div>
+            <div class="mixer-strips" id="mixerStrips"></div>
+          </section>
         </section>
 
         <aside class="inspector" id="inspector" aria-label="Channel, master, sounds, clips, BPM, and add-on board controls">
@@ -734,10 +744,10 @@
                 </section>
                 <section class="control-group">
                   <h3>Tone · Parametric EQ</h3>
-                  <p class="info-note"><strong>Gain</strong> is the boost or cut. At 0 dB a band does not change the sound; Freq moves the band, Width (Q) changes its focus. <strong>Bass</strong> is the low band.</p>
+                  <p class="info-note">Drag numbered nodes directly on the graph (scroll wheel changes width Q, double-click resets). Live spectrum displays during playback.</p>
                   <div class="eq-response-wrap">
-                    <span class="eq-response-label">Response</span>
-                    <canvas id="eqResponseCanvas" class="eq-response" role="img" aria-label="Parametric EQ frequency response. A flat line means 0 dB."></canvas>
+                    <span class="eq-response-label">Live Spectrum &amp; Response</span>
+                    <canvas id="eqResponseCanvas" class="eq-response interactive" role="img" aria-label="Interactive parametric EQ frequency response and live spectrum. Drag nodes to adjust frequency and gain."></canvas>
                   </div>
                   <div class="toggle-row">
                     <button class="chip-toggle" id="trackEqFlatBtn" type="button" title="Zero all four gains">Flatten EQ</button>
@@ -765,6 +775,24 @@
                   <div class="control-row">
                     <label for="trackRelease">Release</label><output id="trackReleaseVal">200 ms</output>
                     <input id="trackRelease" type="range" min="0.05" max="1" step="0.01" value="0.2">
+                  </div>
+                  <div class="sidechain-box">
+                    <div class="sidechain-head">
+                      <span>Sidechain ducking</span>
+                      <output id="trackSidechainAmountVal">0%</output>
+                    </div>
+                    <select id="trackSidechainSource" aria-label="Sidechain trigger track">
+                      <option value="">Off (no trigger)</option>
+                    </select>
+                    <div class="control-row">
+                      <label for="trackSidechainAmount">Depth</label>
+                      <input id="trackSidechainAmount" type="range" min="0" max="1" step="0.01" value="0">
+                    </div>
+                    <div class="control-row">
+                      <label for="trackSidechainRelease">Duck release</label><output id="trackSidechainReleaseVal">180 ms</output>
+                      <input id="trackSidechainRelease" type="range" min="0.04" max="0.6" step="0.01" value="0.18">
+                    </div>
+                    <div class="sc-meter" aria-hidden="true"><b id="trackSidechainMeter"></b></div>
                   </div>
                 </section>
                 <section class="control-group">
@@ -809,7 +837,7 @@
                         <label for="clipFadeIn">Fade in</label>
                         <span class="fade-edit">
                           <output id="clipFadeInVal">5 ms</output>
-                          <input id="clipFadeInInput" class="fade-number" type="number" min="0" max="1" step="0.001" value="0.005" inputmode="decimal" aria-label="Fade in seconds">
+                          <input id="clipFadeInInput" class="fade-number" type="number" min="0" max="8" step="0.001" value="0.005" inputmode="decimal" aria-label="Fade in seconds">
                           <span class="fade-unit">s</span>
                         </span>
                         <input id="clipFadeIn" type="range" min="0" max="0.5" step="0.005" value="0.005">
@@ -818,7 +846,7 @@
                         <label for="clipFadeOut">Fade out</label>
                         <span class="fade-edit">
                           <output id="clipFadeOutVal">20 ms</output>
-                          <input id="clipFadeOutInput" class="fade-number" type="number" min="0" max="1" step="0.001" value="0.02" inputmode="decimal" aria-label="Fade out seconds">
+                          <input id="clipFadeOutInput" class="fade-number" type="number" min="0" max="8" step="0.001" value="0.02" inputmode="decimal" aria-label="Fade out seconds">
                           <span class="fade-unit">s</span>
                         </span>
                         <input id="clipFadeOut" type="range" min="0" max="0.5" step="0.005" value="0.02">
@@ -829,6 +857,7 @@
                         <button id="clipPasteBtn" type="button" title="Paste a copied clip at the playhead (Ctrl+V)">Paste</button>
                         <button id="clipSplitBtn" type="button" title="Split at the playhead">Split</button>
                         <button id="clipDuplicateBtn" type="button" title="Duplicate the clip">Duplicate</button>
+                        <button id="clipReverseBtn" type="button" title="Reverse clip audio non-destructively (Shift+R)">Reverse</button>
                         <button id="clipSaveToVaultBtn" type="button" title="Save this clip to the Clip Vault">Save to Clips</button>
                         <button id="clipDeleteBtn" type="button" title="Delete the clip">Delete</button>
                       </div>
@@ -852,16 +881,34 @@
                 <div class="master-stat"><span>Clips</span><b id="masterClipsStat">0</b></div>
               </div>
               <section class="control-group">
-                <h3>Level</h3>
+                <h3>Level &amp; Loudness</h3>
                 <div class="control-row">
                   <label for="masterGain">Master gain</label><output id="masterGainVal">-1.7 dB</output>
                   <input id="masterGain" type="range" min="0" max="1.2" step="0.01" value="0.82">
                 </div>
                 <div class="toggle-row">
                   <button class="chip-toggle on" id="masterLimiterBtn" type="button" aria-pressed="true">Limiter on</button>
+                  <button class="chip-toggle" id="masterBassMonoBtn" type="button" aria-pressed="false" title="Force sub-bass below 120 Hz to mono for tight club/phone translation">Bass mono &lt;120Hz</button>
+                </div>
+                <div class="control-row">
+                  <label for="masterLimiterCeiling">Limiter ceiling</label><output id="masterLimiterCeilingVal">-1.0 dB</output>
+                  <input id="masterLimiterCeiling" type="range" min="-3" max="-0.1" step="0.1" value="-1">
+                </div>
+                <div class="control-row">
+                  <label for="masterWarmth">Analog warmth</label><output id="masterWarmthVal">0%</output>
+                  <input id="masterWarmth" type="range" min="0" max="1" step="0.01" value="0">
+                </div>
+                <div class="control-row">
+                  <label for="masterStereoWidth">Stereo width</label><output id="masterStereoWidthVal">100%</output>
+                  <input id="masterStereoWidth" type="range" min="0" max="2" step="0.02" value="1">
                 </div>
                 <div class="master-meter" aria-hidden="true"><b id="masterMeterBar"></b></div>
                 <div class="meter-scale"><span>-60</span><span>-24</span><span>-12</span><span>-6</span><span>0 dB</span></div>
+                <div class="master-gr-row">
+                  <span>Limiter GR <b id="masterGrVal">0.0 dB</b></span>
+                  <span>Short-term <b id="masterLufsVal">— LUFS</b></span>
+                </div>
+                <div class="master-gr-meter" aria-hidden="true"><b id="masterGrBar"></b></div>
               </section>
               <section class="control-group">
                 <h3>Automation</h3>
@@ -873,10 +920,38 @@
                 <p class="info-note">Master volume automation is applied during playback and offline export. The manual fader is used when the lane has no points.</p>
               </section>
               <section class="control-group">
-                <h3>Space</h3>
+                <h3>Space · Reverb &amp; Delay</h3>
+                <div class="group-assign-row" style="margin-bottom:8px">
+                  <label for="masterReverbPreset" style="font-size:10px;color:var(--muted)">Room</label>
+                  <select id="masterReverbPreset">
+                    <option value="room">Tight Room</option>
+                    <option value="plate">Studio Plate</option>
+                    <option value="hall" selected>Concert Hall</option>
+                    <option value="spring">Dub Spring</option>
+                  </select>
+                </div>
                 <div class="control-row">
                   <label for="masterReverb">Reverb decay</label><output id="masterReverbVal">2.6 s</output>
                   <input id="masterReverb" type="range" min="0.4" max="6" step="0.1" value="2.6">
+                </div>
+                <div class="control-row">
+                  <label for="masterReverbPreDelay">Pre-delay</label><output id="masterReverbPreDelayVal">15 ms</output>
+                  <input id="masterReverbPreDelay" type="range" min="0" max="0.12" step="0.005" value="0.015">
+                </div>
+                <div class="control-row">
+                  <label for="masterReverbDamp">High damping</label><output id="masterReverbDampVal">6.5 kHz</output>
+                  <input id="masterReverbDamp" type="range" min="1200" max="16000" step="100" value="6500">
+                </div>
+                <div class="group-assign-row" style="margin:10px 0 8px">
+                  <label for="masterDelayDivision" style="font-size:10px;color:var(--muted)">Delay</label>
+                  <select id="masterDelayDivision">
+                    <option value="1/16">1/16 note</option>
+                    <option value="1/8">1/8 note</option>
+                    <option value="1/8D" selected>1/8 dotted</option>
+                    <option value="1/4">1/4 note</option>
+                    <option value="1/2">1/2 note</option>
+                  </select>
+                  <button class="chip-toggle" id="masterDelayPingPongBtn" type="button" aria-pressed="false">Ping-Pong</button>
                 </div>
                 <div class="control-row">
                   <label for="masterDelayFeedback">Delay feedback</label><output id="masterDelayFeedbackVal">32%</output>
@@ -1570,12 +1645,21 @@
             <input id="exportTail" type="checkbox" checked style="accent-color:var(--amber)"> Include 2 s effect tail
           </label>
         </div>
+        <div class="form-field" style="grid-column:1 / -1">
+          <label for="exportLoudness">Loudness target</label>
+          <select id="exportLoudness">
+            <option value="raw" selected>Raw mix (safe ceiling only)</option>
+            <option value="-14">Streaming (-14 LUFS · -1 dBTP)</option>
+            <option value="-9">Club loud (-9 LUFS · -0.5 dBTP)</option>
+            <option value="-1">Peak normalize (-1 dBFS)</option>
+          </select>
+        </div>
       </div>
       <div class="export-summary">
         <div class="export-stat"><span>File</span><b id="exportFileName">excavationpro-mix.wav</b></div>
         <div class="export-stat"><span>Duration</span><b id="exportDuration">0:00.0</b></div>
         <div class="export-stat"><span>Sample rate</span><b id="exportSampleRate">48 kHz</b></div>
-        <div class="export-stat"><span>Peak</span><b id="exportPeak">—</b></div>
+        <div class="export-stat"><span>Peak / LUFS</span><b id="exportPeak">—</b></div>
       </div>
       <div class="export-progress" aria-hidden="true"><b id="exportProgressBar"></b></div>
       <p class="export-status" id="exportStatus">Ready to render locally.</p>
@@ -2010,7 +2094,7 @@ await EPStudio.agent.execute(plan);           // reads only until write grant</p
       <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 1.9.0 · Music Architect</span>
+      <span class="dialog-note">Version 2.0.0 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -2043,10 +2127,135 @@ await EPStudio.agent.execute(plan);           // reads only until write grant</p
   </div>
 </div>
 
+<dialog class="studio-dialog turntable-dialog" id="turntableDialog" aria-labelledby="turntableTitle">
+  <div class="dialog-shell">
+    <header class="dialog-head">
+      <div>
+        <p class="panel-kicker">EP-1200 PERFORMANCE DECK · <span id="ttEngineBadge">READY</span></p>
+        <h2 id="turntableTitle">Scratch Turntable &amp; DJ Mixer</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close-dialog aria-label="Close turntable"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </header>
+    <div class="dialog-body tt-layout">
+      <div class="tt-deck-col">
+        <div class="tt-platter-wrap">
+          <canvas id="ttPlatter" class="tt-platter" width="280" height="280" aria-label="Interactive vinyl platter. Drag to scratch forward and reverse."></canvas>
+          <div class="tt-deck-stats">
+            <strong id="ttSampleName">No sample loaded</strong>
+            <span id="ttTimeVal">0:00.0 / 0:00.0</span>
+            <span id="ttRpmVal">0.0 RPM</span>
+          </div>
+        </div>
+        <canvas id="ttWave" class="tt-wave" height="46" aria-label="Turntable waveform overview. Click to drop needle."></canvas>
+        <div class="tt-transport">
+          <button class="btn compact" id="ttPlayBtn" type="button">Start motor</button>
+          <button class="btn compact" id="ttBrakeBtn" type="button" title="Turntable power-down brake">Brake</button>
+          <button class="btn compact" id="ttSpinUpBtn" type="button" title="Spin up to full speed">Spin up</button>
+          <button class="btn compact" id="ttBackspinBtn" type="button" title="Fast reverse backspin burst">Backspin</button>
+        </div>
+        <div class="tt-pitch-row">
+          <label for="ttPitchRange">Pitch</label>
+          <input id="ttPitchRange" type="range" min="-1" max="1" step="0.005" value="0">
+          <output id="ttPitchVal">+0.0%</output>
+          <button class="chip-toggle" id="ttPitchRangeBtn" type="button">±8%</button>
+        </div>
+        <div class="tt-source-section">
+          <span class="tt-section-label">Battle Samples</span>
+          <div class="tt-sample-btns" id="ttSampleBtns"></div>
+          <div class="tt-load-row">
+            <select id="ttProjectClipSelect" aria-label="Choose a clip from the project"></select>
+            <button class="btn compact" id="ttLoadClipBtn" type="button">Load clip</button>
+            <button class="btn compact" id="ttLoadFileBtn" type="button">Local file</button>
+            <input id="ttFileInput" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" hidden>
+          </div>
+        </div>
+      </div>
+
+      <div class="tt-mixer-col">
+        <div class="tt-card">
+          <div class="tt-card-head">
+            <span>Battle Mixer · 3-Band Isolator &amp; Filter</span>
+            <span class="tt-filter-readout" id="ttFilterVal">Bypass</span>
+          </div>
+          <div class="tt-eq-grid">
+            <div class="tt-eq-col">
+              <label for="ttEqLow">Low</label>
+              <input id="ttEqLow" type="range" min="-18" max="12" step="0.5" value="0">
+              <button class="tt-kill-btn" id="ttKillLow" type="button">KILL</button>
+            </div>
+            <div class="tt-eq-col">
+              <label for="ttEqMid">Mid</label>
+              <input id="ttEqMid" type="range" min="-18" max="12" step="0.5" value="0">
+              <button class="tt-kill-btn" id="ttKillMid" type="button">KILL</button>
+            </div>
+            <div class="tt-eq-col">
+              <label for="ttEqHigh">High</label>
+              <input id="ttEqHigh" type="range" min="-18" max="12" step="0.5" value="0">
+              <button class="tt-kill-btn" id="ttKillHigh" type="button">KILL</button>
+            </div>
+          </div>
+          <div class="control-row" style="margin-top:8px">
+            <label for="ttFilter">DJ Filter (LPF ◄ ► HPF)</label>
+            <input id="ttFilter" type="range" min="-1" max="1" step="0.01" value="0">
+          </div>
+          <div class="control-row">
+            <label for="ttLevel">Deck Gain</label>
+            <input id="ttLevel" type="range" min="0" max="1.4" step="0.01" value="0.9">
+          </div>
+          <div class="master-meter"><b id="ttMeterBar"></b></div>
+        </div>
+
+        <div class="tt-card">
+          <div class="tt-card-head">
+            <span>Crossfader &amp; Transform Cut</span>
+            <div>
+              <button class="chip-toggle active" id="ttCurveBtn" type="button">Sharp cut</button>
+              <button class="chip-toggle" id="ttHamsterBtn" type="button" title="Reverse crossfader orientation">Hamster</button>
+            </div>
+          </div>
+          <div class="tt-xfader-row">
+            <button class="tt-cut-btn" id="ttCutBtn" type="button" title="Hold (or C / Space) to cut audio for chirps, crabs &amp; flares">CUT [C]</button>
+            <input id="ttCrossfader" class="tt-xfader" type="range" min="0" max="1" step="0.005" value="1" aria-label="Scratch crossfader">
+          </div>
+        </div>
+
+        <div class="tt-card">
+          <div class="tt-card-head">
+            <span>Hot Cues (keys 1–4)</span>
+            <button class="chip-toggle" id="ttCueSetToggle" type="button">Set mode</button>
+          </div>
+          <div class="tt-cue-row" id="ttCueRow">
+            <button type="button" class="tt-cue-btn" data-cue="0"><span>CUE 1</span><small>0:00.0</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="1"><span>CUE 2</span><small>empty</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="2"><span>CUE 3</span><small>empty</small></button>
+            <button type="button" class="tt-cue-btn" data-cue="3"><span>CUE 4</span><small>empty</small></button>
+          </div>
+          <div class="tt-card-head" style="margin-top:10px"><span>Beat-Synced Loop Roll (hold)</span></div>
+          <div class="tt-roll-row" id="ttRollRow">
+            <button type="button" class="tt-roll-btn" data-roll="0.0625">1/16</button>
+            <button type="button" class="tt-roll-btn" data-roll="0.125">1/8</button>
+            <button type="button" class="tt-roll-btn" data-roll="0.25">1/4</button>
+            <button type="button" class="tt-roll-btn" data-roll="0.5">1/2</button>
+          </div>
+        </div>
+
+        <div class="tt-card tt-rec-card">
+          <div class="tt-rec-row">
+            <label class="tt-sync-label"><input id="ttSyncCheck" type="checkbox" checked> Sync with song</label>
+            <button class="btn primary compact" id="ttRecBtn" type="button">Rec to Track</button>
+          </div>
+          <p class="tt-rec-status" id="ttRecStatus">Drag vinyl to scratch · Hold C or Space to cut · Records clean scratches onto timeline.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <script src="/music/vendor/jszip.min.js"></script>
 <script src="/music/agent-protocol.js?v=1.9.0"></script>
 <script src="/music/midi-file.js?v=1.9.0"></script>
-<script src="/music/studio.js?v=1.9.0"></script>
+<script src="/music/turntable.js?v=2.0.0"></script>
+<script src="/music/studio.js?v=2.0.0"></script>
 <script>
 (function () {
   function grantAds() {
