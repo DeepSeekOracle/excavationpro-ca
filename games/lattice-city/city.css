@@ -42,7 +42,7 @@ html, body {
 }
 
 .stage-wrap { position: fixed; inset: 0; overflow: hidden; }
-#glCanvas { width: 100%; height: 100%; display: block; }
+#glCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
 
 /* Hide in-game chrome cleanly while on Main Menu */
 body.menu-active .topbar,
@@ -749,7 +749,7 @@ body.menu-active .box-badge {
 @media (max-width: 1260px) and (min-width: 821px) {
   .left-dock { left: 10px; right: 284px; margin: 0; max-width: none; min-width: 0; }
   .left-dock.collapsed { transform: translateY(calc(100% + 22px)); }
-  .cab-radio { left: auto; right: 10px; bottom: auto; top: 106px; width: 220px; }
+  .cab-radio { left: auto; right: 10px; bottom: auto; top: 280px; width: 220px; }
 }
 
 /* MOBILE RESPONSIVE (390x844 verified — zero horizontal overflow!) */
@@ -762,7 +762,8 @@ body.menu-active .box-badge {
   .top-actions .seg { display: none; }
   .cab-radio { display: none; }
   .inspect-card { display: none; }
-  .ops-panel { right: 8px; left: 8px; bottom: auto; top: 152px; width: auto; }
+  .ops-panel { right: 8px; left: 8px; bottom: auto; top: 188px; width: auto; }
+  .minimap-wrap { display: none; }
   .left-dock {
     left: 6px; right: 6px; bottom: 6px; transform: none; margin: 0;
     width: auto; max-width: none; min-width: 0;
