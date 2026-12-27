@@ -868,3 +868,109 @@ body.menu-active .unit-arcade-card {
   border-radius: 3px; padding: 1px 5px; font: 800 8.5px/1.1 var(--ui); cursor: pointer; margin-left: 6px;
 }
 .mb-mute:hover { border-color: var(--amber-bright); color: var(--amber-bright); }
+
+/* ============================================================================
+   v1.0k — UNIVERSAL ENTITY DATA CARDS (Buildings · Citizens · Emergency Units)
+   ============================================================================ */
+.uac-thought {
+  margin: 0 8px 7px; padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.06); border-left: 3px solid var(--sky);
+  border-radius: 4px; font: 600 10.6px/1.38 var(--font); color: #e2ecf7; font-style: italic;
+}
+.uac-list {
+  margin: 0 8px 7px; padding: 4px 5px;
+  background: var(--lcd-bg); border: 1px solid #2c3e52; border-radius: 4px;
+  font: 700 9.3px/1.45 var(--ui); color: #bcd0e6; max-height: 108px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.uac-list-txt { padding: 1px 4px; }
+.uac-list-btn {
+  width: 100%; text-align: left; flex-shrink: 0; min-height: 20px;
+  background: rgba(30, 48, 70, 0.72); border: 1px solid #2e4560; border-radius: 3px;
+  color: #dceaff; padding: 3px 6px; font: 700 9.2px/1.3 var(--ui);
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.uac-list-btn:hover {
+  background: rgba(255, 180, 0, 0.16); border-color: var(--cat-yellow); color: var(--amber-bright);
+}
+
+/* ============================================================================
+   v1.2a — PASS 2: City Row, Fleet Tech Strip, Contract Pill, World Badges
+   ============================================================================ */
+.tool-grid.city-row {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.fleet-tech-strip {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+}
+.tech-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  background: linear-gradient(180deg, #1b2f45, #122132);
+  border: 1px solid #3c5b7c; border-left: 3px solid var(--sky);
+  border-radius: 4px; padding: 5px 7px; color: #e2ecf7; cursor: pointer;
+  font: 800 9.4px/1.15 var(--ui); text-align: left;
+}
+.tech-btn:hover { border-color: var(--amber-bright); }
+.tech-btn.owned { border-color: var(--ok); border-left-color: var(--ok); background: rgba(22, 68, 42, 0.65); }
+.tech-btn small { display: block; font: 700 8.4px/1.1 var(--ui); color: #9db6cf; }
+
+/* Compact pinned Contract Tracker Pill */
+body.menu-active .contract-hud-pill,
+body.menu-active .world-badge-layer {
+  opacity: 0; pointer-events: none; visibility: hidden;
+}
+.contract-hud-pill {
+  position: fixed; left: 12px; top: 68px; width: 224px; z-index: 16;
+  display: flex; flex-direction: column; gap: 3px;
+  background: rgba(11, 20, 32, 0.90);
+  border: 1.5px solid var(--cat-yellow); border-left: 4px solid var(--cat-yellow);
+  border-radius: 6px; padding: 6px 9px; color: #f1f5f9;
+  cursor: pointer; text-align: left;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+}
+.contract-hud-pill:hover { filter: brightness(1.1); }
+.chp-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font: 900 10px/1.1 var(--ui); }
+.chp-top strong { color: var(--ok); font-size: 9.2px; }
+.chp-bar { height: 5px; background: #1c2c40; border-radius: 99px; overflow: hidden; }
+.chp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #4ade80); transition: width 0.25s ease; }
+.chp-sub { font: 700 8.8px/1.1 var(--ui); color: #a9c0d8; }
+
+/* In-world floating alert/tier micro-badges */
+.world-badge-layer { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
+.wb-badge {
+  position: fixed; left: 0; top: 0; padding: 2px 5px; border-radius: 4px;
+  background: rgba(12, 20, 32, 0.88); border: 1px solid var(--cat-yellow);
+  color: #fde68a; font: 900 9.5px/1.1 var(--ui); white-space: nowrap;
+  will-change: transform; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.wb-badge.wb-alert { border-color: #f87171; color: #fecaca; background: rgba(68, 16, 20, 0.92); }
+.wb-badge.wb-tier { border-color: var(--cat-yellow); color: #fde047; }
+
+/* Contracts modal cards */
+.contract-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 9px; }
+.contract-card {
+  background: linear-gradient(180deg, #162538, #0f1a29);
+  border: 1.5px solid #354e6b; border-top: 3px solid var(--cat-yellow);
+  border-radius: 6px; padding: 10px 11px; display: flex; flex-direction: column; gap: 6px;
+}
+.contract-card.pinned { border-color: var(--sky); box-shadow: 0 0 12px rgba(56, 189, 248, 0.25); }
+.cc-head { display: flex; justify-content: space-between; align-items: center; font: 900 11.5px/1.2 var(--ui); }
+.cc-desc { font-size: 10.6px; color: #b8cde3; }
+.cc-reward { font: 800 10.2px/1.1 var(--ui); color: var(--ok); }
+.island-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 7px; margin-top: 8px; }
+.island-pill {
+  background: rgba(15, 29, 44, 0.9); border: 1px solid #34506d; border-radius: 5px;
+  padding: 7px 9px; font: 800 10px/1.25 var(--ui); color: #9db6cf;
+}
+.island-pill.found { border-color: var(--ok); color: #bbf7d0; background: rgba(19, 59, 36, 0.7); }
+
+@media (max-width: 820px) {
+  .tool-grid.city-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fleet-tech-strip { grid-template-columns: 1fr; }
+  .contract-hud-pill { display: none; }
+}
+.u-badge.st-ALERT {
+  background: rgba(248, 113, 113, 0.24); border: 1px solid #f87171; color: #fecaca;
+  animation: uAlertPulse 0.9s steps(2) infinite;
+}
+@keyframes uAlertPulse { 50% { opacity: 0.5; } }

@@ -27,7 +27,7 @@
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=1.0j" />
+  <link rel="stylesheet" href="./city.css?v=1.2a" />
   <script type="importmap">
     {
       "imports": {
@@ -156,6 +156,7 @@
           <button data-speed="2" title="Brisk Speed (2.5 min/day)">2×</button>
           <button data-speed="4" title="Fast Speed (75s/day)">4×</button>
         </div>
+        <button class="top-btn" id="btnContracts" title="Active Contracts & Outer Island Expeditions">📋 <span id="hudContractCnt">0</span></button>
         <button class="top-btn" id="btnPop" title="Citizens: Homes, Jobs, Live Movement & Wallets">👥 Citizens</button>
         <button class="top-btn" id="btnEcon" title="Economy, Supply Chain & Heavy Fleet">🚜 Ledger</button>
         <button class="top-btn hall-btn" id="btnHall" title="Global Live Leaderboard">🏆 <span id="hudScore">0</span></button>
@@ -205,8 +206,8 @@
           <div class="tool-grid earth-row">
             <button class="tool-btn t-earth active" data-tool="dig"><span class="t-ico">⛏</span><strong>Mine Pit</strong><small>Box-dig Dirt &amp; Ore</small></button>
             <button class="tool-btn t-sea" data-tool="dump"><span class="t-ico">🌊</span><strong>Expand Sea</strong><small>Dump Dirt → Land</small></button>
-            <button class="tool-btn t-city" data-tool="road"><span class="t-ico">🛣</span><strong>City Street</strong><small>$12 · Crosswalks</small></button>
-            <button class="tool-btn t-earth" data-tool="gravel"><span class="t-ico">🪨</span><strong>Gravel Road</strong><small>$6 · Truck Bypass</small></button>
+            <button class="tool-btn t-city" data-tool="road"><span class="t-ico">🛣</span><strong>City Street</strong><small>$12 · Cars &amp; Walkers</small></button>
+            <button class="tool-btn t-earth" data-tool="gravel"><span class="t-ico">🪨</span><strong>Utility Road</strong><small>$6 · Heavy Equip Only</small></button>
             <button class="tool-btn t-util" data-tool="clear"><span class="t-ico">🧹</span><strong>Unmark</strong><small>Clear Zone Box</small></button>
             <button class="tool-btn t-danger" data-tool="bulldoze"><span class="t-ico">💥</span><strong>Demolish</strong><small>Clear Structure</small></button>
             <button class="tool-btn t-sky" data-tool="inspect"><span class="t-ico">🔍</span><strong>Blueprint</strong><small>Inspect Flow/Ore</small></button>
@@ -234,11 +235,12 @@
           </div>
         </section>
 
-        <!-- TAB 3: CITY HOUSING, FARMS & EMERGENCY SERVICES -->
+        <!-- TAB 3: CITY HOUSING, FARMS, PARKS & EMERGENCY SERVICES -->
         <section class="dock-sec" data-tab-panel="city">
-          <div class="tool-grid">
+          <div class="tool-grid city-row">
             <button class="tool-btn t-city" data-tool="settlement"><span class="t-ico">🏘</span><strong>Settlement</strong><small>$700 · 24 Homes</small></button>
             <button class="tool-btn t-green" data-tool="farm"><span class="t-ico">🌾</span><strong>Colony Farm</strong><small>$600 · +62 Food</small></button>
+            <button class="tool-btn t-green" data-tool="city_park"><span class="t-ico">🌳</span><strong>City Park</strong><small>$350 · +Mood/Rec</small></button>
             <button class="tool-btn t-sky" data-tool="market_rec"><span class="t-ico">🏪</span><strong>Market Plaza</strong><small>$850 · Shops+Rec</small></button>
             <button class="tool-btn t-city" data-tool="police_hq"><span class="t-ico">🚓</span><strong>Police HQ</strong><small>$900 · Cruiser</small></button>
             <button class="tool-btn t-danger" data-tool="fire_depot"><span class="t-ico">🚒</span><strong>Fire Depot</strong><small>$1050 · Engine</small></button>
@@ -246,7 +248,7 @@
           </div>
         </section>
 
-        <!-- TAB 4: BUY / SELL / ASSIGN HEAVY EXCAVATIONPRO FLEET ROSTER -->
+        <!-- TAB 4: BUY / SELL / ASSIGN / UPGRADE HEAVY EXCAVATIONPRO FLEET ROSTER -->
         <section class="dock-sec" data-tab-panel="fleet">
           <div class="fleet-tab-top">
             <div class="fleet-tab-summary" id="fleetTabSummary">Fleet: 1 Exc · 1 Trk · 1 Doz · Op Cost: $33/day</div>
@@ -256,6 +258,7 @@
               <button class="fleet-btn compact" data-buy-veh="bulldozer"><span>🚜 +BULLDOZER</span><small>$550 · 9P</small></button>
             </div>
           </div>
+          <div class="fleet-tech-strip" id="fleetTechStrip" aria-label="Fleet Workshop Tech Upgrades"></div>
           <div class="fleet-roster-strip" id="fleetTabRoster" aria-label="Owned Heavy Equipment Units"></div>
         </section>
       </div>
@@ -278,6 +281,14 @@
       </div>
     </div>
 
+    <!-- PINNED ACTIVE CONTRACT TRACKER PILL -->
+    <button class="contract-hud-pill" id="contractHudPill" type="button" title="Open Contracts &amp; Expeditions">
+      <div class="chp-top"><span id="chpTitle">📋 Shoreline Reclamation</span><strong id="chpReward">+$850</strong></div>
+      <div class="chp-bar"><i id="chpFill" style="width:0%"></i></div>
+      <div class="chp-sub" id="chpSub">0 / 6 tiles</div>
+    </button>
+
+    <div id="worldBadgeLayer" class="world-badge-layer" aria-hidden="true"></div>
     <div id="floaterLayer" class="floater-layer" aria-hidden="true"></div>
     <div id="unitArcadeCard" class="unit-arcade-card" aria-live="polite"></div>
     <div id="boxSelectBadge" class="box-badge"></div>
@@ -287,7 +298,7 @@
       <div id="mayorBanner" class="mayor-banner" aria-live="polite"></div>
       <div id="inspectCard" class="inspect-card">
         <strong>ExcavationPro 3D Controls</strong><br>
-        Left-drag: Mine Box / Expand Island · Right-drag or Q/E: Orbit 360° · WASD: Pan · Scroll: Zoom
+        Click anything for live data cards · Left-drag: Mine Box / Expand Island · Right-drag or Q/E: Orbit 360° · WASD: Pan · Scroll: Zoom
       </div>
       <div id="eventFeed" class="event-feed"></div>
     </div>
@@ -478,7 +489,19 @@
     </div>
   </div>
 
-  <script src="./radio.js?v=1.0j"></script>
-  <script type="module" src="./src/main.js?v=1.0j"></script>
+  <!-- CONTRACTS & OUTER ISLAND EXPEDITIONS MODAL -->
+  <div class="modal-backdrop" id="contractsModal">
+    <div class="modal-card blueprint-win">
+      <div class="hazard-strip" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2>📋 CONTRACTS &amp; ARCHIPELAGO EXPEDITIONS</h2>
+        <button class="close-btn" data-close-modal>✕</button>
+      </div>
+      <div class="modal-body" id="contractsModalBody"></div>
+    </div>
+  </div>
+
+  <script src="./radio.js?v=1.2a"></script>
+  <script type="module" src="./src/main.js?v=1.2a"></script>
 </body>
 </html>

@@ -3,12 +3,12 @@
 // Delta-Compressed Browser Save (<10KB) + Share Codes + Global Live Leaderboard.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.0j';
-import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.0j';
-import { LatticeCitySim, BUILDINGS, VEHICLE_CATALOG } from './sim.js?v=1.0j';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.2a';
+import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.2a';
+import { LatticeCitySim, BUILDINGS, VEHICLE_CATALOG, FLEET_UPGRADES } from './sim.js?v=1.2a';
 import {
   SoundEngine, MayorAnnouncer, EnvironmentController, loadOptions, saveOptions,
-} from './audio_env.js?v=1.0j';
+} from './audio_env.js?v=1.2a';
 
 export const GAME_VERSION = 'v1.0';
 const SAVE_KEY = 'lc-v10-delta-save';
@@ -183,6 +183,9 @@ class LatticeCityApp {
 
     this.bldgMeshes = new Map();
     this.vehMeshes = new Map();
+    this._nightWindowMats = [];
+    this._worldBadges = [];
+    this._headlightTex = this._makeBeamTexture();
     this.selectedVehicleId = null;
     this.assigningVehicleId = null;
     this._fleetUiSig = '';
@@ -270,6 +273,7 @@ class LatticeCityApp {
     this.walkerGroup = new THREE.Group();
     this.scene.add(this.bldgGroup, this.vehGroup, this.walkerGroup);
     this._initWalkerMeshes();
+    this._initBargeMesh();
     this.fx = new ParticleSystem(this.scene);
 
     this._onResize();
@@ -296,6 +300,7 @@ class LatticeCityApp {
   _clearSceneActors() {
     for (const grp of this.bldgMeshes.values()) this.bldgGroup.remove(grp);
     this.bldgMeshes.clear();
+    this._nightWindowMats = [];
     for (const rig of this.vehMeshes.values()) this.vehGroup.remove(rig.root);
     this.vehMeshes.clear();
   }
@@ -552,19 +557,259 @@ class LatticeCityApp {
     }
   }
 
+  _makeBeamTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 64, 0, 0);
+    grad.addColorStop(0.0, 'rgba(255,244,196,0.78)');
+    grad.addColorStop(0.55, 'rgba(255,235,168,0.28)');
+    grad.addColorStop(1.0, 'rgba(255,228,150,0.0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(26, 64); ctx.lineTo(38, 64); ctx.lineTo(62, 0); ctx.lineTo(2, 0); ctx.closePath();
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  _buildCityParkMesh() {
+    const grp = new THREE.Group();
+    const pad = new THREE.Mesh(
+      new THREE.BoxGeometry(TILE * 0.94, 0.28, TILE * 0.94),
+      new THREE.MeshStandardMaterial({ color: 0x3b8c42, roughness: 0.9, flatShading: true }),
+    );
+    pad.position.y = 0.14; pad.receiveShadow = true;
+    grp.add(pad);
+
+    // Cross stone walkways
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0xc2b8a3, roughness: 0.92, flatShading: true });
+    const pw1 = new THREE.Mesh(new THREE.BoxGeometry(TILE * 0.94, 0.08, 1.0), pathMat);
+    const pw2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, TILE * 0.94), pathMat);
+    pw1.position.y = 0.28; pw2.position.y = 0.28;
+    grp.add(pw1, pw2);
+
+    // Center fountain basin + sparkling water
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0xd0d6de, roughness: 0.7, flatShading: true }));
+    rim.position.y = 0.44;
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.15 }));
+    water.position.y = 0.48;
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.75, 6), new THREE.MeshStandardMaterial({ color: 0xe2f4ff, roughness: 0.4 }));
+    spout.position.y = 0.78;
+    grp.add(rim, water, spout);
+
+    // 2 layered park pines in opposite corners
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.9, flatShading: true });
+    const c1Mat = new THREE.MeshStandardMaterial({ color: 0x225828, roughness: 0.85, flatShading: true });
+    const c2Mat = new THREE.MeshStandardMaterial({ color: 0x35823b, roughness: 0.8, flatShading: true });
+    for (const [px, pz] of [[-1.55, -1.55], [1.55, 1.55]]) {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.0, 5), trunkMat);
+      tr.position.set(px, 0.7, pz);
+      const l1 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.3, 6), c1Mat);
+      l1.position.set(px, 1.55, pz);
+      const l2 = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.2, 6), c2Mat);
+      l2.position.set(px, 2.35, pz);
+      tr.castShadow = l1.castShadow = l2.castShadow = true;
+      grp.add(tr, l1, l2);
+    }
+
+    // Warm park lantern pole
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 5), new THREE.MeshStandardMaterial({ color: 0x25303d }));
+    pole.position.set(-1.55, 1.4, 1.55);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
+    bulb.position.set(-1.55, 2.65, 1.55);
+    grp.add(pole, bulb);
+
+    applyArcadeCelMaterial(grp, { fog: true });
+    attachHullOutline(grp, { color: 0x0b1018, px: 1.0 });
+    return grp;
+  }
+
+  _makeWindowStripTexture(isInd = false) {
+    if (this._winTexCache && this._winTexCache[isInd ? 1 : 0]) return this._winTexCache[isInd ? 1 : 0];
+    if (!this._winTexCache) this._winTexCache = [null, null];
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 16;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 64, 16);
+    const cols = isInd ? [255, 164, 68] : [255, 224, 132];
+    const panes = isInd ? [[6, 5, 10, 6], [27, 5, 10, 6], [48, 5, 10, 6]] : [[4, 4, 8, 7], [18, 4, 8, 7], [34, 4, 8, 7], [50, 4, 8, 7]];
+    for (const [x, y, w, h] of panes) {
+      const g = ctx.createRadialGradient(x + w / 2, y + h / 2, 0.5, x + w / 2, y + h / 2, w);
+      g.addColorStop(0, `rgba(${cols[0]},${cols[1]},${cols[2]},0.95)`);
+      g.addColorStop(1, `rgba(${cols[0]},${cols[1]},${cols[2]},0.0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+      ctx.fillStyle = `rgba(${cols[0]},${cols[1]},${cols[2]},0.82)`;
+      ctx.fillRect(x, y, w, h);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.needsUpdate = true;
+    this._winTexCache[isInd ? 1 : 0] = tex;
+    return tex;
+  }
+
+  _attachNightWindows(grp, type, coreMdl = null) {
+    const glowTypes = new Set(['settlement', 'market_rec', 'hospital', 'police_hq', 'fire_depot', 'mine_tower', 'smelter', 'diesel_gen', 'depot']);
+    if (!glowTypes.has(type)) return;
+    const isInd = type === 'smelter' || type === 'diesel_gen' || type === 'depot';
+    const wMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      map: this._makeWindowStripTexture(isInd),
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this._nightWindowMats.push(wMat);
+    let hx = type === 'mine_tower' || type === 'police_hq' ? 1.85 : 3.9;
+    let hz = hx;
+    let wy = type === 'mine_tower' ? 3.2 : (isInd ? 1.65 : 2.6);
+    if (coreMdl) {
+      const box = new THREE.Box3().setFromObject(coreMdl);
+      if (isFinite(box.max.x) && box.max.x > 0.5) {
+        hx = Math.max(1.2, (box.max.x - box.min.x) * 0.5 + 0.06);
+        hz = Math.max(1.2, (box.max.z - box.min.z) * 0.5 + 0.06);
+        wy = Math.max(1.1, box.min.y + (box.max.y - box.min.y) * (isInd ? 0.36 : 0.52));
+      }
+    }
+    const spanX = Math.max(1.1, hx * 1.15);
+    const spanZ = Math.max(1.1, hz * 1.15);
+    const wh = isInd ? 0.72 : 0.68;
+    const faces = [
+      [0, wy, hz, spanX, 0],
+      [0, wy, -hz, spanX, Math.PI],
+      [hx, wy, 0, spanZ, Math.PI / 2],
+      [-hx, wy, 0, spanZ, -Math.PI / 2],
+    ];
+    for (const [ox, oy, oz, sp, ry] of faces) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(sp, wh), wMat);
+      m.position.set(ox, oy, oz);
+      m.rotation.y = ry;
+      m.userData.isAfterburner = true;
+      grp.add(m);
+    }
+  }
+
+  _initBargeMesh() {
+    const grp = new THREE.Group();
+    const hull = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 1.35, 11.4),
+      new THREE.MeshStandardMaterial({ color: 0x1e2c40, roughness: 0.65, flatShading: true }),
+    );
+    hull.position.y = 0.45; hull.castShadow = true;
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(4.56, 0.34, 11.5),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5, flatShading: true }),
+    );
+    stripe.position.y = 0.86;
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(4.0, 0.16, 10.8),
+      new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.85 }),
+    );
+    deck.position.y = 1.15;
+    const bridge = new THREE.Mesh(
+      new THREE.BoxGeometry(2.9, 2.2, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0xeaf0f7, roughness: 0.6, flatShading: true }),
+    );
+    bridge.position.set(0, 2.3, -3.5); bridge.castShadow = true;
+    const bridgeWin = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.65, 2.28),
+      new THREE.MeshBasicMaterial({ color: 0xffe48f }),
+    );
+    bridgeWin.position.set(0, 2.85, -3.5);
+    const mast = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 2.8, 0.26),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b }),
+    );
+    mast.position.set(0, 4.4, -3.5);
+    grp.add(hull, stripe, deck, bridge, bridgeWin, mast);
+
+    // 6 Steel Part cargo container slots (visible proportionally to cargoLoaded!)
+    this._bargeContainers = [];
+    const cCols = [0xc8553d, 0x3b82f6, 0xf59e0b, 0x10b981, 0x8b5cf6, 0x64748b];
+    for (let k = 0; k < 6; k++) {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 1.15, 2.05),
+        new THREE.MeshStandardMaterial({ color: cCols[k], roughness: 0.65, flatShading: true }),
+      );
+      const col = k % 2, row = Math.floor(k / 2);
+      box.position.set(col === 0 ? -0.92 : 0.92, 1.82, -0.7 + row * 2.25);
+      box.castShadow = true;
+      grp.add(box);
+      this._bargeContainers.push(box);
+    }
+
+    // Navigation lights (port red / starboard green)
+    const navR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    navR.position.set(-2.15, 1.35, 5.1);
+    const navG = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    navG.position.set(2.15, 1.35, 5.1);
+    grp.add(navR, navG);
+
+    attachHullOutline(grp, { color: 0x0b1018, px: 1.1 });
+    grp.visible = false;
+    this.bargeMesh = grp;
+    this.scene.add(grp);
+  }
+
+  _syncBargeMesh() {
+    if (!this.bargeMesh || !this.sim?.barge) return;
+    const bg = this.sim.barge;
+    this.bargeMesh.visible = bg.state !== 'away';
+    if (!this.bargeMesh.visible) return;
+    this.bargeMesh.position.set(bg.x, SEA_LEVEL + Math.sin(this.elapsed * 1.4) * 0.08, bg.z);
+    this.bargeMesh.rotation.order = 'YXZ';
+    this.bargeMesh.rotation.y = bg.yaw || 0;
+    this.bargeMesh.rotation.z = Math.sin(this.elapsed * 1.1) * 0.025;
+    this.bargeMesh.rotation.x = Math.cos(this.elapsed * 0.9) * 0.015;
+    const showCnt = Math.min(6, Math.ceil((bg.cargoLoaded || 0) / 3));
+    for (let k = 0; k < this._bargeContainers.length; k++) {
+      this._bargeContainers[k].visible = bg.state === 'docked' || bg.state === 'departing' ? k < Math.max(1, showCnt) : k < 2;
+    }
+  }
+
   _syncBuildings() {
     const alive = new Set();
     for (const b of this.sim.buildings) {
       alive.add(b.id);
+      const lv = b.level || 1;
       let grp = this.bldgMeshes.get(b.id);
       if (!grp) {
         grp = new THREE.Group();
-        const mdl = this._instantiateModel(b.type, 1.1);
-        // Scale buildings cleanly to 5.2m parcels (2x2 = 10.4m city blocks)
-        mdl.scale.setScalar(1.22);
+        const mdl = b.type === 'city_park' ? this._buildCityParkMesh() : this._instantiateModel(b.type, 1.1);
+        if (b.type !== 'city_park') mdl.scale.setScalar(1.22);
+        mdl.userData.isCoreModel = true;
         grp.add(mdl);
+        this._attachNightWindows(grp, b.type, mdl);
+        // Subtle upgrade tier rooftop collar (shown for Lv2/Lv3!)
+        const collar = new THREE.Mesh(
+          new THREE.BoxGeometry(b.size > 1 ? 4.4 : 2.5, 0.45, b.size > 1 ? 4.4 : 2.5),
+          new THREE.MeshStandardMaterial({ color: 0xffc233, roughness: 0.45, metalness: 0.25 }),
+        );
+        collar.position.y = b.size > 1 ? 6.2 : 4.4;
+        collar.visible = false;
+        collar.userData.isTierCap = true;
+        grp.add(collar);
+        grp.userData.bldgId = b.id;
+        grp.userData.level = lv;
         this.bldgGroup.add(grp);
         this.bldgMeshes.set(b.id, grp);
+      }
+      if (grp.userData.level !== lv) {
+        grp.userData.level = lv;
+        const core = grp.children.find((c) => c.userData?.isCoreModel);
+        if (core && b.type !== 'city_park') core.scale.set(1.22, 1.22 * (1 + (lv - 1) * 0.16), 1.22);
+        const cap = grp.children.find((c) => c.userData?.isTierCap);
+        if (cap) {
+          cap.visible = lv >= 2;
+          cap.material.color.setHex(lv >= 3 ? 0x38bdf8 : 0xffc233);
+          cap.position.y = (b.size > 1 ? 6.2 : 4.4) * (1 + (lv - 1) * 0.14);
+        }
       }
       const wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
       const wz = (b.tz + b.size * 0.5) * TILE - HALF_WORLD;
@@ -647,6 +892,42 @@ class LatticeCityApp {
       root.scale.setScalar(0.84);
     }
 
+    // Soft additive night headlight beams for every vehicle
+    if (this._headlightTex) {
+      const hlGeo = new THREE.PlaneGeometry(1.75, 4.6);
+      hlGeo.rotateX(-Math.PI / 2);
+      const hlMat = new THREE.MeshBasicMaterial({
+        map: this._headlightTex,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const hl = new THREE.Mesh(hlGeo, hlMat);
+      hl.position.set(0, 0.22, v.isCity ? 3.5 : 4.1);
+      hl.userData.isAfterburner = true;
+      root.add(hl);
+      refs.headlights = hl;
+      refs.headlightMat = hlMat;
+    }
+
+    // Additive emergency siren ground halo for Police / Fire / Ambulance
+    if (v.kind === 'police_car' || v.kind === 'fire_truck' || v.kind === 'ambulance') {
+      const hGeo = new THREE.CircleGeometry(2.8, 12);
+      hGeo.rotateX(-Math.PI / 2);
+      const hMatA = new THREE.MeshBasicMaterial({ color: v.kind === 'police_car' ? 0x3b82f6 : 0xef4444, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false });
+      const hMatB = new THREE.MeshBasicMaterial({ color: v.kind === 'ambulance' ? 0xe0f2fe : 0xef4444, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false });
+      const haloA = new THREE.Mesh(hGeo, hMatA);
+      const haloB = new THREE.Mesh(hGeo, hMatB);
+      haloA.position.set(-0.5, 0.16, 0); haloB.position.set(0.5, 0.16, 0);
+      haloA.visible = haloB.visible = false;
+      haloA.userData.isAfterburner = haloB.userData.isAfterburner = true;
+      root.add(haloA, haloB);
+      refs.sirenHaloA = haloA;
+      refs.sirenHaloB = haloB;
+    }
+
     this.vehGroup.add(root);
     return refs;
   }
@@ -697,8 +978,20 @@ class LatticeCityApp {
         }
       }
       if (rig.beaconA && rig.beaconB) {
-        rig.beaconA.visible = strobe;
-        rig.beaconB.visible = !strobe;
+        // Light bars & ground halos ONLY flash when the unit is actually answering a real call
+        const on = !!v.siren;
+        rig.beaconA.visible = on && strobe;
+        rig.beaconB.visible = on && !strobe;
+        if (rig.sirenHaloA && rig.sirenHaloB) {
+          rig.sirenHaloA.visible = on && strobe;
+          rig.sirenHaloB.visible = on && !strobe;
+        }
+      }
+      if (rig.headlights && rig.headlightMat) {
+        const g = this.env ? this.env.streetGlow : 0;
+        const showHl = g > 0.22 && !v.resting;
+        rig.headlights.visible = showHl;
+        if (showHl) rig.headlightMat.opacity = Math.min(0.68, g * 0.72);
       }
     }
     for (const [id, rig] of this.vehMeshes.entries()) {
@@ -747,7 +1040,7 @@ class LatticeCityApp {
     this.setView('overview');
     this._updateHUD(true);
     this._renderFleetRosterUI(true);
-    this._setToast('Lattice City 3D v1.0 Online — Click any Excavator, Truck or Dozer to inspect & assign!');
+    this._setToast('Lattice City 3D v1.2 Online — Click any building, citizen, vehicle or barge for live data!');
     if (this.mayor) {
       setTimeout(() => {
         if (!this.inMainMenu && this.mayor) {
@@ -877,10 +1170,11 @@ class LatticeCityApp {
           }
           return;
         }
-        // 2. Physical 3D Click on Heavy Equipment (Excavator, Dump Truck, Bulldozer) -> opens floating Arcade Card!
-        const pickedVeh = this._pickHeavyVehicleAtPointer();
-        if (pickedVeh) {
-          this.selectVehicle(pickedVeh.id, false);
+        // 2. Physical 3D click on ANY entity: heavy rigs, service vehicles, commuters, citizens, buildings
+        const picked = this._pickAnyEntityAtPointer();
+        if (picked) {
+          if (picked.type === 'vehicle') this.selectVehicle(picked.id, false);
+          else this.selectEntity(picked.type, picked.id);
           return;
         }
         this.painting = true;
@@ -918,6 +1212,9 @@ class LatticeCityApp {
       this._raycastHover();
       if (this.painting && this.hoverTile && (this.tool === 'road' || this.tool === 'gravel' || this.tool === 'bulldoze')) {
         this._applyToolAt(this.hoverTile.x, this.hoverTile.z, false);
+      } else if (!this.painting && !this.draggingCam && !this.panningCam) {
+        const hit = this._pickAnyEntityAtPointer();
+        this.canvas.style.cursor = hit ? 'pointer' : (this.assigningVehicleId ? 'crosshair' : 'default');
       }
     });
 
@@ -979,6 +1276,190 @@ class LatticeCityApp {
     this.goalTarget.z = Math.max(-lim, Math.min(lim, this.goalTarget.z));
   }
 
+  _pickAnyEntityAtPointer() {
+    if (!this.sim || this.inMainMenu) return null;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const ray = this.raycaster.ray;
+    const pt = new THREE.Vector3();
+    let best = null, bestScore = 1e9;
+    for (const p of this.sim.walkers) {
+      if (p.indoors) continue;
+      pt.set(p.rx, this.terrain.heightAtWorld(p.rx, p.rz) + 0.95, p.rz);
+      const d = ray.distanceToPoint(pt);
+      if (d < 0.85 && d / 0.85 < bestScore) { bestScore = d / 0.85; best = { type: 'citizen', id: p.citizenId }; }
+    }
+    for (const v of this.sim.vehicles) {
+      if (v.parked) continue;
+      const vx = v.rx != null ? v.rx : v.x;
+      const vz = v.rz != null ? v.rz : v.z;
+      pt.set(vx, this.terrain.heightAtWorld(vx, vz) + 1.1, vz);
+      const d = ray.distanceToPoint(pt);
+      const r = v.isCity ? 2.2 : 3.0;
+      if (d < r && d / r < bestScore) { bestScore = d / r; best = { type: v.isCity ? 'service' : 'vehicle', id: v.id }; }
+    }
+    // Check clickable 3D Harbor Cargo Barge
+    if (this.sim.barge && this.sim.barge.state !== 'away') {
+      pt.set(this.sim.barge.x, SEA_LEVEL + 1.4, this.sim.barge.z);
+      const d = ray.distanceToPoint(pt);
+      if (d < 5.2 && d / 5.2 < bestScore) { bestScore = d / 5.2; best = { type: 'barge', id: 1 }; }
+    }
+    if (best) return best;
+    const tool = this.tool;
+    const allowBldg = !(tool === 'bulldoze' || tool === 'road' || tool === 'gravel' || BUILDINGS[tool]);
+    if (allowBldg) {
+      const hits = this.raycaster.intersectObjects(this.bldgGroup.children, true);
+      for (const h of hits) {
+        let o = h.object;
+        while (o && (!o.userData || o.userData.bldgId === undefined)) o = o.parent;
+        if (o) return { type: 'building', id: o.userData.bldgId };
+      }
+      // Reliable tile-lot fallback so clicking anywhere on a building pad opens its Data Card!
+      if (this.hoverTile && this.terrain.inBounds(this.hoverTile.x, this.hoverTile.z)) {
+        const bid = this.terrain.bldg[this.terrain.idx(this.hoverTile.x, this.hoverTile.z)];
+        if (bid) return { type: 'building', id: bid };
+      }
+    }
+    return null;
+  }
+
+  selectEntity(type, id) {
+    if (type === 'vehicle') return this.selectVehicle(id, false);
+    this.selectedVehicleId = null;
+    this.assigningVehicleId = null;
+    this.selectedEntity = { type, id };
+    this.sound.playClick();
+    this._unitCardSig = '';
+    this._renderUnitArcadeCard(true);
+    this._renderFleetRosterUI(true);
+    return this.selectedEntity;
+  }
+
+  _renderEntityCard(force = false) {
+    const card = $('unitArcadeCard');
+    const se = this.selectedEntity;
+    if (!card || !se) return;
+    const sim = this.sim;
+    const t = this.terrain;
+    let meta = null, ax = 0, ay = 4, az = 0, ringY = 0, ringScale = 1;
+    const bCenter = (b) => ({ x: (b.tx + b.size * 0.5) * TILE - HALF_WORLD, z: (b.tz + b.size * 0.5) * TILE - HALF_WORLD });
+    if (se.type === 'building') {
+      const b = sim.buildings.find((x) => x.id === se.id);
+      if (!b) { this.selectVehicle(null); return; }
+      meta = sim.getBuildingMeta(b.id);
+      const c = bCenter(b);
+      ax = c.x; az = c.z; ringY = b.y; ay = b.y + (b.size > 1 ? 9 : 7); ringScale = b.size * 1.5;
+    } else if (se.type === 'citizen') {
+      meta = sim.getCitizenMeta(se.id);
+      if (!meta) { this.selectVehicle(null); return; }
+      const p = sim.walkers.find((w) => w.citizenId === se.id);
+      if (p && !p.indoors) {
+        ax = p.rx; az = p.rz; ringY = t.heightAtWorld(ax, az); ay = ringY + 2.4; ringScale = 0.42;
+      } else {
+        const lb = sim.buildings.find((b) => b.id === meta.locBldgId);
+        if (lb) { const c = bCenter(lb); ax = c.x; az = c.z; ringY = lb.y; ay = lb.y + 8; ringScale = lb.size * 1.5; }
+      }
+    } else if (se.type === 'barge') {
+      meta = sim.getBargeMeta();
+      ax = sim.barge.x; az = sim.barge.z; ringY = SEA_LEVEL + 0.1; ay = SEA_LEVEL + 4.8; ringScale = 3.2;
+    } else if (se.type === 'service') {
+      const v = sim.vehicles.find((u) => u.id === se.id);
+      if (!v) { this.selectVehicle(null); return; }
+      meta = sim.getServiceMeta(v);
+      const hb = v.parked ? sim.buildings.find((b) => b.id === v.homeBldgId) : null;
+      if (hb) { const c = bCenter(hb); ax = c.x; az = c.z; ringY = hb.y; ay = hb.y + 8; ringScale = hb.size * 1.5; }
+      else { ax = v.x; az = v.z; ringY = t.heightAtWorld(ax, az); ay = ringY + 3.2; ringScale = 0.95; }
+    }
+    if (!meta) return;
+    this._entityAnchor = { x: ax, y: ringY, z: az };
+
+    const sig = JSON.stringify(meta);
+    if (force || sig !== this._unitCardSig) {
+      this._unitCardSig = sig;
+      const rowsHtml = meta.rows.map(([k, v, cls]) => `<div class="uac-row"><span>${escapeHtml(k)}</span><strong class="${cls || ''}">${escapeHtml(String(v))}</strong></div>`).join('');
+      const listHtml = (meta.list && meta.list.length)
+        ? `<div class="uac-list">${meta.list.map((x) => {
+          if (x && typeof x === 'object' && x.act) {
+            return `<button class="uac-list-btn" type="button" data-uac="${escapeHtml(x.act)}" data-arg="${x.arg ?? ''}">${escapeHtml(x.label)}</button>`;
+          }
+          const txt = (x && typeof x === 'object') ? x.label : String(x);
+          return `<div class="uac-list-txt">${escapeHtml(txt)}</div>`;
+        }).join('')}</div>`
+        : '';
+      card.innerHTML = `
+        <div class="uac-hazard"></div>
+        <div class="uac-head">
+          <span class="uac-title">${escapeHtml(meta.title)}</span>
+          <span class="u-badge ${meta.badgeCls}">${escapeHtml(meta.badge)}</span>
+          <button class="uac-close" type="button" data-uac="close" title="Close">✕</button>
+        </div>
+        <div class="uac-body">${rowsHtml}</div>
+        ${meta.thought ? `<div class="uac-thought">${escapeHtml(meta.thought)}</div>` : ''}
+        ${listHtml}
+        ${meta.actions && meta.actions.length ? `<div class="uac-actions">${meta.actions.map((a) => `<button class="uac-btn" type="button" data-uac="${a.act}" data-arg="${a.arg ?? ''}">${escapeHtml(a.label)}</button>`).join('')}</div>` : ''}
+      `;
+      card.querySelectorAll('[data-uac]').forEach((btn) => {
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          const act = btn.dataset.uac;
+          const arg = Number(btn.dataset.arg);
+          if (act === 'close') this.selectVehicle(null);
+          else if (act === 'bldg') { this.selectEntity('building', arg); this._panToEntityAnchor(); }
+          else if (act === 'cit') { this.selectEntity('citizen', arg); this._panToEntityAnchor(); }
+          else if (act === 'veh') { this.selectVehicle(arg, true); }
+          else if (act === 'svc') { this.selectEntity('service', arg); }
+          else if (act === 'focus') { this._panToEntityAnchor(); }
+          else if (act === 'upgrade') {
+            const ur = this.sim.upgradeBuilding(arg);
+            if (ur.ok) {
+              this.sound.playSfx('levelup');
+              const b = ur.building;
+              const wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
+              const wz = (b.tz + b.size * 0.5) * TILE - HALF_WORLD;
+              this._spawnFloater(wx, b.y + 4.0, wz, `★ UPGRADED LV${ur.level}!`, 'splash');
+              this._syncBuildings();
+              this._renderEntityCard(true);
+              this._updateHUD(true);
+              this._setToast(`Upgraded ${BUILDINGS[b.type].name} to Level ${ur.level} (${ur.benefit})!`);
+            } else {
+              this.sound.playDeny();
+              this._setToast(ur.reason, true);
+            }
+          }
+        };
+      });
+    }
+    card.classList.add('open');
+
+    if (this.unitSelectRing) {
+      this.unitSelectRing.visible = true;
+      this.unitSelectRing.position.set(ax, ringY + 0.14, az);
+      this.unitSelectRing.scale.setScalar(ringScale * (1 + Math.sin(this.elapsed * 5.5) * 0.06));
+    }
+    if (this.unitAssignRing) this.unitAssignRing.visible = false;
+
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const pv = this._projVec.set(ax, ay, az).project(this.camera);
+    if (pv.z > 1) { card.style.opacity = '0'; return; }
+    card.style.opacity = '1';
+    const cardW = card.offsetWidth || 254;
+    const cardH = card.offsetHeight || 220;
+    const sx = (pv.x * 0.5 + 0.5) * w;
+    const sy = (-pv.y * 0.5 + 0.5) * h;
+    const leftX = Math.max(10, Math.min(w - cardW - 10, sx - cardW * 0.5));
+    const minTop = w <= 820 ? 116 : 66;
+    const topY = Math.max(minTop, Math.min(h - cardH - 118, sy - cardH - 14));
+    card.style.transform = `translate3d(${leftX.toFixed(1)}px, ${topY.toFixed(1)}px, 0)`;
+  }
+
+  _panToEntityAnchor() {
+    if (!this._entityAnchor) this._renderEntityCard(true);
+    const a = this._entityAnchor;
+    if (!a) return;
+    this.goalTarget.set(a.x, Math.max(0.8, a.y), a.z);
+    this.goalDist = Math.min(this.goalDist, 48);
+  }
+
   _pickHeavyVehicleAtPointer() {
     if (!this.sim || this.inMainMenu) return null;
     this.raycaster.setFromCamera(this.pointer, this.camera);
@@ -1001,6 +1482,7 @@ class LatticeCityApp {
   }
 
   selectVehicle(vehId, panTo = false) {
+    this.selectedEntity = null;
     if (!vehId) {
       this.selectedVehicleId = null;
       this.assigningVehicleId = null;
@@ -1036,6 +1518,7 @@ class LatticeCityApp {
   _renderUnitArcadeCard(forceBuild = false) {
     const card = $('unitArcadeCard');
     if (!card) return;
+    if (this.selectedEntity) { this._renderEntityCard(forceBuild); return; }
     const v = this.selectedVehicleId ? this.sim.vehicles.find((u) => u.id === this.selectedVehicleId && !u.isCity) : null;
     if (!v || this.inMainMenu) {
       card.classList.remove('open');
@@ -1186,6 +1669,146 @@ class LatticeCityApp {
         }
       };
     });
+    this._renderFleetTechUI();
+  }
+
+  _renderFleetTechUI() {
+    const strip = $('fleetTechStrip');
+    if (!strip || !this.sim) return;
+    const ft = this.sim.fleetTech || {};
+    strip.innerHTML = Object.values(FLEET_UPGRADES).map((t) => {
+      const owned = !!ft[t.id];
+      return `
+        <button type="button" class="tech-btn ${owned ? 'owned' : ''}" data-tech="${t.id}" ${owned ? 'disabled' : ''}>
+          <span>${t.icon} ${escapeHtml(t.name)}<small>${escapeHtml(t.desc)}</small></span>
+          <strong>${owned ? '✓ ON' : `$${t.cash}·${t.parts}P`}</strong>
+        </button>
+      `;
+    }).join('');
+    strip.querySelectorAll('[data-tech]').forEach((btn) => {
+      btn.onclick = () => {
+        const res = this.sim.buyFleetUpgrade(btn.dataset.tech);
+        if (res.ok) {
+          this.sound.playSfx('levelup');
+          this._renderFleetTechUI();
+          this._updateHUD(true);
+          this._setToast(`${res.tech.icon} Installed ${res.tech.name}!`);
+        } else {
+          this.sound.playDeny();
+          this._setToast(res.reason, true);
+        }
+      };
+    });
+  }
+
+  _renderContractsModal() {
+    const el = $('contractsModalBody');
+    if (!el || !this.sim) return;
+    const list = this.sim.contracts || [];
+    const cardsHtml = list.map((c) => {
+      const pct = Math.round((c.progress01 || 0) * 100);
+      const pinned = this.sim.activeContractId === c.id;
+      return `
+        <div class="contract-card ${pinned ? 'pinned' : ''}">
+          <div class="cc-head"><span>${c.icon} ${escapeHtml(c.title)}</span><span>${pct}%</span></div>
+          <div class="cc-desc">${escapeHtml(c.desc)}</div>
+          <div class="chp-bar"><i style="width:${pct}%"></i></div>
+          <div class="uac-row"><span>${c.current} / ${c.target}</span><span class="cc-reward">${escapeHtml(c.rewardText)}</span></div>
+          <button class="uac-btn ${pinned ? '' : 'assign'}" type="button" data-pin-ct="${c.id}">${pinned ? '📌 Pinned on HUD' : 'Pin to HUD'}</button>
+        </div>
+      `;
+    }).join('');
+
+    const islands = [
+      { id: 'oil_ne', name: '🛢️ Oil Sands Isle (NE)' },
+      { id: 'timber_sw', name: '🌲 Timber Forest Isle (SW)' },
+      { id: 'rock_se', name: '🪨 Granite Peak Isle (SE)' },
+      { id: 'iron_nw', name: '⛏️ Deep Iron Peak (NW)' },
+    ];
+    const disc = new Set(this.sim.discoveredIslands || []);
+    const islHtml = islands.map((x) => `<div class="island-pill ${disc.has(x.id) ? 'found' : ''}">${x.name}<br><small>${disc.has(x.id) ? '✓ Discovered (+$1,500 Grant)' : 'Expand or bridge to claim'}</small></div>`).join('');
+    const bg = this.sim.barge || {};
+
+    el.innerHTML = `
+      <div class="stat-grid" style="margin-bottom:10px">
+        <div class="stat-box"><span>Completed Contracts</span><strong class="ok">${this.sim.contractsCompleted || 0} (Streak ${this.sim.contractStreak || 0})</strong></div>
+        <div class="stat-box"><span>Outer Islands Found</span><strong class="sky">${disc.size} / 4</strong></div>
+        <div class="stat-box"><span>Harbor Barge Market</span><strong class="amber">${escapeHtml(bg.marketLabel || 'Strong')} (${Math.round((bg.marketMult || 1) * 100)}%) · ${bg.tripsCompleted || 0} trips</strong></div>
+      </div>
+      <div class="contract-grid">${cardsHtml}</div>
+      <div style="margin-top:12px;font:900 10.5px/1.2 var(--ui);color:#fde68a">🧭 OUTER PROSPECTING ISLANDS (+$1,500 DISCOVERY GRANT EACH)</div>
+      <div class="island-grid">${islHtml}</div>
+    `;
+    el.querySelectorAll('[data-pin-ct]').forEach((btn) => {
+      btn.onclick = () => {
+        this.sim.pinContract(Number(btn.dataset.pinCt));
+        this.sound.playClick();
+        this._updateHUD(true);
+        this._renderContractsModal();
+      };
+    });
+  }
+
+  _updateContractHudPill() {
+    const pill = $('contractHudPill');
+    if (!pill || !this.sim) return;
+    const c = (this.sim.contracts || []).find((x) => x.id === this.sim.activeContractId) || this.sim.contracts?.[0];
+    if (!c) { pill.style.display = 'none'; return; }
+    pill.style.display = '';
+    const pct = Math.round((c.progress01 || 0) * 100);
+    if ($('chpTitle')) $('chpTitle').textContent = `${c.icon} ${c.title}`;
+    if ($('chpReward')) $('chpReward').textContent = `+$${c.rewardCash}`;
+    if ($('chpFill')) $('chpFill').style.width = `${pct}%`;
+    if ($('chpSub')) $('chpSub').textContent = `${c.current} / ${c.target} (${pct}%)`;
+    if ($('hudContractCnt')) $('hudContractCnt').textContent = String(this.sim.contractsCompleted || 0);
+  }
+
+  _updateWorldBadges() {
+    const layer = $('worldBadgeLayer');
+    if (!layer || !this.sim) return;
+    if (this.inMainMenu || this.camDist > 155) {
+      if (this._worldBadges.length) { layer.innerHTML = ''; this._worldBadges = []; }
+      return;
+    }
+    const items = [];
+    for (const b of this.sim.buildings) {
+      const inc = this.sim.incidents.find((i) => i.bldgId === b.id && i.status !== 'resolved');
+      if (inc) {
+        items.push({ b, text: inc.icon, cls: 'wb-alert' });
+      } else if (b.metrics && !b.metrics.connected) {
+        items.push({ b, text: '🚧', cls: 'wb-alert' });
+      } else if (b.metrics && b.metrics.bottleneck === 'Grid Brownout') {
+        items.push({ b, text: '⚡', cls: 'wb-alert' });
+      } else if ((b.level || 1) >= 2) {
+        items.push({ b, text: `★${b.level}`, cls: 'wb-tier' });
+      }
+      if (items.length >= 8) break;
+    }
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    while (this._worldBadges.length < items.length) {
+      const el = document.createElement('div');
+      el.className = 'wb-badge';
+      layer.appendChild(el);
+      this._worldBadges.push(el);
+    }
+    while (this._worldBadges.length > items.length) {
+      const el = this._worldBadges.pop();
+      el.remove();
+    }
+    const v = this._projVec;
+    for (let i = 0; i < items.length; i++) {
+      const { b, text, cls } = items[i];
+      const el = this._worldBadges[i];
+      const wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
+      const wz = (b.tz + b.size * 0.5) * TILE - HALF_WORLD;
+      v.set(wx, b.y + 6.6 + ((b.level || 1) - 1) * 1.1, wz).project(this.camera);
+      if (v.z > 1) { el.style.opacity = '0'; continue; }
+      el.className = `wb-badge ${cls}`;
+      el.textContent = text;
+      el.style.opacity = '1';
+      el.style.transform = `translate3d(${((v.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * h).toFixed(1)}px, 0) translate(-50%, -100%)`;
+    }
   }
 
   _raycastHover() {
@@ -1368,6 +1991,7 @@ class LatticeCityApp {
     let html = `<strong>Tile (${tx}, ${tz})</strong> · Elev ${h}m (Dug ${carved}m)<br>Surface: ${mName} · Resource: ${oreName} · Crime: ${crime}%`;
     if (isStreet) {
       const ts = this.sim.trafficStats || {};
+    const bal = this.sim.getCityBalance();
       html += `<br><strong>Road Flow (${ts.schedulePhase || 'Active'}):</strong> ${flow}% (${flowLabel}) · ${ts.outdoorWalkers ?? this.sim.walkers.length} walking outside · ${ts.indoorCitizens ?? 0} indoors · ${ts.activeCars || 0} active vehicles`;
     }
     if (bid) {
@@ -1383,6 +2007,7 @@ class LatticeCityApp {
     }
     const card = $('inspectCard');
     if (card) card.innerHTML = html;
+    if (bid) this.selectEntity('building', bid);
   }
 
   // ---- Camera Presets & Smooth Motion ------------------------------------
@@ -1499,7 +2124,7 @@ class LatticeCityApp {
     const tabMap = {
       dig: 'earth', dump: 'earth', road: 'earth', gravel: 'earth', clear: 'earth', bulldoze: 'earth', inspect: 'earth',
       mine_tower: 'industry', diesel_gen: 'industry', smelter: 'industry', timber_mill: 'industry', depot: 'industry', export_dock: 'industry',
-      settlement: 'city', farm: 'city', market_rec: 'city', police_hq: 'city', fire_depot: 'city', hospital: 'city',
+      settlement: 'city', farm: 'city', city_park: 'city', market_rec: 'city', police_hq: 'city', fire_depot: 'city', hospital: 'city',
     };
     if (tabMap[toolId]) this.setDockTab(tabMap[toolId]);
     const tip = $('activeToolLabel');
@@ -1625,6 +2250,8 @@ class LatticeCityApp {
     });
 
     on('btnPop', () => this.openModal('popModal'));
+    on('btnContracts', () => this.openModal('contractsModal'));
+    on('contractHudPill', () => this.openModal('contractsModal'));
     on('btnEcon', () => this.openModal('econModal'));
     on('btnHall', () => this.openLeaderboard());
     on('btnOptions', () => this.openModal('optionsModal'));
@@ -1735,6 +2362,7 @@ class LatticeCityApp {
     if (!m) return;
     m.classList.add('open');
     if (id === 'popModal') this._renderPopModal();
+    if (id === 'contractsModal') this._renderContractsModal();
     if (id === 'econModal') this._renderEconModal();
     if (id === 'optionsModal') this._syncOptionsUI();
     if (id === 'shareModal') {
@@ -1746,6 +2374,7 @@ class LatticeCityApp {
   _renderPopModal() {
     const s = this.sim.summary;
     const ts = this.sim.trafficStats || {};
+    const bal = this.sim.getCityBalance();
     const el = $('popModalBody');
     if (!el) return;
     const rows = this.sim.citizens.slice(0, 60).map((c) => `
@@ -1763,6 +2392,8 @@ class LatticeCityApp {
     el.innerHTML = `
       <div class="stat-grid">
         <div class="stat-box"><span>Population</span><strong>${s.pop}</strong></div>
+        <div class="stat-box"><span>1:1 Balance Check</span><strong class="${bal.balanced ? 'ok' : 'bad'}">${bal.housed} housed + ${bal.homeless} homeless = ${bal.pop} ${bal.balanced ? '✓' : '⚠'}</strong></div>
+        <div class="stat-box"><span>Open Homes / Open Jobs</span><strong class="${bal.homeless ? 'bad' : 'ok'}">${bal.openHomes} homes · ${bal.openJobs} jobs</strong></div>
         <div class="stat-box"><span>Homes Mapped</span><strong>${s.housed} / ${s.housingCap}</strong></div>
         <div class="stat-box"><span>Jobs &amp; Operators</span><strong>${s.employed} / ${s.jobsCap}</strong></div>
         <div class="stat-box"><span>Recreation Mapped</span><strong>${s.recMapped} / ${s.recCap}</strong></div>
@@ -2014,7 +2645,12 @@ class LatticeCityApp {
         res: this.sim.res,
         stats: this.terrain.stats,
         deltas,
-        buildings: this.sim.buildings.map((b) => [b.type, b.tx, b.tz]),
+        buildings: this.sim.buildings.map((b) => [b.type, b.tx, b.tz, b.level || 1]),
+        fleetTech: this.sim.fleetTech || {},
+        discoveredIslands: this.sim.discoveredIslands || [],
+        contractsCompleted: this.sim.contractsCompleted || 0,
+        contractStreak: this.sim.contractStreak || 0,
+        bargeTrips: this.sim.barge?.tripsCompleted || 0,
         vehicles: this.sim.vehicles
           .filter((v) => !v.isCity)
           .map((v) => [v.kind, Math.round(v.x), Math.round(v.z), v.resting ? 1 : 0, v.assignedArea ? [v.assignedArea.tx, v.assignedArea.tz] : null]),
@@ -2054,7 +2690,16 @@ class LatticeCityApp {
       this.sim.taxRate = d.taxRate ?? 7;
       if (typeof d.timeHours === 'number' && Number.isFinite(d.timeHours)) this.env.timeHours = d.timeHours;
       Object.assign(this.sim.res, d.res || {});
-      for (const b of (d.buildings || [])) this.sim.placeBuilding(b[0], b[1], b[2], true);
+      for (const b of (d.buildings || [])) {
+        const res = this.sim.placeBuilding(b[0], b[1], b[2], true);
+        if (res.ok && res.building && b[3] > 1) res.building.level = Math.min(3, b[3]);
+      }
+      if (d.fleetTech && typeof d.fleetTech === 'object') Object.assign(this.sim.fleetTech, d.fleetTech);
+      if (Array.isArray(d.discoveredIslands)) this.sim.discoveredIslands = d.discoveredIslands.slice();
+      if (typeof d.contractsCompleted === 'number') this.sim.contractsCompleted = d.contractsCompleted;
+      if (typeof d.contractStreak === 'number') this.sim.contractStreak = d.contractStreak;
+      if (typeof d.bargeTrips === 'number' && this.sim.barge) this.sim.barge.tripsCompleted = d.bargeTrips;
+      this.sim._seedContracts();
       for (const v of (d.vehicles || [])) {
         if (v[0] === 'police_car' || v[0] === 'fire_truck' || v[0] === 'ambulance' || v[0] === 'city_car') continue;
         const t = this.terrain.worldToTile(v[1], v[2]);
@@ -2108,6 +2753,7 @@ class LatticeCityApp {
     set('hudDay', `Day ${this.sim.day}`);
     set('hudEnv', this.env.getHudLabel());
     set('hudScore', fmtNum(this.sim.computeCityScore().score));
+    this._updateContractHudPill();
 
     // Mirror active LYGO Radio track text into Main Menu Now Playing card
     const rt = $('radioTrack')?.textContent;
@@ -2185,6 +2831,12 @@ class LatticeCityApp {
       }
       if (this.mayor) this.mayor.tick(dt, simTimeHrs ?? 9.0, this.inMainMenu);
       this.terrain.setStreetLightGlow(this.env.streetGlow);
+      // Night emissive building windows (dim sharply during real Grid Brownouts!)
+      const brownout = this.sim.res.powerUse > this.sim.res.powerCap + 2;
+      const winOp = this.env.streetGlow * (brownout ? 0.14 : 0.62);
+      for (let i = 0; i < this._nightWindowMats.length; i++) {
+        this._nightWindowMats[i].opacity = winOp;
+      }
 
       // Run real-time excavation/hauling (ZERO annoying repetitive dig/dump banging SFX — crisp floating numbers + visual FX instead!)
       this.sim.stepRealtime(dt, (x, y, z, kind, label) => {
@@ -2206,6 +2858,16 @@ class LatticeCityApp {
       this.smokeTimer += dt * Math.max(0.5, this.sim.simSpeed);
       if (this.smokeTimer >= 0.44) {
         this.smokeTimer = 0;
+        // Burning buildings: thick smoke + embers until a Fire Engine puts it out
+        for (const inc of this.sim.incidents) {
+          if (inc.kind !== 'fire' || inc.status === 'resolved') continue;
+          const fb = this.sim.buildings.find((x) => x.id === inc.bldgId);
+          if (!fb) continue;
+          const fx = (fb.tx + fb.size * 0.5) * TILE - HALF_WORLD;
+          const fz = (fb.tz + fb.size * 0.5) * TILE - HALF_WORLD;
+          this.fx.burst(fx, fb.y + 5.6, fz, 'smoke', inc.status === 'onscene' ? 2 : 4);
+          this.fx.burst(fx, fb.y + 4.4, fz, 'iron', inc.status === 'onscene' ? 1 : 3);
+        }
         for (const b of this.sim.buildings) {
           if (b.type === 'smelter' || b.type === 'diesel_gen') {
             const wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
@@ -2216,7 +2878,9 @@ class LatticeCityApp {
       }
 
       if (this.modelsReady) this._syncVehicles();
+      this._syncBargeMesh();
       this._syncWalkerMeshes();
+      this._updateWorldBadges();
       this._renderUnitArcadeCard(false);
       this._updateFloaters(dt);
       this.fx.update(dt);
@@ -2265,6 +2929,12 @@ class LatticeCityApp {
         this.env.rainIntensity = weather === 'rain' ? 1.0 : 0.0;
         this.env.update(0.05, 1, this.options, this.camTarget, null);
         this.terrain.setStreetLightGlow(this.env.streetGlow);
+      // Night emissive building windows (dim sharply during real Grid Brownouts!)
+      const brownout = this.sim.res.powerUse > this.sim.res.powerCap + 2;
+      const winOp = this.env.streetGlow * (brownout ? 0.14 : 0.62);
+      for (let i = 0; i < this._nightWindowMats.length; i++) {
+        this._nightWindowMats[i].opacity = winOp;
+      }
         this._syncWalkerMeshes();
         this._updateHUD(true);
         this.renderer.render(this.scene, this.camera);
@@ -2294,6 +2964,89 @@ class LatticeCityApp {
       buyVehicle: (k) => { const r = this.sim.buyVehicle(k); this._syncVehicles(); this._renderFleetRosterUI(true); this._updateHUD(true); return r; },
       sellVehicle: (id) => { const r = this.sim.sellVehicle(id); this._syncVehicles(); this._renderFleetRosterUI(true); this._updateHUD(true); return r; },
       selectVehicle: (id, pan = false) => this.selectVehicle(id, pan),
+      selectEntity: (type, id) => this.selectEntity(type, id),
+      upgradeBuilding: (id) => { const r = this.sim.upgradeBuilding(id); this._syncBuildings(); this._renderEntityCard(true); this._updateHUD(true); return r; },
+      buyFleetUpgrade: (id) => { const r = this.sim.buyFleetUpgrade(id); this._renderFleetTechUI(); this._updateHUD(true); return r; },
+      getContracts: () => ({ list: this.sim.contracts, completed: this.sim.contractsCompleted, islands: this.sim.discoveredIslands }),
+      getBargeState: () => ({ ...this.sim.barge }),
+      stepBargeToDock: () => { const r = this.sim.stepBargeToDock(); this._syncBargeMesh(); this._updateHUD(true); return r ? { ...r } : null; },
+      placePark: (tx, tz) => { const r = this.sim.placeBuilding('city_park', tx, tz, false); this._syncBuildings(); this._updateHUD(true); return r; },
+      getBuildingMeta: (id) => this.sim.getBuildingMeta(id),
+      getEntityCardText: () => {
+        const el = $('unitArcadeCard');
+        return el && el.classList.contains('open') ? el.innerText : '';
+      },
+      screenPosForEntity: (type, id) => {
+        const r = this.canvas.getBoundingClientRect();
+        let wx = 0, wy = 0, wz = 0;
+        if (type === 'building') {
+          const b = this.sim.buildings.find((x) => x.id === id);
+          if (!b) return null;
+          wx = (b.tx + b.size * 0.5) * TILE - HALF_WORLD;
+          wz = (b.tz + b.size * 0.5) * TILE - HALF_WORLD;
+          wy = b.y + 2.2;
+        } else if (type === 'vehicle' || type === 'service') {
+          const v = this.sim.vehicles.find((x) => x.id === id);
+          if (!v || v.parked) return null;
+          wx = v.rx != null ? v.rx : v.x;
+          wz = v.rz != null ? v.rz : v.z;
+          wy = this.terrain.heightAtWorld(wx, wz) + 1.1;
+        } else if (type === 'barge') {
+          if (!this.sim.barge || this.sim.barge.state === 'away') return null;
+          wx = this.sim.barge.x; wz = this.sim.barge.z; wy = SEA_LEVEL + 2.0;
+        } else if (type === 'citizen') {
+          const p = this.sim.walkers.find((x) => x.citizenId === id && !x.indoors);
+          if (!p) return null;
+          wx = p.rx; wz = p.rz; wy = this.terrain.heightAtWorld(wx, wz) + 0.9;
+        } else return null;
+        const pv = this._projVec.set(wx, wy, wz).project(this.camera);
+        if (pv.z > 1) return null;
+        return { x: r.left + (pv.x * 0.5 + 0.5) * r.width, y: r.top + (-pv.y * 0.5 + 0.5) * r.height };
+      },
+      pathingAudit: () => {
+        const t = this.terrain;
+        const s = this.sim;
+        let heavyOnCityStreets = 0, cityCarsOnUtilityRoads = 0;
+        let vehicleBuildingOverlaps = 0, vehicleOceanOverlaps = 0;
+        let vehicleBodyCollisions = 0, minVehDist = 999;
+        let jaywalkers = 0;
+        const active = s.vehicles.filter((v) => !v.parked);
+        for (const v of active) {
+          const ct = t.worldToTile(v.x, v.z);
+          if (!t.inBounds(ct.x, ct.z)) continue;
+          const ci = t.idx(ct.x, ct.z);
+          if (t.bldg[ci] > 0) vehicleBuildingOverlaps++;
+          if (t.oceanMask[ci] === 1) vehicleOceanOverlaps++;
+          if (!v.isCity && t.road[ci] === 1) heavyOnCityStreets++;
+          if (v.kind === 'city_car' && (t.gravelRoad[ci] === 1 || t.mineRoad[ci] === 1 || t.road[ci] !== 1)) cityCarsOnUtilityRoads++;
+        }
+        for (let i = 0; i < active.length; i++) {
+          for (let j = i + 1; j < active.length; j++) {
+            const a = active[i], b = active[j];
+            const d = Math.hypot(a.x - b.x, a.z - b.z);
+            if (d < minVehDist) minVehDist = d;
+            const thresh = (a.isCity && b.isCity) ? 1.8 : 2.1;
+            if (d < thresh) vehicleBodyCollisions++;
+          }
+        }
+        for (const p of s.walkers) {
+          if (p.indoors) continue;
+          const wt = t.worldToTile(p.x, p.z);
+          if (t.inBounds(wt.x, wt.z) && t.road[t.idx(wt.x, wt.z)] === 1 && !p.onCrosswalk) {
+            const wc = t.tileToWorld(wt.x, wt.z);
+            if (Math.abs(p.x - wc.x) < 1.55 && Math.abs(p.z - wc.z) < 1.55) jaywalkers++;
+          }
+        }
+        const unconnectedBuildings = s.buildings.filter((b) => !s._isBuildingRoadConnected(b).connected).map((b) => `${b.type}#${b.id}`);
+        return {
+          heavyOnCityStreets, cityCarsOnUtilityRoads,
+          vehicleBuildingOverlaps, vehicleOceanOverlaps,
+          vehicleBodyCollisions, minVehDist: +minVehDist.toFixed(2),
+          jaywalkers, unconnectedBuildings,
+        };
+      },
+      spawnIncident: (kind, bldgId = null) => this.sim.spawnIncident(kind, bldgId),
+      cityBalance: () => this.sim.getCityBalance(),
       assignVehicle: (id, tx, tz) => { const r = this.sim.assignVehicleArea(id, tx, tz); this._renderUnitArcadeCard(true); this._renderFleetRosterUI(true); return r; },
       toggleRest: (id) => { const r = this.sim.toggleVehicleRest(id); this._renderUnitArcadeCard(true); this._renderFleetRosterUI(true); this._updateHUD(true); return r; },
       triggerArcadeEvent: (src = 'dig') => { const r = this.sim.triggerRandomArcadeEvent(src); this._updateHUD(true); return r; },

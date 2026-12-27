@@ -4,7 +4,90 @@
 // Bridge to distant Oil Sands (Fuel), Timber Forest (Housing), Rock Mountain (Roads), and Iron/Coal Islands ->
 // Feed & House citizens via Colony Farms & Settlements -> Citizens crew your heavy equipment & city economy!
 
-import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.0j';
+import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.2a';
+
+// ---- Real Emergency Services (units PARK inside their station until a real incident exists) ----
+export const SERVICE_UNITS = { police_car: 'police', fire_truck: 'fire', ambulance: 'medical' };
+const SERVICE_PREFIX = { police_car: 'PD', fire_truck: 'ENG', ambulance: 'MED', city_car: 'CAR' };
+const SERVICE_ICON = { police_car: '🚓', fire_truck: '🚒', ambulance: '🚑', city_car: '🚗' };
+const INCIDENT_TYPES = {
+  fire:    { icon: '🔥', unit: 'fire_truck', onScene: 16, timeout: 70,  labels: ['Structure Fire', 'Electrical Fire', 'Furnace Flare-Up', 'Kitchen Fire', 'Brush Fire'] },
+  medical: { icon: '🚑', unit: 'ambulance',  onScene: 9,  timeout: 90,  labels: ['Workplace Injury', 'Heat Exhaustion', 'Broken Leg', 'Allergic Reaction', 'Chest Pains'] },
+  police:  { icon: '🚨', unit: 'police_car', onScene: 8,  timeout: 100, labels: ['Petty Theft', 'Noise Complaint', 'Vandalism', 'Traffic Dispute', 'Suspicious Activity'] },
+};
+const BLDG_ICON = {
+  settlement: '🏘', farm: '🌾', market_rec: '🏪', city_park: '🌳', police_hq: '🚓', fire_depot: '🚒', hospital: '🏥',
+  mine_tower: '📡', diesel_gen: '⛽', smelter: '🔥', timber_mill: '🪵', depot: '🏗', export_dock: '⚓',
+};
+const BADGE_CLS = {
+  OPERATING: 'st-WORKING', WORKING: 'st-WORKING', WALKING: 'st-STANDBY', CROSSING: 'st-STANDBY', DRIVING: 'st-STANDBY',
+  HOME: 'st-RESTING', INSIDE: 'st-RESTING', PARKED: 'st-RESTING', RETURNING: 'st-STANDBY',
+  STRUGGLING: 'st-ASSIGNED', 'ON SCENE': 'st-ASSIGNED', TRANSPORT: 'st-ASSIGNED', UNEMPLOYED: 'st-ASSIGNED',
+  'NO ROAD': 'st-ALERT', BROWNOUT: 'st-ASSIGNED',
+  RESPONDING: 'st-ALERT', 'ON FIRE': 'st-ALERT', INCIDENT: 'st-ALERT', HOMELESS: 'st-ALERT',
+};
+const ARCHETYPES = ['Worker', 'Hauler', 'Clerk', 'Artisan', 'Guardian', 'Scholar'];
+
+export const FLEET_UPGRADES = {
+  hydraulics: { id: 'hydraulics', name: 'Hydraulic Buckets', icon: '🦾', cash: 950, parts: 12, desc: '+35% dig depth & ore yield per scoop' },
+  big_beds:   { id: 'big_beds',   name: 'Heavy Dump Beds',   icon: '🚚', cash: 850, parts: 10, desc: '+50% dump cargo (21t) & +35% shore fill' },
+  eco_diesel: { id: 'eco_diesel', name: 'Eco-Turbo Diesels', icon: '⛽', cash: 750, parts: 8,  desc: '+25% fleet speed & -35% diesel burn' },
+};
+
+const UPGRADE_DEFS = {
+  settlement:  { cash: 550, parts: 8,  timber: 10, rock: 6, benefit: { 2: '36 Homes', 3: '52 Homes' } },
+  smelter:     { cash: 800, parts: 10, timber: 6,  rock: 8, benefit: { 2: '1.45× Steel', 3: '1.95× Steel' } },
+  diesel_gen:  { cash: 750, parts: 10, timber: 4,  rock: 8, benefit: { 2: '130MW · 1.35× Fuel', 3: '185MW · 1.75× Fuel' } },
+  farm:        { cash: 480, parts: 4,  timber: 8,  rock: 4, benefit: { 2: '96 Food/d', 3: '135 Food/d' } },
+  market_rec:  { cash: 620, parts: 6,  timber: 8,  rock: 6, benefit: { 2: '72 Rec · 1.25× Sales', 3: '100 Rec · 1.5× Sales' } },
+  depot:       { cash: 850, parts: 12, timber: 6,  rock: 6, benefit: { 2: '+15% Fleet · -15% Cost', 3: '+30% Fleet · -25% Cost' } },
+  export_dock: { cash: 950, parts: 14, timber: 8,  rock: 8, benefit: { 2: '+25% Barge Cap', 3: '+55% Cap · +15% Price' } },
+};
+
+const OUTER_ISLANDS = [
+  { id: 'oil_ne',    name: 'Oil Sands Isle (NE)',    x: 74, z: 26, icon: '🛢️', grant: 1500 },
+  { id: 'timber_sw', name: 'Timber Forest Isle (SW)', x: 23, z: 71, icon: '🌲', grant: 1500 },
+  { id: 'rock_se',   name: 'Granite Peak Isle (SE)',  x: 73, z: 72, icon: '🪨', grant: 1500 },
+  { id: 'iron_nw',   name: 'Deep Iron Peak (NW)',     x: 22, z: 25, icon: '⛏️', grant: 1500 },
+];
+
+const CONTRACT_TEMPLATES = [
+  {
+    id: 'shoreline', icon: '🌊', title: 'Shoreline Reclamation',
+    desc: 'Expand the island into the sea', metric: (s) => s.terrain.stats.landReclaimed,
+    baseTarget: 6, stepTarget: 8, rewardCash: 850, rewardParts: 8,
+  },
+  {
+    id: 'earthworks', icon: '⛏️', title: 'Open-Pit Earthworks',
+    desc: 'Excavate dirt & ore from active pits', metric: (s) => Math.round(s.terrain.stats.excavatedVolume),
+    baseTarget: 12, stepTarget: 14, rewardCash: 750, rewardParts: 6,
+  },
+  {
+    id: 'parts_stock', icon: '⚙️', title: 'Steel Supply Run',
+    desc: 'Smelt and hold Steel Construction Parts', metric: (s) => s.res.parts,
+    baseTarget: 40, stepTarget: 22, rewardCash: 900, rewardParts: 4,
+  },
+  {
+    id: 'workforce', icon: '🏘️', title: 'Growing Workforce',
+    desc: 'House and attract new colony citizens', metric: (s) => s.summary.pop,
+    baseTarget: 64, stepTarget: 20, rewardCash: 1100, rewardParts: 10,
+  },
+  {
+    id: 'safe_streets', icon: '🛡️', title: 'Safe Streets Charter',
+    desc: 'Keep crime ≤ 10% and mood ≥ 85%', metric: (s) => (s.summary.avgCrime <= 10 && s.summary.avgMood >= 85 ? 1 : 0),
+    isGoal: true, baseTarget: 1, stepTarget: 0, rewardCash: 650, rewardParts: 6,
+  },
+  {
+    id: 'barge_export', icon: '🚢', title: 'Harbor Export Surge',
+    desc: 'Ship cargo via the Harbor Barge', metric: (s) => s.barge.tripsCompleted,
+    baseTarget: 1, stepTarget: 1, rewardCash: 1050, rewardParts: 8,
+  },
+  {
+    id: 'island_exp', icon: '🧭', title: 'Outer Island Expedition',
+    desc: 'Bridge or land on an outer island', metric: (s) => s.discoveredIslands.length,
+    baseTarget: 1, stepTarget: 1, rewardCash: 1400, rewardParts: 12,
+  },
+];
 
 export const VEHICLE_CATALOG = {
   excavator: { id: 'excavator', name: 'Excavator', icon: '🦾', prefix: 'EXC', cash: 650, parts: 10, opCost: 12, restCost: 3 },
@@ -138,6 +221,11 @@ export const BUILDINGS = {
     jobs: 10, recCap: 46, powerDraw: 5, upkeep: 10, category: 'city',
     hint: 'Recreation + Retail Shops where citizens spend wages',
   },
+  city_park: {
+    id: 'city_park', name: 'City Park & Plaza', size: 1, costCash: 350, costParts: 2, costTimber: 6, costRock: 2,
+    recCap: 22, moodAura: 8, moodRadius: 12, crimeReduce: 8, crimeRadius: 10, powerDraw: 0, upkeep: 4, category: 'city',
+    hint: 'Boosts nearby citizen Mood & Recreation while lowering local crime',
+  },
   police_hq: {
     id: 'police_hq', name: 'Security & Police HQ', size: 1, costCash: 900, costParts: 8, costTimber: 6, costRock: 6,
     jobs: 8, powerDraw: 4, upkeep: 20, crimeRadius: 18, spawns: 'police_car', category: 'city',
@@ -217,11 +305,35 @@ export class LatticeCitySim {
     this.landMilestoneIdx = 0;
     this._grassAnnounced = false;
     this.activeBuffs = [];
+    this.incidents = [];
+    this.incidentHistory = [];
+    this.incSeq = 1;
+    this._incidentTimer = 0;
+    this.pendingFx = [];
+    this.incidentStats = { fire: 0, medical: 0, police: 0, handled: 0, unhandled: 0 };
     this.lastArcadeEventDay = 0;
     this._eventCursor = 0;
     this.events = [];
 
     this.fleetStaffRatio = 1.0;
+    this.fleetTech = { hydraulics: false, big_beds: false, eco_diesel: false };
+    this.discoveredIslands = [];
+    this.contracts = [];
+    this.activeContractId = null;
+    this.contractSeq = 1;
+    this.contractsCompleted = 0;
+    this.contractStreak = 0;
+    this._contractTick = 0;
+    this._contractTplCursor = 0;
+
+    this.barge = {
+      state: 'away', // 'away' | 'approaching' | 'docked' | 'departing'
+      x: 190, z: 120, yaw: Math.PI,
+      timer: 14, progress: 0, cycleSec: 95,
+      dockId: null, berthX: 0, berthZ: 0, seaX: 0, seaZ: 0,
+      cargoLoaded: 0, lastPayout: 0, marketMult: 1.08, marketLabel: 'Strong',
+      tripsCompleted: 0,
+    };
 
     this.daily = {
       wages: 0, retail: 0, exportRev: 0, tax: 0, upkeep: 0, fleetUpkeep: 0, netCash: 0,
@@ -326,12 +438,10 @@ export class LatticeCitySim {
       t.layRoad(cx + 6, z);
     }
 
-    // 1B. Dedicated Industrial Gravel Utility Bypass (keeps heavy yellow Excavators & Dump Trucks OFF city streets!)
-    for (let x = cx - 9; x <= cx + 10; x++) t.layGravelRoad(x, cz - 4);
-    for (let z = cz - 7; z <= cz + 1; z++) {
-      t.layGravelRoad(cx - 7, z);
-      t.layGravelRoad(cx + 9, z);
-    }
+    // 1B. Dedicated Heavy Equipment Utility Haul Road (1-tile greenbelt separating it from Downtown City Streets!)
+    for (let x = cx - 8; x <= cx + 9; x++) t.layGravelRoad(x, cz - 4);
+    for (let z = cz - 7; z <= cz; z++) t.layGravelRoad(cx - 8, z);
+    for (let z = cz - 7; z <= cz + 2; z++) t.layGravelRoad(cx + 9, z);
 
     // 2A. Downtown Civic & Residential Core (around the illuminated city street loop!)
     this.placeBuilding('settlement', cx - 5, cz + 2, true);
@@ -343,18 +453,19 @@ export class LatticeCitySim {
     this.placeBuilding('farm', cx - 2, cz + 5, true);
     this.placeBuilding('timber_mill', cx - 5, cz + 5, true);
 
-    // 2B. Heavy Industry Belt (connected cleanly to the Gravel Utility Bypass!)
+    // 2B. Heavy Industry Belt (connected cleanly to the Utility Haul Road network!)
     this.placeBuilding('diesel_gen', cx - 6, cz - 3, true);
     this.placeBuilding('smelter', cx - 3, cz - 3, true);
     this.placeBuilding('depot', cx + 1, cz - 3, true);
-    this.placeBuilding('mine_tower', cx - 4, cz - 6, true);
+    this.placeBuilding('mine_tower', cx - 4, cz - 5, true);
 
-    // Place Harbor Export Dock on the SE coast + connect with Gravel Utility Road!
+    // Place Harbor Export Dock on the SE coast + connect strictly with Utility Haul Road (never crossing City Streets!)
     let dockRef = null;
     for (let r = 0; r < 24 && !dockRef; r++) {
       for (let dz = -r; dz <= r && !dockRef; dz++) {
         for (let dx = -r; dx <= r && !dockRef; dx++) {
           const bx = cx + 8 + dx, bz = cz + 4 + dz;
+          if (bx <= cx + 7) continue; // Keep clear east of Downtown City Street (x=cx+6)
           if (t.canBuildFootprint(bx, bz, 2, true)) {
             const res = this.placeBuilding('export_dock', bx, bz, true);
             dockRef = res.building;
@@ -362,44 +473,113 @@ export class LatticeCitySim {
         }
       }
     }
+    // Helper: route a Utility Haul Road strictly over dry non-street, non-building land using BFS!
+    const layUtilityPath = (ax, az, bx, bz) => {
+      if (!t.inBounds(ax, az) || !t.inBounds(bx, bz)) return false;
+      const start = t.idx(ax, az), goal = t.idx(bx, bz);
+      if (start === goal) return true;
+      const n = GRID * GRID;
+      const prev = new Int32Array(n).fill(-1);
+      const vis = new Uint8Array(n);
+      const q = [start];
+      vis[start] = 1;
+      let head = 0, found = false;
+      while (head < q.length && head < 3000) {
+        const cur = q[head++];
+        if (cur === goal) { found = true; break; }
+        const cx0 = cur % GRID, cz0 = (cur / GRID) | 0;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx0 + dx, nz = cz0 + dz;
+          if (!t.inBounds(nx, nz)) continue;
+          const ni = t.idx(nx, nz);
+          if (vis[ni] || t.bldg[ni] || t.road[ni] || t.oceanMask[ni] || t.height[ni] < 0.25) continue;
+          vis[ni] = 1; prev[ni] = cur; q.push(ni);
+        }
+      }
+      if (!found) return false;
+      let c = goal;
+      while (c !== -1) {
+        const tx0 = c % GRID, tz0 = (c / GRID) | 0;
+        if (!t.road[c] && !t.bldg[c] && !t.oceanMask[c]) t.layGravelRoad(tx0, tz0);
+        if (c === start) break;
+        c = prev[c];
+      }
+      return true;
+    };
     if (dockRef) {
-      for (let x = Math.min(cx + 9, dockRef.tx); x <= Math.max(cx + 9, dockRef.tx); x++) t.layGravelRoad(x, cz + 1);
-      for (let z = Math.min(cz + 1, dockRef.tz - 1); z <= Math.max(cz + 1, dockRef.tz - 1); z++) t.layGravelRoad(dockRef.tx, z);
+      // Connect Export Dock strictly via dry-land Utility Road BFS (never crossing City Streets or Ocean!)
+      let dockDry = null;
+      for (let dz = -1; dz <= dockRef.size && !dockDry; dz++) {
+        for (let dx = -1; dx <= dockRef.size && !dockDry; dx++) {
+          if (dx >= 0 && dx < dockRef.size && dz >= 0 && dz < dockRef.size) continue;
+          const nx = dockRef.tx + dx, nz = dockRef.tz + dz;
+          if (t.inBounds(nx, nz) && !t.bldg[t.idx(nx, nz)] && !t.road[t.idx(nx, nz)] && !t.oceanMask[t.idx(nx, nz)] && t.height[t.idx(nx, nz)] >= 0.25) {
+            if (layUtilityPath(cx + 9, cz + 2, nx, nz)) dockDry = { x: nx, z: nz };
+          }
+        }
+      }
     }
 
-    // 3. Starter Rectangular Open-Pit Mines + Shoreline Island Expansion Zone!
-    t.setDigRect(cx - 11, cz - 3, cx - 8, cz, 3);      // Valley Dirt & Clay Pit (right on Gravel Bypass!)
-    t.setDigRect(cx - 8, cz - 10, cx - 5, cz - 8, 3);  // Iron Ridge Pit
-    t.setDigRect(cx + 6, cz - 8, cx + 8, cz - 6, 2);   // Coal & Oil Sands Pit
+    // 3. Starter Rectangular Open-Pit Mines (bordering the Utility Haul Road directly!)
+    t.setDigRect(cx - 12, cz - 3, cx - 9, cz, 3);      // Valley Dirt & Clay Pit (east edge borders x=cx-8!)
+    t.setDigRect(cx - 8, cz - 10, cx - 5, cz - 8, 3);  // Iron Ridge Pit (south edge borders z=cz-7!)
+    t.setDigRect(cx + 6, cz - 8, cx + 8, cz - 6, 2);   // Coal & Oil Sands Pit (east edge borders x=cx+9!)
 
+    // Starter Shoreline Island Expansion Zone — strictly pick shallow ocean directly adjacent to reachable dry land!
+    const shoreCandidates = [];
+    const anchorX = dockRef ? dockRef.tx : cx + 11;
+    const anchorZ = dockRef ? dockRef.tz : cz + 1;
+    for (let z = cz - 4; z <= cz + 10; z++) {
+      for (let x = Math.max(cx + 9, anchorX - 2); x <= Math.min(GRID - 3, anchorX + 10); x++) {
+        if (!t.inBounds(x, z)) continue;
+        const i = t.idx(x, z);
+        if (!t.oceanMask[i] || t.zone[i] !== ZONE.NONE) continue;
+        const dryAdj = this._dryShoreTileAdjacentTo(x, z);
+        if (dryAdj) shoreCandidates.push({ x, z, dryAdj, d: Math.hypot(x - anchorX, z - anchorZ) });
+      }
+    }
+    shoreCandidates.sort((a, b) => a.d - b.d);
     let dumpMarked = 0;
-    const baseX = dockRef ? dockRef.tx + 2 : cx + 12;
-    const baseZ = dockRef ? dockRef.tz : cz + 1;
-    for (let r = 0; r <= 12 && dumpMarked < 18; r++) {
+    const firstShore = shoreCandidates[0] || { x: anchorX + 2, z: anchorZ, dryAdj: null };
+    for (let r = 0; r <= 6 && dumpMarked < 18; r++) {
       for (let dz = -r; dz <= r && dumpMarked < 18; dz++) {
-        for (let dx = 0; dx <= r && dumpMarked < 18; dx++) {
-          const x = baseX + dx, z = baseZ + dz;
+        for (let dx = -r; dx <= r && dumpMarked < 18; dx++) {
+          const x = firstShore.x + dx, z = firstShore.z + dz;
+          if (x <= cx + 7) continue;
           if (t.inBounds(x, z) && t.oceanMask[t.idx(x, z)] && t.zone[t.idx(x, z)] === ZONE.NONE) {
             if (t.setDumpZone(x, z)) dumpMarked++;
           }
         }
       }
     }
+    // Lay a guaranteed dry Utility Road BFS path straight to the shoreline tiles bordering our Dump Zone!
+    const shoreDryLinks = [];
+    for (let z = 0; z < GRID; z++) {
+      for (let x = 0; x < GRID; x++) {
+        if (t.zone[t.idx(x, z)] !== ZONE.DUMP) continue;
+        const dAdj = this._dryShoreTileAdjacentTo(x, z);
+        if (dAdj) shoreDryLinks.push(dAdj);
+      }
+    }
+    const connectedShore = new Set();
+    for (const sd of shoreDryLinks) {
+      const k = `${sd.x},${sd.z}`;
+      if (connectedShore.has(k)) continue;
+      if (layUtilityPath(cx + 9, cz + 2, sd.x, sd.z)) {
+        connectedShore.add(k);
+        if (connectedShore.size >= 4) break;
+      }
+    }
 
-    // 4A. Starter ExcavationPro Heavy Fleet: Start with 1 of each unit (1 Excavator, 1 Dump Truck, 1 Bulldozer)!
-    //     Grow your colony economy, smelt Steel Parts, and buy additional heavy units in the Fleet Tab to scale up!
-    this.spawnVehicle('excavator', cx - 8, cz - 1);
-    this.spawnVehicle('dumptruck', cx - 5, cz - 4);
-    this.spawnVehicle('bulldozer', cx + 5, cz - 4);
+    // 4A. Starter ExcavationPro Heavy Fleet: spawned strictly ON the Utility Haul Road (never grass or city streets!)
+    this.spawnVehicle('excavator', cx - 8, cz - 2);
+    this.spawnVehicle('dumptruck', cx - 3, cz - 4);
+    this.spawnVehicle('bulldozer', cx + 9, cz - 4);
 
-    // 4B. Spawn City Commuter Traffic on Downtown Paved Streets (Police/Fire/Ambulance auto-spawned above!)
-    this.spawnVehicle('city_car', cx - 4, cz + 1);
-    this.spawnVehicle('city_car', cx + 3, cz + 7);
-    this.spawnVehicle('city_car', cx, cz + 4);
-
-    // 5. Seed initial 46 citizens, map every Home/Job/Rec slot FIRST, then spawn living citizen-linked walkers & commuters!
+    // 4B. Starter City Commuter Cars will be cleanly spaced & linked to real Settlements + Citizens by _syncCommuterVehicles()!
     this._syncCitizens(46);
     this.runDayTick(false); // Populate initial stats & Home/Job/Rec mappings cleanly without advancing Day 1 -> Day 2!
+    this._seedContracts();
     this._syncCommuterVehicles();
     this._syncWalkers();
     this.logEvent('Archipelago Colony online — Citizens commuting between Homes, Jobs & Markets on smooth streets!');
@@ -420,14 +600,21 @@ export class LatticeCitySim {
     const id = this.bldgSeq++;
     const padH = this.terrain.occupyFootprint(tx, tz, def.size, id);
     const b = {
-      id, type: typeId, tx, tz, size: def.size, y: padH,
+      id, type: typeId, tx, tz, size: def.size, y: padH, level: 1,
       workers: [], residents: [], visitors: [],
       balance: 600, daysNeg: 0, status: 'operating',
+      metrics: {
+        foodOut: 0, timberOut: 0, dieselOut: 0, partsOut: 0,
+        ironUsed: 0, coalUsed: 0, oilUsed: 0,
+        exportRev: 0, partsShipped: 0, retailRev: 0, taxGen: 0, wageBill: 0,
+        powerDraw: def.powerDraw || 0, powerGen: def.powerGen || 0,
+        eff: 1, connected: true, accessType: 'City Street', bottleneck: 'Optimal',
+      },
     };
     this.buildings.push(b);
     // Auto-dispatch Police Cruiser, Fire Truck, or Ambulance when placing Police HQ / Fire Depot / Hospital!
     if (def.spawns) {
-      const roadTile = this._nearestRoadTile(tx, tz, 5);
+      const roadTile = this._cityRoadNearBuilding(b, 4) || this._nearestRoadTile(tx, tz, 6);
       const sx = roadTile ? roadTile.x : Math.max(1, tx);
       const sz = roadTile ? roadTile.z : Math.max(1, tz - 1);
       this.spawnVehicle(def.spawns, sx, sz, b.id);
@@ -454,6 +641,129 @@ export class LatticeCitySim {
         for (let dx = -r; dx <= r; dx++) {
           const x = tx + dx, z = tz + dz;
           if (t.inBounds(x, z) && t.road[t.idx(x, z)]) return { x, z };
+        }
+      }
+    }
+    return null;
+  }
+
+  // Orthogonal perimeter helper for City Streets (t.road ONLY)
+  _cityRoadNearBuilding(b, maxR = 2) {
+    if (!b) return null;
+    const t = this.terrain;
+    let best = null, bestD = 1e9;
+    const x0 = b.tx - maxR, x1 = b.tx + b.size - 1 + maxR;
+    const z0 = b.tz - maxR, z1 = b.tz + b.size - 1 + maxR;
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!t.inBounds(x, z)) continue;
+        const i = t.idx(x, z);
+        if (t.road[i] !== 1 || t.bldg[i] || t.oceanMask[i]) continue;
+        const dx = x < b.tx ? b.tx - x : (x >= b.tx + b.size ? x - (b.tx + b.size - 1) : 0);
+        const dz = z < b.tz ? b.tz - z : (z >= b.tz + b.size ? z - (b.tz + b.size - 1) : 0);
+        const manhattan = dx + dz;
+        if (manhattan <= maxR && manhattan < bestD) { bestD = manhattan; best = { x, z }; }
+      }
+    }
+    return best;
+  }
+
+  // Orthogonal perimeter helper for Heavy Equipment Utility / Mine Roads (NEVER City Streets!)
+  _utilityTileNearBuilding(b, maxR = 2) {
+    if (!b) return null;
+    const t = this.terrain;
+    let best = null, bestD = 1e9;
+    const x0 = b.tx - maxR, x1 = b.tx + b.size - 1 + maxR;
+    const z0 = b.tz - maxR, z1 = b.tz + b.size - 1 + maxR;
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!t.inBounds(x, z)) continue;
+        const i = t.idx(x, z);
+        if (t.road[i] || t.bldg[i] || t.oceanMask[i]) continue;
+        if (t.gravelRoad[i] !== 1 && t.mineRoad[i] !== 1) continue;
+        const dx = x < b.tx ? b.tx - x : (x >= b.tx + b.size ? x - (b.tx + b.size - 1) : 0);
+        const dz = z < b.tz ? b.tz - z : (z >= b.tz + b.size ? z - (b.tz + b.size - 1) : 0);
+        const manhattan = dx + dz;
+        if (manhattan <= maxR && manhattan < bestD) { bestD = manhattan; best = { x, z }; }
+      }
+    }
+    return best;
+  }
+
+  // Check whether a building is properly connected to its required road network
+  _isBuildingRoadConnected(b) {
+    if (!b) return { connected: false, accessType: 'None' };
+    const heavyTypes = new Set(['smelter', 'diesel_gen', 'depot', 'mine_tower', 'export_dock']);
+    if (heavyTypes.has(b.type)) {
+      const util = this._utilityTileNearBuilding(b, 2);
+      return { connected: !!util, accessType: 'Utility Road' };
+    }
+    if (b.type === 'timber_mill') {
+      const util = this._utilityTileNearBuilding(b, 2);
+      if (util) return { connected: true, accessType: 'Utility Road' };
+      const city = this._cityRoadNearBuilding(b, 2);
+      return { connected: !!city, accessType: city ? 'City Street' : 'Utility Road' };
+    }
+    const city = this._cityRoadNearBuilding(b, 2);
+    return { connected: !!city, accessType: 'City Street' };
+  }
+
+  // Find a solid dry tile adjacent to an ocean Dump tile so trucks NEVER drive into water!
+  _dryShoreTileAdjacentTo(tx, tz) {
+    const t = this.terrain;
+    let best = null, bestScore = -1e9;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = tx + dx, nz = tz + dz;
+      if (!t.inBounds(nx, nz)) continue;
+      const ni = t.idx(nx, nz);
+      if (t.oceanMask[ni] || t.bldg[ni] || t.road[ni] || t.height[ni] < 0.25) continue;
+      let sc = 0;
+      if (t.gravelRoad[ni]) sc += 40;
+      else if (t.mineRoad[ni]) sc += 30;
+      else if (t.mat[ni] === MAT.LANDFILL) sc += 20;
+      else sc += 5;
+      if (sc > bestScore) { bestScore = sc; best = { x: nx, z: nz }; }
+    }
+    return best;
+  }
+
+  // Strict tile passability for heavy yellow mining equipment: NEVER City Streets, Buildings, or Ocean!
+  _isHeavyPassable(x, z) {
+    const t = this.terrain;
+    if (!t.inBounds(x, z)) return { ok: false, cost: 1e9, apron: false };
+    const i = t.idx(x, z);
+    if (t.road[i] === 1 || t.bldg[i] > 0 || t.oceanMask[i] === 1) return { ok: false, cost: 1e9, apron: false };
+    if (t.gravelRoad[i] === 1) return { ok: true, cost: 0.70, apron: false };
+    if (t.mineRoad[i] === 1) return { ok: true, cost: 0.90, apron: false };
+    if (t.zone[i] === ZONE.DIG) return { ok: true, cost: 1.30, apron: false };
+    if (t.zone[i] === ZONE.DUMP && t.height[i] >= 0.25) return { ok: true, cost: 1.30, apron: false };
+    if (t.mat[i] === MAT.LANDFILL && t.height[i] >= 0.25) return { ok: true, cost: 1.20, apron: false };
+    // 1-tile staging apron immediately adjacent to utility/mine roads, pits, dump zones, or heavy buildings
+    if (t.height[i] >= 0.25) {
+      const heavyBldgs = new Set(this.buildings.filter((b) =>
+        b.type === 'smelter' || b.type === 'diesel_gen' || b.type === 'depot' || b.type === 'mine_tower' || b.type === 'export_dock' || b.type === 'timber_mill'
+      ).map((b) => b.id));
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (!t.inBounds(nx, nz)) continue;
+        const ni = t.idx(nx, nz);
+        if (t.gravelRoad[ni] || t.mineRoad[ni] || t.zone[ni] === ZONE.DIG || t.zone[ni] === ZONE.DUMP || (t.bldg[ni] && heavyBldgs.has(t.bldg[ni]))) {
+          return { ok: true, cost: 2.40, apron: true };
+        }
+      }
+    }
+    return { ok: false, cost: 1e9, apron: false };
+  }
+
+  _nearestUtilityTile(tx, tz, maxR = 14) {
+    const t = this.terrain;
+    for (let r = 0; r <= maxR; r++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const x = tx + dx, z = tz + dz;
+          if (!t.inBounds(x, z)) continue;
+          const i = t.idx(x, z);
+          if (!t.road[i] && !t.bldg[i] && !t.oceanMask[i] && (t.gravelRoad[i] || t.mineRoad[i])) return { x, z };
         }
       }
     }
@@ -494,12 +804,14 @@ export class LatticeCitySim {
     if (!cat) return { ok: false, reason: 'Unknown vehicle' };
     if (this.cash < cat.cash) return { ok: false, reason: `Need $${cat.cash} (have $${Math.round(this.cash)})` };
     if (this.res.parts < cat.parts) return { ok: false, reason: `Need ${cat.parts} Steel Parts (have ${this.res.parts})` };
-    const depot = this.buildings.find((b) => b.type === 'depot') || this.buildings[0];
-    const sx = depot ? depot.tx + 2 : (GRID >> 1);
-    const sz = depot ? depot.tz + 2 : (GRID >> 1);
+    const depot = this.buildings.find((b) => b.type === 'depot');
+    const spawnTile = (depot && this._utilityTileNearBuilding(depot, 3))
+      || this._nearestUtilityTile(depot ? depot.tx : (GRID >> 1), depot ? depot.tz : (GRID >> 1), 16)
+      || this._nearestUtilityTile(GRID >> 1, GRID >> 1, 24);
+    if (!spawnTile) return { ok: false, reason: 'Lay a Utility Road near the Rig Depot first' };
     this.cash -= cat.cash;
     this.res.parts -= cat.parts;
-    const v = this.spawnVehicle(kind, sx, sz);
+    const v = this.spawnVehicle(kind, spawnTile.x, spawnTile.z);
     this.logEvent(`Commissioned ExcavationPro ${cat.name} ${v.callsign} (+3 operator jobs)`);
     this._emitMayor('news', `ExcavationPro ${cat.name} ${v.callsign} commissioned at the Rig Depot.`, `buy_${kind}`);
     return { ok: true, vehicle: v };
@@ -639,11 +951,18 @@ export class LatticeCitySim {
       excavator: 3.4,
     };
     const cat = VEHICLE_CATALOG[kind];
-    const kNum = cat ? (this.kindSeq[kind] = (this.kindSeq[kind] || 1) + 1) - 1 : this.vehSeq;
+    const prefix = cat ? cat.prefix : (SERVICE_PREFIX[kind] || 'UNIT');
+    const kNum = (this.kindSeq[kind] = (this.kindSeq[kind] || 1) + 1) - 1;
+    const isSvc = !!SERVICE_UNITS[kind];
     const v = {
       id: this.vehSeq++,
       kind,
-      callsign: cat ? `${cat.prefix}-${String(kNum).padStart(2, '0')}` : `UNIT-${this.vehSeq - 1}`,
+      callsign: `${prefix}-${String(kNum).padStart(2, '0')}`,
+      parked: isSvc,
+      svcState: isSvc ? 'parked' : null,
+      siren: false,
+      incidentId: null,
+      callsHandled: 0,
       isCity,
       homeBldgId,
       x: w.x,
@@ -696,11 +1015,37 @@ export class LatticeCitySim {
     const want = Math.min(18, Math.max(2, Math.floor(this.citizens.length / 11)));
     const cars = this.vehicles.filter((v) => v.kind === 'city_car');
     if (cars.length < want) {
+      // Track occupied road tiles so commuter cars NEVER spawn stacked on top of each other or emergency units!
+      const usedKeys = new Set();
+      for (const v of this.vehicles) {
+        const vt = t.worldToTile(v.x, v.z);
+        usedKeys.add(`${vt.x},${vt.z}`);
+      }
       for (let k = cars.length; k < want; k++) {
         const home = settlements.length ? settlements[k % settlements.length] : null;
-        const rTile = home ? this._roadNearBuilding(home, 8) : null;
-        const pick = rTile || roads[(k * 5) % roads.length];
-        this.spawnVehicle('city_car', pick.x, pick.z, home ? home.id : 0);
+        const rTile = home ? this._cityRoadNearBuilding(home, 4) : null;
+        let pick = rTile && !usedKeys.has(`${rTile.x},${rTile.z}`) ? rTile : null;
+        if (!pick) {
+          // Pick well-spaced unoccupied road tile (min 2 tiles from other vehicles)
+          for (let attempt = 0; attempt < roads.length; attempt++) {
+            const cand = roads[(k * 7 + attempt) % roads.length];
+            const ck = `${cand.x},${cand.z}`;
+            if (usedKeys.has(ck)) continue;
+            let clear = true;
+            for (const v of this.vehicles) {
+              const w = t.tileToWorld(cand.x, cand.z);
+              if (Math.hypot(v.x - w.x, v.z - w.z) < TILE * 1.4) { clear = false; break; }
+            }
+            if (clear) { pick = cand; break; }
+          }
+        }
+        if (!pick) pick = roads[(k * 5) % roads.length];
+        usedKeys.add(`${pick.x},${pick.z}`);
+        const car = this.spawnVehicle('city_car', pick.x, pick.z, home ? home.id : 0);
+        // Assign real housed citizen as driver
+        const pool = this.citizens.filter((c) => c.homeId && (!home || c.homeId === home.id));
+        const driver = pool.length ? pool[k % pool.length] : this.citizens[k % Math.max(1, this.citizens.length)];
+        if (driver) car.driverCitizenId = driver.id;
       }
     } else if (cars.length > want) {
       let drop = cars.length - want;
@@ -710,6 +1055,19 @@ export class LatticeCitySim {
           drop--;
         }
       }
+    }
+    // Backfill driverCitizenId for any commuter car missing or referencing a departed citizen
+    const aliveIds = new Set(this.citizens.map((c) => c.id));
+    let di = 0;
+    for (const v of this.vehicles) {
+      if (v.kind !== 'city_car') continue;
+      if (!v.driverCitizenId || !aliveIds.has(v.driverCitizenId)) {
+        const home = this.buildings.find((b) => b.id === v.homeBldgId);
+        const pool = this.citizens.filter((c) => c.homeId && (!home || c.homeId === home.id));
+        const driver = pool.length ? pool[di % pool.length] : this.citizens[di % Math.max(1, this.citizens.length)];
+        v.driverCitizenId = driver ? driver.id : null;
+      }
+      di++;
     }
   }
 
@@ -731,10 +1089,28 @@ export class LatticeCitySim {
     // Congestion grows organically as town population expands & peaks during Morning / Evening Rush!
     const congestionScale = Math.max(0.32, Math.min(2.8, pop / 95)) * pulse.rushMult;
 
-    // Equipment speed scales with Diesel supply, Citizen Crew Staffing, AND any Master Mechanics arcade buff!
+    // Equipment speed scales with Diesel supply, Citizen Crew Staffing, Depot tier, Eco-Turbo upgrade, AND Master Mechanics buff!
     const fuelFactor = this.res.diesel > 1 ? 1.0 : 0.16;
     const crewFactor = 0.35 + 0.65 * this.fleetStaffRatio;
-    const effDt = sdt * fuelFactor * crewFactor * this.getFleetSpeedBuffMult();
+    const depotBon = this.getFleetDepotBonuses();
+    const techSpd = this.fleetTech && this.fleetTech.eco_diesel ? 1.25 : 1.0;
+    const effDt = sdt * fuelFactor * crewFactor * this.getFleetSpeedBuffMult() * depotBon.speedMult * techSpd;
+
+    this._stepBarge(sdt, onFx);
+    this._contractTick += sdt;
+    if (this._contractTick >= 1.2) {
+      this._contractTick = 0;
+      this._checkOuterIslands();
+      this._updateContracts();
+    }
+
+    // Real emergency incidents (rare, data-driven) + dispatch of PARKED station units
+    this._incidentTimer += sdt;
+    if (this._incidentTimer >= 10) {
+      this._incidentTimer = 0;
+      this._rollIncidents();
+    }
+    this._dispatchIncidents(sdt);
 
     const digTiles = [];
     const dumpTiles = [];
@@ -787,7 +1163,7 @@ export class LatticeCitySim {
           continue;
         }
         v.parked = false;
-      } else {
+      } else if (!SERVICE_UNITS[v.kind]) {
         v.parked = false;
       }
 
@@ -799,7 +1175,10 @@ export class LatticeCitySim {
         continue;
       }
 
-      if (v.isCity) {
+      if (SERVICE_UNITS[v.kind]) {
+        this._stepServiceVehicle(v, sdt);
+        if (!v.parked) activeCars++;
+      } else if (v.isCity) {
         activeCars++;
         this._stepCityVehicle(v, sdt, cityRoads);
       } else if (v.kind === 'excavator') {
@@ -813,7 +1192,7 @@ export class LatticeCitySim {
       v.rz = v.z;
 
       const ct = t.worldToTile(v.x, v.z);
-      if (t.inBounds(ct.x, ct.z)) {
+      if (!v.parked && t.inBounds(ct.x, ct.z)) {
         const ci = t.idx(ct.x, ct.z);
         if (t.road[ci] || t.gravelRoad[ci]) {
           const isYield = v.waitTimer > 0.12;
@@ -823,6 +1202,11 @@ export class LatticeCitySim {
           if (tf[ci] > peakCong) peakCong = tf[ci];
         }
       }
+    }
+
+    if (this.pendingFx.length) {
+      if (onFx) for (const f of this.pendingFx) onFx(f.x, f.y, f.z, 'smoke', f.label);
+      this.pendingFx.length = 0;
     }
 
     // Step living 3D sidewalk pedestrians (indoors vs outdoors aligned to Day/Night & Job Shifts!)
@@ -839,23 +1223,40 @@ export class LatticeCitySim {
     };
   }
 
-  // Forward Same-Lane + Zebra Crosswalk Yielding: vehicles brake smoothly for cars ahead & crossing pedestrians!
+  // Solid Forward Same-Lane, Intersection Cross-Traffic, Physical Proximity & Zebra Crosswalk Yielding!
   _yieldFactor(v) {
     const fwdX = Math.sin(v.yaw), fwdZ = Math.cos(v.yaw);
+    const minSep = v.isCity ? 2.2 : 2.75;
     let minFactor = 1.0;
     for (const o of this.vehicles) {
       if (o === v || o.parked) continue;
       const dx = o.x - v.x, dz = o.z - v.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 > 42.0 || d2 < 0.001) continue;
-      if (v.isCity !== o.isCity && d2 > 14.0) continue;
+      if (d2 > 49.0 || d2 < 0.0001) continue;
       const d = Math.sqrt(d2);
       const ahead = (dx * fwdX + dz * fwdZ) / d;
+
+      // 1. Hard physical proximity stop against ANY non-parked vehicle ahead (prevents clipping/overlapping!)
+      if (d < minSep && ahead > 0.15) return 0.0;
+
+      // 2. Intersection cross-traffic yield: perpendicular moving vehicle closer to crossing point
+      const oFx = Math.sin(o.yaw), oFz = Math.cos(o.yaw);
+      const dirDot = fwdX * oFx + fwdZ * oFz;
+      if (Math.abs(dirDot) < 0.45 && d < 5.5 && ahead > 0.35) {
+        const myProj = Math.abs(dx * fwdX + dz * fwdZ);
+        const oProj = Math.abs((-dx) * oFx + (-dz) * oFz);
+        if (oProj < myProj + 0.4 && (o.curSpeed || 0) > 0.25) {
+          const cf = Math.max(0, (d - minSep) / (5.5 - minSep));
+          if (cf < minFactor) minFactor = cf;
+          continue;
+        }
+      }
+
+      if (v.isCity !== o.isCity && d2 > 14.0) continue;
       if (ahead < 0.62) continue;
       const lateral = Math.abs(dx * fwdZ - dz * fwdX);
       if (lateral > 1.48) continue;
       // Ignore oncoming vehicles travelling cleanly in the opposite lane
-      const dirDot = fwdX * Math.sin(o.yaw) + fwdZ * Math.cos(o.yaw);
       if (dirDot < -0.55 && lateral > 0.72) continue;
       if (d < 3.6) return 0.0;
       if (d < 6.4) {
@@ -988,19 +1389,25 @@ export class LatticeCitySim {
     const maxStepYaw = steerRate * dt;
     v.yaw += Math.max(-maxStepYaw, Math.min(maxStepYaw, diff * Math.min(1, dt * 6.5)));
 
-    // Gentle speed modulation around corners, approach to stops, and polite yielding in queues
+    // Gentle speed modulation around corners, approach to stops, and solid yielding (ZERO ghosting!)
     const yFactor = this._yieldFactor(v);
-    if (yFactor < 0.25) {
+    if (yFactor < 0.15) {
       v.waitTimer = (v.waitTimer || 0) + dt;
     } else {
       v.waitTimer = Math.max(0, (v.waitTimer || 0) - dt * 2);
     }
-    // Brief deadlock relief only if stuck > 2.6s behind a permanently stopped vehicle
-    const effYield = v.waitTimer > 2.6 ? Math.max(0.45, yFactor) : yFactor;
+    // True deadlock resolution: replan cleanly instead of ever ghosting through another vehicle!
+    if (v.waitTimer > 4.0) {
+      v.waitTimer = 0;
+      v.curSpeed = 0;
+      v.smoothPath = [];
+      if (!SERVICE_UNITS[v.kind]) v.state = 'idle';
+      return false;
+    }
     const angleSlow = Math.max(0.55, 1.0 - Math.abs(diff) * 0.35);
     const cornerSlow = isCorner ? 0.74 : 1.0;
     const stopSlow = (isFinal && dist < 2.2) ? Math.max(0.35, dist / 2.2) : 1.0;
-    const desired = targetSpeed * cornerSlow * angleSlow * stopSlow * effYield;
+    const desired = targetSpeed * cornerSlow * angleSlow * stopSlow * yFactor;
 
     // Smooth acceleration & braking (no instant jump-start or freeze!)
     const cur = v.curSpeed || 0;
@@ -1009,8 +1416,46 @@ export class LatticeCitySim {
 
     const step = Math.min(dist, Math.max(0, v.curSpeed) * dt);
     if (step > 0.0001) {
-      v.x += (dx / dist) * step;
-      v.z += (dz / dist) * step;
+      const nx = v.x + (dx / dist) * step;
+      const nz = v.z + (dz / dist) * step;
+      const t = this.terrain;
+      const nt = t.worldToTile(nx, nz);
+      let blocked = !t.inBounds(nt.x, nt.z);
+      if (!blocked) {
+        const ni = t.idx(nt.x, nt.z);
+        if (t.bldg[ni] > 0 || t.oceanMask[ni] === 1) blocked = true;
+        else if (!v.isCity && t.road[ni] === 1) blocked = true;
+        else if (v.kind === 'city_car' && t.road[ni] !== 1) blocked = true;
+      }
+      // Solid vehicle-to-vehicle bumper stop: never advance into another vehicle's physical body while braking!
+      if (!blocked) {
+        const minBody = v.isCity ? 1.9 : 2.15;
+        for (const o of this.vehicles) {
+          if (o === v || o.parked) continue;
+          const curD = Math.hypot(o.x - v.x, o.z - v.z);
+          const nxtD = Math.hypot(o.x - nx, o.z - nz);
+          if (nxtD < minBody && nxtD < curD) {
+            blocked = true;
+            v.curSpeed = 0;
+            v.waitTimer = (v.waitTimer || 0) + dt;
+            if (v.waitTimer > 4.0) {
+              v.waitTimer = 0;
+              v.smoothPath = [];
+              if (!SERVICE_UNITS[v.kind]) v.state = 'idle';
+            }
+            return false;
+          }
+        }
+      }
+      if (blocked) {
+        // Solid world boundary! Hold position & trigger clean replan instead of clipping
+        v.curSpeed = 0;
+        v.smoothPath = [];
+        if (!SERVICE_UNITS[v.kind]) v.state = 'idle';
+        return false;
+      }
+      v.x = nx;
+      v.z = nz;
     }
     return false;
   }
@@ -1027,20 +1472,7 @@ export class LatticeCitySim {
   }
 
   _roadNearBuilding(b, maxR = 8) {
-    if (!b) return null;
-    const t = this.terrain;
-    const cx = b.tx + (b.size > 1 ? 1 : 0);
-    const cz = b.tz + (b.size > 1 ? 1 : 0);
-    let best = null, bestD = 1e9;
-    for (let dz = -maxR; dz <= maxR; dz++) {
-      for (let dx = -maxR; dx <= maxR; dx++) {
-        const x = cx + dx, z = cz + dz;
-        if (!t.inBounds(x, z) || !t.road[t.idx(x, z)]) continue;
-        const d = dx * dx + dz * dz;
-        if (d < bestD) { bestD = d; best = { x, z }; }
-      }
-    }
-    return best;
+    return this._cityRoadNearBuilding(b, maxR);
   }
 
   // Directional Road BFS over (tile, heading): FORBIDS mid-block U-turns on straight streets!
@@ -1253,17 +1685,27 @@ export class LatticeCitySim {
         if (nx < 0 || nz < 0 || nx >= GRID || nz >= GRID) continue;
         const ni = nz * GRID + nx;
         if (vis[ni]) continue;
-        if (ni !== goalI && (t.bldg[ni] || t.oceanMask[ni])) continue;
 
         let stepCost;
         if (mode === 'city') {
-          // City & emergency vehicles stay strictly on illuminated Paved City Streets!
-          stepCost = t.road[ni] ? 0.8 : (t.gravelRoad[ni] ? 6.5 : 22.0);
+          // Strict City Street pathing — NEVER crosses buildings, ocean, grass, or utility roads!
+          if (t.bldg[ni] > 0 || t.oceanMask[ni] === 1 || t.road[ni] !== 1) continue;
+          stepCost = 0.8;
+        } else if (mode === 'emergency_mixed') {
+          // Emergency-only fallback when answering an industrial plant fire: road + gravelRoad only (NO grass/bldg/ocean!)
+          if (t.bldg[ni] > 0 || t.oceanMask[ni] === 1 || (t.road[ni] !== 1 && t.gravelRoad[ni] !== 1 && t.mineRoad[ni] !== 1)) continue;
+          stepCost = t.road[ni] ? 0.8 : 1.1;
         } else {
-          // Heavy Yellow Mining Equipment strongly prefers Gravel Utility Roads & Mine Ramps, staying OFF city streets!
-          stepCost = t.gravelRoad[ni] ? 0.85 : (t.mineRoad[ni] ? 1.0 : (t.road[ni] ? 4.8 : 3.2));
+          // Strict Heavy Equipment Utility Network — NEVER City Streets, buildings, ocean, or open grass!
+          const pass = this._isHeavyPassable(nx, nz);
+          if (!pass.ok) continue;
+          stepCost = pass.cost;
+          // Prevent chaining staging aprons across open grass
+          const curPass = this._isHeavyPassable(cx, cz);
+          if (curPass.apron && pass.apron && cur !== startI) continue;
         }
         const dh = Math.abs(t.height[ni] - curH);
+        if (dh > 1.25 && mode === 'city') continue;
         if (dh > 0.9) stepCost += dh * 9.0;
         const nd = curD + stepCost;
         if (nd < dist[ni]) {
@@ -1274,7 +1716,8 @@ export class LatticeCitySim {
       }
     }
 
-    if (prev[goalI] === -1) return [{ x: gx, z: gz }];
+    // NEVER return a straight-line beeline if goal is unreachable!
+    if (prev[goalI] === -1) return [];
     const out = [];
     let c = goalI;
     let guard = 0;
@@ -1284,36 +1727,68 @@ export class LatticeCitySim {
       guard++;
     }
     out.reverse();
-    return out.length ? out : [{ x: gx, z: gz }];
+    return out;
   }
 
-  _setVehicleGoal(v, gx, gz) {
+  _setVehicleGoal(v, gx, gz, allowEmergencyMixed = false) {
     v.targetTx = gx;
     v.targetTz = gz;
     const cur = this.terrain.worldToTile(v.x, v.z);
-    const mode = v.isCity ? 'city' : 'heavy';
+    const t = this.terrain;
     let tilePath = null;
-    if (v.isCity && this.terrain.inBounds(cur.x, cur.z) && this.terrain.road[this.terrain.idx(cur.x, cur.z)]
-      && this.terrain.inBounds(gx, gz) && this.terrain.road[this.terrain.idx(gx, gz)]) {
-      tilePath = this._findDirectionalRoadPath(cur.x, cur.z, v.yaw, gx, gz);
-    }
-    if (!tilePath || !tilePath.length) {
-      tilePath = [{ x: cur.x, z: cur.z }, ...this._findHaulPath(cur.x, cur.z, gx, gz, mode)];
+    if (v.isCity) {
+      if (t.inBounds(cur.x, cur.z) && t.road[t.idx(cur.x, cur.z)]
+        && t.inBounds(gx, gz) && t.road[t.idx(gx, gz)]) {
+        tilePath = this._findDirectionalRoadPath(cur.x, cur.z, v.yaw, gx, gz);
+      }
+      if ((!tilePath || !tilePath.length) && allowEmergencyMixed && SERVICE_UNITS[v.kind]) {
+        const hp = this._findHaulPath(cur.x, cur.z, gx, gz, 'emergency_mixed');
+        if (hp.length) tilePath = [{ x: cur.x, z: cur.z }, ...hp];
+      }
+      // NO off-road fallback for city vehicles!
+      if (!tilePath || !tilePath.length) {
+        v.path = [];
+        v.smoothPath = [];
+        return false;
+      }
+    } else {
+      const hp = this._findHaulPath(cur.x, cur.z, gx, gz, 'heavy');
+      if (!hp.length) {
+        v.path = [];
+        v.smoothPath = [];
+        return false;
+      }
+      tilePath = [{ x: cur.x, z: cur.z }, ...hp];
     }
     v.path = tilePath;
-    const laneOff = v.isCity ? 0.96 : (v.kind === 'dumptruck' ? 0.88 : 0.0);
-    v.smoothPath = this._buildSmoothWaypoints(tilePath, mode, laneOff);
+    const isNarrow = !v.isCity && t.inBounds(cur.x, cur.z) && t.mineRoad[t.idx(cur.x, cur.z)] === 1 && t.gravelRoad[t.idx(cur.x, cur.z)] !== 1;
+    // 1.08m lane offset on 5.2m City Streets (2.16m opposing separation); 1.12m on Utility Roads (2.24m opposing separation for ALL heavy units!)
+    const laneOff = v.isCity ? 1.08 : (!isNarrow ? 1.12 : 0.0);
+    v.smoothPath = this._buildSmoothWaypoints(tilePath, v.isCity ? 'city' : 'heavy', laneOff);
+    // Keep narrow 1-lane mine ramps & pit tiles centered
+    if (!v.isCity) {
+      for (const wp of v.smoothPath) {
+        if (t.inBounds(wp.tx, wp.tz)) {
+          const wi = t.idx(wp.tx, wp.tz);
+          if (t.gravelRoad[wi] !== 1) {
+            const wc = t.tileToWorld(wp.tx, wp.tz);
+            wp.x = wc.x;
+            wp.z = wc.z;
+          }
+        }
+      }
+    }
     // Skip redundant point right under the vehicle's wheels
     while (v.smoothPath.length > 1 && Math.hypot(v.smoothPath[0].x - v.x, v.smoothPath[0].z - v.z) < 1.0) {
       v.smoothPath.shift();
     }
+    return v.smoothPath.length > 0;
   }
 
   _followPath(v, speed, dt) {
     const t = this.terrain;
     if (!v.smoothPath || !v.smoothPath.length) {
-      const w = t.tileToWorld(v.targetTx, v.targetTz);
-      return this._moveToward(v, w.x, w.z, speed, dt, false, true);
+      return false;
     }
     const wp = v.smoothPath[0];
     const cur = t.worldToTile(v.x, v.z);
@@ -1579,6 +2054,493 @@ export class LatticeCitySim {
     return out;
   }
 
+  // ==========================================================================
+  // REAL EMERGENCY DISPATCH ENGINE — Fire / Medical / Police
+  // Units stay PARKED inside their station until a real incident exists, respond with sirens,
+  // work on scene (ambulances transport patients to hospital), then return and park again.
+  // ==========================================================================
+  _rollIncidents() {
+    const pop = this.citizens.length;
+    if (!pop || !this.buildings.length) return;
+    const active = (k) => this.incidents.filter((i) => i.kind === k && i.status !== 'resolved').length;
+    const ind = this.buildings.filter((b) => b.type === 'smelter' || b.type === 'diesel_gen' || b.type === 'timber_mill' || b.type === 'depot').length;
+    const crime = this.summary.avgCrime || 0;
+    const hrs = this.getTimeHours();
+    const night = hrs >= 21 || hrs < 6;
+    // ~30 rolls per in-game day -> fires & medical roughly every 1-2 days, police scales with crime
+    if (active('fire') < 1 && Math.random() < 0.005 + ind * 0.004) this.spawnIncident('fire');
+    if (active('medical') < 1 && Math.random() < 0.011 + pop / 4000) this.spawnIncident('medical');
+    if (active('police') < 1 && Math.random() < (0.005 + crime / 550) * (night ? 1.6 : 1)) this.spawnIncident('police');
+  }
+
+  spawnIncident(kind, bldgId = null) {
+    const def = INCIDENT_TYPES[kind];
+    if (!def) return null;
+    let pool;
+    if (kind === 'fire') pool = this.buildings.filter((b) => b.type !== 'fire_depot');
+    else if (kind === 'medical') pool = this.buildings.filter((b) => b.type === 'settlement' || (BUILDINGS[b.type].jobs > 0 && b.type !== 'hospital'));
+    else pool = this.buildings.filter((b) => ['settlement', 'market_rec', 'export_dock', 'depot', 'smelter', 'farm'].includes(b.type));
+    const b = bldgId ? this.buildings.find((x) => x.id === bldgId) : pool[Math.floor(Math.random() * pool.length)];
+    if (!b) return null;
+    if (this.incidents.some((i) => i.bldgId === b.id && i.status !== 'resolved')) return null;
+    let citizen = null;
+    if (kind === 'medical') {
+      const ids = (b.residents && b.residents.length ? b.residents : (b.workers || [])).filter((id) => id > 0);
+      const cid = ids.length ? ids[Math.floor(Math.random() * ids.length)] : null;
+      citizen = this.citizens.find((c) => c.id === cid) || null;
+    }
+    const inc = {
+      id: this.incSeq++, kind, icon: def.icon,
+      label: def.labels[Math.floor(Math.random() * def.labels.length)],
+      bldgId: b.id, bldgName: BUILDINGS[b.type].name, tx: b.tx, tz: b.tz,
+      status: 'waiting', unitId: null, timer: 0, waitTime: 0, day: this.day,
+      citizenId: citizen ? citizen.id : null, citizenName: citizen ? citizen.name : null,
+    };
+    this.incidents.push(inc);
+    b.incidentId = inc.id;
+    if (citizen) citizen.incident = `${inc.label} — waiting for an ambulance`;
+    this.incidentStats[kind]++;
+    const hasUnit = this.vehicles.some((v) => v.kind === def.unit);
+    this.logEvent(`${def.icon} ${inc.label} at ${inc.bldgName} #${b.id}${citizen ? ` (${citizen.name})` : ''}`, 'warn');
+    const wx = (b.tx + b.size * 0.5) * TILE - (GRID * TILE) / 2;
+    const wz = (b.tz + b.size * 0.5) * TILE - (GRID * TILE) / 2;
+    this.pendingFx.push({ x: wx, y: (b.y || 0) + 4.5, z: wz, label: `${def.icon} ${inc.label.toUpperCase()}!` });
+    if (kind === 'fire') {
+      this._emitMayor('mayor', `Fire alert! ${inc.label} reported at the ${inc.bldgName}. ${hasUnit ? 'Fire crews are rolling out now.' : 'There is no Fire Depot — build one to protect the city.'}`, 'inc_fire');
+    } else {
+      this._emitMayor('news', `${inc.label} reported at the ${inc.bldgName}. ${hasUnit ? (kind === 'medical' ? 'An ambulance is responding.' : 'A police cruiser is responding.') : (kind === 'medical' ? 'No hospital is available.' : 'No police station is available.')}`, `inc_${kind}`);
+    }
+    return inc;
+  }
+
+  _dispatchIncidents(sdt) {
+    if (!this.incidents.length) return;
+    for (const inc of this.incidents) {
+      if (inc.status === 'resolved') continue;
+      const b = this.buildings.find((x) => x.id === inc.bldgId);
+      if (!b) { this._resolveIncident(inc, true, true); continue; }
+      if (inc.status !== 'waiting') {
+        if (this.vehicles.some((v) => v.id === inc.unitId)) continue;
+        inc.status = 'waiting';
+        inc.unitId = null;
+      }
+      inc.waitTime += sdt;
+      const def = INCIDENT_TYPES[inc.kind];
+      const bw = { x: (b.tx + 0.5) * TILE, z: (b.tz + 0.5) * TILE };
+      let unit = null, bestD = 1e9;
+      for (const v of this.vehicles) {
+        if (v.kind !== def.unit || v.svcState !== 'parked') continue;
+        const d = Math.hypot(v.x + (GRID * TILE) / 2 - bw.x, v.z + (GRID * TILE) / 2 - bw.z);
+        if (d < bestD) { bestD = d; unit = v; }
+      }
+      if (unit) {
+        unit.parked = false;
+        unit.svcState = 'responding';
+        unit.siren = true;
+        unit.incidentId = inc.id;
+        unit.state = 'patrol';
+        unit.dwellTimer = 0;
+        const goal = this._cityRoadNearBuilding(b, 4) || this._nearestRoadTile(b.tx, b.tz, 14);
+        if (goal) this._setVehicleGoal(unit, goal.x, goal.z, true);
+        unit.taskText = `Responding → ${inc.label} @ ${inc.bldgName}`;
+        inc.status = 'responding';
+        inc.unitId = unit.id;
+        if (inc.citizenId) {
+          const c = this.citizens.find((x) => x.id === inc.citizenId);
+          if (c) c.incident = `${inc.label} — the ambulance is on its way`;
+        }
+      } else if (inc.waitTime > def.timeout) {
+        this._resolveIncident(inc, false);
+      }
+    }
+    this.incidents = this.incidents.filter((i) => i.status !== 'resolved');
+  }
+
+  _resolveIncident(inc, handled, silent = false) {
+    inc.status = 'resolved';
+    const b = this.buildings.find((x) => x.id === inc.bldgId);
+    if (b && b.incidentId === inc.id) b.incidentId = null;
+    const c = inc.citizenId ? this.citizens.find((x) => x.id === inc.citizenId) : null;
+    if (c) {
+      c.incident = null;
+      if (handled) { c.mood = Math.min(100, c.mood + 8); c.lastCare = `Treated: ${inc.label} (Day ${this.day})`; }
+      else c.mood = Math.max(0, c.mood - 18);
+    }
+    const u = inc.unitId ? this.vehicles.find((v) => v.id === inc.unitId) : null;
+    if (u && handled) u.callsHandled = (u.callsHandled || 0) + 1;
+    if (handled) this.incidentStats.handled++; else this.incidentStats.unhandled++;
+    this.incidentHistory.unshift({ day: this.day, kind: inc.kind, icon: inc.icon, label: inc.label, bldgName: inc.bldgName, handled, unit: u ? u.callsign : null });
+    if (this.incidentHistory.length > 16) this.incidentHistory.length = 16;
+    if (silent) return;
+    if (handled) {
+      this.logEvent(`✅ ${inc.label} at ${inc.bldgName} resolved${u ? ` by ${u.callsign}` : ''}`);
+      if (inc.kind === 'fire') this._emitMayor('news', `The fire at the ${inc.bldgName} is out. Crews are returning to the station.`, 'inc_fire_out');
+    } else if (inc.kind === 'fire') {
+      this.cash -= 300;
+      this.addBuff({ id: 'fire_damage', icon: '🔥', label: 'Fire Damage (-6% Mood)', moodBonus: -6, speedMult: 1, daysLeft: 2 });
+      this.logEvent(`🔥 ${inc.label} at ${inc.bldgName} burned unattended (-$300). Build a Fire Depot!`, 'warn');
+      this._emitMayor('mayor', `The fire at the ${inc.bldgName} burned unattended and caused 300 dollars of damage. Build a Fire Depot nearby.`, 'inc_fire_lost');
+    } else if (inc.kind === 'medical') {
+      this.logEvent(`⚠️ ${c ? c.name : 'A patient'} went untreated — build a Hospital`, 'warn');
+    } else {
+      this.addBuff({ id: 'unsolved_crime', icon: '🚨', label: 'Unsolved Crime (-4% Mood)', moodBonus: -4, speedMult: 1, daysLeft: 2 });
+      this.logEvent(`🚨 ${inc.label} at ${inc.bldgName} went unanswered — build a Police HQ`, 'warn');
+    }
+  }
+
+  _sendUnitHome(v) {
+    const home = this.buildings.find((b) => b.id === v.homeBldgId);
+    const g = home ? this._roadNearBuilding(home, 8) : null;
+    v.siren = false;
+    v.incidentId = null;
+    if (g) {
+      this._setVehicleGoal(v, g.x, g.z, true);
+      v.svcState = 'returning';
+      v.taskText = `Returning to ${home ? BUILDINGS[home.type].name : 'Station'}`;
+    } else {
+      v.svcState = 'parked';
+      v.parked = true;
+    }
+  }
+
+  _stepServiceVehicle(v, dt) {
+    const home = this.buildings.find((b) => b.id === v.homeBldgId);
+    const homeName = home ? BUILDINGS[home.type].name : 'Station';
+    if (!v.svcState) v.svcState = 'parked';
+    if (v.svcState === 'parked') {
+      v.parked = true;
+      v.siren = false;
+      v.curSpeed = 0;
+      v.taskText = `Parked inside ${homeName} · Standby`;
+      return;
+    }
+    v.parked = false;
+    const inc = v.incidentId ? this.incidents.find((i) => i.id === v.incidentId) : null;
+    if (v.svcState === 'responding') {
+      if (!inc || inc.status === 'resolved') { this._sendUnitHome(v); return; }
+      v.siren = true;
+      if (!v.smoothPath || !v.smoothPath.length) {
+        const b = this.buildings.find((x) => x.id === inc.bldgId);
+        const goal = b ? (this._cityRoadNearBuilding(b, 4) || this._nearestRoadTile(b.tx, b.tz, 14)) : null;
+        if (!goal || !this._setVehicleGoal(v, goal.x, goal.z, true)) {
+          // Cannot route further — handle from nearest reachable point
+          v.svcState = 'onscene'; inc.status = 'onscene'; inc.timer = 0;
+          v.taskText = `On Scene · ${inc.label} @ ${inc.bldgName}`;
+          return;
+        }
+      }
+      if (this._followPath(v, v.speed * 1.15, dt)) {
+        v.svcState = 'onscene';
+        inc.status = 'onscene';
+        inc.timer = 0;
+        v.taskText = `On Scene · ${inc.label} @ ${inc.bldgName}`;
+      }
+    } else if (v.svcState === 'onscene') {
+      v.curSpeed = 0;
+      if (!inc) { this._sendUnitHome(v); return; }
+      inc.timer += dt;
+      if (inc.timer >= INCIDENT_TYPES[inc.kind].onScene) {
+        if (inc.kind === 'medical') {
+          const g = home ? this._cityRoadNearBuilding(home, 8) : null;
+          inc.status = 'transport';
+          v.svcState = 'transport';
+          v.taskText = `Transporting ${inc.citizenName || 'patient'} → ${homeName}`;
+          if (g) this._setVehicleGoal(v, g.x, g.z, true);
+          const c = inc.citizenId ? this.citizens.find((x) => x.id === inc.citizenId) : null;
+          if (c) c.incident = `${inc.label} — riding to the hospital`;
+        } else {
+          this._resolveIncident(inc, true);
+          this._sendUnitHome(v);
+        }
+      }
+    } else if (v.svcState === 'transport') {
+      v.siren = true;
+      if (!v.smoothPath || !v.smoothPath.length) {
+        const g = home ? this._cityRoadNearBuilding(home, 8) : null;
+        if (!g || !this._setVehicleGoal(v, g.x, g.z, true)) {
+          if (inc) this._resolveIncident(inc, true);
+          v.svcState = 'parked'; v.parked = true; v.siren = false; v.incidentId = null;
+          return;
+        }
+      }
+      if (this._followPath(v, v.speed, dt)) {
+        if (inc) this._resolveIncident(inc, true);
+        v.svcState = 'parked';
+        v.parked = true;
+        v.siren = false;
+        v.incidentId = null;
+      }
+    } else if (v.svcState === 'returning') {
+      v.siren = false;
+      if (!v.smoothPath || !v.smoothPath.length) {
+        const g = home ? this._cityRoadNearBuilding(home, 8) : null;
+        if (!g || !this._setVehicleGoal(v, g.x, g.z, true)) {
+          v.svcState = 'parked'; v.parked = true; v.curSpeed = 0;
+          return;
+        }
+      }
+      if (this._followPath(v, v.speed, dt)) {
+        v.svcState = 'parked';
+        v.parked = true;
+        v.curSpeed = 0;
+      }
+    }
+  }
+
+  // ---- 1:1 City Balance: every citizen is a person with exactly one home slot (or is homeless) ----
+  getCityBalance() {
+    const pop = this.citizens.length;
+    let housingCap = 0, jobsCap = 0, residentsSum = 0, workersSum = 0;
+    for (const b of this.buildings) {
+      const def = BUILDINGS[b.type];
+      if (def.housing) { housingCap += this.getBuildingCap(b, 'housing'); residentsSum += (b.residents || []).length; }
+      if (def.jobs) { jobsCap += this.getBuildingCap(b, 'jobs'); workersSum += (b.workers || []).length; }
+    }
+    const fleetJobs = this.vehicles.filter((v) => !v.isCity && !v.resting).length * 3;
+    const housed = this.citizens.filter((c) => c.homeId).length;
+    const employed = this.citizens.filter((c) => c.jobId !== null).length;
+    const fleetCrew = this.citizens.filter((c) => c.jobId === -1).length;
+    const outside = this.walkers.filter((p) => !p.indoors).length;
+    return {
+      pop, housingCap, housed, homeless: pop - housed, residentsSum, openHomes: Math.max(0, housingCap - housed),
+      jobsCap: jobsCap + fleetJobs, employed, unemployed: pop - employed, openJobs: Math.max(0, jobsCap + fleetJobs - employed),
+      outside, indoors: pop - outside,
+      balanced: residentsSum === housed && workersSum + fleetCrew === employed && housed <= housingCap,
+    };
+  }
+
+  getCitizenThought(c) {
+    if (c.incident) return `😣 "${c.incident}."`;
+    if (!c.homeId) return '🏚 "I have nowhere to live… the island needs another Settlement."';
+    if (c.jobId === null) return '💼 "Still looking for work. Any shifts at the smelter or the harbor?"';
+    if (this.res.food < this.citizens.length * 0.5) return '🍞 "Food is getting scarce at the market…"';
+    if (this.activeBuffs.some((b) => b.id === 'fossil_bed')) return '🦖 "Did you see the fossils the crews dug up? Unbelievable!"';
+    if (this.activeBuffs.some((b) => b.id === 'harvest_fest')) return '🎉 "Harbor Festival week! Best time of the year."';
+    if (this.activeBuffs.some((b) => b.id === 'fire_damage')) return '🔥 "That fire last night shook everyone up."';
+    if (this.res.powerUse > this.res.powerCap + 2) return '💡 "The lights keep flickering — we need more power."';
+    if (!c.recId) return '🏪 "Wish there was somewhere to relax after my shift."';
+    if (c.money < 15) return '💸 "Money is tight this week."';
+    if ((this.summary.avgCrime || 0) > 25) return '🚨 "The streets feel unsafe lately."';
+    if (c.jobId === -1) return '🦾 "Running heavy iron today — dirt never moves itself!"';
+    if (c.mood >= 80) return '😊 "Love living here. Steady work, good neighbours, ocean views."';
+    return '🙂 "Another steady day on the island."';
+  }
+
+  getCitizenMeta(cid) {
+    const c = this.citizens.find((x) => x.id === cid);
+    if (!c) return null;
+    const byId = (id) => (id && id > 0 ? this.buildings.find((b) => b.id === id) : null);
+    const home = byId(c.homeId);
+    const job = byId(c.jobId);
+    const rec = byId(c.recId);
+    const p = this.walkers.find((w) => w.citizenId === cid);
+    let badge, where, locBldgId = null;
+    if (p && !p.indoors) {
+      badge = p.onCrosswalk ? 'CROSSING' : 'WALKING';
+      where = `Walking → ${p.destName || 'Downtown'}`;
+    } else {
+      locBldgId = (p && p.destBldgId) || (home ? home.id : null);
+      const lb = byId(locBldgId);
+      badge = lb && lb.type === 'settlement' ? 'HOME' : 'INSIDE';
+      where = lb ? `Inside ${BUILDINGS[lb.type].name} #${lb.id}` : 'Sheltering downtown';
+    }
+    if (!home) badge = 'HOMELESS';
+    else if (c.jobId === null && badge !== 'WALKING') badge = 'UNEMPLOYED';
+    const moodCls = c.mood >= 60 ? 'ok' : (c.mood >= 35 ? 'amber' : 'bad');
+    const rows = [
+      ['AGE · ROLE', `${c.age || 30} · ${c.archetype || 'Worker'}`],
+      ['HOME', home ? `${BUILDINGS[home.type].name} #${home.id} (${(home.residents || []).length}/${BUILDINGS[home.type].housing})` : '⚠ No home', home ? 'ok' : 'bad'],
+      ['JOB', c.jobId === -1 ? 'Heavy Fleet Operator · $16/d' : (job ? `${BUILDINGS[job.type].name} #${job.id} · $16/d` : '⚠ Unemployed'), c.jobId === null ? 'bad' : 'ok'],
+      ['RECREATION', rec ? `${BUILDINGS[rec.type].name} #${rec.id}` : 'None available', rec ? '' : 'amber'],
+      ['WALLET · MOOD', `$${Math.round(c.money)} · ${Math.round(c.mood)}%`, moodCls],
+      ['RIGHT NOW', where],
+    ];
+    if (c.lastCare) rows.push(['HEALTH', c.lastCare]);
+    const actions = [];
+    if (home) actions.push({ act: 'bldg', arg: home.id, label: '🏠 Home' });
+    if (job) actions.push({ act: 'bldg', arg: job.id, label: '💼 Work' });
+    actions.push({ act: 'focus', arg: c.id, label: '🎯 Follow' });
+    return { title: `👤 ${c.name}`, badge, badgeCls: BADGE_CLS[badge] || 'st-STANDBY', rows, thought: this.getCitizenThought(c), list: [], actions: actions.slice(0, 3), locBldgId };
+  }
+
+  getBuildingMeta(bid) {
+    const b = this.buildings.find((x) => x.id === bid);
+    if (!b) return null;
+    const def = BUILDINGS[b.type];
+    const m = b.metrics || {};
+    const conn = this._isBuildingRoadConnected(b);
+    const connected = m.connected !== undefined ? m.connected : conn.connected;
+    const accessType = m.accessType || conn.accessType;
+    const eff = m.eff !== undefined ? m.eff : (b.eff ?? 1);
+    const citMap = new Map(this.citizens.map((c) => [c.id, c]));
+    const bal = this.getCityBalance();
+    const inc = this.incidents.find((i) => i.bldgId === b.id && i.status !== 'resolved');
+    const crimeHere = Math.round(this.crimeField[b.tz * GRID + b.tx] || 0);
+    const rows = [];
+    const list = [];
+    const actions = [];
+    let thought = '';
+    let badge = b.status === 'struggling' ? 'STRUGGLING' : 'OPERATING';
+    if (!connected) badge = 'NO ROAD';
+    else if (m.bottleneck === 'Grid Brownout') badge = 'BROWNOUT';
+    if (inc) badge = inc.kind === 'fire' ? 'ON FIRE' : 'INCIDENT';
+    const hrs = this.getTimeHours();
+    const dayShift = hrs >= 6 && hrs < 18;
+
+    rows.push(['ACCESS', connected ? `${accessType === 'Utility Road' ? 'Utility Haul Road' : 'Paved City Street'} ✓` : `⚠ Needs ${accessType}`, connected ? 'ok' : 'bad']);
+
+    if (def.housing) {
+      const cap = this.getBuildingCap(b, 'housing');
+      const res = (b.residents || []).length;
+      let outHere = 0;
+      for (const p of this.walkers) {
+        if (p.indoors) continue;
+        const c = citMap.get(p.citizenId);
+        if (c && c.homeId === b.id) outHere++;
+      }
+      rows.push(['RESIDENTS', `${res} / ${cap} homes`, res >= cap ? 'amber' : 'ok']);
+      rows.push(['INSIDE NOW', `${Math.max(0, res - outHere)} home · ${outHere} out walking`]);
+      for (const id of (b.residents || []).slice(0, 10)) {
+        const c = citMap.get(id);
+        if (c) list.push({ label: `🏠 ${c.name} · $${Math.round(c.money)} · ${c.jobId === -1 ? 'Operator' : (c.jobId ? 'Employed' : 'Seeking')}`, act: 'cit', arg: c.id });
+      }
+      if ((b.residents || []).length > 10) list.push({ label: `… +${b.residents.length - 10} more residents` });
+      if (res >= cap && bal.homeless > 0) thought = `🏚 Full. ${bal.homeless} citizen(s) have no home — upgrade or build another Settlement.`;
+      else if (res >= cap) thought = '🏠 Every home is occupied. Upgrade this Settlement or build another.';
+      else thought = `🏠 ${cap - res} homes open — settlers arrive while mood & food stay high.`;
+    }
+    if (def.jobs) {
+      const jCap = this.getBuildingCap(b, 'jobs');
+      const w = (b.workers || []).length;
+      const staff = Math.min(1, w / jCap);
+      let outW = 0;
+      for (const p of this.walkers) {
+        if (p.indoors) continue;
+        const c = citMap.get(p.citizenId);
+        if (c && c.jobId === b.id) outW++;
+      }
+      const onSite = dayShift ? Math.max(0, w - outW) : Math.round(w * 0.25);
+      rows.push(['WORKERS', `${w} / ${jCap} jobs (${Math.round(staff * 100)}%)`, staff >= 1 ? 'ok' : 'amber']);
+      rows.push(['ON SITE NOW', `${onSite} ${dayShift ? 'on day shift' : 'on night crew'}`]);
+      if (!def.housing && !def.spawns && b.type !== 'depot') {
+        for (const id of (b.workers || []).slice(0, 8)) {
+          const c = citMap.get(id);
+          if (c) list.push({ label: `👷 ${c.name} (${c.archetype || 'Worker'}) · $${Math.round(c.money)}`, act: 'cit', arg: c.id });
+        }
+        if ((b.workers || []).length > 8) list.push({ label: `… +${b.workers.length - 8} more workers` });
+      }
+      if (!thought) thought = w < jCap ? `👷 Short ${jCap - w} worker(s). Grow population (homes + food) to fully staff it.` : '⚙️ Fully staffed and running at capacity.';
+    }
+    if (def.recCap) rows.push(['VISITORS', `${(b.visitors || []).length} / ${this.getBuildingCap(b, 'recCap')} rec slots`]);
+
+    const lv = b.level || 1;
+    const upg = this.getBuildingUpgradeCost(b);
+    if (UPGRADE_DEFS[b.type]) {
+      rows.push(['TIER', `Level ${lv} / 3${lv >= 3 ? ' (MAX)' : ''}`, lv >= 2 ? 'amber' : '']);
+    }
+
+    // True per-building output & financial telemetry from b.metrics (NEVER city-wide totals!)
+    if (b.type === 'farm') rows.push(['OUTPUT', `+${Math.round(m.foodOut || 0)} Food / day (${Math.round(eff * 100)}% eff)`]);
+    else if (b.type === 'city_park') rows.push(['AURA', `+${def.moodAura} Mood · -${def.crimeReduce} Crime radius`]);
+    else if (b.type === 'timber_mill') rows.push(['OUTPUT', `+${Math.round(m.timberOut || 0)} Timber / day (${Math.round(eff * 100)}% eff)`]);
+    else if (b.type === 'diesel_gen') rows.push(['OUTPUT', `+${this.getBuildingCap(b, 'powerGen')}MW · +${Math.round(m.dieselOut || 0)} Diesel (${m.oilUsed || 0} Oil used)`]);
+    else if (b.type === 'smelter') rows.push(['OUTPUT', `+${Math.round(m.partsOut || 0)} Parts / d (${m.ironUsed || 0} Fe · ${m.coalUsed || 0} Coal)`]);
+    else if (b.type === 'export_dock') rows.push(['EXPORTS', `${m.partsShipped || 0} Parts shipped · +$${Math.round(m.exportRev || 0)}/d`]);
+    else if (b.type === 'market_rec') rows.push(['RETAIL', `+$${Math.round(m.retailRev || 0)}/d sales · +$${Math.round(m.taxGen || 0)} tax`]);
+    else if (b.type === 'mine_tower') rows.push(['ROLE', 'Coordinates pit crews on Utility Roads']);
+    else if (b.type === 'depot') {
+      const fs = this.getFleetSummary();
+      rows.push(['FLEET BAY', `${fs.working} active · ${fs.resting} resting ($${fs.dailyCost}/d)`]);
+      for (const u of fs.units.slice(0, 6)) {
+        const um = this.getUnitMeta(u);
+        list.push({ label: `${um.icon} ${um.callsign} · ${um.status} · ${um.loadsMoved}t`, act: 'veh', arg: u.id });
+      }
+    }
+
+    if (def.powerDraw) rows.push(['POWER', `-${def.powerDraw}MW draw`]);
+    else if (def.powerGen) rows.push(['POWER', `+${this.getBuildingCap(b, 'powerGen')}MW supply`]);
+    rows.push(['UPKEEP · CRIME', `$${def.upkeep || 0}/d · ${crimeHere}% local crime`, crimeHere > 30 ? 'bad' : '']);
+    if (m.bottleneck && m.bottleneck !== 'Optimal') {
+      rows.push(['BOTTLENECK', m.bottleneck, 'bad']);
+      if (!inc) thought = `⚠ ${m.bottleneck}. Check road/power/supply links to restore full output.`;
+    } else if (!connected && !inc) {
+      rows.push(['BOTTLENECK', `No ${accessType}`, 'bad']);
+    }
+
+    if (def.spawns) {
+      const units = this.vehicles.filter((v) => v.homeBldgId === b.id);
+      const parked = units.filter((v) => v.parked).length;
+      const kind = SERVICE_UNITS[def.spawns];
+      const activeCalls = this.incidents.filter((i) => i.kind === kind && i.status !== 'resolved');
+      rows.push(['UNITS', `${parked} parked inside · ${units.length - parked} on call`, units.length - parked ? 'bad' : 'ok']);
+      rows.push(['ACTIVE CALLS', activeCalls.length ? activeCalls.map((i) => `${i.label} @ ${i.bldgName}`).join(', ') : 'None']);
+      for (const u of units) actions.push({ act: 'svc', arg: u.id, label: `${SERVICE_ICON[u.kind]} ${u.callsign}` });
+      for (const h of this.incidentHistory.filter((x) => x.kind === kind).slice(0, 4)) {
+        list.push({ label: `${h.handled ? '✅' : '⚠️'} D${h.day} ${h.label} @ ${h.bldgName}${h.unit ? ` (${h.unit})` : ''}` });
+      }
+      if (!list.length) list.push({ label: 'No calls logged yet — a quiet, safe district.' });
+      thought = units.length - parked
+        ? `🚨 ${units.filter((v) => !v.parked).map((v) => v.callsign).join(', ')} out on call.`
+        : `✅ All units parked inside — no active ${kind} calls right now.`;
+    }
+    if (inc) thought = `${inc.icon} ${inc.label} here — ${inc.status === 'waiting' ? 'waiting for responders!' : (inc.status === 'onscene' ? 'responders on scene.' : 'responders en route.')}`;
+    if (upg) {
+      actions.unshift({ act: 'upgrade', arg: b.id, label: `⬆ Lv${upg.level} ($${upg.cash})` });
+    }
+    actions.unshift({ act: 'focus', arg: b.id, label: '🎯 Focus' });
+    return { title: `${BLDG_ICON[b.type] || '🏢'} ${def.name} #${b.id}${lv > 1 ? ` · Lv${lv}` : ''}`, badge, badgeCls: BADGE_CLS[badge] || 'st-WORKING', rows, thought, list, actions: actions.slice(0, 3) };
+  }
+
+  getServiceMeta(v) {
+    const home = this.buildings.find((b) => b.id === v.homeBldgId);
+    const homeName = home ? `${BUILDINGS[home.type].name} #${home.id}` : 'Downtown';
+    if (v.kind === 'city_car') {
+      const driver = v.driverCitizenId ? this.citizens.find((c) => c.id === v.driverCitizenId) : null;
+      const tripTxt = { to_work: 'Commuting to work', to_rec: 'Heading to the market', to_home: 'Driving home', commute: 'Cruising downtown' }[v.tripKind] || 'Commuting';
+      const badge = v.parked ? 'PARKED' : 'DRIVING';
+      const rows = [
+        ['DRIVER', driver ? `${driver.name} (${driver.archetype || 'Citizen'})` : 'Local Commuter', driver ? 'ok' : ''],
+        ['HOME BASE', homeName],
+        ['TRIP', `${tripTxt}${v.destName ? ` → ${v.destName}` : ''}`],
+        ['SPEED', `${(v.curSpeed || 0).toFixed(1)} m/s`],
+      ];
+      const actions = [];
+      if (driver) actions.push({ act: 'cit', arg: driver.id, label: '👤 Driver' });
+      if (home) actions.push({ act: 'bldg', arg: home.id, label: '🏠 Home' });
+      return {
+        title: `🚗 ${v.callsign} · Commuter`, badge, badgeCls: BADGE_CLS[badge],
+        rows,
+        thought: v.parked ? '🅿️ "Parked at home until the next rush hour."' : `🚗 "${tripTxt}. Traffic's ${(this.trafficStats.peakCongestion || 0) > 60 ? 'heavy' : 'flowing nicely'} today."`,
+        list: [], actions,
+      };
+    }
+    const inc = v.incidentId ? this.incidents.find((i) => i.id === v.incidentId) : null;
+    const st = v.svcState || 'parked';
+    const badge = { parked: 'PARKED', responding: 'RESPONDING', onscene: 'ON SCENE', transport: 'TRANSPORT', returning: 'RETURNING' }[st] || 'PARKED';
+    const kind = SERVICE_UNITS[v.kind];
+    const kindName = { fire: 'Fire Engine', medical: 'Ambulance', police: 'Police Cruiser' }[kind];
+    const rows = [
+      ['STATION', homeName],
+      ['STATUS', v.taskText || 'Standby'],
+      ['CALL', inc ? `${inc.icon} ${inc.label} @ ${inc.bldgName}` : 'None — standing by', inc ? 'bad' : 'ok'],
+    ];
+    if (kind === 'medical' && inc && inc.citizenName) rows.push(['PATIENT', inc.citizenName]);
+    rows.push(['CALLS HANDLED', String(v.callsHandled || 0)]);
+    const pname = inc && inc.citizenName ? inc.citizenName : 'the patient';
+    const site = inc ? inc.bldgName : 'the scene';
+    const thoughts = {
+      parked: `💤 "Quiet shift. Parked inside the ${homeName} — ready if a call comes in."`,
+      responding: `🚨 "Lights and sirens — en route to ${inc ? `${inc.label} at the ${inc.bldgName}` : 'the call'}!"`,
+      onscene: kind === 'fire' ? `🧯 "Hoses on! Knocking down the fire at the ${site}."` : (kind === 'medical' ? `🩺 "Stabilising ${pname} on scene."` : `👮 "Taking statements at the ${site}."`),
+      transport: `🏥 "Getting ${pname} to the hospital — hang in there."`,
+      returning: '↩️ "All clear. Heading back to the station to park."',
+    };
+    const actions = [];
+    if (home) actions.push({ act: 'bldg', arg: home.id, label: '🏢 Station' });
+    if (inc) actions.push({ act: 'bldg', arg: inc.bldgId, label: '📍 Call Site' });
+    return { title: `${SERVICE_ICON[v.kind]} ${v.callsign} · ${kindName}`, badge, badgeCls: BADGE_CLS[badge] || 'st-RESTING', rows, thought: thoughts[st] || thoughts.parked, list: [], actions };
+  }
+
   // Living 3D Citizens tied 1:1 to the deep citizen engine (Home <-> Work <-> Rec)
   _classifyCitizenRole(c) {
     if (!c) return { role: 'shopper', colorIdx: 0, isWorker: false };
@@ -1613,13 +2575,14 @@ export class LatticeCitySim {
     }
     if (!roads.length) return;
     // Tracked citizen pool scales smoothly up to 72 as town grows; only a realistic time-of-day % walks outside at once!
-    const want = Math.min(72, Math.max(14, Math.round(this.citizens.length * 0.65)));
+    // 1:1 — every tracked walker IS a distinct real citizen (no duplicates); indoors citizens stay inside their building
+    const want = Math.min(72, this.citizens.length);
     const existingByCid = new Map();
     for (const p of this.walkers) existingByCid.set(p.citizenId, p);
 
     const next = [];
     for (let idx = 0; idx < want; idx++) {
-      const c = this.citizens.length ? this.citizens[idx % this.citizens.length] : null;
+      const c = this.citizens[idx] || null;
       const cid = c ? c.id : (idx + 1);
       const cls = this._classifyCitizenRole(c);
       const prev = existingByCid.get(cid);
@@ -1654,6 +2617,7 @@ export class LatticeCitySim {
         dwellTimer: (idx % 4 === 0) ? (0.8 + (idx % 4) * 0.5) : 0,
         tripState: idx % 3 === 0 ? 'to_rec' : (idx % 3 === 1 ? 'to_home' : 'to_work'),
         destName: 'Downtown',
+        destBldgId: anchorB ? anchorB.id : null,
         role: cls.role,
         colorIdx: cls.colorIdx,
         skinIdx: idx % 5,
@@ -1699,6 +2663,7 @@ export class LatticeCitySim {
     const goalCorner = targetB ? this._buildingSideCorner(targetB, goalTile, p.id) : ((p.id + Math.floor(Math.random() * 4)) & 3);
     const label = targetB ? BUILDINGS[targetB.type].name : 'City Sidewalk';
     p.destName = label;
+    p.destBldgId = targetB ? targetB.id : null;
     if (c) {
       if (p.role === 'seeking') c.activity = c.homeId ? 'Seeking Work' : 'Seeking Shelter';
       else if (c.jobId === -1 && nextState === 'to_work') c.activity = 'Fleet Shift';
@@ -1786,9 +2751,39 @@ export class LatticeCitySim {
       }
 
       const wp = p.walkPath[0];
+      // Hold walkers politely at the curb edge if a moving city vehicle is right next to the crosswalk entry!
+      if (wp.cross && !p.onCrosswalk) {
+        let carClose = false;
+        for (const v of this.vehicles) {
+          if (!v.isCity || v.parked || (v.curSpeed || 0) < 0.8) continue;
+          if (Math.hypot(v.x - wp.x, v.z - wp.z) < 2.4) { carClose = true; break; }
+        }
+        if (carClose) {
+          p.curSpeed = 0;
+          p.rx = p.x; p.rz = p.z;
+          continue;
+        }
+      }
       p.onCrosswalk = !!wp.cross;
       const dx = wp.x - p.x, dz = wp.z - p.z;
       const dist = Math.hypot(dx, dz);
+      // Gentle forward personal-space yielding so walkers on the same sidewalk do not stack identically
+      let walkerYield = 1.0;
+      if (dist > 0.05) {
+        const fx = dx / dist, fz = dz / dist;
+        for (let oi = 0; oi < this.walkers.length; oi++) {
+          if (oi === idx) continue;
+          const o = this.walkers[oi];
+          if (o.indoors) continue;
+          const odx = o.x - p.x, odz = o.z - p.z;
+          const od2 = odx * odx + odz * odz;
+          if (od2 > 0.64 || od2 < 0.0001) continue;
+          const od = Math.sqrt(od2);
+          if ((odx * fx + odz * fz) / od > 0.65) {
+            walkerYield = Math.min(walkerYield, od < 0.42 ? 0.15 : 0.5);
+          }
+        }
+      }
       if (dist < 0.22) {
         p.x = wp.x; p.z = wp.z;
         p.tx = wp.tx; p.tz = wp.tz;
@@ -1812,8 +2807,8 @@ export class LatticeCitySim {
         while (diff < -Math.PI) diff += Math.PI * 2;
         p.yaw += diff * Math.min(1, dt * 8.0);
 
-        const tgtSpd = p.onCrosswalk ? p.speed * 1.25 : p.speed;
-        p.curSpeed = Math.min(tgtSpd, p.curSpeed + dt * 4.0);
+        const tgtSpd = (p.onCrosswalk ? p.speed * 1.25 : p.speed) * walkerYield;
+        p.curSpeed = walkerYield < 0.5 ? Math.min(tgtSpd, p.curSpeed) : Math.min(tgtSpd, p.curSpeed + dt * 4.0);
         const step = Math.min(dist, p.curSpeed * dt);
         p.x += (dx / dist) * step;
         p.z += (dz / dist) * step;
@@ -1886,7 +2881,19 @@ export class LatticeCitySim {
         v.taskText = v.assignedArea ? 'Assigned Pit Complete' : 'Waiting for Mine Pit';
         return;
       }
-      this._setVehicleGoal(v, pick.x, pick.z);
+      if (!this._setVehicleGoal(v, pick.x, pick.z)) {
+        // Try alternate reachable dig tile before reporting no utility road
+        const alt = allowedDig.find((p) => (p.x !== pick.x || p.z !== pick.z) && this._setVehicleGoal(v, p.x, p.z));
+        if (!alt) {
+          v.curSpeed = 0;
+          v.boomPitch *= 0.9;
+          v.taskText = 'No Utility Road to Pit — lay Utility Road';
+          return;
+        }
+        v.state = 'to_dig';
+        v.taskText = `Moving to Bench (${alt.x}, ${alt.z})`;
+        return;
+      }
       v.state = 'to_dig';
       v.taskText = `Moving to Bench (${pick.x}, ${pick.z})`;
     }
@@ -1906,15 +2913,17 @@ export class LatticeCitySim {
       v.houseYaw = Math.sin(phase * Math.PI * 2 - 0.75) * 0.88;
       if (v.workTimer >= 2.25) {
         v.workTimer = 0;
-        const res = t.excavateTile(v.targetTx, v.targetTz, 0.34);
+        const res = t.excavateTile(v.targetTx, v.targetTz, this.fleetTech?.hydraulics ? 0.46 : 0.34);
         if (res) {
-          v.loadsMoved = (v.loadsMoved || 0) + res.units;
-          this.res[res.type] = (this.res[res.type] || 0) + res.units;
-          this.res.diesel = Math.max(0, this.res.diesel - 0.14);
-          this.daily.dieselUsed += 0.14;
+          const yieldUnits = this.fleetTech?.hydraulics ? Math.round(res.units * 1.35) : res.units;
+          v.loadsMoved = (v.loadsMoved || 0) + yieldUnits;
+          this.res[res.type] = (this.res[res.type] || 0) + yieldUnits;
+          const dBurn = this.fleetTech?.eco_diesel ? 0.09 : 0.14;
+          this.res.diesel = Math.max(0, this.res.diesel - dBurn);
+          this.daily.dieselUsed += dBurn;
           const lblMap = { dirt: 'DIRT', rock: 'ROCK', iron: 'IRON', coal: 'COAL', oilSands: 'OIL' };
           v.taskText = `Digging ${lblMap[res.type] || 'DIRT'} (-${res.depth.toFixed(1)}m)`;
-          if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.55, w.z, res.type, `+${res.units} ${lblMap[res.type] || 'DIRT'}`);
+          if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.55, w.z, res.type, `+${yieldUnits} ${lblMap[res.type] || 'DIRT'}`);
           // Rare Arcade Discovery Check on deep scoops (Fossils, Gold Veins, Crystal Geodes, Salvage)!
           if (res.depth >= 0.9 && (this.day - this.lastArcadeEventDay) >= 3 && Math.random() < 0.018) {
             this.triggerRandomArcadeEvent('dig', w.x, w.z, onFx);
@@ -1944,38 +2953,56 @@ export class LatticeCitySim {
           pick = this._nearestTile(v, allowedDig.length ? allowedDig : digTiles);
         }
         if (pick) {
-          this._setVehicleGoal(v, pick.x, pick.z);
-          v.state = 'to_dig';
-          v.taskText = `En Route to Load @(${pick.x}, ${pick.z})`;
+          if (this._setVehicleGoal(v, pick.x, pick.z)) {
+            v.state = 'to_dig';
+            v.taskText = `En Route to Load @(${pick.x}, ${pick.z})`;
+          } else {
+            const alt = (allowedDig.length ? allowedDig : digTiles).find((p) => this._setVehicleGoal(v, p.x, p.z));
+            if (alt) {
+              v.state = 'to_dig';
+              v.taskText = `En Route to Load @(${alt.x}, ${alt.z})`;
+            } else {
+              v.curSpeed = 0;
+              v.taskText = 'No Utility Road to Pit — lay Utility Road';
+            }
+          }
         } else {
           v.taskText = 'Waiting for Active Mine Pit';
         }
       } else {
-        if (v.cargoType === 'oilSands' && refineries.length) {
-          const rf = refineries[v.id % refineries.length];
-          this._setVehicleGoal(v, rf.tx + 1, rf.tz + 2);
-          v.state = 'to_smelter';
-          v.taskText = `Hauling ${v.cargoQty} OIL → Refinery`;
-        } else if ((v.cargoType === 'iron' || v.cargoType === 'coal') && smelters.length) {
-          const sm = smelters[v.id % smelters.length];
-          this._setVehicleGoal(v, sm.tx + 1, sm.tz + 2);
-          v.state = 'to_smelter';
-          v.taskText = `Hauling ${v.cargoQty} ${v.cargoType.toUpperCase()} → Smelter`;
-        } else if ((allowedDump.length ? allowedDump : dumpTiles).length) {
-          const dPool = allowedDump.length ? allowedDump : dumpTiles;
-          const dp = t.pickShorelineDumpTile(dPool, v.x, v.z);
-          this._setVehicleGoal(v, dp.x, dp.z);
-          v.state = 'to_dump';
-          v.taskText = `Hauling ${v.cargoQty} DIRT → Shore (${dp.x}, ${dp.z})`;
+        const deliverTo = (bList, lbl) => {
+          const b = bList[v.id % bList.length];
+          const bay = this._utilityTileNearBuilding(b, 3);
+          if (bay && this._setVehicleGoal(v, bay.x, bay.z)) {
+            v.state = 'to_smelter';
+            v.taskText = `Hauling ${v.cargoQty} ${lbl} → ${BUILDINGS[b.type].name}`;
+            return true;
+          }
+          return false;
+        };
+        if (v.cargoType === 'oilSands' && refineries.length && deliverTo(refineries, 'OIL')) {
+          return;
+        }
+        if ((v.cargoType === 'iron' || v.cargoType === 'coal') && smelters.length && deliverTo(smelters, v.cargoType.toUpperCase())) {
+          return;
+        }
+        const dPool = allowedDump.length ? allowedDump : dumpTiles;
+        if (dPool.length) {
+          const hit = this._pickReachableDumpTarget(v, dPool);
+          if (hit && this._setVehicleGoal(v, hit.stand.x, hit.stand.z)) {
+            v.dumpTargetTx = hit.dp.x;
+            v.dumpTargetTz = hit.dp.z;
+            v.state = 'to_dump';
+            v.taskText = `Hauling ${v.cargoQty} ${(v.cargoType || 'dirt').toUpperCase()} → Shore (${hit.dp.x}, ${hit.dp.z})`;
+            return;
+          }
+          v.curSpeed = 0;
+          v.taskText = 'No Utility Road to Shore — lay Utility Road';
         } else {
           const dep = this.buildings.find((b) => b.type === 'depot');
-          if (dep) {
-            this._setVehicleGoal(v, dep.tx + 1, dep.tz + 2);
-            v.state = 'to_smelter';
-            v.taskText = `Delivering ${v.cargoQty} → Depot`;
-          } else {
-            v.cargoQty = 0; v.cargoType = null;
-          }
+          if (dep && deliverTo([dep], 'CARGO')) return;
+          v.curSpeed = 0;
+          v.taskText = 'No Utility Road to Bay — lay Utility Road';
         }
       }
       return;
@@ -1992,9 +3019,10 @@ export class LatticeCitySim {
         else if (tileOre === MAT.IRON && (!dumpTiles.length || v.id % 2 === 0)) v.cargoType = 'iron';
         else if (tileOre === MAT.COAL) v.cargoType = 'coal';
         else v.cargoType = 'dirt';
-        v.cargoQty = 14;
-        this.res.diesel = Math.max(0, this.res.diesel - 0.10);
-        this.daily.dieselUsed += 0.10;
+        v.cargoQty = this.fleetTech?.big_beds ? 21 : 14;
+        const dBurn = this.fleetTech?.eco_diesel ? 0.065 : 0.10;
+        this.res.diesel = Math.max(0, this.res.diesel - dBurn);
+        this.daily.dieselUsed += dBurn;
         const loadLbl = { dirt: 'DIRT', iron: 'IRON', coal: 'COAL', oilSands: 'OIL' }[v.cargoType] || 'DIRT';
         if (onFx) onFx(w.x, t.heightAtWorld(w.x, w.z) + 0.7, w.z, v.cargoType, `LOAD +${v.cargoQty} ${loadLbl}`);
         v.state = 'idle';
@@ -2005,15 +3033,27 @@ export class LatticeCitySim {
         v.workTimer = 0;
       }
     } else if (v.state === 'dumping') {
+      const dtx = v.dumpTargetTx !== undefined ? v.dumpTargetTx : v.targetTx;
+      const dtz = v.dumpTargetTz !== undefined ? v.dumpTargetTz : v.targetTz;
+      const dw = t.tileToWorld(dtx, dtz);
+      // Orient dump truck rear/side toward the water edge while staying solidly on dry shore!
+      const dx = dw.x - v.x, dz = dw.z - v.z;
+      if (Math.hypot(dx, dz) > 0.4) {
+        const faceYaw = Math.atan2(-dx, -dz);
+        let diff = faceYaw - v.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        v.yaw += Math.max(-dt * 4, Math.min(dt * 4, diff));
+      }
       v.workTimer += dt;
       v.bedTilt = Math.min(0.75, v.workTimer * 0.9);
       if (v.workTimer >= 1.95) {
-        const res = t.dumpTile(v.targetTx, v.targetTz, 0.85);
+        const res = t.dumpTile(dtx, dtz, this.fleetTech?.big_beds ? 1.15 : 0.85);
         if (res && onFx) {
-          onFx(w.x, Math.max(0.25, res.newH), w.z, res.reclaimed ? 'splash' : 'dirt', res.reclaimed ? '+1 LAND!' : `+${v.cargoQty || 14} FILL`);
+          onFx(dw.x, Math.max(0.25, res.newH), dw.z, res.reclaimed ? 'splash' : 'dirt', res.reclaimed ? '+1 LAND!' : `+${v.cargoQty || 14} FILL`);
         }
         if (res && res.reclaimed) {
-          this.logEvent(`Expanded island shoreline at (${v.targetTx}, ${v.targetTz})!`);
+          this.logEvent(`Expanded island shoreline at (${dtx}, ${dtz})!`);
           const rec = t.stats.landReclaimed;
           if (this.landMilestoneIdx < LAND_MILESTONES.length && rec >= LAND_MILESTONES[this.landMilestoneIdx]) {
             const mVal = LAND_MILESTONES[this.landMilestoneIdx++];
@@ -2022,6 +3062,7 @@ export class LatticeCitySim {
         }
         v.loadsMoved = (v.loadsMoved || 0) + (v.cargoQty || 14);
         v.cargoQty = 0; v.cargoType = null;
+        v.dumpTargetTx = undefined; v.dumpTargetTz = undefined;
         v.bedTilt = 0;
         v.state = 'idle';
       }
@@ -2043,28 +3084,46 @@ export class LatticeCitySim {
     const allowedDump = this._filterTilesForVehicle(v, dumpTiles);
     const allowedDig = this._filterTilesForVehicle(v, digTiles);
     if (v.state === 'idle') {
-      const target = allowedDump.length ? t.pickShorelineDumpTile(allowedDump, v.x, v.z)
-        : (allowedDig.length ? allowedDig[(v.id + this.day) % allowedDig.length] : null);
-      if (target) {
-        this._setVehicleGoal(v, target.x, target.z);
-        v.state = 'to_dump';
-        v.taskText = `Grading Sector (${target.x}, ${target.z})`;
-      } else {
-        v.taskText = v.assignedArea ? 'Assigned Sector Graded' : 'Waiting for Earthworks';
+      if (allowedDump.length) {
+        const hit = this._pickReachableDumpTarget(v, allowedDump);
+        if (hit && this._setVehicleGoal(v, hit.stand.x, hit.stand.z)) {
+          v.dumpTargetTx = hit.dp.x;
+          v.dumpTargetTz = hit.dp.z;
+          v.state = 'to_dump';
+          v.taskText = `Grading Shore (${hit.dp.x}, ${hit.dp.z})`;
+          return;
+        }
       }
+      if (allowedDig.length) {
+        const alt = allowedDig.find((p) => this._setVehicleGoal(v, p.x, p.z));
+        if (alt) {
+          v.dumpTargetTx = alt.x;
+          v.dumpTargetTz = alt.z;
+          v.state = 'to_dump';
+          v.taskText = `Grading Pit (${alt.x}, ${alt.z})`;
+          return;
+        }
+      }
+      v.curSpeed = 0;
+      v.taskText = allowedDump.length || allowedDig.length
+        ? 'No Utility Road to Sector — lay Utility Road'
+        : (v.assignedArea ? 'Assigned Sector Graded' : 'Waiting for Earthworks');
       return;
     }
-    const w = t.tileToWorld(v.targetTx, v.targetTz);
+    const dtx = v.dumpTargetTx !== undefined ? v.dumpTargetTx : v.targetTx;
+    const dtz = v.dumpTargetTz !== undefined ? v.dumpTargetTz : v.targetTz;
+    const w = t.tileToWorld(dtx, dtz);
     if (this._followPath(v, v.speed, dt)) {
-      const i = t.idx(v.targetTx, v.targetTz);
+      const i = t.idx(dtx, dtz);
       if (t.zone[i] === ZONE.DUMP) {
-        t.dumpTile(v.targetTx, v.targetTz, 0.45);
+        t.dumpTile(dtx, dtz, 0.45);
         v.loadsMoved = (v.loadsMoved || 0) + 6;
       } else if (t.zone[i] === ZONE.DIG) {
-        t.excavateTile(v.targetTx, v.targetTz, 0.25);
+        t.excavateTile(dtx, dtz, 0.25);
         v.loadsMoved = (v.loadsMoved || 0) + 4;
       }
       if (onFx) onFx(w.x, Math.max(0.3, t.heightAtWorld(w.x, w.z) + 0.3), w.z, 'dirt');
+      v.dumpTargetTx = undefined; v.dumpTargetTz = undefined;
       v.state = 'idle';
     }
   }
@@ -2081,6 +3140,9 @@ export class LatticeCitySim {
     const name = `${FIRST_NAMES[id % FIRST_NAMES.length]} ${LAST_NAMES[(id * 3) % LAST_NAMES.length]}`;
     const c = {
       id, name,
+      age: 19 + ((id * 7) % 44),
+      archetype: ARCHETYPES[id % ARCHETYPES.length],
+      incident: null,
       homeId: null, jobId: null, recId: null,
       money: 45 + (id % 25),
       mood: 76,
@@ -2133,66 +3195,119 @@ export class LatticeCitySim {
       jobsCap += fleetCrewCap;
       workplaces.push(fleetSlot);
     }
-    this.daily.fleetUpkeep = fleetSum.dailyCost;
+    const depotBon = this.getFleetDepotBonuses();
+    this.daily.fleetUpkeep = Math.round(fleetSum.dailyCost * depotBon.upkeepMult);
 
     for (const b of this.buildings) {
       const def = BUILDINGS[b.type];
       b.residents = [];
       b.workers = [];
       b.visitors = [];
+      const conn = this._isBuildingRoadConnected(b);
+      const bPowGen = this.getBuildingCap(b, 'powerGen');
+      b.metrics = {
+        foodOut: 0, timberOut: 0, dieselOut: 0, partsOut: 0,
+        ironUsed: 0, coalUsed: 0, oilUsed: 0,
+        exportRev: 0, partsShipped: 0, retailRev: 0, taxGen: 0, wageBill: 0,
+        powerDraw: def.powerDraw || 0, powerGen: bPowGen,
+        eff: 0, connected: conn.connected, accessType: conn.accessType,
+        bottleneck: conn.connected ? 'Optimal' : `No ${conn.accessType}`,
+      };
       this.daily.upkeep += def.upkeep || 0;
-      if (def.powerGen) powerGen += def.powerGen;
+      if (bPowGen) powerGen += bPowGen;
       if (def.powerDraw) powerUse += def.powerDraw;
-      if (def.housing) { housingCap += def.housing; homes.push({ b, cap: def.housing }); }
-      if (def.jobs) { jobsCap += def.jobs; workplaces.push({ b, cap: def.jobs, def }); }
-      if (def.recCap) { recCap += def.recCap; recVenues.push({ b, cap: def.recCap }); }
-      if (def.crimeRadius) policeList.push({ b, rad: def.crimeRadius });
+      if (def.housing) { const hCap = this.getBuildingCap(b, 'housing'); housingCap += hCap; homes.push({ b, cap: hCap }); }
+      if (def.jobs) { const jCap = this.getBuildingCap(b, 'jobs'); jobsCap += jCap; workplaces.push({ b, cap: jCap, def }); }
+      if (def.recCap) { const rCap = this.getBuildingCap(b, 'recCap'); recCap += rCap; recVenues.push({ b, cap: rCap }); }
+      if (def.crimeRadius) policeList.push({ b, rad: def.crimeRadius, power: def.crimeReduce ? def.crimeReduce * 1.8 : 32 });
     }
     this.daily.upkeep += this.daily.fleetUpkeep;
     this.res.powerCap = powerGen;
     this.res.powerUse = powerUse;
     const powerFactor = powerUse > 0 ? Math.min(1, powerGen / powerUse) : 1;
 
-    // 2. Map EVERY Citizen explicitly to: Home + Job (Fleet or Facility) + Recreation!
+    // 2. Persistent Citizen Mapping (preserve existing Home/Job/Rec across midnight ticks, fill only open slots!)
+    const homeById = new Map(homes.map((x) => [x.b.id, x]));
+    const workById = new Map(workplaces.map((x) => [x.b.id, x]));
+    const recById = new Map(recVenues.map((x) => [x.b.id, x]));
+
+    // Pass A: keep valid persistent assignments
     for (const c of this.citizens) {
-      const h = homes.find((x) => x.b.residents.length < x.cap);
-      if (h) { c.homeId = h.b.id; h.b.residents.push(c.id); c.daysHomeless = 0; }
-      else { c.homeId = null; c.daysHomeless++; }
-
-      let w = null, bestRatio = 2.0;
-      for (const cand of workplaces) {
-        if (cand.b.workers.length < cand.cap) {
-          const ratio = cand.b.workers.length / cand.cap;
-          if (ratio < bestRatio) { bestRatio = ratio; w = cand; }
-        }
+      if (c.homeId && homeById.has(c.homeId)) {
+        const hx = homeById.get(c.homeId);
+        if (hx.b.residents.length < hx.cap) { hx.b.residents.push(c.id); c.daysHomeless = 0; }
+        else c.homeId = null;
+      } else {
+        c.homeId = null;
       }
-      if (w) { c.jobId = w.b.id; w.b.workers.push(c.id); c.daysUnemployed = 0; }
-      else { c.jobId = null; c.daysUnemployed++; }
-
-      const rv = recVenues.find((x) => x.b.visitors.length < x.cap);
-      if (rv) { c.recId = rv.b.id; rv.b.visitors.push(c.id); }
-      else { c.recId = null; }
+      if (c.jobId !== null && workById.has(c.jobId)) {
+        const wx = workById.get(c.jobId);
+        if (wx.b.workers.length < wx.cap) { wx.b.workers.push(c.id); c.daysUnemployed = 0; }
+        else c.jobId = null;
+      } else {
+        c.jobId = null;
+      }
+      if (c.recId && recById.has(c.recId)) {
+        const rx = recById.get(c.recId);
+        if (rx.b.visitors.length < rx.cap) rx.b.visitors.push(c.id);
+        else c.recId = null;
+      } else {
+        c.recId = null;
+      }
+    }
+    // Pass B: assign unassigned citizens to open homes / round-robin workplaces / rec venues
+    for (const c of this.citizens) {
+      if (!c.homeId) {
+        const h = homes.find((x) => x.b.residents.length < x.cap);
+        if (h) { c.homeId = h.b.id; h.b.residents.push(c.id); c.daysHomeless = 0; }
+        else { c.daysHomeless++; }
+      }
+      if (c.jobId === null) {
+        let w = null, bestRatio = 2.0;
+        for (const cand of workplaces) {
+          if (cand.b.workers.length < cand.cap) {
+            const ratio = cand.b.workers.length / cand.cap;
+            if (ratio < bestRatio) { bestRatio = ratio; w = cand; }
+          }
+        }
+        if (w) { c.jobId = w.b.id; w.b.workers.push(c.id); c.daysUnemployed = 0; }
+        else { c.daysUnemployed++; }
+      }
+      if (!c.recId) {
+        const rv = recVenues.find((x) => x.b.visitors.length < x.cap);
+        if (rv) { c.recId = rv.b.id; rv.b.visitors.push(c.id); }
+      }
     }
 
     const fleetCrew = fleetSlot.b.workers.length;
     this.fleetStaffRatio = fleetCrewCap > 0 ? Math.min(1, fleetCrew / fleetCrewCap) : 1;
 
-    // 3. Industrial & Resource Supply Chain (Oil Sands -> Diesel, Forests -> Timber, Farms -> Food, Iron+Coal -> Parts, Export Dock)
+    // 3. Industrial & Resource Supply Chain (per-building telemetry saved in b.metrics!)
     for (const b of this.buildings) {
       const def = BUILDINGS[b.type];
-      const staffRatio = def.jobs ? Math.min(1, b.workers.length / Math.max(1, def.jobs)) : 1;
+      const lv = b.level || 1;
+      const jCap = this.getBuildingCap(b, 'jobs');
+      const staffRatio = jCap ? Math.min(1, b.workers.length / Math.max(1, jCap)) : 1;
       const eff = staffRatio * powerFactor;
+      b.eff = eff;
+      b.metrics.eff = eff;
+      if (!b.metrics.connected) b.metrics.bottleneck = `No ${b.metrics.accessType}`;
+      else if (powerFactor < 0.95 && def.powerDraw) b.metrics.bottleneck = 'Grid Brownout';
+      else if (jCap && b.workers.length < jCap) b.metrics.bottleneck = 'Short Workers';
+      else b.metrics.bottleneck = 'Optimal';
 
       if (b.type === 'diesel_gen' && eff > 0.1) {
-        // Refine mined Oil Sands into abundant Diesel Fuel (plus small base refinery trickle)
+        const dMult = lv === 3 ? 1.75 : (lv === 2 ? 1.35 : 1.0);
         const oilUsed = Math.min(this.res.oilSands, Math.max(2, Math.round(6 * eff)));
         this.res.oilSands -= oilUsed;
-        const fuel = Math.round((oilUsed * 5.2 + 12) * eff);
+        const fuel = Math.round((oilUsed * 5.2 + 12) * eff * dMult);
         this.res.diesel = Math.min(800, this.res.diesel + fuel);
         this.daily.dieselMade += fuel;
+        b.metrics.oilUsed = oilUsed;
+        b.metrics.dieselOut = fuel;
+        if (oilUsed < 2 && b.metrics.bottleneck === 'Optimal') b.metrics.bottleneck = 'Low Oil Sands';
       }
       if (b.type === 'timber_mill' && eff > 0.1) {
-        // Bonus output if near forest tiles (encourages bridging to Timber Forest Island!)
         let forestNearby = 0;
         for (let dz = -6; dz <= 6; dz++) {
           for (let dx = -6; dx <= 6; dx++) {
@@ -2204,30 +3319,43 @@ export class LatticeCitySim {
         const wood = Math.round((def.timberGen || 18) * eff * bonus);
         this.res.timber = Math.min(900, this.res.timber + wood);
         this.daily.timberMade += wood;
+        b.metrics.timberOut = wood;
       }
       if (b.type === 'farm' && eff > 0.1) {
-        const grown = Math.round((def.foodGen || 46) * eff);
+        const fCap = this.getBuildingCap(b, 'foodGen');
+        const grown = Math.round(fCap * eff);
         this.res.food = Math.min(900, this.res.food + grown);
         this.daily.foodMade += grown;
+        b.metrics.foodOut = grown;
       }
       if (b.type === 'smelter' && eff > 0.1) {
-        const batches = Math.min(Math.floor(this.res.iron / 3), Math.floor(this.res.coal / 2), Math.max(1, Math.round(4 * eff)));
+        const sMult = lv === 3 ? 1.95 : (lv === 2 ? 1.45 : 1.0);
+        const batches = Math.min(Math.floor(this.res.iron / 3), Math.floor(this.res.coal / 2), Math.max(1, Math.round(4 * eff * sMult)));
         if (batches > 0) {
           this.res.iron -= batches * 3;
           this.res.coal -= batches * 2;
-          const made = batches * 4;
+          const made = Math.round(batches * 4);
           this.res.parts += made;
           this.daily.partsMade += made;
           b.balance += made * 16;
+          b.metrics.ironUsed = batches * 3;
+          b.metrics.coalUsed = batches * 2;
+          b.metrics.partsOut = made;
+        } else if (b.metrics.bottleneck === 'Optimal') {
+          b.metrics.bottleneck = 'Low Iron/Coal';
         }
       }
       if (b.type === 'export_dock' && eff > 0.1) {
         const surplusParts = Math.max(0, this.res.parts - 14);
         const shipParts = Math.min(surplusParts, Math.round(8 * eff));
-        const rev = shipParts * 42 * Math.max(0.4, 1.15 - taxFrac * 2.2) + Math.round(85 * eff);
+        const priceBonus = lv >= 3 ? 1.15 : 1.0;
+        const rev = shipParts * 42 * priceBonus * Math.max(0.4, 1.15 - taxFrac * 2.2) + Math.round(85 * eff);
         this.res.parts -= shipParts;
         this.daily.exportRev += rev;
         this.cash += rev;
+        b.metrics.partsShipped = shipParts;
+        b.metrics.exportRev = rev;
+        if (shipParts === 0 && b.metrics.bottleneck === 'Optimal') b.metrics.bottleneck = 'No Surplus Parts';
       }
     }
 
@@ -2240,16 +3368,22 @@ export class LatticeCitySim {
 
     // 4. Citizen Money System (Wages -> Rent + Retail Spending -> Tax)
     const markets = this.buildings.filter((b) => b.type === 'market_rec');
+    const bById = new Map(this.buildings.map((b) => [b.id, b]));
     for (const c of this.citizens) {
       if (c.jobId !== null) {
         const wage = 16;
         c.money += wage;
         this.daily.wages += wage;
+        const jb = c.jobId > 0 ? bById.get(c.jobId) : null;
+        if (jb && jb.metrics) jb.metrics.wageBill += wage;
       }
       if (c.homeId && c.money > 0) {
         const rent = Math.min(c.money, 6);
         c.money -= rent;
-        this.daily.tax += rent * (taxFrac * 3.0);
+        const rTax = rent * (taxFrac * 3.0);
+        this.daily.tax += rTax;
+        const hb = bById.get(c.homeId);
+        if (hb && hb.metrics) hb.metrics.taxGen += rTax;
       }
       if (c.money > 22 && markets.length) {
         const spend = Math.min(18, (c.money - 20) * 0.42);
@@ -2257,7 +3391,12 @@ export class LatticeCitySim {
         this.daily.retail += spend;
         const mkt = markets[c.id % markets.length];
         mkt.balance += spend;
-        this.daily.tax += spend * (taxFrac * 2.4);
+        const sTax = spend * (taxFrac * 2.4);
+        this.daily.tax += sTax;
+        if (mkt.metrics) {
+          mkt.metrics.retailRev += spend;
+          mkt.metrics.taxGen += sTax;
+        }
       }
     }
 
@@ -2297,7 +3436,7 @@ export class LatticeCitySim {
         let pol = 0;
         for (const p of policeList) {
           const d = Math.hypot(x - p.b.tx, z - p.b.tz);
-          if (d <= p.rad) pol += 32 * (1 - d / (p.rad + 4));
+          if (d <= p.rad) pol += (p.power || 32) * (1 - d / (p.rad + 4));
         }
         const cv = Math.max(0, Math.min(100, Math.round(baseCrime - pol)));
         this.crimeField[i] = cv;
@@ -2306,10 +3445,11 @@ export class LatticeCitySim {
     }
     const avgCrime = crimeCnt ? crimeSum / crimeCnt : Math.max(0, Math.min(100, baseCrime));
 
-    // Hospital & Fire Depot health/safety mood boost!
+    // Hospital, Fire Depot & City Parks health/safety/green-space mood boost!
     const hasHospital = this.buildings.some((b) => b.type === 'hospital');
     const hasFire = this.buildings.some((b) => b.type === 'fire_depot');
-    const civicMood = (hasHospital ? 6 : 0) + (hasFire ? 4 : 0);
+    const parkCount = this.buildings.filter((b) => b.type === 'city_park').length;
+    const civicMood = (hasHospital ? 6 : 0) + (hasFire ? 4 : 0) + Math.min(12, parkCount * 4);
 
     // 6. Mood (including Rare Discovery Buffs like Fossils & Festivals!), Immigration & Collapse Departures
     if (advanceDay && this.activeBuffs.length) {
@@ -2354,6 +3494,37 @@ export class LatticeCitySim {
     if (this.citizens.length < beforeLen) {
       this.logEvent(`${beforeLen - this.citizens.length} citizen(s) left the archipelago (unrest/collapse)`, 'warn');
     }
+    // 6B. Keep every citizen 1:1 balanced: prune departed IDs, then place newcomers in open homes / jobs / rec immediately
+    const aliveIds = new Set(this.citizens.map((c) => c.id));
+    for (const b of this.buildings) {
+      b.residents = (b.residents || []).filter((id) => aliveIds.has(id));
+      b.workers = (b.workers || []).filter((id) => aliveIds.has(id));
+      b.visitors = (b.visitors || []).filter((id) => aliveIds.has(id));
+    }
+    fleetSlot.b.workers = fleetSlot.b.workers.filter((id) => aliveIds.has(id));
+    for (const c of this.citizens) {
+      if (!c.homeId) {
+        const h = homes.find((x) => x.b.residents.length < x.cap);
+        if (h) { c.homeId = h.b.id; h.b.residents.push(c.id); c.daysHomeless = 0; }
+      }
+      if (c.jobId === null) {
+        const w = workplaces.find((x) => x.b.workers.length < x.cap);
+        if (w) { c.jobId = w.b.id; w.b.workers.push(c.id); c.daysUnemployed = 0; }
+      }
+      if (!c.recId) {
+        const rv = recVenues.find((x) => x.b.visitors.length < x.cap);
+        if (rv) { c.recId = rv.b.id; rv.b.visitors.push(c.id); }
+      }
+    }
+    const finalHoused = this.citizens.filter((c) => c.homeId).length;
+    const finalEmployed = this.citizens.filter((c) => c.jobId !== null).length;
+    const finalRec = this.citizens.filter((c) => c.recId).length;
+    const finalFleetCrew = fleetSlot.b.workers.length;
+    this.fleetStaffRatio = fleetCrewCap > 0 ? Math.min(1, finalFleetCrew / fleetCrewCap) : 1;
+
+    this._checkOuterIslands();
+    this._updateContracts();
+
     this._syncCommuterVehicles();
     this._syncWalkers();
 
@@ -2364,12 +3535,12 @@ export class LatticeCitySim {
 
     this.summary = {
       pop: this.citizens.length,
-      housed, homeless, housingCap,
-      employed, unemployed, jobsCap,
-      employmentRate: this.citizens.length ? +(employed / this.citizens.length).toFixed(3) : 1,
-      fleetCrew, fleetCrewCap,
-      recMapped, recUnderserved: Math.max(0, this.citizens.length - recMapped), recCap,
-      recRate: this.citizens.length ? +(recMapped / this.citizens.length).toFixed(3) : 1,
+      housed: finalHoused, homeless: this.citizens.length - finalHoused, housingCap,
+      employed: finalEmployed, unemployed: this.citizens.length - finalEmployed, jobsCap,
+      employmentRate: this.citizens.length ? +(finalEmployed / this.citizens.length).toFixed(3) : 1,
+      fleetCrew: finalFleetCrew, fleetCrewCap,
+      recMapped: finalRec, recUnderserved: Math.max(0, this.citizens.length - finalRec), recCap,
+      recRate: this.citizens.length ? +(finalRec / this.citizens.length).toFixed(3) : 1,
       foodSecurity: +foodSecurity.toFixed(2),
       avgWallet: +avgWallet.toFixed(1),
       povertyCount,
@@ -2416,6 +3587,8 @@ export class LatticeCitySim {
       Math.round(ts.excavatedVolume * 20) +
       this.res.parts * 6 +
       Math.max(0, this.cash) * 0.05 +
+      (this.contractsCompleted || 0) * 250 +
+      (this.discoveredIslands?.length || 0) * 600 +
       s.avgMood * 20 -
       s.avgCrime * 25
     ));
@@ -2432,6 +3605,336 @@ export class LatticeCitySim {
       mood: Math.round(s.avgMood),
       crime: Math.round(s.avgCrime),
       day: this.day,
+      contracts: this.contractsCompleted || 0,
+      islands: this.discoveredIslands?.length || 0,
     };
+  }
+
+  // ==========================================================================
+  // PASS 2: Building Tiers, Fleet Tech, Harbor Cargo Barge, Contracts & Islands
+  // ==========================================================================
+  getBuildingCap(b, field) {
+    if (!b) return 0;
+    const def = BUILDINGS[b.type] || {};
+    const lv = b.level || 1;
+    if (b.type === 'settlement' && field === 'housing') return lv === 3 ? 52 : (lv === 2 ? 36 : 24);
+    if (b.type === 'smelter' && field === 'jobs') return (def.jobs || 12) + (lv - 1) * 4;
+    if (b.type === 'diesel_gen' && field === 'powerGen') return lv === 3 ? 185 : (lv === 2 ? 130 : 85);
+    if (b.type === 'farm' && field === 'foodGen') return lv === 3 ? 135 : (lv === 2 ? 96 : 62);
+    if (b.type === 'market_rec' && field === 'recCap') return lv === 3 ? 100 : (lv === 2 ? 72 : 46);
+    return def[field] || 0;
+  }
+
+  getBuildingUpgradeCost(b) {
+    if (!b) return null;
+    const def = UPGRADE_DEFS[b.type];
+    if (!def) return null;
+    const curLv = b.level || 1;
+    if (curLv >= 3) return null;
+    const nextLv = curLv + 1;
+    const mult = nextLv === 3 ? 1.75 : 1.0;
+    return {
+      level: nextLv,
+      cash: Math.round(def.cash * mult),
+      parts: Math.round(def.parts * mult),
+      timber: Math.round(def.timber * mult),
+      rock: Math.round(def.rock * mult),
+      benefit: def.benefit[nextLv] || 'Boosted Output',
+    };
+  }
+
+  upgradeBuilding(bid) {
+    const b = this.buildings.find((x) => x.id === bid);
+    if (!b) return { ok: false, reason: 'Building not found' };
+    const cost = this.getBuildingUpgradeCost(b);
+    if (!cost) return { ok: false, reason: 'Already at max level (Lv3)' };
+    if (this.cash < cost.cash) return { ok: false, reason: `Need $${cost.cash}` };
+    if (this.res.parts < cost.parts) return { ok: false, reason: `Need ${cost.parts} Parts` };
+    if (this.res.timber < cost.timber) return { ok: false, reason: `Need ${cost.timber} Timber` };
+    if (this.res.rock < cost.rock) return { ok: false, reason: `Need ${cost.rock} Rock` };
+
+    this.cash -= cost.cash;
+    this.res.parts -= cost.parts;
+    this.res.timber -= cost.timber;
+    this.res.rock -= cost.rock;
+    b.level = cost.level;
+    this.runDayTick(false);
+    this.logEvent(`Upgraded ${BUILDINGS[b.type].name} #${b.id} to Lv${b.level} (${cost.benefit})!`);
+    this._emitMayor('milestone', `${BUILDINGS[b.type].name} upgraded to Level ${b.level}! Now delivering ${cost.benefit}.`, `upg_${b.id}_${b.level}`);
+    return { ok: true, building: b, level: b.level, benefit: cost.benefit };
+  }
+
+  getFleetDepotBonuses() {
+    let maxLv = 0;
+    for (const b of this.buildings) {
+      if (b.type === 'depot' && (b.level || 1) > maxLv) maxLv = b.level || 1;
+    }
+    return {
+      speedMult: maxLv >= 3 ? 1.30 : (maxLv >= 2 ? 1.15 : 1.0),
+      upkeepMult: maxLv >= 3 ? 0.75 : (maxLv >= 2 ? 0.85 : 1.0),
+    };
+  }
+
+  buyFleetUpgrade(id) {
+    const def = FLEET_UPGRADES[id];
+    if (!def) return { ok: false, reason: 'Unknown tech' };
+    if (this.fleetTech[id]) return { ok: false, reason: 'Already installed' };
+    if (this.cash < def.cash) return { ok: false, reason: `Need $${def.cash}` };
+    if (this.res.parts < def.parts) return { ok: false, reason: `Need ${def.parts} Steel Parts` };
+    this.cash -= def.cash;
+    this.res.parts -= def.parts;
+    this.fleetTech[id] = true;
+    this.logEvent(`${def.icon} Fleet Tech Installed: ${def.name} (${def.desc})`);
+    this._emitMayor('milestone', `Fleet workshop installed ${def.name}! ${def.desc}.`, `ft_${id}`);
+    return { ok: true, tech: def };
+  }
+
+  // Pick nearest reachable shoreline dump tile so DOZ-01 & TRK-01 never stall on outer tiles!
+  _pickReachableDumpTarget(v, dumpTiles) {
+    const t = this.terrain;
+    if (!dumpTiles || !dumpTiles.length) return null;
+    const cur = t.worldToTile(v.x, v.z);
+    const border = [];
+    const inner = [];
+    for (const p of dumpTiles) {
+      const touchesDry = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => {
+        const nx = p.x + dx, nz = p.z + dz;
+        return t.inBounds(nx, nz) && !t.oceanMask[t.idx(nx, nz)] && t.height[t.idx(nx, nz)] >= 0.25;
+      });
+      if (touchesDry) border.push(p); else inner.push(p);
+    }
+    const sortByDist = (arr) => arr.slice().sort((a, b) => {
+      const wa = t.tileToWorld(a.x, a.z), wb = t.tileToWorld(b.x, b.z);
+      return Math.hypot(wa.x - v.x, wa.z - v.z) - Math.hypot(wb.x - v.x, wb.z - v.z);
+    });
+    const ordered = [...sortByDist(border), ...sortByDist(inner)];
+    for (const dp of ordered) {
+      const isOcean = t.oceanMask[t.idx(dp.x, dp.z)] === 1 || t.height[t.idx(dp.x, dp.z)] < 0.25;
+      const stand = isOcean ? this._dryShoreTileAdjacentTo(dp.x, dp.z) : dp;
+      if (!stand) continue;
+      if (stand.x === cur.x && stand.z === cur.z) return { dp, stand };
+      const path = this._findHaulPath(cur.x, cur.z, stand.x, stand.z, 'heavy');
+      if (path.length > 0) return { dp, stand };
+    }
+    return null;
+  }
+
+  // ---- Harbor Cargo Barge Shipping & Spot Market ---------------------------
+  _computeBargeBerth(dock) {
+    const t = this.terrain;
+    const cx = dock.tx + dock.size * 0.5;
+    const cz = dock.tz + dock.size * 0.5;
+    const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    let bestDir = [1, 0], bestOc = -1;
+    for (const [dx, dz] of dirs) {
+      let ocCnt = 0;
+      for (let s = 2; s <= 12; s++) {
+        const tx = Math.floor(cx + dx * s), tz = Math.floor(cz + dz * s);
+        if (t.inBounds(tx, tz) && t.oceanMask[t.idx(tx, tz)]) ocCnt++;
+      }
+      if (ocCnt > bestOc) { bestOc = ocCnt; bestDir = [dx, dz]; }
+    }
+    const dockW = { x: cx * TILE - (GRID * TILE) * 0.5, z: cz * TILE - (GRID * TILE) * 0.5 };
+    const berthX = dockW.x + bestDir[0] * (TILE * 2.4);
+    const berthZ = dockW.z + bestDir[1] * (TILE * 2.4);
+    const seaX = berthX + bestDir[0] * (TILE * 16) - bestDir[1] * (TILE * 4);
+    const seaZ = berthZ + bestDir[1] * (TILE * 16) + bestDir[0] * (TILE * 4);
+    return { berthX, berthZ, seaX, seaZ, yaw: Math.atan2(-bestDir[1], bestDir[0]) };
+  }
+
+  _stepBarge(sdt, onFx) {
+    const bg = this.barge;
+    const dock = this.buildings.find((b) => b.type === 'export_dock');
+    if (!dock) { bg.state = 'away'; bg.timer = 20; return; }
+    if (bg.dockId !== dock.id) {
+      const geo = this._computeBargeBerth(dock);
+      Object.assign(bg, geo, { dockId: dock.id });
+    }
+    if (bg.state === 'away') {
+      bg.timer -= sdt;
+      bg.x = bg.seaX; bg.z = bg.seaZ;
+      if (bg.timer <= 0) {
+        bg.state = 'approaching';
+        bg.progress = 0;
+        bg.cargoLoaded = 0;
+        this.logEvent(`🚢 Cargo Barge inbound to Export Dock (${bg.marketLabel} ${Math.round(bg.marketMult * 100)}% market)`);
+      }
+    } else if (bg.state === 'approaching') {
+      bg.progress += sdt / 16.0;
+      const u = Math.min(1, bg.progress);
+      const ease = 1 - Math.pow(1 - u, 2);
+      bg.x = bg.seaX + (bg.berthX - bg.seaX) * ease;
+      bg.z = bg.seaZ + (bg.berthZ - bg.seaZ) * ease;
+      bg.yaw = Math.atan2(bg.berthX - bg.seaX, bg.berthZ - bg.seaZ);
+      if (u >= 1) {
+        bg.state = 'docked';
+        bg.timer = 8.0;
+        const lv = dock.level || 1;
+        const maxCap = lv === 3 ? 28 : (lv === 2 ? 20 : 14);
+        const surplus = Math.max(0, this.res.parts - 10);
+        const load = Math.min(maxCap, surplus);
+        const priceBonus = lv >= 3 ? 1.15 : 1.0;
+        const payout = Math.round(load * 46 * bg.marketMult * priceBonus + 180);
+        this.res.parts -= load;
+        this.cash += payout;
+        bg.cargoLoaded = load;
+        bg.lastPayout = payout;
+        bg.tripsCompleted++;
+        this.logEvent(`🚢 Barge departed with ${load} Parts for +$${payout.toLocaleString()} (${bg.marketLabel})`);
+        this._emitMayor('news', `Harbor freighter loaded ${load} steel parts for a ${payout} dollar export payout.`, 'barge_load');
+        if (onFx) onFx(bg.berthX, 2.2, bg.berthZ, 'splash', `🚢 +$${payout}`);
+      }
+    } else if (bg.state === 'docked') {
+      bg.timer -= sdt;
+      bg.x = bg.berthX; bg.z = bg.berthZ;
+      if (bg.timer <= 0) {
+        bg.state = 'departing';
+        bg.progress = 0;
+      }
+    } else if (bg.state === 'departing') {
+      bg.progress += sdt / 16.0;
+      const u = Math.min(1, bg.progress);
+      const ease = u * u;
+      bg.x = bg.berthX + (bg.seaX - bg.berthX) * ease;
+      bg.z = bg.berthZ + (bg.seaZ - bg.berthZ) * ease;
+      bg.yaw = Math.atan2(bg.seaX - bg.berthX, bg.seaZ - bg.berthZ);
+      if (u >= 1) {
+        bg.state = 'away';
+        bg.timer = Math.max(30, bg.cycleSec - 40);
+        bg.cargoLoaded = 0;
+        const r = Math.random();
+        bg.marketMult = +(0.85 + r * 0.45).toFixed(2);
+        bg.marketLabel = bg.marketMult >= 1.18 ? 'Boom' : (bg.marketMult >= 1.0 ? 'Strong' : (bg.marketMult >= 0.92 ? 'Steady' : 'Soft'));
+      }
+    }
+  }
+
+  stepBargeToDock() {
+    const dock = this.buildings.find((b) => b.type === 'export_dock');
+    if (!dock) return null;
+    const geo = this._computeBargeBerth(dock);
+    Object.assign(this.barge, geo, { dockId: dock.id, state: 'approaching', progress: 0.92 });
+    this._stepBarge(2.0, null);
+    return this.barge;
+  }
+
+  getBargeMeta() {
+    const bg = this.barge;
+    const dock = this.buildings.find((b) => b.type === 'export_dock');
+    const stLbl = { away: 'AT SEA', approaching: 'INBOUND', docked: 'DOCKED', departing: 'DEPARTING' }[bg.state] || 'AT SEA';
+    const badgeCls = bg.state === 'docked' ? 'st-WORKING' : (bg.state === 'away' ? 'st-RESTING' : 'st-STANDBY');
+    return {
+      title: '🚢 EP-01 Harbor Cargo Barge',
+      badge: stLbl,
+      badgeCls,
+      rows: [
+        ['SPOT MARKET', `${bg.marketLabel} (${Math.round(bg.marketMult * 100)}%)`, bg.marketMult >= 1.0 ? 'ok' : 'amber'],
+        ['CARGO ABOARD', `${bg.cargoLoaded} Steel Parts`],
+        ['LAST PAYOUT', bg.lastPayout ? `+$${bg.lastPayout.toLocaleString()}` : 'Pending first call', bg.lastPayout ? 'ok' : ''],
+        ['TRIPS LOGGED', `${bg.tripsCompleted} voyages`],
+        ['ETA', bg.state === 'away' ? `${Math.ceil(bg.timer)}s to arrival` : (bg.state === 'docked' ? `Loading (${Math.ceil(bg.timer)}s)` : 'Underway')],
+      ],
+      thought: bg.state === 'docked' ? '⚓ "Cranes loading surplus steel parts right now!"' : '🌊 "Hauling ExcavationPro steel across the archipelago."',
+      list: [],
+      actions: dock ? [{ act: 'bldg', arg: dock.id, label: '⚓ Export Dock' }] : [],
+    };
+  }
+
+  // ---- Contracts & Outer Island Expeditions --------------------------------
+  _makeContract(tpl, tierBoost = 0) {
+    const curVal = tpl.metric(this);
+    const target = tpl.isGoal ? tpl.baseTarget : Math.max(curVal + tpl.baseTarget, curVal + tpl.baseTarget + tierBoost * tpl.stepTarget);
+    const rewardCash = Math.round(tpl.rewardCash * (1 + tierBoost * 0.25));
+    const rewardParts = tpl.rewardParts + tierBoost * 2;
+    return {
+      id: this.contractSeq++,
+      templateId: tpl.id,
+      icon: tpl.icon,
+      title: tpl.title,
+      desc: tpl.desc,
+      startVal: tpl.isGoal ? 0 : curVal,
+      target,
+      current: curVal,
+      progress01: tpl.isGoal ? (curVal ? 1 : 0) : 0,
+      rewardCash,
+      rewardParts,
+      rewardText: `+$${rewardCash} · +${rewardParts} Parts`,
+      status: 'active',
+    };
+  }
+
+  _seedContracts() {
+    if (this.contracts.length >= 3) return;
+    const picks = [CONTRACT_TEMPLATES[0], CONTRACT_TEMPLATES[1], CONTRACT_TEMPLATES[5]];
+    this.contracts = picks.map((tpl) => this._makeContract(tpl, 0));
+    this._contractTplCursor = 3;
+    this.activeContractId = this.contracts[0]?.id || null;
+  }
+
+  pinContract(cid) {
+    if (this.contracts.some((c) => c.id === cid)) {
+      this.activeContractId = cid;
+      return true;
+    }
+    return false;
+  }
+
+  _updateContracts() {
+    if (!this.contracts.length) this._seedContracts();
+    for (let i = 0; i < this.contracts.length; i++) {
+      const c = this.contracts[i];
+      const tpl = CONTRACT_TEMPLATES.find((t) => t.id === c.templateId);
+      if (!tpl) continue;
+      c.current = tpl.metric(this);
+      if (tpl.isGoal) {
+        c.progress01 = c.current >= c.target ? 1 : 0;
+      } else {
+        const span = Math.max(1, c.target - c.startVal);
+        c.progress01 = Math.max(0, Math.min(1, (c.current - c.startVal) / span));
+      }
+      if (c.current >= c.target && c.status === 'active') {
+        this.cash += c.rewardCash;
+        this.res.parts += c.rewardParts;
+        this.contractsCompleted++;
+        this.contractStreak++;
+        this.logEvent(`📋 Contract Complete: ${c.title} (${c.rewardText})!`);
+        this._emitMayor('milestone', `Contract complete! ${c.title} earned ${c.rewardCash} dollars and ${c.rewardParts} steel parts.`, `ct_${c.id}`);
+        const activeIds = new Set(this.contracts.map((x) => x.templateId));
+        let nextTpl = null;
+        for (let k = 0; k < CONTRACT_TEMPLATES.length; k++) {
+          const cand = CONTRACT_TEMPLATES[(this._contractTplCursor + k) % CONTRACT_TEMPLATES.length];
+          if (!activeIds.has(cand.id)) { nextTpl = cand; this._contractTplCursor = (this._contractTplCursor + k + 1) % CONTRACT_TEMPLATES.length; break; }
+        }
+        nextTpl = nextTpl || tpl;
+        const fresh = this._makeContract(nextTpl, Math.floor(this.contractsCompleted / 2));
+        this.contracts[i] = fresh;
+        if (this.activeContractId === c.id) this.activeContractId = fresh.id;
+      }
+    }
+    if (!this.contracts.some((c) => c.id === this.activeContractId)) {
+      this.activeContractId = this.contracts[0]?.id || null;
+    }
+  }
+
+  _checkOuterIslands() {
+    const t = this.terrain;
+    for (const isl of OUTER_ISLANDS) {
+      if (this.discoveredIslands.includes(isl.id)) continue;
+      let reached = false;
+      for (let dz = -8; dz <= 8 && !reached; dz++) {
+        for (let dx = -8; dx <= 8 && !reached; dx++) {
+          const x = isl.x + dx, z = isl.z + dz;
+          if (!t.inBounds(x, z)) continue;
+          const i = t.idx(x, z);
+          if (t.mat[i] === MAT.LANDFILL || t.gravelRoad[i] || t.bldg[i]) reached = true;
+        }
+      }
+      if (reached) {
+        this.discoveredIslands.push(isl.id);
+        this.cash += isl.grant;
+        this.logEvent(`🧭 Discovered ${isl.name}! Awarded +$${isl.grant} Expedition Grant!`);
+        this._emitMayor('milestone', `Expedition success! Crews reached ${isl.name} and unlocked a ${isl.grant} dollar grant.`, `isl_${isl.id}`);
+      }
+    }
   }
 }
