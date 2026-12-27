@@ -1016,7 +1016,7 @@ export class IslandTerrain {
     this.pitPropGroup.add(bMesh, cMesh);
   }
 
-  rebuildOverlay(mode = 'zones', crimeField = null, trafficField = null) {
+  rebuildOverlay(mode = 'zones', crimeField = null, trafficField = null, pollutionField = null) {
     if (!this.overlayMesh) return;
     const pos = [];
     const col = [];
@@ -1028,6 +1028,9 @@ export class IslandTerrain {
     ];
     const cDump = new THREE.Color(0x38bdf8);
     const cCrime = new THREE.Color(0xef4444);
+    const cSmogLow = new THREE.Color(0xa855f7);
+    const cSmogHigh = new THREE.Color(0x78350f);
+    const tmpSmog = new THREE.Color();
     const cIron = new THREE.Color(0xe05834);
     const cCoal = new THREE.Color(0x94a3b8);
     const cOil = new THREE.Color(0xd97706);
@@ -1058,6 +1061,9 @@ export class IslandTerrain {
           pushTile(w.x, w.z, this.height[i] + 0.16, TILE * 0.42, tmpFlow);
         } else if (mode === 'crime' && crimeField && crimeField[i] > 10) {
           pushTile(w.x, w.z, Math.max(SEA_LEVEL + 0.08, this.height[i] + 0.16), TILE * 0.45, cCrime);
+        } else if (mode === 'pollution' && pollutionField && pollutionField[i] > 8) {
+          tmpSmog.copy(cSmogLow).lerp(cSmogHigh, Math.min(1, (pollutionField[i] - 8) / 45));
+          pushTile(w.x, w.z, Math.max(SEA_LEVEL + 0.08, this.height[i] + 0.18), TILE * 0.46, tmpSmog);
         } else if (mode === 'resources') {
           let rc = null;
           if (this.ore[i] === MAT.IRON) rc = cIron;

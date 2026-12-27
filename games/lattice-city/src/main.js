@@ -3,12 +3,12 @@
 // Delta-Compressed Browser Save (<10KB) + Share Codes + Global Live Leaderboard.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
-import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.2a';
-import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.2a';
-import { LatticeCitySim, BUILDINGS, VEHICLE_CATALOG, FLEET_UPGRADES } from './sim.js?v=1.2a';
+import { applyArcadeCelMaterial, attachHullOutline } from './pixel_shader.js?v=1.3a';
+import { IslandTerrain, GRID, TILE, HALF_WORLD, MAT, ZONE, SEA_LEVEL } from './terrain.js?v=1.3a';
+import { LatticeCitySim, BUILDINGS, VEHICLE_CATALOG, FLEET_UPGRADES, SERVICE_UNITS } from './sim.js?v=1.3a';
 import {
   SoundEngine, MayorAnnouncer, EnvironmentController, loadOptions, saveOptions,
-} from './audio_env.js?v=1.2a';
+} from './audio_env.js?v=1.3a';
 
 export const GAME_VERSION = 'v1.0';
 const SAVE_KEY = 'lc-v10-delta-save';
@@ -323,7 +323,7 @@ class LatticeCityApp {
     };
     if (loadSave) this._tryLoadSave();
     this.terrain.rebuildMesh();
-    this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField);
+    this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField, this.sim.pollutionField);
   }
 
   _initCursor() {
@@ -942,8 +942,10 @@ class LatticeCityApp {
         rig = this._buildVehicleRig(v);
         this.vehMeshes.set(v.id, rig);
       }
-      rig.root.visible = !v.parked;
-      if (v.parked) continue;
+      // Emergency station units stay VISIBLY parked on their driveway aprons when standby; commuter cars hide indoors!
+      const isSvc = !!SERVICE_UNITS[v.kind];
+      rig.root.visible = !v.parked || isSvc;
+      if (v.parked && !isSvc) continue;
 
       const px = v.rx != null ? v.rx : v.x;
       const pz = v.rz != null ? v.rz : v.z;
@@ -989,7 +991,7 @@ class LatticeCityApp {
       }
       if (rig.headlights && rig.headlightMat) {
         const g = this.env ? this.env.streetGlow : 0;
-        const showHl = g > 0.22 && !v.resting;
+        const showHl = g > 0.22 && !v.resting && !v.parked;
         rig.headlights.visible = showHl;
         if (showHl) rig.headlightMat.opacity = Math.min(0.68, g * 0.72);
       }
@@ -1040,7 +1042,7 @@ class LatticeCityApp {
     this.setView('overview');
     this._updateHUD(true);
     this._renderFleetRosterUI(true);
-    this._setToast('Lattice City 3D v1.2 Online — Click any building, citizen, vehicle or barge for live data!');
+    this._setToast('Lattice City 3D v1.3 Online — SimCity risk fields, parked station fleet & real citizen commuters!');
     if (this.mayor) {
       setTimeout(() => {
         if (!this.inMainMenu && this.mayor) {
@@ -1289,12 +1291,13 @@ class LatticeCityApp {
       if (d < 0.85 && d / 0.85 < bestScore) { bestScore = d / 0.85; best = { type: 'citizen', id: p.citizenId }; }
     }
     for (const v of this.sim.vehicles) {
-      if (v.parked) continue;
+      // Commuter cars hide when garaged indoors; emergency station units stay VISIBLY parked on their station aprons!
+      if (v.parked && !SERVICE_UNITS[v.kind]) continue;
       const vx = v.rx != null ? v.rx : v.x;
       const vz = v.rz != null ? v.rz : v.z;
       pt.set(vx, this.terrain.heightAtWorld(vx, vz) + 1.1, vz);
       const d = ray.distanceToPoint(pt);
-      const r = v.isCity ? 2.2 : 3.0;
+      const r = v.isCity ? 2.4 : 3.0;
       if (d < r && d / r < bestScore) { bestScore = d / r; best = { type: v.isCity ? 'service' : 'vehicle', id: v.id }; }
     }
     // Check clickable 3D Harbor Cargo Barge
@@ -1323,7 +1326,11 @@ class LatticeCityApp {
   }
 
   selectEntity(type, id) {
-    if (type === 'vehicle') return this.selectVehicle(id, false);
+    if (type === 'vehicle') {
+      const v = this.sim.vehicles.find((u) => u.id === id);
+      if (v && v.isCity) type = 'service';
+      else return this.selectVehicle(id, false);
+    }
     this.selectedVehicleId = null;
     this.assigningVehicleId = null;
     this.selectedEntity = { type, id };
@@ -1365,7 +1372,8 @@ class LatticeCityApp {
       const v = sim.vehicles.find((u) => u.id === se.id);
       if (!v) { this.selectVehicle(null); return; }
       meta = sim.getServiceMeta(v);
-      const hb = v.parked ? sim.buildings.find((b) => b.id === v.homeBldgId) : null;
+      const isSvc = !!SERVICE_UNITS[v.kind];
+      const hb = (v.parked && !isSvc) ? sim.buildings.find((b) => b.id === (v.parkedAtBldgId || v.homeBldgId)) : null;
       if (hb) { const c = bCenter(hb); ax = c.x; az = c.z; ringY = hb.y; ay = hb.y + 8; ringScale = hb.size * 1.5; }
       else { ax = v.x; az = v.z; ringY = t.heightAtWorld(ax, az); ay = ringY + 3.2; ringScale = 0.95; }
     }
@@ -2153,7 +2161,7 @@ class LatticeCityApp {
   setOverlay(mode) {
     this.overlayMode = mode;
     this.sound.playClick();
-    this.terrain.rebuildOverlay(mode, this.sim.crimeField, this.sim.trafficField);
+    this.terrain.rebuildOverlay(mode, this.sim.crimeField, this.sim.trafficField, this.sim.pollutionField);
     document.querySelectorAll('[data-overlay]').forEach((el) => {
       el.classList.toggle('active', el.dataset.overlay === mode);
     });
@@ -2382,7 +2390,7 @@ class LatticeCityApp {
         <td>${escapeHtml(c.name)}</td>
         <td>${c.homeId ? '<span class="ok">Housed</span>' : '<span class="bad">Homeless</span>'}</td>
         <td>${c.jobId !== null ? (c.jobId === -1 ? '<span class="amber">Operator</span>' : '<span class="ok">Employed</span>') : '<span class="bad">Unemployed</span>'}</td>
-        <td>${c.recId ? '<span class="ok">Active</span>' : '<span class="warn">None</span>'}</td>
+        <td>${c.ownsCar ? `<span class="sky">🚗 ${escapeHtml(c.carCallsign || 'Car')} (${c.commuteDist || 0}t)</span>` : `<span class="ok">🚶 Walk (${c.commuteDist || 0}t)</span>`}</td>
         <td>${escapeHtml(c.activity || (c.jobId !== null ? 'Commuting' : 'Seeking Work'))}</td>
         <td>$${Math.round(c.money)}</td>
         <td>${Math.round(c.mood)}%</td>
@@ -2393,18 +2401,18 @@ class LatticeCityApp {
       <div class="stat-grid">
         <div class="stat-box"><span>Population</span><strong>${s.pop}</strong></div>
         <div class="stat-box"><span>1:1 Balance Check</span><strong class="${bal.balanced ? 'ok' : 'bad'}">${bal.housed} housed + ${bal.homeless} homeless = ${bal.pop} ${bal.balanced ? '✓' : '⚠'}</strong></div>
-        <div class="stat-box"><span>Open Homes / Open Jobs</span><strong class="${bal.homeless ? 'bad' : 'ok'}">${bal.openHomes} homes · ${bal.openJobs} jobs</strong></div>
+        <div class="stat-box"><span>Walkers vs Car Owners</span><strong>${s.walkersOnly ?? s.pop} walk · ${s.carOwners ?? 0} own cars</strong></div>
+        <div class="stat-box"><span>City Health · Smog · Fire Risk</span><strong class="${(s.avgHealth ?? 92) >= 75 && (s.avgFireRisk ?? 0) < 25 ? 'ok' : 'bad'}">${s.avgHealth ?? 92}% HP · ${s.avgPollution ?? 0}% Smog · ${s.avgFireRisk ?? 0}% Fire</strong></div>
         <div class="stat-box"><span>Homes Mapped</span><strong>${s.housed} / ${s.housingCap}</strong></div>
         <div class="stat-box"><span>Jobs &amp; Operators</span><strong>${s.employed} / ${s.jobsCap}</strong></div>
-        <div class="stat-box"><span>Recreation Mapped</span><strong>${s.recMapped} / ${s.recCap}</strong></div>
         <div class="stat-box"><span>City Schedule (${escapeHtml(ts.schedulePhase || 'Day Shift')})</span><strong>${ts.outdoorWalkers ?? 0} outside · ${ts.indoorCitizens ?? s.pop} indoors</strong></div>
-        <div class="stat-box"><span>Road Congestion</span><strong>${ts.activeCars || 0} driving · ${ts.peakCongestion || 0}% peak</strong></div>
+        <div class="stat-box"><span>Road Traffic</span><strong>${s.activeDrivers ?? ts.activeCars ?? 0} commuting · ${ts.peakCongestion || 0}% peak</strong></div>
         <div class="stat-box"><span>Food / Crime</span><strong>${Math.round(s.foodSecurity * 100)}% fed · ${s.avgCrime.toFixed(0)}% crime</strong></div>
       </div>
-      <p class="modal-note">Every 3D pedestrian &amp; commuter car is tied to real citizens: Amber Hardhats = Operators/Industry, Green = Farm/Timber, Teal = Civic/Market, Blue = Shoppers, Grey = Seeking Work/Shelter.</p>
+      <p class="modal-note">Every car belongs 1:1 to a real citizen with a long commute (or high wealth) — small-town locals walk! Emergency vehicles stay parked visibly at their stations until real risk thresholds trigger a call.</p>
       <div class="table-scroll">
         <table class="data-table">
-          <thead><tr><th>Citizen</th><th>Home</th><th>Job</th><th>Rec</th><th>Live Movement</th><th>Wallet</th><th>Mood</th></tr></thead>
+          <thead><tr><th>Citizen</th><th>Home</th><th>Job</th><th>Commute</th><th>Live Movement</th><th>Wallet</th><th>Mood</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -2850,7 +2858,7 @@ class LatticeCityApp {
       }
       if (this.terrain.overlayDirty || (this.overlayMode === 'traffic' && (this._flowTick = (this._flowTick || 0) + dt) >= 0.55)) {
         this._flowTick = 0;
-        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField);
+        this.terrain.rebuildOverlay(this.overlayMode, this.sim.crimeField, this.sim.trafficField, this.sim.pollutionField);
       }
       this.terrain.animateWater(this.elapsed);
 
@@ -2971,6 +2979,41 @@ class LatticeCityApp {
       getBargeState: () => ({ ...this.sim.barge }),
       stepBargeToDock: () => { const r = this.sim.stepBargeToDock(); this._syncBargeMesh(); this._updateHUD(true); return r ? { ...r } : null; },
       placePark: (tx, tz) => { const r = this.sim.placeBuilding('city_park', tx, tz, false); this._syncBuildings(); this._updateHUD(true); return r; },
+      getRiskSummary: () => ({
+        avgPollution: this.sim.summary.avgPollution,
+        avgFireRisk: this.sim.summary.avgFireRisk,
+        avgHealth: this.sim.summary.avgHealth,
+        avgCrime: this.sim.summary.avgCrime,
+        activeIncidents: this.sim.incidents.map((i) => ({ kind: i.kind, label: i.label, cause: i.cause, bldgId: i.bldgId })),
+      }),
+      getEmergencyUnits: () => this.sim.vehicles
+        .filter((v) => !!SERVICE_UNITS[v.kind])
+        .map((v) => {
+          const rig = this.vehMeshes.get(v.id);
+          return { id: v.id, callsign: v.callsign, kind: v.kind, parked: v.parked, svcState: v.svcState, siren: v.siren, meshVisible: rig ? rig.root.visible : false, x: +v.x.toFixed(1), z: +v.z.toFixed(1) };
+        }),
+      getCommuterAudit: () => {
+        const cars = this.sim.vehicles.filter((v) => v.kind === 'city_car');
+        const citMap = new Map(this.sim.citizens.map((c) => [c.id, c]));
+        let invalidOwners = 0, dualBodyConflicts = 0;
+        for (const v of cars) {
+          const c = citMap.get(v.driverCitizenId);
+          if (!c || !c.ownsCar) invalidOwners++;
+          if (!v.parked) {
+            const w = this.sim.walkers.find((p) => p.citizenId === v.driverCitizenId && !p.indoors);
+            if (w) dualBodyConflicts++;
+          }
+        }
+        return {
+          totalPop: this.sim.citizens.length,
+          carOwners: this.sim.summary.carOwners,
+          walkersOnly: this.sim.summary.walkersOnly,
+          carCount: cars.length,
+          activeCars: cars.filter((v) => !v.parked).length,
+          invalidOwners,
+          dualBodyConflicts,
+        };
+      },
       getBuildingMeta: (id) => this.sim.getBuildingMeta(id),
       getEntityCardText: () => {
         const el = $('unitArcadeCard');
@@ -2987,7 +3030,7 @@ class LatticeCityApp {
           wy = b.y + 2.2;
         } else if (type === 'vehicle' || type === 'service') {
           const v = this.sim.vehicles.find((x) => x.id === id);
-          if (!v || v.parked) return null;
+          if (!v || (v.parked && !SERVICE_UNITS[v.kind])) return null;
           wx = v.rx != null ? v.rx : v.x;
           wz = v.rz != null ? v.rz : v.z;
           wy = this.terrain.heightAtWorld(wx, wz) + 1.1;

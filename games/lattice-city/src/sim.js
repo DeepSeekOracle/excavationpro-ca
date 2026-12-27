@@ -4,7 +4,7 @@
 // Bridge to distant Oil Sands (Fuel), Timber Forest (Housing), Rock Mountain (Roads), and Iron/Coal Islands ->
 // Feed & House citizens via Colony Farms & Settlements -> Citizens crew your heavy equipment & city economy!
 
-import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.2a';
+import { GRID, TILE, MAT, ZONE } from './terrain.js?v=1.3a';
 
 // ---- Real Emergency Services (units PARK inside their station until a real incident exists) ----
 export const SERVICE_UNITS = { police_car: 'police', fire_truck: 'fire', ambulance: 'medical' };
@@ -295,6 +295,10 @@ export class LatticeCitySim {
     this.citizens = [];
     this.citSeq = 1;
     this.crimeField = new Float32Array(GRID * GRID);
+    this.pollutionField = new Float32Array(GRID * GRID);
+    this.fireRiskField = new Float32Array(GRID * GRID);
+    this.healthField = new Float32Array(GRID * GRID);
+    this.healthField.fill(92);
     this.trafficField = new Float32Array(GRID * GRID);
     this.trafficStats = {
       activeCars: 0, activeWalkers: 0, outdoorWalkers: 0, indoorCitizens: 0,
@@ -347,7 +351,9 @@ export class LatticeCitySim {
       fleetCrew: 0, fleetCrewCap: 0,
       recMapped: 0, recUnderserved: 0, recCap: 0, recRate: 1,
       foodSecurity: 1,
-      avgWallet: 55, povertyCount: 0, avgMood: 78, avgCrime: 6,
+      avgWallet: 55, povertyCount: 0, avgMood: 78, avgCrime: 0,
+      avgPollution: 4, avgFireRisk: 4, avgHealth: 92,
+      carOwners: 0, walkersOnly: 0, activeDrivers: 0,
     };
 
     if (plantStarter) this.plantStarterColony();
@@ -612,12 +618,12 @@ export class LatticeCitySim {
       },
     };
     this.buildings.push(b);
-    // Auto-dispatch Police Cruiser, Fire Truck, or Ambulance when placing Police HQ / Fire Depot / Hospital!
+    // Auto-park Police Cruiser, Fire Truck, or Ambulance visibly on the station driveway apron!
     if (def.spawns) {
-      const roadTile = this._cityRoadNearBuilding(b, 4) || this._nearestRoadTile(tx, tz, 6);
-      const sx = roadTile ? roadTile.x : Math.max(1, tx);
-      const sz = roadTile ? roadTile.z : Math.max(1, tz - 1);
-      this.spawnVehicle(def.spawns, sx, sz, b.id);
+      const pose = this._stationParkPose(b);
+      const sv = this.spawnVehicle(def.spawns, pose.tx, pose.tz, b.id);
+      sv.x = pose.x; sv.z = pose.z; sv.rx = pose.x; sv.rz = pose.z;
+      sv.yaw = pose.yaw; sv.parked = true; sv.svcState = 'parked'; sv.siren = false; sv.curSpeed = 0;
     }
     if (!free) {
       this.cash -= def.costCash;
@@ -632,6 +638,65 @@ export class LatticeCitySim {
       }
     }
     return { ok: true, building: b };
+  }
+
+  // Compute a curb-apron parking bay right outside a Police/Fire/Hospital station (clear of the 1.08m driving lane & GLB!)
+  // Prefers the camera-facing front apron sides (+Z south, +X east) directly bordering the building footprint.
+  _stationParkPose(homeBldg) {
+    const t = this.terrain;
+    let rt = null;
+    if (homeBldg) {
+      const sz = homeBldg.size || 1;
+      const cxT = homeBldg.tx + sz * 0.5;
+      const czT = homeBldg.tz + sz * 0.5;
+      const candidates = [];
+      // 1. South (+Z) front apron directly bordering building
+      for (let x = homeBldg.tx; x < homeBldg.tx + sz; x++) {
+        const z = homeBldg.tz + sz;
+        if (t.inBounds(x, z) && t.road[t.idx(x, z)] === 1 && !t.bldg[t.idx(x, z)]) {
+          candidates.push({ x, z, prio: 0, off: Math.abs((x + 0.5) - cxT) });
+        }
+      }
+      // 2. East (+X) front curb directly bordering building
+      for (let z = homeBldg.tz; z < homeBldg.tz + sz; z++) {
+        const x = homeBldg.tx + sz;
+        if (t.inBounds(x, z) && t.road[t.idx(x, z)] === 1 && !t.bldg[t.idx(x, z)]) {
+          candidates.push({ x, z, prio: 1, off: Math.abs((z + 0.5) - czT) });
+        }
+      }
+      // 3. West (-X) / North (-Z) fallback if player built facing another road
+      for (let z = homeBldg.tz; z < homeBldg.tz + sz; z++) {
+        const x = homeBldg.tx - 1;
+        if (t.inBounds(x, z) && t.road[t.idx(x, z)] === 1 && !t.bldg[t.idx(x, z)]) {
+          candidates.push({ x, z, prio: 2, off: Math.abs((z + 0.5) - czT) });
+        }
+      }
+      for (let x = homeBldg.tx; x < homeBldg.tx + sz; x++) {
+        const z = homeBldg.tz - 1;
+        if (t.inBounds(x, z) && t.road[t.idx(x, z)] === 1 && !t.bldg[t.idx(x, z)]) {
+          candidates.push({ x, z, prio: 3, off: Math.abs((x + 0.5) - cxT) });
+        }
+      }
+      candidates.sort((a, b) => (a.prio - b.prio) || (a.off - b.off));
+      rt = candidates[0] || this._cityRoadNearBuilding(homeBldg, 2) || this._nearestRoadTile(homeBldg.tx, homeBldg.tz, 6);
+    }
+    if (!rt) {
+      const tx = homeBldg ? homeBldg.tx : (GRID >> 1);
+      const tz = homeBldg ? homeBldg.tz : (GRID >> 1);
+      const w = t.tileToWorld(tx, tz);
+      return { x: w.x, z: w.z, yaw: 0, tx, tz };
+    }
+    const rw = t.tileToWorld(rt.x, rt.z);
+    const bcx = (homeBldg.tx + homeBldg.size * 0.5) * TILE - (GRID * TILE) * 0.5;
+    const bcz = (homeBldg.tz + homeBldg.size * 0.5) * TILE - (GRID * TILE) * 0.5;
+    const dx = bcx - rw.x, dz = bcz - rw.z;
+    const apronOff = 1.92; // Sits visibly on the station curb apron — clear of active 1.08m street lanes AND building wall!
+    if (Math.abs(dz) >= Math.abs(dx)) {
+      const s = dz >= 0 ? 1 : -1;
+      return { x: rw.x, z: rw.z + s * apronOff, yaw: Math.PI * 0.5, tx: rt.x, tz: rt.z };
+    }
+    const s = dx >= 0 ? 1 : -1;
+    return { x: rw.x + s * apronOff, z: rw.z, yaw: 0, tx: rt.x, tz: rt.z };
   }
 
   _nearestRoadTile(tx, tz, maxR = 6) {
@@ -1002,9 +1067,10 @@ export class LatticeCitySim {
   }
 
   // Scale city commuter cars dynamically with actual housed/employed population!
+  // 1:1 Real Citizen-Owned Cars: every city_car belongs to a specific housed citizen with a genuine long commute (or high wealth)!
+  // In small towns most citizens walk instead of driving arbitrary fake cars.
   _syncCommuterVehicles() {
     const t = this.terrain;
-    const settlements = this.buildings.filter((b) => b.type === 'settlement');
     const roads = [];
     for (let z = 1; z < GRID - 1; z++) {
       for (let x = 1; x < GRID - 1; x++) {
@@ -1012,62 +1078,59 @@ export class LatticeCitySim {
       }
     }
     if (!roads.length) return;
-    const want = Math.min(18, Math.max(2, Math.floor(this.citizens.length / 11)));
-    const cars = this.vehicles.filter((v) => v.kind === 'city_car');
-    if (cars.length < want) {
-      // Track occupied road tiles so commuter cars NEVER spawn stacked on top of each other or emergency units!
-      const usedKeys = new Set();
-      for (const v of this.vehicles) {
-        const vt = t.worldToTile(v.x, v.z);
-        usedKeys.add(`${vt.x},${vt.z}`);
-      }
-      for (let k = cars.length; k < want; k++) {
-        const home = settlements.length ? settlements[k % settlements.length] : null;
-        const rTile = home ? this._cityRoadNearBuilding(home, 4) : null;
-        let pick = rTile && !usedKeys.has(`${rTile.x},${rTile.z}`) ? rTile : null;
-        if (!pick) {
-          // Pick well-spaced unoccupied road tile (min 2 tiles from other vehicles)
-          for (let attempt = 0; attempt < roads.length; attempt++) {
-            const cand = roads[(k * 7 + attempt) % roads.length];
-            const ck = `${cand.x},${cand.z}`;
-            if (usedKeys.has(ck)) continue;
-            let clear = true;
-            for (const v of this.vehicles) {
-              const w = t.tileToWorld(cand.x, cand.z);
-              if (Math.hypot(v.x - w.x, v.z - w.z) < TILE * 1.4) { clear = false; break; }
-            }
-            if (clear) { pick = cand; break; }
-          }
-        }
-        if (!pick) pick = roads[(k * 5) % roads.length];
-        usedKeys.add(`${pick.x},${pick.z}`);
-        const car = this.spawnVehicle('city_car', pick.x, pick.z, home ? home.id : 0);
-        // Assign real housed citizen as driver
-        const pool = this.citizens.filter((c) => c.homeId && (!home || c.homeId === home.id));
-        const driver = pool.length ? pool[k % pool.length] : this.citizens[k % Math.max(1, this.citizens.length)];
-        if (driver) car.driverCitizenId = driver.id;
-      }
-    } else if (cars.length > want) {
-      let drop = cars.length - want;
-      for (let i = this.vehicles.length - 1; i >= 0 && drop > 0; i--) {
-        if (this.vehicles[i].kind === 'city_car') {
-          this.vehicles.splice(i, 1);
-          drop--;
-        }
-      }
-    }
-    // Backfill driverCitizenId for any commuter car missing or referencing a departed citizen
-    const aliveIds = new Set(this.citizens.map((c) => c.id));
-    let di = 0;
+
+    const owners = this.citizens
+      .filter((c) => c.ownsCar && c.homeId)
+      .sort((a, b) => (b.commuteDist || 0) - (a.commuteDist || 0))
+      .slice(0, 18);
+    const ownerIds = new Set(owners.map((c) => c.id));
+
+    // Remove cars whose owner moved away, lost their home, or switched to walking
+    this.vehicles = this.vehicles.filter((v) => v.kind !== 'city_car' || ownerIds.has(v.driverCitizenId));
+
+    const existingOwner = new Set(this.vehicles.filter((v) => v.kind === 'city_car').map((v) => v.driverCitizenId));
+    const usedKeys = new Set();
     for (const v of this.vehicles) {
-      if (v.kind !== 'city_car') continue;
-      if (!v.driverCitizenId || !aliveIds.has(v.driverCitizenId)) {
-        const home = this.buildings.find((b) => b.id === v.homeBldgId);
-        const pool = this.citizens.filter((c) => c.homeId && (!home || c.homeId === home.id));
-        const driver = pool.length ? pool[di % pool.length] : this.citizens[di % Math.max(1, this.citizens.length)];
-        v.driverCitizenId = driver ? driver.id : null;
+      const vt = t.worldToTile(v.x, v.z);
+      usedKeys.add(`${vt.x},${vt.z}`);
+    }
+
+    for (let k = 0; k < owners.length; k++) {
+      const c = owners[k];
+      if (existingOwner.has(c.id)) {
+        const car = this.vehicles.find((v) => v.kind === 'city_car' && v.driverCitizenId === c.id);
+        if (car) car.homeBldgId = c.homeId;
+        continue;
       }
-      di++;
+      const home = this.buildings.find((b) => b.id === c.homeId);
+      const rTile = home ? this._cityRoadNearBuilding(home, 4) : null;
+      let pick = rTile && !usedKeys.has(`${rTile.x},${rTile.z}`) ? rTile : null;
+      if (!pick) {
+        for (let attempt = 0; attempt < roads.length; attempt++) {
+          const cand = roads[(k * 7 + attempt) % roads.length];
+          const ck = `${cand.x},${cand.z}`;
+          if (usedKeys.has(ck)) continue;
+          let clear = true;
+          for (const v of this.vehicles) {
+            if (v.parked) continue;
+            const w = t.tileToWorld(cand.x, cand.z);
+            if (Math.hypot(v.x - w.x, v.z - w.z) < TILE * 1.4) { clear = false; break; }
+          }
+          if (clear) { pick = cand; break; }
+        }
+      }
+      if (!pick) pick = rTile || roads[k % roads.length];
+      usedKeys.add(`${pick.x},${pick.z}`);
+      const car = this.spawnVehicle('city_car', pick.x, pick.z, home ? home.id : 0);
+      car.driverCitizenId = c.id;
+      car.parked = true;
+      car.parkedAtBldgId = c.homeId;
+      car.tripKind = 'to_home';
+      c.carCallsign = car.callsign;
+    }
+    // Clear carCallsign for non-owners
+    for (const c of this.citizens) {
+      if (!ownerIds.has(c.id)) c.carCallsign = null;
     }
   }
 
@@ -1104,9 +1167,9 @@ export class LatticeCitySim {
       this._updateContracts();
     }
 
-    // Real emergency incidents (rare, data-driven) + dispatch of PARKED station units
+    // Real SimCity cause-driven emergency incidents (0% chance in a calm, covered small town!)
     this._incidentTimer += sdt;
-    if (this._incidentTimer >= 10) {
+    if (this._incidentTimer >= 15) {
       this._incidentTimer = 0;
       this._rollIncidents();
     }
@@ -1143,27 +1206,13 @@ export class LatticeCitySim {
       }
     }
 
-    // Determine how many commuter cars are actively driving vs parked indoors at settlements for this hour!
-    const totalCars = this.vehicles.filter((v) => v.kind === 'city_car');
-    const maxDrivingCars = Math.max(1, Math.round(totalCars.length * pulse.carFrac));
-    let carIdx = 0;
-
+    const hrsNow = this.getTimeHours();
     let yieldingCnt = 0;
     let activeCars = 0;
     const t = this.terrain;
 
     for (const v of this.vehicles) {
-      if (v.kind === 'city_car') {
-        const wantDrive = carIdx < maxDrivingCars;
-        carIdx++;
-        // Park cleanly once current trip finishes during quiet night / off-shift hours!
-        if (!wantDrive && (v.state === 'idle' || v.dwellTimer > 0)) {
-          v.parked = true;
-          v.curSpeed = 0;
-          continue;
-        }
-        v.parked = false;
-      } else if (!SERVICE_UNITS[v.kind]) {
+      if (!SERVICE_UNITS[v.kind] && !v.isCity) {
         v.parked = false;
       }
 
@@ -1179,8 +1228,8 @@ export class LatticeCitySim {
         this._stepServiceVehicle(v, sdt);
         if (!v.parked) activeCars++;
       } else if (v.isCity) {
-        activeCars++;
-        this._stepCityVehicle(v, sdt, cityRoads);
+        this._stepCityVehicle(v, sdt, cityRoads, hrsNow);
+        if (!v.parked) activeCars++;
       } else if (v.kind === 'excavator') {
         this._stepExcavator(v, effDt, digTiles, onFx);
       } else if (v.kind === 'dumptruck') {
@@ -1802,72 +1851,119 @@ export class LatticeCitySim {
     return false;
   }
 
-  // City Emergency & Population-Linked Commuter Traffic AI
-  _stepCityVehicle(v, dt, cityRoads) {
-    if (!cityRoads.length) return;
-    if (v.dwellTimer > 0) {
-      v.dwellTimer -= dt;
-      v.curSpeed = Math.max(0, (v.curSpeed || 0) - dt * 8.0);
+  // Spread cars deterministically across road tiles bordering a building so commuters don't pile up on 1 tile!
+  _cityRoadSlotForBuilding(b, seed = 0, maxR = 2) {
+    if (!b) return null;
+    const t = this.terrain;
+    const ring1 = [];
+    const outer = [];
+    const x0 = b.tx - maxR, x1 = b.tx + b.size - 1 + maxR;
+    const z0 = b.tz - maxR, z1 = b.tz + b.size - 1 + maxR;
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!t.inBounds(x, z)) continue;
+        const i = t.idx(x, z);
+        if (t.road[i] !== 1 || t.bldg[i] || t.oceanMask[i]) continue;
+        const dx = x < b.tx ? b.tx - x : (x >= b.tx + b.size ? x - (b.tx + b.size - 1) : 0);
+        const dz = z < b.tz ? b.tz - z : (z >= b.tz + b.size ? z - (b.tz + b.size - 1) : 0);
+        if (dx + dz === 1) ring1.push({ x, z });
+        else outer.push({ x, z });
+      }
+    }
+    const pool = ring1.length ? ring1 : outer;
+    if (!pool.length) return this._cityRoadNearBuilding(b, 4);
+    return pool[Math.abs(seed) % pool.length];
+  }
+
+  // Strict Real Citizen-Owned Car Commute Engine (ZERO random roaming, ZERO fake patrol branches!)
+  // Every city_car drives strictly between its owner's real Home, Workplace & Market on schedule, then parks!
+  _stepCityVehicle(v, dt, cityRoads, hrs = this.getTimeHours()) {
+    if (SERVICE_UNITS[v.kind] || !cityRoads.length) return;
+    const owner = v.driverCitizenId ? this.citizens.find((c) => c.id === v.driverCitizenId) : null;
+    if (!owner || !owner.homeId) {
+      v.parked = true; v.curSpeed = 0; v.smoothPath = [];
       return;
     }
-    if (v.state === 'idle' || !v.smoothPath || !v.smoothPath.length) {
-      const hrs = this.getTimeHours();
-      let destBldg = null;
-      let goalTile = null;
 
-      if (v.kind === 'police_car') {
-        // Patrol high-crime roads or loop downtown avenues & Police HQ
-        let hottest = null, maxC = -1;
-        for (let k = 0; k < 8; k++) {
-          const r = cityRoads[(v.id * 11 + this.day * 5 + Math.floor(Math.random() * cityRoads.length)) % cityRoads.length];
-          const c = this.crimeField[r.z * GRID + r.x] || 0;
-          if (c > maxC) { maxC = c; hottest = r; }
-        }
-        goalTile = hottest || cityRoads[0];
-        v.destName = maxC > 12 ? 'Crime Patrol' : 'Downtown Patrol';
-      } else if (v.kind === 'fire_truck') {
-        const ind = this.buildings.filter((b) => b.type === 'smelter' || b.type === 'diesel_gen' || b.type === 'fire_depot' || b.type === 'timber_mill');
-        destBldg = ind.length ? ind[(v.id + Math.floor(Math.random() * ind.length)) % ind.length] : null;
-        v.destName = destBldg ? BUILDINGS[destBldg.type].name : 'Industrial Patrol';
-      } else if (v.kind === 'ambulance') {
-        const med = this.buildings.filter((b) => b.type === 'hospital' || b.type === 'settlement' || b.type === 'market_rec');
-        destBldg = med.length ? med[(v.id + Math.floor(Math.random() * med.length)) % med.length] : null;
-        v.destName = destBldg ? BUILDINGS[destBldg.type].name : 'Medical Response';
-      } else {
-        // Real Commuter Car: alternates Home (Settlement) -> Workplace -> Market/Rec -> Home based on time of day!
-        const homes = this.buildings.filter((b) => b.type === 'settlement');
-        const works = this.buildings.filter((b) => BUILDINGS[b.type]?.jobs > 0);
-        const recs = this.buildings.filter((b) => b.type === 'market_rec');
-        const phase = v.tripKind === 'to_work' ? 'to_rec'
-          : (v.tripKind === 'to_rec' ? 'to_home' : (hrs >= 6 && hrs < 15 ? 'to_work' : (hrs < 21 ? 'to_rec' : 'to_home')));
-        v.tripKind = phase;
-        const pool = phase === 'to_work' ? (works.length ? works : homes)
-          : (phase === 'to_rec' ? (recs.length ? recs : homes) : (homes.length ? homes : cityRoads));
-        if (pool.length && pool[0].tx !== undefined && pool[0].size !== undefined) {
-          destBldg = pool[(v.id + Math.floor(Math.random() * pool.length)) % pool.length];
-          v.destName = BUILDINGS[destBldg.type].name;
-        }
-      }
+    const byId = (id) => (id && id > 0 ? this.buildings.find((b) => b.id === id) : null);
+    const homeB = byId(owner.homeId);
+    const jobB = owner.jobId === -1
+      ? (this.buildings.find((b) => b.type === 'depot' || b.type === 'mine_tower') || homeB)
+      : (byId(owner.jobId) || homeB);
+    const recB = byId(owner.recId) || homeB;
 
-      if (destBldg) goalTile = this._roadNearBuilding(destBldg, 9);
-      const curT = this.terrain.worldToTile(v.x, v.z);
-      if (!goalTile || (Math.abs(goalTile.x - curT.x) + Math.abs(goalTile.z - curT.z)) < 4) {
-        // Ensure destination is far enough away so vehicles cruise smoothly around blocks instead of stopping 1 tile away!
-        const far = cityRoads.filter((r) => (Math.abs(r.x - curT.x) + Math.abs(r.z - curT.z)) >= 4);
-        const pool = far.length ? far : cityRoads;
-        goalTile = pool[(v.id * 7 + Math.floor(Math.random() * pool.length)) % pool.length];
-      }
+    // Schedule target strictly from owner's real Home / Work / Market buildings
+    let wantBldg = homeB;
+    let wantKind = 'to_home';
+    if (hrs >= 6.0 && hrs < 12.0) { wantBldg = jobB; wantKind = 'to_work'; }
+    else if (hrs >= 12.0 && hrs < 14.0 && recB && recB.id !== jobB?.id) { wantBldg = recB; wantKind = 'to_rec'; }
+    else if (hrs >= 14.0 && hrs < 16.5) { wantBldg = jobB; wantKind = 'to_work'; }
+    else if (hrs >= 16.5 && hrs < 19.5 && recB && recB.id !== homeB?.id && owner.id % 2 === 0) { wantBldg = recB; wantKind = 'to_rec'; }
+    else { wantBldg = homeB; wantKind = 'to_home'; }
 
-      this._setVehicleGoal(v, goalTile.x, goalTile.z);
-      v.state = 'patrol';
+    if (!wantBldg) { v.parked = true; v.curSpeed = 0; return; }
+
+    // Already parked at the correct schedule building? Stay parked! (No random driving at night or during shift!)
+    if (v.parked && v.parkedAtBldgId === wantBldg.id) {
+      v.curSpeed = 0;
       return;
     }
+
+    const goalTile = this._cityRoadSlotForBuilding(wantBldg, v.id + (wantKind === 'to_rec' ? 3 : 0), 2);
+    const curT = this.terrain.worldToTile(v.x, v.z);
+    const distToGoal = goalTile ? Math.abs(curT.x - goalTile.x) + Math.abs(curT.z - goalTile.z) : 99;
+    const isNight = hrs >= 22.0 || hrs < 5.5;
+
+    // Curb-full fallback: if already right next to destination (<=2 tiles, or <=3 at night) and waiting on traffic, park cleanly!
+    if (!v.parked && (v.waitTimer || 0) > (isNight ? 1.0 : 1.5) && distToGoal <= (isNight ? 3 : 2)) {
+      v.parked = true;
+      v.parkedAtBldgId = wantBldg.id;
+      v.tripKind = wantKind;
+      v.destBldgId = wantBldg.id;
+      v.destName = BUILDINGS[wantBldg.type].name;
+      v.curSpeed = 0;
+      v.waitTimer = 0;
+      v.smoothPath = [];
+      v.state = 'idle';
+      return;
+    }
+
+    // Need a new trip to the scheduled destination?
+    if (v.parked || v.state === 'idle' || !v.smoothPath || !v.smoothPath.length) {
+      if (!goalTile || distToGoal === 0 || (isNight && distToGoal <= 2)) {
+        v.parked = true;
+        v.parkedAtBldgId = wantBldg.id;
+        v.tripKind = wantKind;
+        v.destBldgId = wantBldg.id;
+        v.destName = BUILDINGS[wantBldg.type].name;
+        v.curSpeed = 0;
+        v.waitTimer = 0;
+        v.smoothPath = [];
+        return;
+      }
+      // Check if owner's current tile is connected on City Streets; otherwise park at home
+      if (!this._setVehicleGoal(v, goalTile.x, goalTile.z)) {
+        v.parked = true;
+        v.parkedAtBldgId = wantBldg.id;
+        v.curSpeed = 0;
+        v.waitTimer = 0;
+        return;
+      }
+      v.parked = false;
+      v.waitTimer = 0;
+      v.tripKind = wantKind;
+      v.destBldgId = wantBldg.id;
+      v.destName = BUILDINGS[wantBldg.type].name;
+      v.originName = homeB && wantKind === 'to_work' ? BUILDINGS[homeB.type].name : (v.originName || BUILDINGS[homeB.type].name);
+      v.state = 'driving';
+    }
+
     if (this._followPath(v, v.speed, dt)) {
       v.state = 'idle';
-      // Pause peacefully at destination (longer at night for calm nocturnal streets)
-      const hrs = this.getTimeHours();
-      const nightRest = (hrs >= 22 || hrs < 5.5) ? 4.2 : 1.4;
-      v.dwellTimer = nightRest + (v.id % 3) * 0.7;
+      v.parked = true;
+      v.parkedAtBldgId = v.destBldgId || wantBldg.id;
+      v.curSpeed = 0;
+      v.waitTimer = 0;
     }
   }
 
@@ -2055,25 +2151,84 @@ export class LatticeCitySim {
   }
 
   // ==========================================================================
-  // REAL EMERGENCY DISPATCH ENGINE — Fire / Medical / Police
-  // Units stay PARKED inside their station until a real incident exists, respond with sirens,
-  // work on scene (ambulances transport patients to hospital), then return and park again.
+  // TRUE SIMCITY CAUSE-DRIVEN EMERGENCY ENGINE — Fire / Medical / Police
+  // Zero arbitrary spam! Incidents ONLY occur when real spatial risk crosses threshold:
+  //   Fire >= 28% (no station / industrial heat / brownout / unrest)
+  //   Health < 68% (pollution smog / food shortage / homelessness / no hospital)
+  //   Crime >= 18% (unemployment / homelessness / poverty / no police)
   // ==========================================================================
   _rollIncidents() {
-    const pop = this.citizens.length;
-    if (!pop || !this.buildings.length) return;
+    if (!this.citizens.length || !this.buildings.length) return;
     const active = (k) => this.incidents.filter((i) => i.kind === k && i.status !== 'resolved').length;
-    const ind = this.buildings.filter((b) => b.type === 'smelter' || b.type === 'diesel_gen' || b.type === 'timber_mill' || b.type === 'depot').length;
-    const crime = this.summary.avgCrime || 0;
     const hrs = this.getTimeHours();
     const night = hrs >= 21 || hrs < 6;
-    // ~30 rolls per in-game day -> fires & medical roughly every 1-2 days, police scales with crime
-    if (active('fire') < 1 && Math.random() < 0.005 + ind * 0.004) this.spawnIncident('fire');
-    if (active('medical') < 1 && Math.random() < 0.011 + pop / 4000) this.spawnIncident('medical');
-    if (active('police') < 1 && Math.random() < (0.005 + crime / 550) * (night ? 1.6 : 1)) this.spawnIncident('police');
+
+    // 1. Fire (ONLY if at least one building has real fireRisk >= 28!)
+    if (active('fire') < 1) {
+      const hot = this.buildings.filter((b) => b.type !== 'fire_depot' && (b.risks?.fire || 0) >= 28);
+      if (hot.length) {
+        const maxR = Math.max(...hot.map((b) => b.risks.fire));
+        const prob = Math.min(0.18, (maxR - 25) / 1400);
+        if (Math.random() < prob) {
+          hot.sort((a, b) => b.risks.fire - a.risks.fire);
+          this.spawnIncident('fire', hot[Math.floor(Math.random() * Math.min(3, hot.length))].id);
+        }
+      }
+    }
+
+    // 2. Medical (ONLY if at least one building has real health < 68!)
+    if (active('medical') < 1) {
+      const sick = this.buildings.filter((b) => b.type !== 'hospital' && (b.risks?.health ?? 92) < 68);
+      if (sick.length) {
+        const minH = Math.min(...sick.map((b) => b.risks.health));
+        const prob = Math.min(0.18, (70 - minH) / 1300);
+        if (Math.random() < prob) {
+          sick.sort((a, b) => a.risks.health - b.risks.health);
+          this.spawnIncident('medical', sick[Math.floor(Math.random() * Math.min(3, sick.length))].id);
+        }
+      }
+    }
+
+    // 3. Police (ONLY if at least one building has real crime >= 18!)
+    if (active('police') < 1) {
+      const bad = this.buildings.filter((b) => (b.risks?.crime || 0) >= 18);
+      if (bad.length) {
+        const maxC = Math.max(...bad.map((b) => b.risks.crime));
+        const prob = Math.min(0.22, ((maxC - 15) / 1100) * (night ? 1.4 : 1));
+        if (Math.random() < prob) {
+          bad.sort((a, b) => b.risks.crime - a.risks.crime);
+          this.spawnIncident('police', bad[Math.floor(Math.random() * Math.min(3, bad.length))].id);
+        }
+      }
+    }
   }
 
-  spawnIncident(kind, bldgId = null) {
+  _deriveIncidentCause(kind, b) {
+    const r = b?.risks || {};
+    if (kind === 'fire') {
+      if (this.res.powerUse > this.res.powerCap + 2) return 'Grid Brownout Overload';
+      if (!r.fireCovered) return 'No Fire Station Coverage';
+      if (b.type === 'smelter' || b.type === 'diesel_gen' || b.type === 'timber_mill') return 'Unprotected Industrial Heat';
+      if ((this.summary.homeless || 0) > 0 || (this.summary.avgMood || 100) < 55) return 'City Unrest & Neglect';
+      if ((r.fire || 0) >= 28) return 'High Fire Risk District';
+      return 'Manual Dispatch Drill';
+    }
+    if (kind === 'medical') {
+      if ((r.pollution || 0) >= 20) return 'Industrial Smog Exposure';
+      if ((this.summary.foodSecurity ?? 1) < 0.85) return 'Food Shortage Malnutrition';
+      if (!r.healthCovered) return 'Uncovered Medical District';
+      if ((this.summary.homeless || 0) > 0) return 'Overcrowding & Homelessness';
+      if ((r.health ?? 92) < 68) return 'Poor Local Health Conditions';
+      return 'Manual Dispatch Drill';
+    }
+    if ((this.summary.unemployed || 0) > 0 && (this.summary.povertyCount || 0) > 0) return 'High Unemployment & Poverty';
+    if ((this.summary.homeless || 0) > 0) return 'Homelessness Unrest';
+    if (!r.policeCovered) return 'Uncovered Security Sector';
+    if ((r.crime || 0) >= 18) return 'Elevated District Crime';
+    return 'Manual Dispatch Drill';
+  }
+
+  spawnIncident(kind, bldgId = null, forceCause = null) {
     const def = INCIDENT_TYPES[kind];
     if (!def) return null;
     let pool;
@@ -2089,8 +2244,9 @@ export class LatticeCitySim {
       const cid = ids.length ? ids[Math.floor(Math.random() * ids.length)] : null;
       citizen = this.citizens.find((c) => c.id === cid) || null;
     }
+    const cause = forceCause || this._deriveIncidentCause(kind, b);
     const inc = {
-      id: this.incSeq++, kind, icon: def.icon,
+      id: this.incSeq++, kind, icon: def.icon, cause,
       label: def.labels[Math.floor(Math.random() * def.labels.length)],
       bldgId: b.id, bldgName: BUILDINGS[b.type].name, tx: b.tx, tz: b.tz,
       status: 'waiting', unitId: null, timer: 0, waitTime: 0, day: this.day,
@@ -2098,17 +2254,17 @@ export class LatticeCitySim {
     };
     this.incidents.push(inc);
     b.incidentId = inc.id;
-    if (citizen) citizen.incident = `${inc.label} — waiting for an ambulance`;
+    if (citizen) citizen.incident = `${inc.label} (${cause}) — waiting for an ambulance`;
     this.incidentStats[kind]++;
     const hasUnit = this.vehicles.some((v) => v.kind === def.unit);
-    this.logEvent(`${def.icon} ${inc.label} at ${inc.bldgName} #${b.id}${citizen ? ` (${citizen.name})` : ''}`, 'warn');
+    this.logEvent(`${def.icon} ${inc.label} at ${inc.bldgName} #${b.id} — Cause: ${cause}`, 'warn');
     const wx = (b.tx + b.size * 0.5) * TILE - (GRID * TILE) / 2;
     const wz = (b.tz + b.size * 0.5) * TILE - (GRID * TILE) / 2;
     this.pendingFx.push({ x: wx, y: (b.y || 0) + 4.5, z: wz, label: `${def.icon} ${inc.label.toUpperCase()}!` });
     if (kind === 'fire') {
-      this._emitMayor('mayor', `Fire alert! ${inc.label} reported at the ${inc.bldgName}. ${hasUnit ? 'Fire crews are rolling out now.' : 'There is no Fire Depot — build one to protect the city.'}`, 'inc_fire');
+      this._emitMayor('mayor', `Fire alert! ${inc.label} at ${inc.bldgName} due to ${cause}. ${hasUnit ? 'Fire crews are rolling out now.' : 'Build a Fire Depot to protect the city.'}`, 'inc_fire');
     } else {
-      this._emitMayor('news', `${inc.label} reported at the ${inc.bldgName}. ${hasUnit ? (kind === 'medical' ? 'An ambulance is responding.' : 'A police cruiser is responding.') : (kind === 'medical' ? 'No hospital is available.' : 'No police station is available.')}`, `inc_${kind}`);
+      this._emitMayor('news', `${inc.label} at ${inc.bldgName} due to ${cause}. ${hasUnit ? (kind === 'medical' ? 'An ambulance is responding.' : 'A police cruiser is responding.') : 'No station available.'}`, `inc_${kind}`);
     }
     return inc;
   }
@@ -2188,6 +2344,21 @@ export class LatticeCitySim {
     }
   }
 
+  _parkUnitAtStation(v) {
+    const home = this.buildings.find((b) => b.id === v.homeBldgId);
+    const pose = home ? this._stationParkPose(home) : null;
+    if (pose) {
+      v.x = pose.x; v.z = pose.z; v.rx = pose.x; v.rz = pose.z;
+      v.yaw = pose.yaw;
+    }
+    v.svcState = 'parked';
+    v.parked = true;
+    v.siren = false;
+    v.incidentId = null;
+    v.curSpeed = 0;
+    v.smoothPath = [];
+  }
+
   _sendUnitHome(v) {
     const home = this.buildings.find((b) => b.id === v.homeBldgId);
     const g = home ? this._roadNearBuilding(home, 8) : null;
@@ -2198,8 +2369,7 @@ export class LatticeCitySim {
       v.svcState = 'returning';
       v.taskText = `Returning to ${home ? BUILDINGS[home.type].name : 'Station'}`;
     } else {
-      v.svcState = 'parked';
-      v.parked = true;
+      this._parkUnitAtStation(v);
     }
   }
 
@@ -2211,7 +2381,7 @@ export class LatticeCitySim {
       v.parked = true;
       v.siren = false;
       v.curSpeed = 0;
-      v.taskText = `Parked inside ${homeName} · Standby`;
+      v.taskText = `Parked at ${homeName} · Standby`;
       return;
     }
     v.parked = false;
@@ -2259,30 +2429,25 @@ export class LatticeCitySim {
         const g = home ? this._cityRoadNearBuilding(home, 8) : null;
         if (!g || !this._setVehicleGoal(v, g.x, g.z, true)) {
           if (inc) this._resolveIncident(inc, true);
-          v.svcState = 'parked'; v.parked = true; v.siren = false; v.incidentId = null;
+          this._parkUnitAtStation(v);
           return;
         }
       }
       if (this._followPath(v, v.speed, dt)) {
         if (inc) this._resolveIncident(inc, true);
-        v.svcState = 'parked';
-        v.parked = true;
-        v.siren = false;
-        v.incidentId = null;
+        this._parkUnitAtStation(v);
       }
     } else if (v.svcState === 'returning') {
       v.siren = false;
       if (!v.smoothPath || !v.smoothPath.length) {
         const g = home ? this._cityRoadNearBuilding(home, 8) : null;
         if (!g || !this._setVehicleGoal(v, g.x, g.z, true)) {
-          v.svcState = 'parked'; v.parked = true; v.curSpeed = 0;
+          this._parkUnitAtStation(v);
           return;
         }
       }
       if (this._followPath(v, v.speed, dt)) {
-        v.svcState = 'parked';
-        v.parked = true;
-        v.curSpeed = 0;
+        this._parkUnitAtStation(v);
       }
     }
   }
@@ -2334,29 +2499,38 @@ export class LatticeCitySim {
     const job = byId(c.jobId);
     const rec = byId(c.recId);
     const p = this.walkers.find((w) => w.citizenId === cid);
+    const car = c.ownsCar ? this.vehicles.find((v) => v.kind === 'city_car' && v.driverCitizenId === cid) : null;
+    const homeHealth = home?.risks?.health ?? (this.summary.avgHealth ?? 92);
+    const homePoll = home?.risks?.pollution ?? (this.summary.avgPollution ?? 4);
     let badge, where, locBldgId = null;
-    if (p && !p.indoors) {
+    if (car && !car.parked) {
+      badge = 'DRIVING';
+      where = `Driving ${car.callsign} → ${car.destName || 'Work'}`;
+    } else if (p && !p.indoors) {
       badge = p.onCrosswalk ? 'CROSSING' : 'WALKING';
       where = `Walking → ${p.destName || 'Downtown'}`;
     } else {
-      locBldgId = (p && p.destBldgId) || (home ? home.id : null);
+      locBldgId = (car && car.parkedAtBldgId) || (p && p.destBldgId) || (home ? home.id : null);
       const lb = byId(locBldgId);
       badge = lb && lb.type === 'settlement' ? 'HOME' : 'INSIDE';
       where = lb ? `Inside ${BUILDINGS[lb.type].name} #${lb.id}` : 'Sheltering downtown';
     }
     if (!home) badge = 'HOMELESS';
-    else if (c.jobId === null && badge !== 'WALKING') badge = 'UNEMPLOYED';
+    else if (c.jobId === null && badge !== 'WALKING' && badge !== 'DRIVING') badge = 'UNEMPLOYED';
     const moodCls = c.mood >= 60 ? 'ok' : (c.mood >= 35 ? 'amber' : 'bad');
+    const healthCls = homeHealth >= 78 ? 'ok' : (homeHealth >= 60 ? 'amber' : 'bad');
     const rows = [
       ['AGE · ROLE', `${c.age || 30} · ${c.archetype || 'Worker'}`],
-      ['HOME', home ? `${BUILDINGS[home.type].name} #${home.id} (${(home.residents || []).length}/${BUILDINGS[home.type].housing})` : '⚠ No home', home ? 'ok' : 'bad'],
+      ['HOME', home ? `${BUILDINGS[home.type].name} #${home.id} (${(home.residents || []).length}/${this.getBuildingCap(home, 'housing')})` : '⚠ No home', home ? 'ok' : 'bad'],
       ['JOB', c.jobId === -1 ? 'Heavy Fleet Operator · $16/d' : (job ? `${BUILDINGS[job.type].name} #${job.id} · $16/d` : '⚠ Unemployed'), c.jobId === null ? 'bad' : 'ok'],
+      ['COMMUTE', c.ownsCar ? `🚗 Owns ${c.carCallsign || 'Car'} (${c.commuteDist || 0}t)` : `🚶 Walks (${c.commuteDist || 0}t)`],
       ['RECREATION', rec ? `${BUILDINGS[rec.type].name} #${rec.id}` : 'None available', rec ? '' : 'amber'],
       ['WALLET · MOOD', `$${Math.round(c.money)} · ${Math.round(c.mood)}%`, moodCls],
+      ['HEALTH · SMOG', c.lastCare ? `${homeHealth}% (${c.lastCare})` : `${homeHealth}% · ${homePoll}% smog`, healthCls],
       ['RIGHT NOW', where],
     ];
-    if (c.lastCare) rows.push(['HEALTH', c.lastCare]);
     const actions = [];
+    if (car && !car.parked) actions.push({ act: 'svc', arg: car.id, label: '🚗 My Car' });
     if (home) actions.push({ act: 'bldg', arg: home.id, label: '🏠 Home' });
     if (job) actions.push({ act: 'bldg', arg: job.id, label: '💼 Work' });
     actions.push({ act: 'focus', arg: c.id, label: '🎯 Follow' });
@@ -2459,7 +2633,11 @@ export class LatticeCitySim {
 
     if (def.powerDraw) rows.push(['POWER', `-${def.powerDraw}MW draw`]);
     else if (def.powerGen) rows.push(['POWER', `+${this.getBuildingCap(b, 'powerGen')}MW supply`]);
-    rows.push(['UPKEEP · CRIME', `$${def.upkeep || 0}/d · ${crimeHere}% local crime`, crimeHere > 30 ? 'bad' : '']);
+    const br = b.risks || { fire: 0, crime: crimeHere, health: 92, pollution: 0, fireCovered: true, policeCovered: true, healthCovered: true };
+    const covStr = `${br.fireCovered ? '🚒✓' : '🚒✕'} ${br.policeCovered ? '🚓✓' : '🚓✕'} ${br.healthCovered ? '🏥✓' : '🏥✕'}`;
+    rows.push(['SAFETY · ENV', `Fire ${br.fire}% · Smog ${br.pollution}% · Health ${br.health}%`, (br.fire >= 28 || br.health < 68 || br.crime >= 18) ? 'bad' : 'ok']);
+    rows.push(['COVERAGE · $', `${covStr} · $${def.upkeep || 0}/d`, (!br.fireCovered || !br.policeCovered || !br.healthCovered) ? 'amber' : '']);
+    if (inc && inc.cause) rows.push(['INCIDENT CAUSE', inc.cause, 'bad']);
     if (m.bottleneck && m.bottleneck !== 'Optimal') {
       rows.push(['BOTTLENECK', m.bottleneck, 'bad']);
       if (!inc) thought = `⚠ ${m.bottleneck}. Check road/power/supply links to restore full output.`;
@@ -2496,22 +2674,28 @@ export class LatticeCitySim {
     const homeName = home ? `${BUILDINGS[home.type].name} #${home.id}` : 'Downtown';
     if (v.kind === 'city_car') {
       const driver = v.driverCitizenId ? this.citizens.find((c) => c.id === v.driverCitizenId) : null;
-      const tripTxt = { to_work: 'Commuting to work', to_rec: 'Heading to the market', to_home: 'Driving home', commute: 'Cruising downtown' }[v.tripKind] || 'Commuting';
+      const job = driver && driver.jobId && driver.jobId > 0 ? this.buildings.find((b) => b.id === driver.jobId) : null;
+      const tripTxt = { to_work: 'Commuting to work', to_rec: 'Heading to market', to_home: 'Driving home' }[v.tripKind] || 'Commuting';
       const badge = v.parked ? 'PARKED' : 'DRIVING';
+      const parkedB = v.parkedAtBldgId ? this.buildings.find((b) => b.id === v.parkedAtBldgId) : home;
+      const routeStr = v.parked
+        ? `Parked at ${parkedB ? `${BUILDINGS[parkedB.type].name} #${parkedB.id}` : homeName}`
+        : `${v.originName || (home ? BUILDINGS[home.type].name : 'Home')} → ${v.destName || 'Destination'}`;
       const rows = [
-        ['DRIVER', driver ? `${driver.name} (${driver.archetype || 'Citizen'})` : 'Local Commuter', driver ? 'ok' : ''],
-        ['HOME BASE', homeName],
-        ['TRIP', `${tripTxt}${v.destName ? ` → ${v.destName}` : ''}`],
+        ['OWNER', driver ? `${driver.name} (${driver.archetype || 'Citizen'})` : 'Local Commuter', driver ? 'ok' : ''],
+        ['COMMUTE', driver ? `${driver.commuteDist || 0} tiles · Personal Car` : 'Local'],
+        ['ROUTE', routeStr],
         ['SPEED', `${(v.curSpeed || 0).toFixed(1)} m/s`],
       ];
       const actions = [];
       if (driver) actions.push({ act: 'cit', arg: driver.id, label: '👤 Driver' });
       if (home) actions.push({ act: 'bldg', arg: home.id, label: '🏠 Home' });
+      if (job) actions.push({ act: 'bldg', arg: job.id, label: '💼 Work' });
       return {
-        title: `🚗 ${v.callsign} · Commuter`, badge, badgeCls: BADGE_CLS[badge],
+        title: `🚗 ${driver ? `${driver.name}'s Car` : v.callsign} (${v.callsign})`, badge, badgeCls: BADGE_CLS[badge],
         rows,
-        thought: v.parked ? '🅿️ "Parked at home until the next rush hour."' : `🚗 "${tripTxt}. Traffic's ${(this.trafficStats.peakCongestion || 0) > 60 ? 'heavy' : 'flowing nicely'} today."`,
-        list: [], actions,
+        thought: v.parked ? '🅿️ "Parked cleanly while off the road."' : `🚗 "${tripTxt} (${driver ? driver.commuteDist : 0} tiles — too far to walk!)."`,
+        list: [], actions: actions.slice(0, 3),
       };
     }
     const inc = v.incidentId ? this.incidents.find((i) => i.id === v.incidentId) : null;
@@ -2519,21 +2703,28 @@ export class LatticeCitySim {
     const badge = { parked: 'PARKED', responding: 'RESPONDING', onscene: 'ON SCENE', transport: 'TRANSPORT', returning: 'RETURNING' }[st] || 'PARKED';
     const kind = SERVICE_UNITS[v.kind];
     const kindName = { fire: 'Fire Engine', medical: 'Ambulance', police: 'Police Cruiser' }[kind];
+    const riskTxt = kind === 'fire'
+      ? `Fire ${this.summary.avgFireRisk ?? 0}% (${(this.summary.avgFireRisk ?? 0) < 28 ? 'Calm' : 'Elevated!'})`
+      : (kind === 'medical'
+        ? `Health ${this.summary.avgHealth ?? 92}% (${(this.summary.avgHealth ?? 92) >= 68 ? 'Healthy' : 'At Risk!'})`
+        : `Crime ${this.summary.avgCrime ?? 0}% (${(this.summary.avgCrime ?? 0) < 18 ? 'Safe' : 'Alert!'})`);
     const rows = [
       ['STATION', homeName],
       ['STATUS', v.taskText || 'Standby'],
-      ['CALL', inc ? `${inc.icon} ${inc.label} @ ${inc.bldgName}` : 'None — standing by', inc ? 'bad' : 'ok'],
+      ['DISTRICT RISK', riskTxt, ((kind === 'fire' && (this.summary.avgFireRisk ?? 0) >= 28) || (kind === 'medical' && (this.summary.avgHealth ?? 92) < 68) || (kind === 'police' && (this.summary.avgCrime ?? 0) >= 18)) ? 'bad' : 'ok'],
+      ['ACTIVE CALL', inc ? `${inc.icon} ${inc.label} @ ${inc.bldgName}` : 'None — standing by', inc ? 'bad' : 'ok'],
     ];
+    if (inc && inc.cause) rows.push(['CAUSE', inc.cause, 'amber']);
     if (kind === 'medical' && inc && inc.citizenName) rows.push(['PATIENT', inc.citizenName]);
     rows.push(['CALLS HANDLED', String(v.callsHandled || 0)]);
     const pname = inc && inc.citizenName ? inc.citizenName : 'the patient';
     const site = inc ? inc.bldgName : 'the scene';
     const thoughts = {
-      parked: `💤 "Quiet shift. Parked inside the ${homeName} — ready if a call comes in."`,
-      responding: `🚨 "Lights and sirens — en route to ${inc ? `${inc.label} at the ${inc.bldgName}` : 'the call'}!"`,
+      parked: `💤 "Quiet shift. Parked on the apron at ${homeName} — only rolls out for real emergencies."`,
+      responding: `🚨 "Lights and sirens — en route to ${inc ? `${inc.label} (${inc.cause || 'emergency'}) at ${inc.bldgName}` : 'the call'}!"`,
       onscene: kind === 'fire' ? `🧯 "Hoses on! Knocking down the fire at the ${site}."` : (kind === 'medical' ? `🩺 "Stabilising ${pname} on scene."` : `👮 "Taking statements at the ${site}."`),
       transport: `🏥 "Getting ${pname} to the hospital — hang in there."`,
-      returning: '↩️ "All clear. Heading back to the station to park."',
+      returning: '↩️ "All clear. Heading back to park at the station."',
     };
     const actions = [];
     if (home) actions.push({ act: 'bldg', arg: home.id, label: '🏢 Station' });
@@ -2685,15 +2876,30 @@ export class LatticeCitySim {
 
     const citMap = new Map();
     for (const c of this.citizens) citMap.set(c.id, c);
+    // Single-body guarantee: citizens actively driving their personal car CANNOT simultaneously walk on sidewalks!
+    const drivingByCit = new Map();
+    for (const v of this.vehicles) {
+      if (v.kind === 'city_car' && !v.parked && v.driverCitizenId) drivingByCit.set(v.driverCitizenId, v);
+    }
 
     // Count currently outside walkers so we smoothly step citizens indoors/outdoors at doors (never popping mid-crosswalk!)
     let curOutside = 0;
-    for (const p of this.walkers) if (!p.indoors) curOutside++;
+    for (const p of this.walkers) {
+      if (drivingByCit.has(p.citizenId)) { p.indoors = true; p.onCrosswalk = false; continue; }
+      if (!p.indoors) curOutside++;
+    }
 
     let outCount = 0;
     for (let idx = 0; idx < this.walkers.length; idx++) {
       const p = this.walkers[idx];
       const c = citMap.get(p.citizenId);
+      const activeCar = drivingByCit.get(p.citizenId);
+      if (activeCar) {
+        p.indoors = true;
+        p.onCrosswalk = false;
+        if (c) c.activity = `Driving ${activeCar.callsign} → ${activeCar.destName || 'Work'}`;
+        continue;
+      }
 
       // Citizens currently indoors (sleeping at Settlement, working inside Smelter/Farm/Hospital, or shopping inside Market)
       if (p.indoors) {
@@ -3412,7 +3618,7 @@ export class LatticeCitySim {
     }
     this.daily.struggling = struggling;
 
-    // 5. Crime Field (Unemployment + Homelessness + No Rec + Poverty + Food Shortage - Police)
+    // 5. Real SimCity Spatial Fields: Pollution, Crime, Fire Risk & Public Health!
     const pop = Math.max(1, this.citizens.length);
     const housed = this.citizens.filter((c) => c.homeId !== null).length;
     const homeless = this.citizens.length - housed;
@@ -3420,30 +3626,122 @@ export class LatticeCitySim {
     const unemployed = this.citizens.length - employed;
     const recMapped = this.citizens.filter((c) => c.recId !== null).length;
     const povertyCount = this.citizens.filter((c) => c.money < 15).length;
+    const brownout = powerUse > powerGen + 2;
 
-    const baseCrime = 4
-      + (unemployed / pop) * 48
-      + (homeless / pop) * 42
-      + ((this.citizens.length - recMapped) / pop) * 18
-      + (povertyCount / pop) * 24
-      + (1 - foodSecurity) * 26
-      + (this.taxRate > 12 ? (this.taxRate - 12) * 2.5 : 0);
+    const pollSources = this.buildings.filter((b) =>
+      ['smelter', 'diesel_gen', 'mine_tower', 'depot', 'timber_mill'].includes(b.type));
+    const fireStations = this.buildings.filter((b) => b.type === 'fire_depot');
+    const hospitals = this.buildings.filter((b) => b.type === 'hospital');
+    const parks = this.buildings.filter((b) => b.type === 'city_park');
+    const fireHeat = this.buildings.filter((b) =>
+      ['smelter', 'diesel_gen', 'timber_mill'].includes(b.type));
 
-    let crimeSum = 0, crimeCnt = 0;
+    // Scale station effectiveness by real staffing × power AND road access!
+    const stationPower = (b) => {
+      if (!b || !b.metrics?.connected) return 0.1;
+      const staff = BUILDINGS[b.type].jobs ? Math.min(1, b.workers.length / Math.max(1, BUILDINGS[b.type].jobs)) : 1;
+      return Math.max(0.15, staff * powerFactor);
+    };
+
+    // No arbitrary floor in a safe, employed, housed, fed small town!
+    const baseCrime = 0
+      + (unemployed / pop) * 52
+      + (homeless / pop) * 44
+      + ((this.citizens.length - recMapped) / pop) * 14
+      + (povertyCount / pop) * 26
+      + (1 - foodSecurity) * 28
+      + (this.taxRate > 12 ? (this.taxRate - 12) * 2.8 : 0);
+
+    const pollWeights = { smelter: [36, 8], diesel_gen: [26, 7], mine_tower: [12, 5], depot: [8, 4], timber_mill: [6, 4] };
+    const heatWeights = { smelter: [30, 6], diesel_gen: [24, 6], timber_mill: [18, 5] };
+    const cityFireBase = (brownout ? 28 : 0) + (homeless > 0 ? Math.min(20, homeless * 3) : 0);
+    const cityHealthPen = (1 - foodSecurity) * 45 + (homeless / pop) * 35 + (povertyCount / pop) * 18;
+
+    let crimeSum = 0, pollSum = 0, fireSum = 0, healthSum = 0, bldgCellCnt = 0;
     for (let z = 0; z < GRID; z++) {
       for (let x = 0; x < GRID; x++) {
         const i = z * GRID + x;
+        // Pollution (industry + heavy traffic only - parks - forest; light residential traffic stays clean!)
+        const tr = this.trafficField ? this.trafficField[i] : 0;
+        let poll = tr > 14 ? (tr - 14) * 0.08 : 0;
+        for (const ps of pollSources) {
+          const pw = pollWeights[ps.type];
+          const d = Math.hypot(x - ps.tx, z - ps.tz);
+          if (d <= pw[1]) poll += pw[0] * (1 - d / (pw[1] + 2));
+        }
+        for (const pk of parks) {
+          const d = Math.hypot(x - pk.tx, z - pk.tz);
+          if (d <= 10) poll -= 28 * (1 - d / 12);
+        }
+        if (this.terrain.forest[i]) poll -= 5;
+        poll = Math.max(0, Math.min(100, Math.round(poll)));
+        this.pollutionField[i] = poll;
+
+        // Crime (base - staffed Police HQ & Parks)
         let pol = 0;
         for (const p of policeList) {
           const d = Math.hypot(x - p.b.tx, z - p.b.tz);
-          if (d <= p.rad) pol += (p.power || 32) * (1 - d / (p.rad + 4));
+          const sEff = p.b.type === 'city_park' ? 1 : stationPower(p.b);
+          if (d <= p.rad) pol += (p.power || 32) * sEff * (1 - d / (p.rad + 4));
         }
         const cv = Math.max(0, Math.min(100, Math.round(baseCrime - pol)));
         this.crimeField[i] = cv;
-        if (this.terrain.bldg[i]) { crimeSum += cv; crimeCnt++; }
+
+        // Fire Risk (industrial heat + brownout + unrest - staffed Fire Depot)
+        let fr = cityFireBase;
+        for (const hs of fireHeat) {
+          const hw = heatWeights[hs.type];
+          const d = Math.hypot(x - hs.tx, z - hs.tz);
+          if (d <= hw[1]) fr += hw[0] * (1 - d / (hw[1] + 2));
+        }
+        let fc = 0;
+        for (const fs of fireStations) {
+          const d = Math.hypot(x - fs.tx, z - fs.tz);
+          if (d <= 20) fc += 54 * stationPower(fs) * (1 - d / 26);
+        }
+        fr = Math.max(0, Math.min(100, Math.round(fr - fc)));
+        this.fireRiskField[i] = fr;
+
+        // Public Health (base 94 - smog - food/housing/crime + staffed Hospital & Parks)
+        let hl = 94 - poll * 0.48 - cityHealthPen - cv * 0.28;
+        for (const hp of hospitals) {
+          const d = Math.hypot(x - hp.tx, z - hp.tz);
+          if (d <= 22) hl += 28 * stationPower(hp) * (1 - d / 26);
+        }
+        for (const pk of parks) {
+          const d = Math.hypot(x - pk.tx, z - pk.tz);
+          if (d <= 10) hl += 12 * (1 - d / 12);
+        }
+        hl = Math.max(0, Math.min(100, Math.round(hl)));
+        this.healthField[i] = hl;
+
+        if (this.terrain.bldg[i]) {
+          crimeSum += cv; pollSum += poll; fireSum += fr; healthSum += hl;
+          bldgCellCnt++;
+        }
       }
     }
-    const avgCrime = crimeCnt ? crimeSum / crimeCnt : Math.max(0, Math.min(100, baseCrime));
+    const avgCrime = bldgCellCnt ? crimeSum / bldgCellCnt : Math.max(0, Math.min(100, baseCrime));
+    const avgPollution = bldgCellCnt ? pollSum / bldgCellCnt : 0;
+    const avgFireRisk = bldgCellCnt ? fireSum / bldgCellCnt : Math.max(0, Math.min(100, cityFireBase));
+    const avgHealth = bldgCellCnt ? healthSum / bldgCellCnt : 92;
+
+    // Populate real per-building risks & coverage flags for Data Cards + cause-driven emergency rolls!
+    for (const b of this.buildings) {
+      const i = b.tz * GRID + b.tx;
+      const fireCovered = fireStations.some((fs) => Math.hypot(b.tx - fs.tx, b.tz - fs.tz) <= 20 && stationPower(fs) > 0.25);
+      const policeCovered = policeList.some((p) => p.b.type === 'police_hq' && Math.hypot(b.tx - p.b.tx, b.tz - p.b.tz) <= p.rad && stationPower(p.b) > 0.25);
+      const healthCovered = hospitals.some((hp) => Math.hypot(b.tx - hp.tx, b.tz - hp.tz) <= 22 && stationPower(hp) > 0.25);
+      const denseAdd = (b.level || 1) >= 2 ? 6 * ((b.level || 1) - 1) : 0;
+      const fireHere = Math.max(0, Math.min(100, Math.round((this.fireRiskField[i] || 0) + denseAdd)));
+      b.risks = {
+        fire: fireHere,
+        crime: Math.round(this.crimeField[i] || 0),
+        health: Math.round(this.healthField[i] ?? 92),
+        pollution: Math.round(this.pollutionField[i] || 0),
+        fireCovered, policeCovered, healthCovered,
+      };
+    }
 
     // Hospital, Fire Depot & City Parks health/safety/green-space mood boost!
     const hasHospital = this.buildings.some((b) => b.type === 'hospital');
@@ -3522,6 +3820,22 @@ export class LatticeCitySim {
     const finalFleetCrew = fleetSlot.b.workers.length;
     this.fleetStaffRatio = fleetCrewCap > 0 ? Math.min(1, finalFleetCrew / fleetCrewCap) : 1;
 
+    // Real Walk-vs-Drive commute model per citizen!
+    const depotRef = this.buildings.find((b) => b.type === 'depot' || b.type === 'mine_tower');
+    let carOwners = 0, walkersOnly = 0;
+    for (const c of this.citizens) {
+      const hb = c.homeId ? bById.get(c.homeId) : null;
+      const jb = c.jobId === -1 ? depotRef : (c.jobId > 0 ? bById.get(c.jobId) : null);
+      const rb = c.recId ? bById.get(c.recId) : null;
+      const targetB = jb || rb;
+      const dist = (hb && targetB) ? (Math.abs(hb.tx - targetB.tx) + Math.abs(hb.tz - targetB.tz)) : 0;
+      c.commuteDist = dist;
+      const roadOk = hb && hb.metrics?.connected;
+      c.ownsCar = !!(roadOk && c.money >= 38 && (dist >= 13 || (c.money >= 85 && c.id % 6 === 0)));
+      c.commuteMode = c.ownsCar ? 'drive' : 'walk';
+      if (c.ownsCar) carOwners++; else walkersOnly++;
+    }
+
     this._checkOuterIslands();
     this._updateContracts();
 
@@ -3533,6 +3847,7 @@ export class LatticeCitySim {
     this.daily.netCash = net;
     this.cash += this.daily.tax - this.daily.upkeep;
 
+    const activeDrivers = this.vehicles.filter((v) => v.kind === 'city_car' && !v.parked).length;
     this.summary = {
       pop: this.citizens.length,
       housed: finalHoused, homeless: this.citizens.length - finalHoused, housingCap,
@@ -3546,6 +3861,12 @@ export class LatticeCitySim {
       povertyCount,
       avgMood: +avgMood.toFixed(1),
       avgCrime: +avgCrime.toFixed(1),
+      avgPollution: +avgPollution.toFixed(1),
+      avgFireRisk: +avgFireRisk.toFixed(1),
+      avgHealth: +avgHealth.toFixed(1),
+      carOwners,
+      walkersOnly,
+      activeDrivers,
     };
 
     // 8. Rare Daily Arcade Events + Original Lattice City Population Milestones + Mayoral Voice Advisories!
