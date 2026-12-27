@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>LATTICE CITY 3D v1.0 — ExcavationPro Industrial Island Builder</title>
+  <title>LATTICE CITY 3D v2.1 — ExcavationPro Industrial Island Builder</title>
   <meta name="description" content="Excavate terraced open-pit mines with auto-carved haul ramps, dump dirt to expand your 3D island across an archipelago of Oil Sands, Timber Forests, and Rock Mountains, and grow a living industrial city." />
   <meta name="author" content="Justin Helmer / ExcavationPro" />
   <meta name="theme-color" content="#0A0D11" />
@@ -18,17 +18,17 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="excavationpro.ca" />
   <meta property="og:url" content="https://excavationpro.ca/games/lattice-city/" />
-  <meta property="og:title" content="LATTICE CITY 3D v1.0 — ExcavationPro" />
+  <meta property="og:title" content="LATTICE CITY 3D v2.1 — ExcavationPro" />
   <meta property="og:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits with articulated excavators, expand your island into the sea, and compete on the Global Leaderboard." />
   <meta property="og:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="LATTICE CITY 3D v1.0 — ExcavationPro" />
+  <meta name="twitter:title" content="LATTICE CITY 3D v2.1 — ExcavationPro" />
   <meta name="twitter:description" content="3D open-pit earthworks and archipelago city builder by ExcavationPro. Dig terraced dirt &amp; ore pits, expand your island into the sea, and grow a thriving colony." />
   <meta name="twitter:image" content="https://excavationpro.ca/games/lattice-city/og.jpg?v=1.0b" />
 
-  <link rel="stylesheet" href="./city.css?v=2.0a" />
+  <link rel="stylesheet" href="./city.css?v=2.1a" />
   <script type="importmap">
     {
       "imports": {
@@ -43,15 +43,15 @@
     <canvas id="glCanvas"></canvas>
 
     <!-- ================================================================
-         ANIMATED EXCAVATIONPRO MAIN MENU SCREEN (v1.0)
+         ANIMATED EXCAVATIONPRO MAIN MENU SCREEN (v2.1)
          Live 3D Excavators digging terraced pit right behind the glass scrim!
          ================================================================ -->
-    <section id="mainMenuScreen" class="menu-screen is-on" aria-label="Lattice City v1.0 Main Menu">
+    <section id="mainMenuScreen" class="menu-screen is-on" aria-label="Lattice City v2.1 Main Menu">
       <div class="menu-scrim"></div>
       <div class="menu-panel">
         <div class="hazard-strip" aria-hidden="true"></div>
         <div class="menu-panel-inner">
-          <div class="menu-eyebrow">🚧 EXCAVATIONPRO · HEAVY ARCHIPELAGO · v1.0</div>
+          <div class="menu-eyebrow">🚧 EXCAVATIONPRO · HEAVY ARCHIPELAGO · v2.1</div>
           <h1 class="menu-wordmark">LATTICE CITY <span>3D</span></h1>
           <div class="menu-subline">
             <b>OPEN-PIT EARTHWORKS × CITY BUILDER</b>
@@ -65,7 +65,7 @@
           <div class="menu-actions">
             <button class="mbtn primary" id="btnMenuPlay" type="button">
               <span>▶ START NEW ISLAND</span>
-              <span class="k">PLAY · v1.0</span>
+              <span class="k">PLAY · v2.1</span>
             </button>
             <button class="mbtn continue-btn" id="btnMenuContinue" type="button" style="display:none">
               <span>⏵ CONTINUE SAVED ISLAND</span>
@@ -86,7 +86,7 @@
           </div>
 
           <div class="menu-profile">
-            <div>CABINET <b>v1.0 ARCADE 3D</b></div>
+            <div>CABINET <b>v2.1 ARCADE 3D</b></div>
             <div>BLUEPRINT <b id="menuProfileSeed">#12345</b></div>
             <div>CREW <b>EXCAVATIONPRO</b></div>
           </div>
@@ -304,6 +304,15 @@
       <div class="ahp-top"><span id="ahpTitle">🔥 Active Emergency</span><strong id="ahpCount">1</strong></div>
       <div class="ahp-sub" id="ahpSub">Click to jump to scene</div>
     </button>
+
+    <!-- COLLAPSIBLE CLICKABLE ARCHIPELAGO MINIMAP -->
+    <div class="minimap-wrap" id="minimapWrap" aria-label="Archipelago Minimap">
+      <div class="minimap-head">
+        <span>🗺 ARCHIPELAGO</span>
+        <button id="btnMinimapToggle" class="cab-min-btn" type="button" title="Toggle Minimap (M)">▾</button>
+      </div>
+      <canvas id="minimapCanvas" width="96" height="96"></canvas>
+    </div>
 
     <div id="worldBadgeLayer" class="world-badge-layer" aria-hidden="true"></div>
     <div id="floaterLayer" class="floater-layer" aria-hidden="true"></div>
@@ -534,7 +543,7 @@
     </div>
   </div>
 
-  <script src="./radio.min.js?v=2.0a"></script>
-  <script type="module" src="./app.min.js?v=2.0a"></script>
+  <script src="./radio.min.js?v=2.1a"></script>
+  <script type="module" src="./app.min.js?v=2.1a"></script>
 </body>
 </html>

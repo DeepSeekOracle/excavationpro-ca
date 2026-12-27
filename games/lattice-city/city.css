@@ -938,9 +938,30 @@ body.menu-active .unit-arcade-card {
 /* Compact pinned Contract Tracker Pill */
 body.menu-active .contract-hud-pill,
 body.menu-active .alert-hud-pill,
+body.menu-active .minimap-wrap,
 body.menu-active .world-badge-layer {
   opacity: 0; pointer-events: none; visibility: hidden;
 }
+.minimap-wrap {
+  position: fixed; right: 10px; top: 102px; z-index: 19;
+  width: 152px; padding: 5px;
+  background: rgba(11, 20, 32, 0.92);
+  border: 1.5px solid #455b73; border-top: 3px solid var(--cat-yellow);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.minimap-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  font: 900 8.5px/1 var(--ui); letter-spacing: 0.08em; color: var(--amber-bright);
+}
+#minimapCanvas {
+  width: 140px; height: 140px; display: block;
+  border-radius: 3px; border: 1px solid #304760;
+  image-rendering: pixelated; cursor: crosshair;
+}
+.minimap-wrap.collapsed #minimapCanvas { display: none; }
+.minimap-wrap.collapsed { width: auto; }
 .alert-hud-pill {
   position: fixed; left: 12px; top: 132px; width: 224px; z-index: 16;
   display: flex; flex-direction: column; gap: 2px;
