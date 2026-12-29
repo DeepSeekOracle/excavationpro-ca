@@ -931,36 +931,82 @@ export class DJAudioEngine {
     return this.getMeta();
   }
 
+  int16ToFloat32(arr) {
+    if (arr instanceof Float32Array) return arr;
+    const src = arr instanceof Int16Array ? arr : new Int16Array(arr);
+    const out = new Float32Array(src.length);
+    for (let i = 0; i < src.length; i += 1) {
+      const v = src[i];
+      out[i] = v < 0 ? v / 0x8000 : v / 0x7fff;
+    }
+    return out;
+  }
+
   async loadFromStudioHandoff(autoPlay = false) {
     await this.init();
     let payload = null;
+    let mixL = null;
+    let mixR = null;
+    const stems = [];
+
     try {
-      payload = await idbRead('active');
+      const meta = await idbRead('active-meta');
+      if (meta && meta.format === 'int16-split-v2' && meta.length) {
+        const [rawL, rawR] = await Promise.all([idbRead('active-mix-l'), idbRead('active-mix-r')]);
+        if (rawL) {
+          mixL = this.int16ToFloat32(rawL);
+          mixR = rawR ? this.int16ToFloat32(rawR) : mixL;
+          payload = meta;
+          if (Array.isArray(meta.stemMeta)) {
+            for (let i = 0; i < Math.min(4, meta.stemMeta.length); i += 1) {
+              const sm = meta.stemMeta[i];
+              const [sl, srRaw] = await Promise.all([idbRead(`active-stem-${i}-l`), idbRead(`active-stem-${i}-r`)]);
+              if (!sl) continue;
+              const l = this.int16ToFloat32(sl);
+              const r = srRaw ? this.int16ToFloat32(srRaw) : l;
+              stems.push({
+                id: sm.id || `stem-${stems.length}`,
+                name: String(sm.name || `Track ${stems.length + 1}`).toUpperCase().slice(0, 12),
+                buffer: this.buildBufferFromChannels(l, r, sm.sampleRate || meta.sampleRate || this.ctx.sampleRate)
+              });
+            }
+          }
+        }
+      }
     } catch (e) {
-      return null;
+      console.warn('[DJ Stage] split handoff read failed, trying legacy', e);
     }
-    if (!payload || !payload.mixLeft || !payload.length) return null;
+
+    // Legacy fallback for previously saved single-record handoffs.
+    if (!payload) {
+      try {
+        const legacy = await idbRead('active');
+        if (legacy && legacy.mixLeft && legacy.length) {
+          payload = legacy;
+          mixL = legacy.mixLeft instanceof Float32Array ? legacy.mixLeft : new Float32Array(legacy.mixLeft);
+          mixR = legacy.mixRight instanceof Float32Array ? legacy.mixRight : new Float32Array(legacy.mixRight || legacy.mixLeft);
+          if (Array.isArray(legacy.stems)) {
+            for (const st of legacy.stems.slice(0, 4)) {
+              if (!st || !st.left) continue;
+              const l = st.left instanceof Float32Array ? st.left : new Float32Array(st.left);
+              const r = st.right instanceof Float32Array ? st.right : new Float32Array(st.right || st.left);
+              stems.push({
+                id: st.id || `stem-${stems.length}`,
+                name: String(st.name || `Track ${stems.length + 1}`).toUpperCase().slice(0, 12),
+                buffer: this.buildBufferFromChannels(l, r, st.sampleRate || legacy.sampleRate || this.ctx.sampleRate)
+              });
+            }
+          }
+        }
+      } catch (e) {
+        return null;
+      }
+    }
+    if (!payload || !mixL || !payload.length) return null;
 
     this.pause();
     const sr = payload.sampleRate || this.ctx.sampleRate;
-    const mixBuf = this.buildBufferFromChannels(
-      payload.mixLeft instanceof Float32Array ? payload.mixLeft : new Float32Array(payload.mixLeft),
-      payload.mixRight instanceof Float32Array ? payload.mixRight : new Float32Array(payload.mixRight || payload.mixLeft),
-      sr
-    );
-    const stems = [];
-    if (Array.isArray(payload.stems)) {
-      for (const st of payload.stems.slice(0, 4)) {
-        if (!st || !st.left) continue;
-        const l = st.left instanceof Float32Array ? st.left : new Float32Array(st.left);
-        const r = st.right instanceof Float32Array ? st.right : new Float32Array(st.right || st.left);
-        stems.push({
-          id: st.id || `stem-${stems.length}`,
-          name: String(st.name || `Track ${stems.length + 1}`).toUpperCase().slice(0, 12),
-          buffer: this.buildBufferFromChannels(l, r, st.sampleRate || sr)
-        });
-      }
-    }
+    const mixBuf = this.buildBufferFromChannels(mixL, mixR || mixL, sr);
     this.mixBuffer = mixBuf;
     this.mixPeaks = computeTriBandPeaks(mixBuf, 320);
     this.stemBuffers = stems;

@@ -1,7 +1,7 @@
 /* Excavationpro Studio v2.2.0 — Live DJ Stage Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.2.1';
-import { DJStage3D } from './stage-3d.js?v=2.2.1';
-import { DJHudArc } from './hud-arc.js?v=2.2.1';
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.2.2';
+import { DJStage3D } from './stage-3d.js?v=2.2.2';
+import { DJHudArc } from './hud-arc.js?v=2.2.2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -213,26 +213,28 @@ async function boot() {
     if (hud) hud.resize();
   });
 
-  // Start animation loop immediately so the dusk festival is alive behind the start card!
-  rafId = requestAnimationFrame(tick);
-
-  // Try Studio unmuted handoff first if opened from Studio or if handoff exists.
-  const params = new URLSearchParams(window.location.search);
-  const fromStudio = params.get('from') === 'studio';
+  // Always check for an active Studio unmuted-track handoff BEFORE starting the heavy 3D loop
+  // so multi-minute songs load instantaneously from IndexedDB without frame contention!
   let loaded = null;
-  if (fromStudio) {
-    try { loaded = await engine.loadFromStudioHandoff(false); } catch (e) { loaded = null; }
-  }
+  try { loaded = await engine.loadFromStudioHandoff(false); } catch (e) { loaded = null; }
   if (!loaded) {
     try { await engine.loadDemo('knock', false); } catch (e) { console.error(e); }
   }
   syncMetaUi();
+
+  // Start animation loop now that the song is ready behind the start card!
+  rafId = requestAnimationFrame(tick);
 
   // BroadcastChannel listener for live refreshes from Studio.
   if (typeof window.BroadcastChannel === 'function') {
     const ch = new window.BroadcastChannel('excavationpro-dj-stage');
     ch.onmessage = async (ev) => {
       if (ev.data && ev.data.type === 'studio-handoff-ready') {
+        if (pendingRefreshResolve) {
+          const done = pendingRefreshResolve;
+          pendingRefreshResolve = null;
+          done(true);
+        }
         const res = await engine.loadFromStudioHandoff(entered);
         if (res) showToast(`Synced ${res.title} from Studio!`);
       }
@@ -241,6 +243,8 @@ async function boot() {
 
   bindEvents();
 }
+
+let pendingRefreshResolve = null;
 
 function bindEvents() {
   // Start overlay.
@@ -262,10 +266,22 @@ function bindEvents() {
 
   // Song & Studio Sync.
   els.reloadStudioBtn.addEventListener('click', async () => {
-    engine.requestStudioRefresh();
-    const res = await engine.loadFromStudioHandoff(entered);
-    if (res) showToast(`Synced unmuted tracks: ${res.title}`);
-    else showToast('Open a session in Studio and click DJ Stage to sync.');
+    showToast('Syncing unmuted tracks from Studio…', 3000);
+    const gotFresh = await new Promise((resolve) => {
+      pendingRefreshResolve = resolve;
+      engine.requestStudioRefresh();
+      window.setTimeout(() => {
+        if (pendingRefreshResolve === resolve) {
+          pendingRefreshResolve = null;
+          resolve(false);
+        }
+      }, 12000);
+    });
+    if (!gotFresh) {
+      const res = await engine.loadFromStudioHandoff(entered);
+      if (res) showToast(`Synced unmuted tracks: ${res.title}`);
+      else showToast('Open a session in Studio and click DJ Stage to sync.');
+    }
   });
   els.loadFileBtn.addEventListener('click', () => els.fileInput.click());
   els.fileInput.addEventListener('change', () => {
