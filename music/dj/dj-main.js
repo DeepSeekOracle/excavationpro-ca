@@ -1,7 +1,7 @@
-/* Excavationpro Studio v2.4.1 — Live DJ Stage Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.4.1';
-import { DJStage3D } from './stage-3d.js?v=2.4.1';
-import { DJHudArc } from './hud-arc.js?v=2.4.1';
+/* Excavationpro Studio v2.4.2 — Live DJ Stage Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.4.2';
+import { DJStage3D } from './stage-3d.js?v=2.4.2';
+import { DJHudArc } from './hud-arc.js?v=2.4.2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -663,6 +663,8 @@ window.__EP_DJ_STAGE__ = {
   },
   toggleDrawer: (open) => setDrawerOpen(open === undefined ? !drawerOpen : !!open),
   setCameraMode: (m) => { setCameraMode(m, true); if (stage) stage.setCameraMode(m, true); },
+  setLookOffset: (yaw, pitch) => { if (stage) { stage.setLookOffset(yaw, pitch); stage.lookYaw = yaw; stage.lookPitch = pitch; } },
+  resetLook: () => { if (stage) { stage.resetLook(); stage.lookYaw = 0; stage.lookPitch = 0; } },
   setRailCollapsed: (c) => setRailCollapsed(c),
   setVibeOverride: (v) => { engine.setVibeOverride(v); if (els.vibeSelect) els.vibeSelect.value = v; },
   setReducedFlash,

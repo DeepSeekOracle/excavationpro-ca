@@ -48,27 +48,138 @@ function seededRand(seed) {
   };
 }
 
-function createWindowTexture(seed = 1) {
+function createWindowTexture(seed = 1, style = 0) {
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 256;
+  c.width = 256; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#070912';
+  // Base architectural facade tone.
+  const baseCols = ['#0b1020', '#120f1c', '#0d1424'];
+  ctx.fillStyle = baseCols[style % 3];
   ctx.fillRect(0, 0, c.width, c.height);
   const rand = seededRand(seed);
-  for (let y = 8; y < 248; y += 8) {
-    for (let x = 6; x < 122; x += 8) {
-      if (rand() > 0.56) {
-        const warm = rand() > 0.25;
-        ctx.fillStyle = warm
-          ? `rgba(255, ${185 + Math.floor(rand() * 55)}, ${115 + Math.floor(rand() * 65)}, ${0.45 + rand() * 0.5})`
-          : `rgba(130, 215, 255, ${0.4 + rand() * 0.4})`;
-        ctx.fillRect(x, y, 4, 4);
+
+  if (style === 0) {
+    // Modern glass office curtain wall: sleek horizontal floor bands + cool cyan/white & warm offices.
+    ctx.fillStyle = 'rgba(120,165,220,0.06)';
+    for (let x = 0; x < 256; x += 16) ctx.fillRect(x, 0, 2, 512);
+    for (let y = 10; y < 502; y += 16) {
+      const litFloor = rand() > 0.36;
+      const isMech = (y % 128 === 10);
+      if (isMech) {
+        ctx.fillStyle = '#070a14';
+        ctx.fillRect(0, y - 4, 256, 14);
+        continue;
+      }
+      if (!litFloor) continue;
+      const cool = rand() > 0.42;
+      for (let x = 8; x < 248; x += 16) {
+        if (rand() > 0.35) {
+          const alpha = 0.28 + rand() * 0.56;
+          ctx.fillStyle = cool
+            ? `rgba(${155 + Math.floor(rand() * 65)}, ${215 + Math.floor(rand() * 40)}, 255, ${alpha})`
+            : `rgba(255, ${198 + Math.floor(rand() * 42)}, ${128 + Math.floor(rand() * 55)}, ${alpha})`;
+          ctx.fillRect(x, y, 12, 7);
+        }
+      }
+    }
+  } else if (style === 1) {
+    // Warm residential / hotel tower: fine apartment grid with golden lit rooms.
+    for (let y = 10; y < 500; y += 14) {
+      if (y % 140 === 10) continue; // Dark mechanical divider band
+      for (let x = 8; x < 248; x += 14) {
+        if (rand() > 0.54) {
+          const alpha = 0.36 + rand() * 0.55;
+          ctx.fillStyle = rand() > 0.16
+            ? `rgba(255, ${178 + Math.floor(rand() * 58)}, ${98 + Math.floor(rand() * 68)}, ${alpha})`
+            : `rgba(195, 225, 255, ${alpha * 0.7})`;
+          ctx.fillRect(x, y, 8, 8);
+        }
+      }
+    }
+  } else {
+    // Art-deco / tech skyscraper: glowing vertical accent mullions + staggered lit bays.
+    ctx.fillStyle = 'rgba(255,205,120,0.08)';
+    for (let x = 16; x < 256; x += 48) ctx.fillRect(x, 0, 3, 512);
+    for (let y = 12; y < 500; y += 18) {
+      for (let x = 10; x < 246; x += 24) {
+        if (rand() > 0.52) {
+          const warm = rand() > 0.4;
+          const alpha = 0.34 + rand() * 0.54;
+          ctx.fillStyle = warm
+            ? `rgba(255, ${192 + Math.floor(rand() * 50)}, ${112 + Math.floor(rand() * 58)}, ${alpha})`
+            : `rgba(98, ${195 + Math.floor(rand() * 55)}, 255, ${alpha})`;
+          ctx.fillRect(x, y, 16, 8);
+        }
       }
     }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function createStadiumTierTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  // Deep architectural concrete bowl backdrop (NO wall of random blurry dots!).
+  const bg = ctx.createLinearGradient(0, 0, 0, 256);
+  bg.addColorStop(0.0, '#181e30');
+  bg.addColorStop(0.55, '#121626');
+  bg.addColorStop(1.0, '#090c16');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Ordered stepped bleacher concrete rows + subtle seat rhythm.
+  for (let row = 0; row < 16; row += 1) {
+    const y = 8 + row * 15;
+    ctx.fillStyle = row % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, y, 512, 5);
+    ctx.fillStyle = 'rgba(130,155,195,0.09)';
+    ctx.fillRect(0, y + 5, 512, 1.5);
+    // Individual muted architectural seat dividers.
+    ctx.fillStyle = 'rgba(30, 38, 60, 0.55)';
+    for (let sx = 0; sx < 512; sx += 8) {
+      ctx.fillRect(sx, y + 6, 5, 7);
+    }
+  }
+
+  // Crisp glowing warm amber aisle staircases & illuminated concourse vomitory arches.
+  const aisles = [64, 192, 320, 448];
+  aisles.forEach((ax) => {
+    // Dark stairwell channel.
+    ctx.fillStyle = 'rgba(6, 8, 15, 0.85)';
+    ctx.fillRect(ax - 7, 6, 14, 244);
+    // Illuminated amber step treads.
+    for (let row = 0; row < 16; row += 1) {
+      const y = 10 + row * 15;
+      ctx.fillStyle = 'rgba(255, 190, 96, 0.55)';
+      ctx.fillRect(ax - 5, y, 10, 2);
+    }
+    // Concourse tunnel vomitory portal midway up the tier.
+    ctx.fillStyle = '#05070e';
+    ctx.fillRect(ax - 18, 178, 36, 46);
+    ctx.strokeStyle = 'rgba(255, 200, 120, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ax - 18, 178, 36, 46);
+    // Subtle warm interior concourse glow.
+    const vg = ctx.createLinearGradient(0, 178, 0, 224);
+    vg.addColorStop(0, 'rgba(255, 178, 92, 0.32)');
+    vg.addColorStop(1, 'rgba(255, 140, 62, 0.04)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(ax - 16, 180, 32, 42);
+  });
+
+  // Top brushed-steel safety rail highlight.
+  ctx.fillStyle = 'rgba(180, 205, 240, 0.28)';
+  ctx.fillRect(0, 0, 512, 3);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(10, 1);
   return tex;
 }
 
@@ -398,6 +509,30 @@ function mergeNonIndexedGeos(geos) {
   return merged;
 }
 
+function mergeTexturedGeos(geos) {
+  const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g.clone()));
+  let totalVerts = 0;
+  for (const g of parts) totalVerts += g.attributes.position.count;
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const uv = new Float32Array(totalVerts * 2);
+  let off3 = 0;
+  let off2 = 0;
+  for (const g of parts) {
+    pos.set(g.attributes.position.array, off3);
+    norm.set(g.attributes.normal.array, off3);
+    if (g.attributes.uv) uv.set(g.attributes.uv.array, off2);
+    off3 += g.attributes.position.array.length;
+    off2 += g.attributes.position.count * 2;
+    g.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return merged;
+}
+
 function createMaleTorsoGeo(segments = 14) {
   // Sculpted athletic male torso: waist -> ribcage -> broad rounded shoulders -> tapered neck.
   const pts = [
@@ -643,6 +778,7 @@ export class DJStage3D {
     this.masterVuR = [];
     this.boothFrontLedMats = [];
     this.stageLipLedMat = null;
+    this.stadiumRibbonMat = null;
     this.headerGlowMat = null;
     this.movingHeads = [];
     this.crossfaderCap = null;
@@ -838,37 +974,149 @@ export class DJStage3D {
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.1, transparent: true, opacity: 0.72, depthWrite: false });
     this.scene.add(new THREE.Points(starGeo, starMat));
 
-    // City skyline silhouettes framing the horizon.
-    const winTex = createWindowTexture(77);
-    const bldgMat = new THREE.MeshStandardMaterial({
-      color: 0x101122,
-      emissive: 0xffffff,
-      emissiveMap: winTex,
-      emissiveIntensity: 0.52,
-      roughness: 0.85,
-      metalness: 0.25
-    });
+    // Complete 360° multi-ring metropolitan skyline wrapping around the entire stadium horizon!
     const cityGroup = new THREE.Group();
+    cityGroup.position.set(0, -0.78, -24);
     const cRand = seededRand(2026);
-    for (let i = 0; i < 42; i += 1) {
-      const spread = (i / 41 - 0.5) * 185;
-      const dist = -108 - cRand() * 32;
-      const bw = 5 + cRand() * 9;
-      const isCenter = Math.abs(spread) < 26;
-      const bh = isCenter ? 13 + cRand() * 19 : 7 + cRand() * 15;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw * 0.85), bldgMat);
-      m.position.set(spread, bh * 0.5 - 2, dist);
-      cityGroup.add(m);
+    const styleBuckets = [[], [], []];
+    const roofSpireGeos = [];
+    const beaconPos = [];
+
+    const pushBoxWithScaledUv = (bucket, w, h, d, x, y, z, rotY) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      const uv = g.attributes.uv;
+      // Scale UVs proportionally to building dimensions so lit windows stay crisp & unstretched!
+      const uScale = Math.max(0.55, w / 9.5);
+      const vScale = Math.max(0.65, h / 24.0);
+      for (let i = 0; i < uv.count; i += 1) {
+        uv.setXY(i, uv.getX(i) * uScale, uv.getY(i) * vScale);
+      }
+      g.rotateY(rotY);
+      g.translate(x, y, z);
+      bucket.push(g);
+    };
+
+    const pushSolidBoxOrCyl = (geo, x, y, z, rotY = 0) => {
+      if (rotY) geo.rotateY(rotY);
+      geo.translate(x, y, z);
+      roofSpireGeos.push(geo);
+    };
+
+    const addCityRing = (count, rMin, rMax, hBaseMin, hBaseMax) => {
+      for (let i = 0; i < count; i += 1) {
+        const ang = (i / count) * Math.PI * 2 + (cRand() - 0.5) * 0.045;
+        const rad = rMin + cRand() * (rMax - rMin);
+        const x = Math.sin(ang) * rad;
+        const z = -Math.cos(ang) * rad * 0.90;
+        const forwardWeight = Math.max(0, Math.cos(ang)); // Tallest downtown core directly ahead (-Z)
+        const flankWeight = Math.abs(Math.sin(ang)) * 0.35;
+        const w = 6.5 + cRand() * 7.5;
+        const d = w * (0.72 + cRand() * 0.42);
+        const bh = hBaseMin + cRand() * (hBaseMax - hBaseMin) + forwardWeight * 16 + flankWeight * 5;
+        const style = Math.floor(cRand() * 3);
+        const rotY = -ang + (cRand() - 0.5) * 0.16;
+
+        pushBoxWithScaledUv(styleBuckets[style], w, bh, d, x, bh * 0.5, z, rotY);
+
+        // Architectural stepped setback + rooftop penthouse + broadcast spire on taller towers.
+        if (bh > 22 && cRand() > 0.32) {
+          const topH = 4 + cRand() * 7.5;
+          const topW = w * (0.58 + cRand() * 0.18);
+          const topD = d * (0.58 + cRand() * 0.18);
+          pushBoxWithScaledUv(styleBuckets[style], topW, topH, topD, x, bh + topH * 0.5, z, rotY);
+          const roofTopY = bh + topH;
+          if (bh > 29 && cRand() > 0.42) {
+            const spireH = 5.5 + cRand() * 10.5;
+            pushSolidBoxOrCyl(new THREE.CylinderGeometry(0.08, 0.28, spireH, 6), x, roofTopY + spireH * 0.5, z);
+            beaconPos.push(x, roofTopY + spireH + 0.3, z);
+          } else {
+            pushSolidBoxOrCyl(new THREE.BoxGeometry(topW * 0.46, 1.4, topD * 0.46), x, roofTopY + 0.7, z, rotY);
+          }
+        } else if (cRand() > 0.45) {
+          pushSolidBoxOrCyl(new THREE.BoxGeometry(w * 0.52, 1.3, d * 0.52), x, bh + 0.65, z, rotY);
+        }
+      }
+    };
+
+    addCityRing(68, 92, 114, 14, 29);
+    addCityRing(76, 118, 152, 11, 24);
+
+    // Build 3 merged textured skyscraper facade meshes (just 3 draw calls for 144+ buildings!).
+    styleBuckets.forEach((geos, styleIdx) => {
+      if (!geos.length) return;
+      const winTex = createWindowTexture(77 + styleIdx * 31, styleIdx);
+      const bldgMat = new THREE.MeshStandardMaterial({
+        color: 0x0c1020,
+        emissive: 0xffffff,
+        emissiveMap: winTex,
+        emissiveIntensity: styleIdx === 0 ? 0.68 : 0.60,
+        roughness: 0.78,
+        metalness: styleIdx === 0 ? 0.48 : 0.28
+      });
+      const merged = mergeTexturedGeos(geos);
+      cityGroup.add(new THREE.Mesh(merged, bldgMat));
+    });
+
+    if (roofSpireGeos.length) {
+      const spireMat = new THREE.MeshStandardMaterial({ color: 0x161b2a, roughness: 0.65, metalness: 0.55 });
+      cityGroup.add(new THREE.Mesh(mergeNonIndexedGeos(roofSpireGeos), spireMat));
+    }
+
+    // Subtle crisp red aviation warning beacons ONLY on the tallest skyscraper antenna tips.
+    if (beaconPos.length) {
+      const bGeo = new THREE.BufferGeometry();
+      bGeo.setAttribute('position', new THREE.Float32BufferAttribute(beaconPos, 3));
+      const bMat = new THREE.PointsMaterial({
+        color: 0xff3b3b, size: 1.45, map: createGlowDotTexture(),
+        transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      cityGroup.add(new THREE.Points(bGeo, bMat));
     }
     this.scene.add(cityGroup);
 
-    // Raised festival floor + metal stage barricade rail so crowd stands solidly ON the ground!
+    // 360° Distant rolling mountain/horizon ridge behind the city ring.
+    const ridgeGeo = new THREE.CylinderGeometry(188, 192, 1, 96, 1, true);
+    const rAttr = ridgeGeo.attributes.position;
+    for (let i = 0; i < rAttr.count; i += 1) {
+      const y = rAttr.getY(i);
+      if (y > 0) {
+        const vx = rAttr.getX(i);
+        const vz = rAttr.getZ(i);
+        const ang = Math.atan2(vx, vz);
+        const h = 8.5 + Math.sin(ang * 4.0) * 4.2 + Math.cos(ang * 9.0 + 1.2) * 2.6 + Math.sin(ang * 17.0) * 1.4;
+        rAttr.setY(i, Math.max(3.5, h));
+      } else {
+        rAttr.setY(i, -1.5);
+      }
+    }
+    ridgeGeo.computeVertexNormals();
+    const ridge = new THREE.Mesh(
+      ridgeGeo,
+      new THREE.MeshBasicMaterial({ color: 0x161224, side: THREE.BackSide })
+    );
+    ridge.position.set(0, -0.78, -24);
+    this.scene.add(ridge);
+
+    // Warm urban horizon haze collar separating stadium crown from skyline glow.
+    const hazeCollarTex = createBeamTexture();
+    const hazeCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(82, 82, 18, 64, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xff8552, map: hazeCollarTex, transparent: true, opacity: 0.14,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide
+      })
+    );
+    hazeCollar.scale.z = 0.88;
+    hazeCollar.position.set(0, 7.2, -26);
+    this.scene.add(hazeCollar);
+
+    // Full 360° circular ground horizon (no rectangular edge clipping on pan!).
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(240, 220),
+      new THREE.CircleGeometry(225, 48),
       new THREE.MeshStandardMaterial({ color: 0x0e121e, roughness: 0.9, metalness: 0.14 })
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, -0.78, -58);
+    ground.position.set(0, -0.78, -24);
     this.scene.add(ground);
 
     const railMat = new THREE.MeshStandardMaterial({ color: 0x3b4456, metalness: 0.85, roughness: 0.28 });
@@ -1041,22 +1289,77 @@ export class DJStage3D {
   }
 
   buildStadiumAndWalls() {
-    // Curved rear stadium stands bowl.
-    const standMat = new THREE.MeshStandardMaterial({ color: 0x121524, roughness: 0.88, metalness: 0.12 });
-    for (let tier = 0; tier < 4; tier += 1) {
-      const arc = new THREE.Mesh(
-        new THREE.CylinderGeometry(58 + tier * 5.2, 56 + tier * 5.2, 2.8, 36, 1, true, Math.PI * 0.56, Math.PI * 0.88),
-        standMat
-      );
-      arc.scale.z = 0.82;
-      arc.position.set(0, 1.2 + tier * 2.5, -24);
-      arc.material = standMat.clone();
-      arc.material.side = THREE.DoubleSide;
-      this.scene.add(arc);
+    // Complete 360° stepped architectural stadium bowl (real bleachers, vomitories, ribbon LED & floodlights!).
+    const bowlGroup = new THREE.Group();
+    bowlGroup.position.set(0, -0.78, -26);
+    bowlGroup.scale.z = 0.86;
+
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x161b2a, roughness: 0.88, metalness: 0.15, side: THREE.BackSide });
+    const tierTex = createStadiumTierTexture();
+    const tierMat = new THREE.MeshStandardMaterial({
+      map: tierTex,
+      emissive: 0xffffff,
+      emissiveMap: tierTex,
+      emissiveIntensity: 0.42,
+      roughness: 0.82,
+      metalness: 0.14,
+      side: THREE.BackSide
+    });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x2a3348, roughness: 0.45, metalness: 0.65, side: THREE.DoubleSide });
+
+    // Field-level concrete retaining wall (y = 0..2.6).
+    const retainWall = new THREE.Mesh(new THREE.CylinderGeometry(55.2, 55.2, 2.6, 64, 1, true), concreteMat);
+    retainWall.position.y = 1.3;
+    bowlGroup.add(retainWall);
+
+    // Lower stepped bleacher seating bowl (r = 55.2 -> 62.5, y = 2.6 -> 8.2).
+    const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(62.5, 55.2, 5.6, 64, 1, true), tierMat);
+    tier1.position.y = 5.4;
+    bowlGroup.add(tier1);
+
+    // Continuous bass-reactive Stadium Ribbon LED Fascia band wrapping full 360° mid-bowl!
+    this.stadiumRibbonMat = new THREE.MeshBasicMaterial({ color: 0x2be8ff, transparent: true, opacity: 0.72, side: THREE.BackSide });
+    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(62.4, 62.4, 0.85, 64, 1, true), this.stadiumRibbonMat);
+    ribbon.position.y = 8.62;
+    bowlGroup.add(ribbon);
+
+    // Upper stepped bleacher seating bowl (r = 62.6 -> 71.0, y = 9.05 -> 16.0).
+    const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(71.0, 62.6, 6.95, 64, 1, true), tierMat);
+    tier2.position.y = 12.52;
+    bowlGroup.add(tier2);
+
+    // Upper concrete stadium rim & crisp crown lip silhouetted against the skyline!
+    const upperRim = new THREE.Mesh(new THREE.CylinderGeometry(71.3, 71.0, 1.1, 64, 1, true), concreteMat);
+    upperRim.position.y = 16.55;
+    const crownRing = new THREE.Mesh(new THREE.RingGeometry(70.5, 73.8, 64), trimMat);
+    crownRing.rotation.x = Math.PI / 2;
+    crownRing.position.y = 17.05;
+    bowlGroup.add(upperRim, crownRing);
+
+    // 8 Tall Stadium Perimeter Floodlight Pylons evenly spaced around the 360° rim!
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0x2a3346, metalness: 0.78, roughness: 0.30 });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff0c9 });
+    const basePlateMat = new THREE.MeshStandardMaterial({ color: 0x161b26, metalness: 0.72, roughness: 0.42 });
+    for (let i = 0; i < 8; i += 1) {
+      const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const px = Math.sin(ang) * 72.2;
+      const pz = -Math.cos(ang) * 72.2;
+      const pylon = new THREE.Group();
+      pylon.position.set(px, 16.4, pz);
+      pylon.lookAt(0, 12, 0);
+      const mast = createTrussSegment(10.5, 0.78, 'y', trussMat);
+      mast.position.y = 5.25;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.45, 0.7), basePlateMat);
+      head.position.set(0, 10.6, 0.25);
+      head.rotation.x = 0.28;
+      const bulbs = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.15), lampMat);
+      bulbs.position.set(0, 10.55, 0.62);
+      bulbs.rotation.x = 0.28;
+      pylon.add(mast, head, bulbs);
+      bowlGroup.add(pylon);
     }
 
-    const trussMat = new THREE.MeshStandardMaterial({ color: 0x2a3346, metalness: 0.78, roughness: 0.30 });
-    const basePlateMat = new THREE.MeshStandardMaterial({ color: 0x161b26, metalness: 0.72, roughness: 0.42 });
+    this.scene.add(bowlGroup);
 
     // Mainstage Box-Truss Portal Arch + Acoustic Canopy Roof + EXCAVATIONPRO Header Banner!
     const portalCoords = [
@@ -1104,9 +1407,8 @@ export class DJStage3D {
     this.headerGlowMat = headerMat;
     this.scene.add(headerFrame, headerFaceBack, headerFaceFront, headerBanner);
 
-    // Field truss towers across the stadium floor (grounded to y = -0.78!).
-    const towerCoords = [[-22, -32], [22, -32], [-34, -56], [34, -56], [-12, -52], [12, -52]];
-    const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff0c9 });
+    // Field delay truss towers across the stadium floor (2 sleek forward delay towers, grounded to y = -0.78).
+    const towerCoords = [[-22, -32], [22, -32]];
     towerCoords.forEach(([x, z]) => {
       const t = createTrussSegment(15.2, 0.85, 'y', trussMat);
       t.position.set(x, 6.82, z);
@@ -1532,26 +1834,16 @@ export class DJStage3D {
     this.midLightersPoints = new THREE.Points(lGeo, this.midLightersMat);
     this.scene.add(this.midLightersPoints);
 
-    // Tier 3: Distant stadium sea & twinkling phone-flashlight galaxy!
-    this.lightCount = Math.round(4200 * mult);
+    // Tier 3: Distant floor crowd accents & twinkling phone-flashlight galaxy (ZERO floating stand-wall dots!).
+    this.lightCount = Math.round(2800 * mult);
     const lightPos = new Float32Array(this.lightCount * 3);
     const lightColors = new Float32Array(this.lightCount * 3);
     this.lightSeeds = new Float32Array(this.lightCount);
     for (let i = 0; i < this.lightCount; i += 1) {
-      const inStands = rand() > 0.62;
-      let x, y, z;
-      if (inStands) {
-        const ang = (rand() - 0.5) * Math.PI * 0.85;
-        const rad = 52 + rand() * 14;
-        x = Math.sin(ang) * rad;
-        z = -24 - Math.cos(ang) * rad * 0.74;
-        y = 1.0 + ((rad - 52) / 14) * 10.5 + rand() * 0.6;
-      } else {
-        z = -9 - rand() * 44;
-        const halfSpan = 12 + Math.abs(z) * 0.76;
-        x = (rand() * 2 - 1) * halfSpan;
-        y = 0.25 + rand() * 0.55;
-      }
+      const z = -9 - rand() * 41;
+      const halfSpan = 12 + Math.abs(z) * 0.76;
+      const x = (rand() * 2 - 1) * halfSpan;
+      const y = 0.25 + rand() * 0.45;
       lightPos[i * 3] = x;
       lightPos[i * 3 + 1] = y;
       lightPos[i * 3 + 2] = z;
@@ -1566,16 +1858,45 @@ export class DJStage3D {
     seaGeo.setAttribute('position', new THREE.BufferAttribute(lightPos, 3));
     seaGeo.setAttribute('color', new THREE.BufferAttribute(lightColors, 3));
     this.phoneBaseMat = new THREE.PointsMaterial({
-      size: 0.58,
+      size: 0.48,
       map: createGlowDotTexture(),
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.16,
       vertexColors: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
     this.crowdColorPoints = new THREE.Points(seaGeo, this.phoneBaseMat);
     this.scene.add(this.crowdColorPoints);
+
+    // Instanced Seated Bleacher Crowd Silhouettes populating the stepped 360° lower stadium bowl!
+    const standCrowdCount = Math.round(720 * mult);
+    const standMatCrowd = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.05 });
+    this.standCrowd = new THREE.InstancedMesh(createMaleSilhouetteGeo(), standMatCrowd, standCrowdCount);
+    let si = 0;
+    const rows = 6;
+    const perRow = Math.floor(standCrowdCount / rows);
+    for (let r = 0; r < rows; r += 1) {
+      const frac = (r + 0.5) / rows;
+      const rad = 55.6 + frac * 6.1;
+      const sy = -0.78 + 2.6 + frac * 5.2;
+      for (let c = 0; c < perRow && si < standCrowdCount; c += 1) {
+        const ang = (c / perRow) * Math.PI * 2 + (rand() - 0.5) * 0.02;
+        const sx = Math.sin(ang) * rad;
+        const sz = -26 - Math.cos(ang) * rad * 0.86;
+        this.dummy.position.set(sx, sy, sz);
+        this.dummy.rotation.set(0, ang, 0);
+        const sc = 0.88 + rand() * 0.22;
+        this.dummy.scale.set(sc, sc, sc);
+        this.dummy.updateMatrix();
+        this.standCrowd.setMatrixAt(si, this.dummy.matrix);
+        this.tmpColor.setHex(midColors[Math.floor(rand() * midColors.length)]).multiplyScalar(0.32);
+        this.standCrowd.setColorAt(si, this.tmpColor);
+        si += 1;
+      }
+    }
+    this.standCrowd.instanceColor.needsUpdate = true;
+    this.scene.add(this.standCrowd);
 
     // Dedicated white phone-flashlight layer (soars bright on SING IT & chill vibes!).
     const phoneGeo = new THREE.BufferGeometry();
@@ -2850,10 +3171,16 @@ export class DJStage3D {
     }
 
     // Phone flashlight galaxy softens for warm lighters during R&B, blazes bright white on SING IT!
-    const targetPhone = t.singIt ? 0.92 : (t.vibe === 'rnb' ? 0.28 : (t.vibe === 'chill' ? 0.48 : (t.dropState === 'wait' ? 0.72 : 0.18 + t.rms * 0.16)));
+    const targetPhone = t.singIt ? 0.92 : (t.vibe === 'rnb' ? 0.24 : (t.vibe === 'chill' ? 0.42 : (t.dropState === 'wait' ? 0.68 : 0.14 + t.rms * 0.14)));
     this.phoneFlashMat.opacity += (targetPhone - this.phoneFlashMat.opacity) * Math.min(1, dt * 4.0);
-    this.phoneFlashMat.size = t.singIt ? 1.12 : 0.78;
-    this.phoneBaseMat.opacity = t.singIt ? 0.14 : (t.vibe === 'rnb' ? 0.22 : (0.28 + t.bass * 0.26));
+    this.phoneFlashMat.size = t.singIt ? 1.05 : 0.68;
+    this.phoneBaseMat.opacity = t.singIt ? 0.10 : (t.vibe === 'rnb' ? 0.14 : (0.14 + t.bass * 0.12));
+
+    // Subtle bass-reactive stadium ribbon LED fascia wrapping the bowl.
+    if (this.stadiumRibbonMat) {
+      this.stadiumRibbonMat.color.copy(t.dropState === 'wait' || t.dropState === 'build' ? this.tmpColor.setHex(0xffcf54) : this.curPrimary);
+      this.stadiumRibbonMat.opacity = clamp(0.45 + t.bass * 0.42 + t.kickHit * 0.22, 0.38, 0.96);
+    }
 
     // Flags sway in breeze & beat.
     this.flags.forEach((f) => {
