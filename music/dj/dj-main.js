@@ -1,7 +1,7 @@
-/* Excavationpro Studio v2.4.0 — Live DJ Stage Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.4.0';
-import { DJStage3D } from './stage-3d.js?v=2.4.0';
-import { DJHudArc } from './hud-arc.js?v=2.4.0';
+/* Excavationpro Studio v2.4.1 — Live DJ Stage Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.4.1';
+import { DJStage3D } from './stage-3d.js?v=2.4.1';
+import { DJHudArc } from './hud-arc.js?v=2.4.1';
 
 const $ = (id) => document.getElementById(id);
 

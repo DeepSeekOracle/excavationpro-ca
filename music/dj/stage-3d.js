@@ -502,26 +502,39 @@ function createStageHeaderTexture() {
 
 function createDjBackBadgeTexture() {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
+  c.width = 512; c.height = 384;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
-  ctx.strokeStyle = '#ffcf5c';
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.moveTo(128, 28); ctx.lineTo(222, 128); ctx.lineTo(128, 228); ctx.lineTo(34, 128);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.strokeStyle = '#38e8ff';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(128, 52); ctx.lineTo(198, 128); ctx.lineTo(128, 204); ctx.lineTo(58, 128);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 84px ui-sans-serif, system-ui, sans-serif';
+  ctx.clearRect(0, 0, c.width, c.height);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('EP', 128, 134);
+
+  // Subtle dark shadow for crisp readability on dark hoodie fabric.
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+  ctx.shadowBlur = 10;
+
+  // Stacked clean typography: EXCAVATIONPRO / rule / MUSIC / STUDIO.
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 50px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText('EXCAVATIONPRO', c.width / 2, 108);
+
+  // Subtle thin gold horizontal rule.
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffcf5c';
+  ctx.fillRect(108, 152, c.width - 216, 4);
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+  ctx.shadowBlur = 10;
+
+  // Wide-tracked MUSIC line in warm gold.
+  ctx.fillStyle = '#ffcf5c';
+  ctx.font = '800 58px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText('M U S I C', c.width / 2, 212);
+
+  // Wide-tracked STUDIO line in crisp ice-white.
+  ctx.fillStyle = '#e6f2ff';
+  ctx.font = '700 46px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText('S T U D I O', c.width / 2, 280);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -649,6 +662,13 @@ export class DJStage3D {
     this.lastDropSeen = null;
     this.handLeftPress = { x: -0.5, z: -1.16, timer: 0 };
     this.handRightTarget = { x: 0.56, y: 1.07, z: -1.14 };
+
+    // Smooth human DJ movement state (zero beat bouncing!).
+    this.djCurYaw = 0;
+    this.djCurRoll = 0;
+    this.djCurLean = -0.15;
+    this.djHeadCurX = 0.11;
+    this.djHeadCurY = 0;
 
     // Reusable IK scratch vectors (zero per-frame allocations).
     this._ikUp = new THREE.Vector3(0, 1, 0);
@@ -1572,25 +1592,8 @@ export class DJStage3D {
     this.phonePoints = new THREE.Points(phoneGeo, this.phoneFlashMat);
     this.scene.add(this.phonePoints);
 
-    // Festival flags & totems waving above the crowd (clean music/brand banners only).
-    const poleMat = new THREE.MeshBasicMaterial({ color: 0x333c4d });
-    for (let i = 0; i < 12; i += 1) {
-      const x = ((i / 11) - 0.5) * 34 + (rand() - 0.5) * 2.2;
-      const z = -12.8 - rand() * 19;
-      const h = 3.0 + rand() * 1.9;
-      const fg = new THREE.Group();
-      fg.position.set(x, -0.35, z);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, h, 5), poleMat);
-      pole.position.y = h * 0.5;
-      const flag = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.22, 0.76),
-        new THREE.MeshBasicMaterial({ map: createFlagTexture(i), side: THREE.DoubleSide })
-      );
-      flag.position.set(0.61, h - 0.44, 0);
-      fg.add(pole, flag);
-      this.scene.add(fg);
-      this.flags.push({ group: fg, phase: rand() * Math.PI * 2 });
-    }
+    // Crowd waving flags removed per user preference (keep crowd view completely clean).
+    this.flags = [];
 
     // Subtle atmospheric stage haze layer so lasers pop with volumetric depth.
     const hazeTex = createGlowDotTexture();
@@ -2175,10 +2178,10 @@ export class DJStage3D {
       this.djTorsoMesh.add(pipe);
     });
 
-    // Crisp glowing EP back emblem visible from behind in Stage & Wide views!
+    // Clean stacked EXCAVATIONPRO / MUSIC / STUDIO back print visible in Stage & Wide views!
     const badgeMat = new THREE.MeshBasicMaterial({ map: createDjBackBadgeTexture(), transparent: true, toneMapped: false });
-    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), badgeMat);
-    badge.position.set(0, 0.35, 0.165);
+    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.24), badgeMat);
+    badge.position.set(0, 0.36, 0.166);
     this.djTorsoMesh.add(badge);
 
     // Sculpted shoulder caps sitting over IK sockets.
@@ -2980,18 +2983,29 @@ export class DJStage3D {
     }
 
     if (this.djTorso) {
-      const grooveActive = t.playing ? 1 : 0.25;
+      const grooveActive = t.playing ? 1 : 0.2;
       const swayRate = (t.bpm || 100) / 60;
-      const djSway = Math.sin(sec * swayRate * Math.PI * 0.5) * 0.065 * grooveActive;
-      const djBounce = t.playing ? (Math.sin(t.beatPhase * Math.PI * 2) * 0.022 + t.kickHit * 0.026) : 0;
-      this.djTorso.position.y = 0.88 - Math.abs(djBounce) * 0.55;
-      this.djTorso.rotation.z = djSway;
-      this.djTorso.rotation.y = Math.sin(sec * 0.45) * 0.08 * grooveActive + (this.handLeftKnobIdx >= 0 ? -0.06 : 0);
-      this.djTorso.rotation.x = -0.16 - (t.singIt || t.dropState === 'wait' ? -0.06 : t.bass * 0.04 * grooveActive);
+      // Lock torso height firmly at y = 0.88 (ZERO vertical bounce!).
+      this.djTorso.position.y = 0.88;
+      const targetRoll = Math.sin(sec * 0.85) * 0.028 * grooveActive;
+      const targetYaw = (this.handLeftPress.timer > 0 || this.handLeftKnobIdx >= 0)
+        ? 0.07
+        : (t.glassDown ? -0.07 : Math.sin(sec * 0.35) * 0.04 * grooveActive);
+      const targetLean = (t.singIt || t.dropState === 'wait') ? -0.06 : -0.15;
+      this.djCurRoll += (targetRoll - this.djCurRoll) * Math.min(1, dt * 3);
+      this.djCurYaw += (targetYaw - this.djCurYaw) * Math.min(1, dt * 3.5);
+      this.djCurLean += (targetLean - this.djCurLean) * Math.min(1, dt * 3.5);
+      this.djTorso.rotation.z = this.djCurRoll;
+      this.djTorso.rotation.y = this.djCurYaw;
+      this.djTorso.rotation.x = this.djCurLean;
       if (this.djHead) {
-        this.djHead.rotation.x = 0.14 + (t.playing ? (t.snareHit * 0.12 + t.kickHit * 0.14) : 0);
-        this.djHead.rotation.y = Math.sin(sec * 0.6) * 0.14 * grooveActive;
-        this.djHead.rotation.z = -djSway * 0.65;
+        const targetHeadX = 0.11 + Math.sin(sec * Math.min(2.0, swayRate * Math.PI * 0.45)) * 0.022 * grooveActive;
+        const targetHeadY = Math.sin(sec * 0.42) * 0.11 * grooveActive;
+        this.djHeadCurX += (targetHeadX - this.djHeadCurX) * Math.min(1, dt * 4);
+        this.djHeadCurY += (targetHeadY - this.djHeadCurY) * Math.min(1, dt * 4);
+        this.djHead.rotation.x = this.djHeadCurX;
+        this.djHead.rotation.y = this.djHeadCurY;
+        this.djHead.rotation.z = -this.djCurRoll * 0.5;
       }
       this.djChar.updateMatrixWorld(true);
     }
@@ -3019,7 +3033,7 @@ export class DJStage3D {
         lEulerX = -0.18; lEulerZ = Math.sin(sec * 4.5) * 0.12;
       } else {
         const wp = this.boothGroup.localToWorld(new THREE.Vector3(-0.62, 0.135, 0.05));
-        this._ikTgtL.set(wp.x, wp.y + Math.sin(t.beatPhase * Math.PI * 2) * 0.014, wp.z);
+        this._ikTgtL.set(wp.x, wp.y + Math.sin(sec * 0.7) * 0.003, wp.z);
       }
 
       // Right wrist target: rests neatly on right rim of XY Glass pad.
@@ -3034,7 +3048,7 @@ export class DJStage3D {
         rEulerX = -0.18;
       } else {
         const wp = this.boothGroup.localToWorld(new THREE.Vector3(0.84, 0.13, 0.10));
-        this._ikTgtR.set(wp.x, wp.y + Math.sin(t.beatPhase * Math.PI * 2 + 1) * 0.012, wp.z);
+        this._ikTgtR.set(wp.x, wp.y + Math.sin(sec * 0.7 + 1.4) * 0.003, wp.z);
       }
 
       // Smooth target lerp via persistent vectors.
@@ -3081,7 +3095,8 @@ export class DJStage3D {
       crowdFrontCount: this.frontFans.length,
       crowdLightCount: this.lightCount,
       cameraFov: this.camera.fov,
-      cameraMode: this.cameraMode
+      cameraMode: this.cameraMode,
+      djTorsoY: this.djTorso ? this.djTorso.position.y : null
     };
   }
 }
