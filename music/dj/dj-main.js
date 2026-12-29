@@ -1,7 +1,7 @@
 /* Excavationpro Studio v2.2.0 — Live DJ Stage Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.2.0';
-import { DJStage3D } from './stage-3d.js?v=2.2.0';
-import { DJHudArc } from './hud-arc.js?v=2.2.0';
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.2.1';
+import { DJStage3D } from './stage-3d.js?v=2.2.1';
+import { DJHudArc } from './hud-arc.js?v=2.2.1';
 
 const $ = (id) => document.getElementById(id);
 
@@ -526,6 +526,11 @@ window.__EP_DJ_STAGE__ = {
       rms: lastTelemetry.rms,
       bass: lastTelemetry.bass,
       vibe: lastTelemetry.vibe,
+      jumpDrive: lastTelemetry.jumpDrive,
+      swayDrive: lastTelemetry.swayDrive,
+      lighterDrive: lastTelemetry.lighterDrive,
+      kickPunch: lastTelemetry.kickPunch,
+      energyAvg: lastTelemetry.energyAvg,
       crowdEnergy: lastTelemetry.crowdEnergy,
       tension: lastTelemetry.tension,
       dropState: lastTelemetry.dropState,
@@ -553,6 +558,7 @@ window.__EP_DJ_STAGE__ = {
     if (on) stage?.triggerHandPad(fx);
   },
   toggleDrawer: (open) => setDrawerOpen(open === undefined ? !drawerOpen : !!open),
+  setVibeOverride: (v) => { engine.setVibeOverride(v); if (els.vibeSelect) els.vibeSelect.value = v; },
   setReducedFlash,
   startRecording: () => engine.startRecording(),
   stopRecording: () => engine.stopRecording(),

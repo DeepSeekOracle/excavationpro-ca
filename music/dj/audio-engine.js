@@ -619,6 +619,13 @@ export class DJAudioEngine {
     this.prevHigh = 0;
     this.kickHit = 0;
     this.snareHit = 0;
+    this.energyAvg = 0.25;
+    this.bassAvg = 0.2;
+    this.vocalRatio = 0.3;
+    this.jumpDrive = 0;
+    this.swayDrive = 0.55;
+    this.lighterDrive = 0.2;
+    this.dropBoostUntil = 0;
     this.lastKickAt = 0;
     this.lastSnareAt = 0;
     this.beatIndex = -1;
@@ -1205,7 +1212,7 @@ export class DJAudioEngine {
   }
 
   setVibeOverride(vibe) {
-    this.vibeOverride = ['auto', 'edm', 'hiphop', 'rock', 'chill'].includes(vibe) ? vibe : 'auto';
+    this.vibeOverride = ['auto', 'rnb', 'edm', 'hiphop', 'rock', 'chill'].includes(vibe) ? vibe : 'auto';
   }
 
   pushCallout(text, color = '#61d5ce') {
@@ -1329,6 +1336,7 @@ export class DJAudioEngine {
     this.fireAmount = Math.max(this.fireAmount, 1.0);
     this.co2Amount = Math.max(this.co2Amount, 0.9);
     this.shockwaveAmount = 1.0;
+    this.dropBoostUntil = nowPerf + 5200;
     this.lastDropResult = { label, km, time: nowPerf, perfect };
 
     const now = this.ctx.currentTime;
@@ -1725,17 +1733,62 @@ export class DJAudioEngine {
     }
     this.crowdEnergy += (this.crowdTarget - this.crowdEnergy) * Math.min(1, dt * 2.5);
 
-    // Auto-Vibe classifier for universal genre reaction.
+    // Running waveform dynamics so crowd reacts to actual beat/energy instead of jumping nonstop.
+    const instEnergy = clamp(rms * 0.72 + bass * 0.28, 0, 1);
+    this.energyAvg += (instEnergy - this.energyAvg) * Math.min(1, dt * 0.85);
+    this.bassAvg += (bass - this.bassAvg) * Math.min(1, dt * 1.1);
+    const kickPunch = clamp((bass - this.bassAvg * 1.08) * 3.4, 0, 1);
+    const rawVocalRatio = vocal / (bass + high + 0.08);
+    this.vocalRatio += (clamp(rawVocalRatio, 0, 1.5) - this.vocalRatio) * Math.min(1, dt * 1.4);
+    const onsetRate = this.onsetHistory.length / 4.0;
+
+    // Auto-Vibe classifier for universal genre reaction (including R&B / Soul / Slow Jam!).
     if (this.trackSource !== 'demo' || this.vibeOverride === 'auto') {
-      if (this.playing && rms > 0.05) {
-        const onsetRate = this.onsetHistory.length / 4.0;
-        if (this.bpm >= 126 && (bass > 0.25 || onsetRate > 1.3)) this.autoVibe = 'edm';
-        else if (this.bpm >= 108 && this.bpm <= 134 && vocal > 0.28 && high > 0.22 && this.trackSource !== 'demo') this.autoVibe = 'rock';
-        else if (this.bpm >= 80 && this.bpm <= 112 && bass >= 0.22) this.autoVibe = 'hiphop';
-        else if (this.bpm < 124 && rms < 0.42) this.autoVibe = 'chill';
+      if (this.playing && rms > 0.04) {
+        if (this.bpm <= 112 && (this.vocalRatio > 0.42 || onsetRate < 1.05 || this.energyAvg < 0.28)) {
+          this.autoVibe = 'rnb';
+        } else if (this.bpm >= 126 && this.energyAvg >= 0.24) {
+          this.autoVibe = 'edm';
+        } else if (this.bpm >= 108 && this.bpm <= 134 && vocal > 0.28 && high > 0.22 && this.trackSource !== 'demo') {
+          this.autoVibe = 'rock';
+        } else if (this.bpm >= 80 && this.bpm <= 114 && bass >= 0.20) {
+          this.autoVibe = 'hiphop';
+        } else if (this.bpm < 124 && rms < 0.42) {
+          this.autoVibe = 'chill';
+        }
       }
     }
     const activeVibe = this.vibeOverride === 'auto' ? this.autoVibe : this.vibeOverride;
+
+    // Compute smooth waveform-driven crowd physics scalars!
+    const inDropBoost = nowPerf < this.dropBoostUntil;
+    let targetJump = 0;
+    let targetSway = 0.7;
+    let targetLighters = 0.2;
+
+    if (!this.playing || this.fx.singIt || this.dropState === 'wait' || activeVibe === 'rnb' || activeVibe === 'chill') {
+      // Standing grounded, slow swaying, waving & popping flickering lighters! NEVER jumping.
+      targetJump = 0;
+      targetSway = this.fx.singIt ? 1.0 : (activeVibe === 'rnb' ? 0.92 : 0.82);
+      targetLighters = this.fx.singIt ? 0.95 : (activeVibe === 'rnb' ? 0.78 : (activeVibe === 'chill' ? 0.58 : 0.3));
+    } else if (activeVibe === 'hiphop') {
+      // Grounded head-nod & pocket knee-dip bounce — only lifts slightly after a giant drop hit.
+      targetJump = inDropBoost ? 0.42 : clamp((kickPunch * 0.22 + this.kickHit * 0.14) * (this.energyAvg > 0.28 ? 1 : 0.3), 0, 0.24);
+      targetSway = 0.56;
+      targetLighters = this.vocalRatio > 0.45 ? 0.42 : 0.14;
+    } else {
+      // EDM / Rock: jump only when actual waveform energy & kick transients are strong (or right after a drop hit!).
+      const energyGate = clamp((this.energyAvg - 0.18) / 0.36, 0, 1);
+      targetJump = inDropBoost
+        ? 0.95
+        : (onsetRate >= 0.85 ? clamp(energyGate * 0.88 + kickPunch * 0.25, 0, 1) : 0.08);
+      targetSway = inDropBoost ? 0.18 : 0.34;
+      targetLighters = energyGate < 0.25 ? 0.45 : 0.06;
+    }
+
+    this.jumpDrive += (targetJump - this.jumpDrive) * Math.min(1, dt * (targetJump > this.jumpDrive ? 4.5 : 2.2));
+    this.swayDrive += (targetSway - this.swayDrive) * Math.min(1, dt * 2.4);
+    this.lighterDrive += (targetLighters - this.lighterDrive) * Math.min(1, dt * 1.8);
 
     return {
       dt,
@@ -1755,6 +1808,12 @@ export class DJAudioEngine {
       rms,
       kickHit: this.kickHit,
       snareHit: this.snareHit,
+      kickPunch,
+      energyAvg: this.energyAvg,
+      vocalRatio: this.vocalRatio,
+      jumpDrive: this.jumpDrive,
+      swayDrive: this.swayDrive,
+      lighterDrive: this.lighterDrive,
       bandMeters: this.bandMeters,
       channelGains: this.channelGains,
       channelLabels: this.channelLabels,

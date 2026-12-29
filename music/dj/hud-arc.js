@@ -4,6 +4,7 @@
 
 const VIBE_COLORS = {
   edm: { main: '#38e8ff', alt: '#ff5fe0', glow: 'rgba(56,232,255,0.55)' },
+  rnb: { main: '#ffb066', alt: '#e072ff', glow: 'rgba(255,176,102,0.55)' },
   hiphop: { main: '#ffbe4d', alt: '#ff5d42', glow: 'rgba(255,190,77,0.55)' },
   rock: { main: '#ff6640', alt: '#ffdc5c', glow: 'rgba(255,102,64,0.58)' },
   chill: { main: '#72f0d8', alt: '#ffb37d', glow: 'rgba(114,240,216,0.5)' }
