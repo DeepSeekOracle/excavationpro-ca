@@ -67,7 +67,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/music/studio.css?v=2.1.0">
+<link rel="stylesheet" href="/music/studio.css?v=2.2.0">
 <link rel="stylesheet" href="/music/vendor/mw.css">
 <script type="application/ld+json">
 {
@@ -543,6 +543,7 @@
         <span class="mode-bar-note">Same local session · autosaved in this browser</span>
         <div class="mode-bar-actions">
           <a class="mode-bar-btn mode-bar-support" href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer" title="Support the studio via PayPal" aria-label="Support the studio via PayPal"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg><span>Support</span></a>
+          <button class="mode-bar-btn mode-bar-dj" id="modeDjStageBtn" type="button" title="Open 3D Live DJ Stage with your unmuted tracks (J)" aria-label="Open Live DJ Stage"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg><span>DJ Stage</span></button>
           <button class="mode-bar-btn" id="modeImportBtn" type="button" title="Import your own audio files" aria-label="Import audio"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span>Import audio</span></button>
           <button class="mode-bar-btn" id="modeFullscreenBtn" type="button" title="Toggle full screen (F)" aria-label="Toggle full screen"><svg class="icon" aria-hidden="true"><use href="#i-maximize-2"></use></svg><span>Full screen</span></button>
           <button class="mode-bar-btn" id="exitStudioBtn" type="button" title="Leave the full editor" aria-label="Exit full editor"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg><span>Exit</span></button>
@@ -601,6 +602,7 @@
           <button class="tool-btn accent" id="chopperBtn" type="button" title="Open 16-Pad MPC Sample Chopper &amp; Beat Slicer (P)">MPC Pads</button>
           <button class="tool-btn accent" id="chordsBtn" type="button" title="Open Chord Progression Studio &amp; QWERTY Keyboard (K)">Chords</button>
           <button class="tool-btn accent" id="turntableBtn" type="button" title="Open Dual-Deck Scratch Turntable &amp; DJ Mixer (T)">Turntable</button>
+          <button class="tool-btn accent dj-stage-btn" id="djStageBtn" type="button" title="Launch 3D Live DJ Stage with your unmuted tracks (J)">DJ Stage</button>
           <button class="tool-btn" id="mixerBtn" type="button" title="Toggle multi-track Mixer Console (M)" aria-expanded="false">Mixer</button>
         </div>
         <div class="tool-group">
@@ -2154,11 +2156,15 @@ await EPStudio.agent.execute(plan);           // reads only until write grant</p
           <h3>Support the studio</h3>
           <p>Music Architect is free, local-first, and ad-supported. If it helps your process, a PayPal tip keeps it running. Nothing in the editor is locked behind a donation request, and the export reminder never blocks a download. <a href="https://www.paypal.com/paypalme/ExcavationPro" target="_blank" rel="noopener noreferrer">Support via PayPal</a>. If you can't tip, <a href="https://ffm.to/eovnvo9" target="_blank" rel="noopener noreferrer">follow the music on your listening apps</a> — it helps just as much.</p>
         </div>
+        <div>
+          <h3>Live DJ Stage (3D booth &amp; crowd)</h3>
+          <p>Click <strong>DJ Stage</strong> (or press <strong>J</strong>) to open the forked full-viewport 3D festival DJ booth in its own window without replacing the editor. It automatically carries your unmuted (and solo-honored) tracks over — mapped straight to the 4-channel booth mixer when 2–4 tracks are active, or through a real-time 4-band isolator for any song. Hold the XY Glass Pad or <strong>Space</strong> to build tension, release in Gold for the <strong>WAIT → HIT ON 4</strong> drop countdown, hold <strong>Shift</strong> for <strong>SING IT</strong> phone flashlights, trigger <strong>1/2/3</strong> FX, <strong>Q/E</strong> CO2 &amp; fire, and <strong>A/D/F/G</strong> hype pads. Press <strong>Tab</strong> inside the booth to reveal or hide the mixer, song picker, vibe selector, reduced-flashing-lights toggle, and live WAV set recorder (which can send your live DJ set back onto a Studio track).</p>
+        </div>
       </div>
-      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
+      <p class="dialog-callout"><strong>Built with:</strong> Web Audio API, IndexedDB, Three.js (MIT), JSZip (MIT), lamejs/LAME (LGPL-3.0), Lucide icons (ISC), bpm-detective (MIT), Pitchy + fft.js (MIT), Tone.js (MIT), Tuna.js (MIT), Signalsmith Stretch (MIT), and the LYGO / BPMfinder metadata scanner. No analytics on the editor itself. The page uses Google AdSense Auto Ads; the audio engine and project files never leave this browser.</p>
     </div>
     <footer class="dialog-foot">
-      <span class="dialog-note">Version 2.1.0 · Music Architect</span>
+      <span class="dialog-note">Version 2.2.0 · Music Architect</span>
       <div class="dialog-actions">
         <button class="btn compact" type="button" id="helpDemoBtn"><svg class="icon" aria-hidden="true"><use href="#i-drum"></use></svg>Load demo</button>
         <button class="btn primary compact" type="button" data-close-dialog>Close</button>
@@ -2412,10 +2418,10 @@ await EPStudio.agent.execute(plan);           // reads only until write grant</p
 <script src="/music/vendor/jszip.min.js"></script>
 <script src="/music/agent-protocol.js?v=1.9.0"></script>
 <script src="/music/midi-file.js?v=1.9.0"></script>
-<script src="/music/chopper.js?v=2.1.0"></script>
-<script src="/music/chords-keys.js?v=2.1.0"></script>
-<script src="/music/turntable.js?v=2.1.0"></script>
-<script src="/music/studio.js?v=2.1.0"></script>
+<script src="/music/chopper.js?v=2.2.0"></script>
+<script src="/music/chords-keys.js?v=2.2.0"></script>
+<script src="/music/turntable.js?v=2.2.0"></script>
+<script src="/music/studio.js?v=2.2.0"></script>
 <script>
 (function () {
   function grantAds() {

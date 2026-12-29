@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070a14">
+  <title>Excavationpro Live DJ Stage — 3D Crowd &amp; Festival Booth</title>
+  <meta name="description" content="First-person 3D WebGL festival DJ stage connected to Excavationpro Studio. Play your unmuted studio tracks or any audio file live for a reactive 80,000-person crowd.">
+  <link rel="stylesheet" href="/music/dj/dj.css?v=2.2.0">
+</head>
+<body>
+  <div class="dj-root" id="djRoot">
+    <!-- Full-viewport 3D WebGL stage + curved HUD arc overlay -->
+    <canvas id="djStageCanvas" aria-label="3D live festival DJ booth and crowd"></canvas>
+    <canvas id="djHudCanvas" aria-hidden="true"></canvas>
+
+    <!-- Minimal Diegetic Top-Left Status -->
+    <header class="dj-hud-tl" aria-live="polite">
+      <div class="dj-track-row">
+        <span class="dj-track-title" id="djTrackTitle">01 KNOCK</span>
+        <span class="dj-slash">/</span>
+        <span class="dj-bpm-badge" id="djBpmBadge">140</span>
+        <span class="dj-vibe-pill" id="djVibeBadge">EDM</span>
+      </div>
+      <div class="dj-crowd-row">
+        <span>CROWD</span>
+        <span class="dj-crowd-pct" id="djCrowdPct">72%</span>
+        <div class="dj-crowd-bar"><i id="djCrowdFill"></i></div>
+      </div>
+      <div class="dj-streak" id="djStreakText">0 CLEAN DROPS</div>
+    </header>
+
+    <!-- Minimal Top-Right Controls -->
+    <nav class="dj-hud-tr" aria-label="DJ Stage controls">
+      <span class="dj-look-hint">V + LOOK / WHEEL ZOOM</span>
+      <button type="button" class="dj-pill-btn" id="djPlayPill" title="Play / Pause">Play</button>
+      <button type="button" class="dj-pill-btn accent" id="djControlsTabBtn" aria-expanded="false" aria-controls="djDrawer" title="Toggle Controls Drawer (Tab)">
+        <span>Controls</span><kbd>Tab</kbd>
+      </button>
+      <button type="button" class="dj-pill-btn" id="djFullscreenBtn" title="Toggle Full Screen (F)">Full</button>
+      <a class="dj-pill-btn" id="djReturnStudioBtn" href="/music/?studio=1" title="Return to Excavationpro Studio">Studio</a>
+    </nav>
+
+    <!-- Compact Diegetic Action Hints (bottom corners, disappears under drawer) -->
+    <div class="dj-corner-hints" aria-hidden="true">
+      <span><kbd>1</kbd> ECHO <kbd>2</kbd> ROLL <kbd>3</kbd> SWEEP</span>
+      <span><kbd>A</kbd> KICK <kbd>D</kbd> SNARE <kbd>F</kbd> CROWD <kbd>G</kbd> HEY</span>
+      <span><kbd>Q</kbd> CO2 <kbd>E</kbd> FIRE <kbd>SHIFT</kbd> SING IT <kbd>SPACE</kbd> BUILD/DROP</span>
+    </div>
+
+    <!-- Drop-Anywhere Audio Overlay -->
+    <div class="dj-drop-overlay" id="djDropOverlay" hidden>
+      <div>
+        <strong>Drop Audio File to Play Live</strong>
+        <span>MP3, WAV, FLAC, OGG, or M4A — decoded locally with automatic BPM detection</span>
+      </div>
+    </div>
+
+    <!-- Start Overlay (transparent so live animated sunset stadium shines behind it!) -->
+    <div class="dj-start-overlay" id="djStartOverlay" role="dialog" aria-modal="true" aria-labelledby="djStartTitle">
+      <div class="dj-start-card">
+        <p class="dj-kicker">EXCAVATIONPRO STUDIO · LIVE DJ STAGE v2.2</p>
+        <h1 id="djStartTitle">ENTER THE BOOTH</h1>
+        <p class="dj-start-sub" id="djStartSub">
+          Play your unmuted Studio tracks — or drop any song — live in front of 80,000 reactive fans.
+        </p>
+        <div class="dj-start-source" id="djStartSource">Loading stage audio…</div>
+        <button type="button" class="dj-enter-btn" id="djEnterBtn">GO LIVE</button>
+        <label class="dj-safe-check">
+          <input type="checkbox" id="djStartReducedFlash">
+          <span>Reduced flashing lights</span>
+        </label>
+        <p class="dj-start-note">Local-first Web Audio &amp; WebGL · Press <kbd>Tab</kbd> anytime for mixer, songs &amp; recording.</p>
+      </div>
+    </div>
+
+    <!-- Collapsible Tab-Away Control Drawer -->
+    <aside class="dj-drawer" id="djDrawer" aria-label="DJ Stage Controls" aria-hidden="true">
+      <div class="dj-drawer-head">
+        <div>
+          <span class="dj-kicker">BOOTH CONTROLS</span>
+          <h2>Live Mix &amp; Show Desk</h2>
+        </div>
+        <button type="button" class="dj-drawer-close" id="djDrawerClose" aria-label="Hide controls">✕</button>
+      </div>
+
+      <div class="dj-drawer-body">
+        <!-- Song & Studio Sync -->
+        <section class="dj-section">
+          <h3>Song &amp; Studio Sync</h3>
+          <div class="dj-source-box">
+            <div class="dj-source-title" id="djDrawerSourceName">01 KNOCK</div>
+            <div class="dj-source-meta" id="djDrawerSourceMeta">Built-in Demo · 140 BPM</div>
+            <ul class="dj-track-list" id="djStudioTrackList" hidden></ul>
+          </div>
+          <div class="dj-btn-row">
+            <button type="button" class="dj-btn primary" id="djReloadStudioBtn">Sync Unmuted Tracks</button>
+            <button type="button" class="dj-btn" id="djLoadFileBtn">Load Audio File</button>
+            <input type="file" id="djFileInput" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac" hidden>
+          </div>
+          <div class="dj-demo-grid" id="djDemoGrid">
+            <button type="button" class="dj-demo-btn active" data-demo="knock"><strong>01 KNOCK</strong><small>140 · EDM</small></button>
+            <button type="button" class="dj-demo-btn" data-demo="midnight"><strong>02 MIDNIGHT</strong><small>96 · Hip-Hop</small></button>
+            <button type="button" class="dj-demo-btn" data-demo="golden"><strong>03 GOLDEN</strong><small>118 · Chill</small></button>
+          </div>
+        </section>
+
+        <!-- Transport & Tempo -->
+        <section class="dj-section">
+          <h3>Transport &amp; BPM</h3>
+          <div class="dj-btn-row">
+            <button type="button" class="dj-btn primary" id="djPlayBtn">Play</button>
+            <button type="button" class="dj-btn" id="djRestartBtn">Restart</button>
+            <button type="button" class="dj-btn" id="djBrakeBtn">Brake</button>
+            <button type="button" class="dj-btn" id="djSpinbackBtn">Spinback</button>
+          </div>
+          <div class="dj-bpm-row">
+            <label for="djBpmInput">BPM</label>
+            <input type="number" id="djBpmInput" min="40" max="240" step="0.5" value="140">
+            <button type="button" class="dj-btn sm" id="djBpmHalfBtn">÷2</button>
+            <button type="button" class="dj-btn sm" id="djBpmDoubleBtn">×2</button>
+            <button type="button" class="dj-btn sm" id="djTapBpmBtn">Tap</button>
+          </div>
+        </section>
+
+        <!-- 4-Channel Mixer -->
+        <section class="dj-section">
+          <div class="dj-sec-head">
+            <h3>4-Channel Mixer</h3>
+            <div class="dj-seg-switch" role="group" aria-label="Mixer mode">
+              <button type="button" id="djModeIsoBtn" class="active">4-Band</button>
+              <button type="button" id="djModeStemsBtn" disabled>Studio Stems</button>
+            </div>
+          </div>
+          <div class="dj-fader-bank">
+            <div class="dj-fader-col"><input type="range" class="dj-vfader" id="djCh0" min="0" max="1.35" step="0.01" value="1"><span id="djChLabel0">LOW</span></div>
+            <div class="dj-fader-col"><input type="range" class="dj-vfader" id="djCh1" min="0" max="1.35" step="0.01" value="1"><span id="djChLabel1">DRUMS</span></div>
+            <div class="dj-fader-col"><input type="range" class="dj-vfader" id="djCh2" min="0" max="1.35" step="0.01" value="1"><span id="djChLabel2">VOCAL</span></div>
+            <div class="dj-fader-col"><input type="range" class="dj-vfader" id="djCh3" min="0" max="1.35" step="0.01" value="1"><span id="djChLabel3">AIR</span></div>
+          </div>
+          <div class="dj-master-row">
+            <label for="djMasterGain">Master</label>
+            <input type="range" id="djMasterGain" min="0" max="1.25" step="0.01" value="0.92">
+            <output id="djMasterVal">92%</output>
+          </div>
+        </section>
+
+        <!-- Live Performance Pads (Touch & Mouse) -->
+        <section class="dj-section">
+          <h3>Performance Pads</h3>
+          <div class="dj-pad-grid">
+            <button type="button" class="dj-pad gold span-2" id="djPadBuildDrop">BUILD / DROP [Space]</button>
+            <button type="button" class="dj-pad mint span-2" id="djPadSingIt">SING IT [Shift]</button>
+            <button type="button" class="dj-pad cyan" data-fx="echo">1 ECHO</button>
+            <button type="button" class="dj-pad amber" data-fx="roll">2 ROLL</button>
+            <button type="button" class="dj-pad violet" data-fx="sweep">3 SWEEP</button>
+            <button type="button" class="dj-pad ice" data-pad="co2">Q CO2</button>
+            <button type="button" class="dj-pad orange" data-pad="fire">E FIRE</button>
+            <button type="button" class="dj-pad" data-pad="kick">A KICK</button>
+            <button type="button" class="dj-pad" data-pad="snare">D SNARE</button>
+            <button type="button" class="dj-pad" data-pad="crowd">F CROWD</button>
+            <button type="button" class="dj-pad" data-pad="hey">G HEY!</button>
+          </div>
+        </section>
+
+        <!-- Show & Vibe Controls -->
+        <section class="dj-section">
+          <h3>Crowd &amp; Light Show</h3>
+          <div class="dj-field-row">
+            <label for="djVibeSelect">Vibe</label>
+            <select id="djVibeSelect">
+              <option value="auto" selected>Auto (Analyze Song)</option>
+              <option value="edm">EDM / Festival Bass</option>
+              <option value="hiphop">Hip-Hop / Boom-Bap</option>
+              <option value="rock">Rock / High Energy</option>
+              <option value="chill">Chill / Sunset Lights</option>
+            </select>
+          </div>
+          <label class="dj-toggle-row">
+            <input type="checkbox" id="djReducedFlashToggle">
+            <span>Reduced flashing lights</span>
+          </label>
+        </section>
+
+        <!-- Recording Live Set -->
+        <section class="dj-section">
+          <h3>Record Live Set</h3>
+          <div class="dj-btn-row">
+            <button type="button" class="dj-btn danger" id="djRecBtn">Record Set</button>
+            <button type="button" class="dj-btn" id="djDownloadWavBtn" disabled>Save WAV</button>
+            <button type="button" class="dj-btn" id="djSendStudioBtn" disabled>Send to Studio</button>
+          </div>
+          <p class="dj-status-note" id="djRecStatus">Captures live song, drops, FX &amp; crowd pads locally.</p>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Non-blocking Toast -->
+    <div class="dj-toast" id="djToast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script type="module" src="/music/dj/dj-main.js?v=2.2.0"></script>
+</body>
+</html>

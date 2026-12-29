@@ -2959,3 +2959,23 @@ dialog.studio-dialog.midi-dialog { width: min(1160px, calc(100vw - 28px)); }
 }
 .chk-key.active { background: var(--amber) !important; color: #091018 !important; }
 #chkRecMidiBtn.active { background: #e6493d; border-color: #ff8e85; color: #fff; }
+
+/* v2.2.0 — Live DJ Stage launch button accents */
+.tool-btn.dj-stage-btn {
+  border-color: rgba(97, 213, 206, 0.48);
+  background: linear-gradient(135deg, rgba(228, 174, 97, 0.16), rgba(97, 213, 206, 0.14));
+  color: #fff3d6;
+}
+.tool-btn.dj-stage-btn:hover {
+  border-color: rgba(255, 207, 92, 0.78);
+  background: linear-gradient(135deg, rgba(228, 174, 97, 0.28), rgba(97, 213, 206, 0.22));
+}
+.mode-bar-btn.mode-bar-dj {
+  border-color: rgba(97, 213, 206, 0.45);
+  color: #e8fffb;
+}
+.mode-bar-btn.mode-bar-dj .icon { color: #61d5ce; }
+.mode-bar-btn.mode-bar-dj:hover {
+  border-color: rgba(255, 207, 92, 0.75);
+  background: rgba(97, 213, 206, 0.14);
+}

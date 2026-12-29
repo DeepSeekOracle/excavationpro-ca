@@ -180,6 +180,8 @@
     copyClipBtn: $('copyClipBtn'),
     pasteClipBtn: $('pasteClipBtn'),
     popoutBtn: $('popoutBtn'),
+    djStageBtn: $('djStageBtn'),
+    modeDjStageBtn: $('modeDjStageBtn'),
     modeImportBtn: $('modeImportBtn'),
     modeFullscreenBtn: $('modeFullscreenBtn'),
     exitStudioBtn: $('exitStudioBtn'),
@@ -13032,6 +13034,8 @@
     el.copyClipBtn.addEventListener('click', copySelectedClip);
     el.pasteClipBtn.addEventListener('click', pasteClipboardClip);
     el.popoutBtn.addEventListener('click', openPopoutEditor);
+    if (el.djStageBtn) el.djStageBtn.addEventListener('click', openDjStage);
+    if (el.modeDjStageBtn) el.modeDjStageBtn.addEventListener('click', openDjStage);
     el.modeImportBtn.addEventListener('click', requestAudioImport);
     el.modeFullscreenBtn.addEventListener('click', toggleFullscreen);
     el.exitStudioBtn.addEventListener('click', exitFullEditor);
@@ -14014,6 +14018,9 @@
           event.preventDefault();
           turntableController.open();
         }
+      } else if (key === 'j') {
+        event.preventDefault();
+        openDjStage();
       } else if (key === 'p') {
         if (chopperController) {
           event.preventDefault();
@@ -14339,6 +14346,210 @@
   }
 
   // ------------------------------------------------------------
+  // Live DJ Stage v2.2.0 Handoff (forked pop-out window)
+  // ------------------------------------------------------------
+  const DJ_HANDOFF_DB_NAME = 'epstudio-dj-handoff';
+  const DJ_HANDOFF_DB_VERSION = 1;
+  const DJ_HANDOFF_STORE = 'handoff';
+  const DJ_HANDOFF_CHANNEL = 'excavationpro-dj-stage';
+  let djStageChannel = null;
+  let djHandoffBusy = false;
+
+  function openDjHandoffDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+      const req = window.indexedDB.open(DJ_HANDOFF_DB_NAME, DJ_HANDOFF_DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DJ_HANDOFF_STORE)) db.createObjectStore(DJ_HANDOFF_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('Could not open DJ handoff DB'));
+    });
+  }
+
+  async function writeDjHandoff(key, payload) {
+    const db = await openDjHandoffDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DJ_HANDOFF_STORE, 'readwrite');
+      tx.objectStore(DJ_HANDOFF_STORE).put(payload, key);
+      tx.oncomplete = () => { db.close(); resolve(true); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error('DJ handoff write failed')); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error('DJ handoff write aborted')); };
+    });
+  }
+
+  async function readDjHandoff(key) {
+    const db = await openDjHandoffDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DJ_HANDOFF_STORE, 'readonly');
+      const req = tx.objectStore(DJ_HANDOFF_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('DJ handoff read failed'));
+      tx.oncomplete = () => db.close();
+    });
+  }
+
+  function getAudibleDjTracks() {
+    const anySolo = project.tracks.some((t) => t.solo) || (project.groups || []).some((g) => g.solo);
+    return project.tracks.filter((track) => {
+      if (!track.clips || !track.clips.length) return false;
+      const group = (project.groups || []).find((g) => g.id === track.groupId);
+      const groupSolo = group ? !!group.solo : false;
+      const groupMuted = group ? !!(group.mute || group.muted) : false;
+      const trackMuted = !!(track.mute || track.muted);
+      if (anySolo) return !!(track.solo || groupSolo) && !trackMuted && !groupMuted;
+      return !trackMuted && !groupMuted;
+    });
+  }
+
+  async function prepareDjHandoffPayload() {
+    const audible = getAudibleDjTracks();
+    const end = projectEnd();
+    if (!audible.length || !(end > 0.05)) return null;
+    const mixRender = await renderMix(0, end, false, { loudnessTarget: '-14' });
+    const mixBuf = mixRender.buffer;
+    const mixLeft = new Float32Array(mixBuf.getChannelData(0));
+    const mixRight = mixBuf.numberOfChannels > 1 ? new Float32Array(mixBuf.getChannelData(1)) : new Float32Array(mixLeft);
+
+    const stems = [];
+    if (audible.length >= 2 && audible.length <= 4 && end <= 240) {
+      for (let i = 0; i < audible.length; i += 1) {
+        const track = audible[i];
+        try {
+          const stRender = await renderMix(0, end, false, { stemMode: true, onlyTrackId: track.id });
+          const sb = stRender.buffer;
+          stems.push({
+            id: track.id,
+            name: track.name,
+            sampleRate: sb.sampleRate,
+            left: new Float32Array(sb.getChannelData(0)),
+            right: sb.numberOfChannels > 1 ? new Float32Array(sb.getChannelData(1)) : new Float32Array(sb.getChannelData(0))
+          });
+        } catch (err) {
+          console.warn('[Studio] DJ stem render skipped for', track.name, err);
+        }
+      }
+    }
+
+    const payload = {
+      name: project.name || 'Studio Session',
+      bpm: project.bpm || 120,
+      sampleRate: mixBuf.sampleRate,
+      channels: 2,
+      length: mixBuf.length,
+      duration: mixBuf.duration,
+      mixLeft,
+      mixRight,
+      audibleTrackNames: audible.map((t) => t.name),
+      stems,
+      timestamp: Date.now()
+    };
+    await writeDjHandoff('active', payload);
+    return payload;
+  }
+
+  function initDjStageSync() {
+    if (typeof window.BroadcastChannel !== 'function') return;
+    try {
+      djStageChannel = new window.BroadcastChannel(DJ_HANDOFF_CHANNEL);
+      djStageChannel.addEventListener('message', async (ev) => {
+        const msg = ev.data || {};
+        if (msg.type === 'request-studio-refresh') {
+          try {
+            const payload = await prepareDjHandoffPayload();
+            if (payload) djStageChannel.postMessage({ type: 'studio-handoff-ready', timestamp: payload.timestamp });
+          } catch (err) {
+            console.warn('[Studio] DJ refresh failed', err);
+          }
+        } else if (msg.type === 'dj-recorded-set') {
+          try {
+            const rec = await readDjHandoff('recordedSet');
+            if (!rec || !rec.left || !rec.length || !audio.ctx) return;
+            const buf = audio.ctx.createBuffer(2, rec.length, rec.sampleRate || audio.ctx.sampleRate);
+            const l = rec.left instanceof Float32Array ? rec.left : new Float32Array(rec.left);
+            const r = rec.right instanceof Float32Array ? rec.right : new Float32Array(rec.right || rec.left);
+            buf.getChannelData(0).set(l);
+            buf.getChannelData(1).set(r);
+            structuralChange('Import DJ Stage set', () => {
+              let track = project.tracks.find((t) => t.name === 'DJ Stage Set');
+              if (!track) {
+                track = makeTrack('DJ Stage Set', nextColorIndex());
+                project.tracks.push(track);
+                project.modules.tracks[track.id] = true;
+              }
+              const bRec = createBufferRecord(buf, rec.name || 'DJ Stage Set', undefined, {
+                origin: 'dj-stage',
+                bpm: rec.bpm || project.bpm,
+                bpmSource: 'project',
+                bpmStatus: 'ready'
+              });
+              const clip = createClip(bRec, { name: rec.name || 'DJ Stage Set', start: 0, duration: buf.duration });
+              track.clips.push(clip);
+              ui.selectedTrackId = track.id;
+              ui.selectedClipId = clip.id;
+            }, { rebuild: true });
+            showToast(`Imported live DJ set (${formatTime(buf.duration, 1)}) onto DJ Stage Set track!`, 'ok', 4200);
+          } catch (err) {
+            console.warn('[Studio] DJ recorded set import failed', err);
+          }
+        }
+      });
+    } catch (err) {
+      djStageChannel = null;
+    }
+  }
+
+  async function openDjStage() {
+    if (djHandoffBusy) {
+      showToast('Preparing tracks for the DJ Stage…');
+      return;
+    }
+    if (recording || recordingStarting) {
+      showToast('Stop recording before opening the Live DJ Stage.');
+      return;
+    }
+    djHandoffBusy = true;
+    const url = new URL('/music/dj/', window.location.origin);
+    url.searchParams.set('from', 'studio');
+    const availW = window.screen && window.screen.availWidth ? window.screen.availWidth : 1440;
+    const availH = window.screen && window.screen.availHeight ? window.screen.availHeight : 900;
+    const width = Math.min(1680, Math.max(1080, availW - 80));
+    const height = Math.min(1000, Math.max(680, availH - 80));
+    const left = Math.max(0, Math.round((availW - width) / 2));
+    const top = Math.max(0, Math.round((availH - height) / 2));
+    const opened = window.open(
+      'about:blank',
+      'epstudio-dj-stage',
+      `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+    );
+    if (opened) {
+      try {
+        opened.document.write('<!doctype html><meta charset="utf-8"><title>Launching Live DJ Stage…</title><body style="margin:0;background:#070a14;color:#ffcf5c;font:700 14px/1.6 system-ui,sans-serif;display:grid;place-items:center;height:100vh;text-align:center"><div><div style="font-size:20px;margin-bottom:6px">PREPARING YOUR STAGE</div><div style="color:#89b8d8;font-weight:500">Rendering unmuted tracks for the 3D booth…</div></div></body>');
+        opened.document.close();
+        opened.focus();
+      } catch (err) { /* no-op */ }
+    }
+    try {
+      const payload = await prepareDjHandoffPayload();
+      if (payload && djStageChannel) {
+        djStageChannel.postMessage({ type: 'studio-handoff-ready', timestamp: payload.timestamp });
+      }
+      if (opened && !opened.closed) {
+        opened.location.href = url.toString();
+      } else {
+        showToast('Pop-up blocked. Allow pop-ups to open Live DJ Stage, or visit /music/dj/', 'error', 5200);
+      }
+    } catch (err) {
+      console.error('[Studio] DJ Stage handoff failed', err);
+      if (opened && !opened.closed) opened.location.href = url.toString();
+      showToast('Opened DJ Stage in standalone mode (could not render session).', 'error', 4200);
+    } finally {
+      djHandoffBusy = false;
+    }
+  }
+
+  // ------------------------------------------------------------
   // Full editor / pop-out mode
   // ------------------------------------------------------------
   function applyStudioModeChrome() {
@@ -14456,6 +14667,7 @@
       applyStudioModeChrome();
       applyInspectorState(readInspectorPreference(), { persist: false, render: false });
       initSessionSync();
+      initDjStageSync();
       audio.ctx = createLiveContext();
       initLabs();
       buildEqControls();
