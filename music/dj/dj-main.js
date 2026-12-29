@@ -1,7 +1,7 @@
-/* Excavationpro Studio v2.2.0 — Live DJ Stage Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.3.0';
-import { DJStage3D } from './stage-3d.js?v=2.3.0';
-import { DJHudArc } from './hud-arc.js?v=2.3.0';
+/* Excavationpro Studio v2.4.0 — Live DJ Stage Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.4.0';
+import { DJStage3D } from './stage-3d.js?v=2.4.0';
+import { DJHudArc } from './hud-arc.js?v=2.4.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,6 +15,12 @@ const els = {
   crowdFill: $('djCrowdFill'),
   streakText: $('djStreakText'),
   playPill: $('djPlayPill'),
+  camBtn: $('djCamBtn'),
+  camSelect: $('djCamSelect'),
+  actionRail: $('djActionRail'),
+  actionRailToggle: $('djActionRailToggle'),
+  railDrop: $('djRailDrop'),
+  railSing: $('djRailSing'),
   controlsTabBtn: $('djControlsTabBtn'),
   fullscreenBtn: $('djFullscreenBtn'),
   dropOverlay: $('djDropOverlay'),
@@ -84,6 +90,31 @@ let curLookPitch = 0;
 let entered = false;
 let lastTelemetry = null;
 let activeDragPad = null;
+const CAM_ORDER = ['stage', 'pov', 'wide'];
+const CAM_LABELS = { stage: 'Stage', pov: 'POV', wide: 'Wide' };
+let cameraMode = 'stage';
+let railCollapsed = false;
+
+function setRailCollapsed(collapsed) {
+  railCollapsed = !!collapsed;
+  if (els.actionRail) els.actionRail.classList.toggle('collapsed', railCollapsed);
+  if (els.actionRailToggle) {
+    els.actionRailToggle.setAttribute('aria-expanded', String(!railCollapsed));
+    els.actionRailToggle.textContent = railCollapsed ? 'FX ›' : '‹';
+  }
+}
+
+function setCameraMode(mode, silent = false) {
+  const next = CAM_ORDER.includes(mode) ? mode : 'stage';
+  cameraMode = next;
+  if (stage) stage.setCameraMode(next, false);
+  if (els.camBtn) {
+    const lbl = els.camBtn.querySelector('span');
+    if (lbl) lbl.textContent = `Cam: ${CAM_LABELS[next]}`;
+  }
+  if (els.camSelect && els.camSelect.value !== next) els.camSelect.value = next;
+  if (!silent) showToast(`Camera: ${CAM_LABELS[next]}`, 1400);
+}
 
 function showToast(msg, ms = 2400) {
   if (!els.toast) return;
@@ -183,11 +214,17 @@ function tick() {
   if (els.crowdFill) els.crowdFill.style.width = `${pct}%`;
   if (els.streakText) els.streakText.textContent = `${t.cleanDrops} CLEAN DROP${t.cleanDrops === 1 ? '' : 'S'}`;
 
-  // Sync FX toggle visuals inside drawer.
+  // Sync FX toggle visuals inside drawer & left action sidebar.
   els.drawer?.querySelectorAll('[data-fx]').forEach((btn) => {
     const fx = btn.dataset.fx;
     btn.classList.toggle('active', !!t[fx]);
   });
+  els.actionRail?.querySelectorAll('[data-rail-fx]').forEach((btn) => {
+    const fx = btn.dataset.railFx;
+    btn.classList.toggle('active', !!t[fx]);
+  });
+  if (els.railDrop) els.railDrop.classList.toggle('active', t.dropState === 'build' || t.dropState === 'wait');
+  if (els.railSing) els.railSing.classList.toggle('active', !!t.singIt);
 
   rafId = requestAnimationFrame(tick);
 }
@@ -207,6 +244,8 @@ async function handleAudioFile(file) {
 async function boot() {
   stage = new DJStage3D(els.stageCanvas, { reducedFlash: false, density: 'high' });
   hud = new DJHudArc(els.hudCanvas);
+  setRailCollapsed(window.innerWidth <= 720);
+  setCameraMode('stage', true);
 
   window.addEventListener('resize', () => {
     if (stage) stage.resize();
@@ -258,11 +297,53 @@ function bindEvents() {
   });
   els.startReducedFlash.addEventListener('change', (e) => setReducedFlash(e.target.checked));
 
-  // Drawer toggle.
+  // Drawer, Camera & Left Action Rail toggles.
   els.controlsTabBtn.addEventListener('click', () => setDrawerOpen(!drawerOpen));
   els.drawerClose.addEventListener('click', () => setDrawerOpen(false));
   els.playPill.addEventListener('click', async () => { await engine.init(); entered = true; els.startOverlay.hidden = true; engine.togglePlay(); });
   els.fullscreenBtn.addEventListener('click', toggleFullscreen);
+  if (els.camBtn) {
+    els.camBtn.addEventListener('click', () => {
+      const idx = (CAM_ORDER.indexOf(cameraMode) + 1) % CAM_ORDER.length;
+      setCameraMode(CAM_ORDER[idx]);
+    });
+  }
+  if (els.camSelect) {
+    els.camSelect.addEventListener('change', (e) => setCameraMode(e.target.value));
+  }
+  if (els.actionRailToggle) {
+    els.actionRailToggle.addEventListener('click', () => setRailCollapsed(!railCollapsed));
+  }
+  if (els.railDrop) {
+    els.railDrop.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (engine.dropState === 'wait') engine.triggerDropHit();
+      else engine.setGlassPad(true, 0.5, 0.5);
+    });
+  }
+  if (els.railSing) {
+    els.railSing.addEventListener('pointerdown', (e) => { e.preventDefault(); engine.setSingIt(true); });
+    els.railSing.addEventListener('pointerup', () => engine.setSingIt(false));
+    els.railSing.addEventListener('pointerleave', () => engine.setSingIt(false));
+  }
+  els.actionRail?.querySelectorAll('[data-rail-fx]').forEach((b) => {
+    const fx = b.dataset.railFx;
+    const set = (on) => {
+      if (fx === 'echo') engine.setEcho(on);
+      else if (fx === 'roll') engine.setRoll(on);
+      else if (fx === 'sweep') engine.setSweep(on);
+      if (on && stage) stage.triggerHandPad(fx);
+    };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); set(true); });
+    b.addEventListener('pointerup', () => set(false));
+    b.addEventListener('pointerleave', () => set(false));
+  });
+  els.actionRail?.querySelectorAll('[data-rail-pad]').forEach((b) => {
+    b.addEventListener('click', () => {
+      engine.triggerPad(b.dataset.railPad);
+      if (stage) stage.triggerHandPad(b.dataset.railPad);
+    });
+  });
 
   // Song & Studio Sync.
   els.reloadStudioBtn.addEventListener('click', async () => {
@@ -483,6 +564,11 @@ function bindEvents() {
     if (ev.repeat) return;
     const k = String(ev.key || '').toLowerCase();
     if (k === 'v') { lookHeld = true; return; }
+    if (k === 'c') {
+      const idx = (CAM_ORDER.indexOf(cameraMode) + 1) % CAM_ORDER.length;
+      setCameraMode(CAM_ORDER[idx]);
+      return;
+    }
     if (k === 'f' && !ev.ctrlKey && !ev.metaKey) {
       // Allow F for CROWD pad during play; fullscreen via button or Alt+F.
       if (ev.altKey) { toggleFullscreen(); return; }
@@ -534,6 +620,8 @@ window.__EP_DJ_STAGE__ = {
   getState: () => ({
     entered,
     drawerOpen,
+    cameraMode,
+    railCollapsed,
     meta: engine.getMeta(),
     telemetry: lastTelemetry ? {
       playing: lastTelemetry.playing,
@@ -574,6 +662,8 @@ window.__EP_DJ_STAGE__ = {
     if (on) stage?.triggerHandPad(fx);
   },
   toggleDrawer: (open) => setDrawerOpen(open === undefined ? !drawerOpen : !!open),
+  setCameraMode: (m) => { setCameraMode(m, true); if (stage) stage.setCameraMode(m, true); },
+  setRailCollapsed: (c) => setRailCollapsed(c),
   setVibeOverride: (v) => { engine.setVibeOverride(v); if (els.vibeSelect) els.vibeSelect.value = v; },
   setReducedFlash,
   startRecording: () => engine.startRecording(),

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#070a14">
   <title>Excavationpro Live DJ Stage — 3D Crowd &amp; Festival Booth</title>
   <meta name="description" content="First-person 3D WebGL festival DJ stage connected to Excavationpro Studio. Play your unmuted studio tracks or any audio file live for a reactive 80,000-person crowd.">
-  <link rel="stylesheet" href="/music/dj/dj.css?v=2.3.0">
+  <link rel="stylesheet" href="/music/dj/dj.css?v=2.4.0">
 </head>
 <body>
   <div class="dj-root" id="djRoot">
@@ -34,6 +34,7 @@
     <nav class="dj-hud-tr" aria-label="DJ Stage controls">
       <span class="dj-look-hint">V + LOOK / WHEEL ZOOM</span>
       <button type="button" class="dj-pill-btn" id="djPlayPill" title="Play / Pause">Play</button>
+      <button type="button" class="dj-pill-btn" id="djCamBtn" title="Switch Camera View (C)"><span>Cam: Stage</span><kbd>C</kbd></button>
       <button type="button" class="dj-pill-btn accent" id="djControlsTabBtn" aria-expanded="false" aria-controls="djDrawer" title="Toggle Controls Drawer (Tab)">
         <span>Controls</span><kbd>Tab</kbd>
       </button>
@@ -41,12 +42,23 @@
       <a class="dj-pill-btn" id="djReturnStudioBtn" href="/music/?studio=1" title="Return to Excavationpro Studio">Studio</a>
     </nav>
 
-    <!-- Compact Diegetic Action Hints (bottom corners, disappears under drawer) -->
-    <div class="dj-corner-hints" aria-hidden="true">
-      <span><kbd>1</kbd> ECHO <kbd>2</kbd> ROLL <kbd>3</kbd> SWEEP</span>
-      <span><kbd>A</kbd> KICK <kbd>D</kbd> SNARE <kbd>F</kbd> CROWD <kbd>G</kbd> HEY</span>
-      <span><kbd>Q</kbd> CO2 <kbd>E</kbd> FIRE <kbd>SHIFT</kbd> SING IT <kbd>SPACE</kbd> BUILD/DROP</span>
-    </div>
+    <!-- Collapsible Left Action Sidebar (keeps booth & mixer completely unobstructed) -->
+    <aside class="dj-action-rail" id="djActionRail" aria-label="Live Performance Actions">
+      <button type="button" class="dj-rail-toggle" id="djActionRailToggle" aria-expanded="true" title="Toggle Action Sidebar">‹</button>
+      <div class="dj-rail-list">
+        <button type="button" class="dj-rail-btn gold" id="djRailDrop" title="Hold to Build / Tap to Drop (Space)"><kbd>SPC</kbd><span>DROP</span></button>
+        <button type="button" class="dj-rail-btn mint" id="djRailSing" title="Hold for Sing It (Shift)"><kbd>SHF</kbd><span>SING</span></button>
+        <button type="button" class="dj-rail-btn cyan" data-rail-fx="echo" title="Hold Echo FX (1)"><kbd>1</kbd><span>ECHO</span></button>
+        <button type="button" class="dj-rail-btn amber" data-rail-fx="roll" title="Hold Roll FX (2)"><kbd>2</kbd><span>ROLL</span></button>
+        <button type="button" class="dj-rail-btn violet" data-rail-fx="sweep" title="Hold Sweep FX (3)"><kbd>3</kbd><span>SWEEP</span></button>
+        <button type="button" class="dj-rail-btn ice" data-rail-pad="co2" title="Fire CO2 Cryo Jets (Q)"><kbd>Q</kbd><span>CO2</span></button>
+        <button type="button" class="dj-rail-btn orange" data-rail-pad="fire" title="Fire Flame Towers (E)"><kbd>E</kbd><span>FIRE</span></button>
+        <button type="button" class="dj-rail-btn" data-rail-pad="kick" title="Crowd Kick (A)"><kbd>A</kbd><span>KICK</span></button>
+        <button type="button" class="dj-rail-btn" data-rail-pad="snare" title="Crowd Snare (D)"><kbd>D</kbd><span>SNARE</span></button>
+        <button type="button" class="dj-rail-btn" data-rail-pad="crowd" title="Crowd Cheer (F)"><kbd>F</kbd><span>CROWD</span></button>
+        <button type="button" class="dj-rail-btn" data-rail-pad="hey" title="Hey Chant (G)"><kbd>G</kbd><span>HEY!</span></button>
+      </div>
+    </aside>
 
     <!-- Drop-Anywhere Audio Overlay -->
     <div class="dj-drop-overlay" id="djDropOverlay" hidden>
@@ -59,7 +71,7 @@
     <!-- Start Overlay (transparent so live animated sunset stadium shines behind it!) -->
     <div class="dj-start-overlay" id="djStartOverlay" role="dialog" aria-modal="true" aria-labelledby="djStartTitle">
       <div class="dj-start-card">
-        <p class="dj-kicker">EXCAVATIONPRO STUDIO · LIVE DJ STAGE v2.2</p>
+        <p class="dj-kicker">EXCAVATIONPRO STUDIO · LIVE DJ STAGE v2.4</p>
         <h1 id="djStartTitle">ENTER THE BOOTH</h1>
         <p class="dj-start-sub" id="djStartSub">
           Play your unmuted Studio tracks — or drop any song — live in front of 80,000 reactive fans.
@@ -167,6 +179,14 @@
         <section class="dj-section">
           <h3>Crowd &amp; Light Show</h3>
           <div class="dj-field-row">
+            <label for="djCamSelect">Camera</label>
+            <select id="djCamSelect">
+              <option value="stage" selected>Stage (Full DJ &amp; Rig)</option>
+              <option value="pov">Booth POV (1st Person)</option>
+              <option value="wide">Wide Festival Stage</option>
+            </select>
+          </div>
+          <div class="dj-field-row">
             <label for="djVibeSelect">Vibe</label>
             <select id="djVibeSelect">
               <option value="auto" selected>Auto (Analyze Song)</option>
@@ -200,6 +220,6 @@
     <div class="dj-toast" id="djToast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="/music/dj/dj-main.js?v=2.3.0"></script>
+  <script type="module" src="/music/dj/dj-main.js?v=2.4.0"></script>
 </body>
 </html>
