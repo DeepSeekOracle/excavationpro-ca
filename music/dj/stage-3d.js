@@ -736,6 +736,84 @@ function createDjBackBadgeTexture() {
   return tex;
 }
 
+function createHolodeckDiscTexture(coreHex, gridHex, rimHex) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const cx = 256, cy = 256;
+
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 250, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Bright constant luminous radial plasma glow across the entire holodeck top.
+  const rad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 252);
+  rad.addColorStop(0.0, coreHex);
+  rad.addColorStop(0.32, gridHex);
+  rad.addColorStop(0.76, rimHex);
+  rad.addColorStop(1.0, coreHex);
+  ctx.fillStyle = rad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Crisp subtle holodeck energy panel tint so grid lines pop with depth.
+  const darken = ctx.createRadialGradient(cx, cy, 40, cx, cy, 240);
+  darken.addColorStop(0.0, 'rgba(255,255,255,0.22)');
+  darken.addColorStop(0.65, 'rgba(8,14,24,0.22)');
+  darken.addColorStop(1.0, 'rgba(8,14,24,0.12)');
+  ctx.fillStyle = darken;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Glowing Holodeck Cartesian grid lines (soft bloom pass + razor-sharp core pass).
+  const step = 36;
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+  ctx.beginPath();
+  for (let p = cx % step; p < 512; p += step) {
+    ctx.moveTo(p, 0); ctx.lineTo(p, 512);
+    ctx.moveTo(0, p); ctx.lineTo(512, p);
+  }
+  ctx.stroke();
+
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.beginPath();
+  for (let p = cx % step; p < 512; p += step) {
+    ctx.moveTo(p, 0); ctx.lineTo(p, 512);
+    ctx.moveTo(0, p); ctx.lineTo(512, p);
+  }
+  ctx.stroke();
+
+  // Concentric calibration rings.
+  [85, 165, 228].forEach((r, idx) => {
+    ctx.lineWidth = idx === 2 ? 5 : 3;
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  });
+
+  // 16 short radial perimeter calibration tick marks.
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = '#ffffff';
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 212, cy + Math.sin(a) * 212);
+    ctx.lineTo(cx + Math.cos(a) * 240, cy + Math.sin(a) * 240);
+    ctx.stroke();
+  }
+
+  // White-hot outer rim highlight.
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(cx, cy, 244, 0, Math.PI * 2); ctx.stroke();
+
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createTrussSegment(len, width, axis, mat) {
   const hw = width * 0.5;
   const chordR = Math.max(0.024, width * 0.055);
@@ -842,6 +920,18 @@ export class DJStage3D {
     this.speakerCones = [];
     this.speakerRings = [];
     this.speakerStacks = [];
+    this.djBackCanvas = null;
+    this.djBackCtx = null;
+    this.djBackTex = null;
+    this.djBackTrimMats = [];
+    this.djBackGlowLight = null;
+    this.flankingWallSpeakers = [];
+    this.flankingWallConeInst = null;
+    this.flankingWallCapInst = null;
+    this.flankingWallLedInst = null;
+    this._wallConeMat4 = new THREE.Matrix4();
+    this._wallCapMat4 = new THREE.Matrix4();
+    this._wallTmpPos = new THREE.Vector3();
     this.mixerKnobs = [];
     this.masterVuL = [];
     this.masterVuR = [];
@@ -1014,6 +1104,7 @@ export class DJStage3D {
     this.buildStageDeck();
     this.buildStadiumAndWalls();
     this.buildSpeakers();
+    this.buildFlankingSpeakerWalls();
     this.buildCrowd();
     this.buildLasers();
     this.buildAdvancedLightingFX();
@@ -1175,9 +1266,10 @@ export class DJStage3D {
   buildStageDancerRisers() {
     const deckMat = new THREE.MeshStandardMaterial({ color: 0x161c28, roughness: 0.36, metalness: 0.72 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4456, roughness: 0.25, metalness: 0.88 });
+    const glowTex = createGlowDotTexture();
     const specs = [
-      { x: -2.95, z: -1.65, col: 0x38e8ff, keyCol: 0xfff0dd, rimCol: 0x38e8ff },
-      { x:  2.95, z: -1.65, col: 0xffcf5c, keyCol: 0xfff4e6, rimCol: 0xff9d42 }
+      { x: -2.95, z: -1.65, col: 0x38e8ff, coreHex: '#e6ffff', gridHex: '#4ff4ff', rimHex: '#16b8ff', keyCol: 0xfff0dd, rimCol: 0x38e8ff },
+      { x:  2.95, z: -1.65, col: 0xffcf5c, coreHex: '#fff7d6', gridHex: '#ffd262', rimHex: '#ff8e2b', keyCol: 0xfff4e6, rimCol: 0xff9d42 }
     ];
     specs.forEach((sp) => {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.90, 0.96, 0.24, 28), deckMat);
@@ -1185,23 +1277,37 @@ export class DJStage3D {
       const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.91, 0.025, 8, 32), trimMat);
       bezel.rotation.x = Math.PI / 2;
       bezel.position.set(sp.x, 0.275, sp.z);
-      const ledMat = new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.82 });
+      const ledMat = new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.9, toneMapped: false });
       const led = new THREE.Mesh(new THREE.TorusGeometry(0.89, 0.018, 8, 32), ledMat);
       led.rotation.x = Math.PI / 2;
-      led.position.set(sp.x, 0.282, sp.z);
-      const disc = new THREE.Mesh(
-        new THREE.CircleGeometry(0.86, 28),
-        new THREE.MeshStandardMaterial({ color: 0x101520, roughness: 0.22, metalness: 0.82 })
-      );
+      led.position.set(sp.x, 0.285, sp.z);
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.012, 8, 32), ledMat);
+      innerRing.rotation.x = Math.PI / 2;
+      innerRing.position.set(sp.x, 0.284, sp.z);
+      // Constantly glowing Holodeck energy platform top!
+      const holoTex = createHolodeckDiscTexture(sp.coreHex, sp.gridHex, sp.rimHex);
+      const holoMat = new THREE.MeshBasicMaterial({ map: holoTex, color: 0xffffff, toneMapped: false });
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.87, 36), holoMat);
       disc.rotation.x = -Math.PI / 2;
-      disc.position.set(sp.x, 0.281, sp.z);
+      disc.position.set(sp.x, 0.282, sp.z);
+      // Additive holodeck floor-bloom halo overlay.
+      const holoGlowMat = new THREE.MeshBasicMaterial({
+        map: glowTex, color: sp.col, transparent: true, opacity: 0.34,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+      });
+      const holoGlow = new THREE.Mesh(new THREE.CircleGeometry(0.93, 36), holoGlowMat);
+      holoGlow.rotation.x = -Math.PI / 2;
+      holoGlow.position.set(sp.x, 0.286, sp.z);
+      // Soft upward under-glow illuminating dancers' boots & legs from the Holodeck pad.
+      const underLt = new THREE.PointLight(sp.col, 2.2, 4.0, 1.35);
+      underLt.position.set(sp.x, 0.56, sp.z);
       // Dedicated warm key light in front of dancer + colorful back rim light so PBR detail pops!
       const keyLt = new THREE.PointLight(sp.keyCol, 3.8, 7.5, 1.3);
       keyLt.position.set(sp.x, 2.35, sp.z - 1.45);
       const rimLt = new THREE.PointLight(sp.rimCol, 2.6, 6.0, 1.4);
       rimLt.position.set(sp.x, 2.1, sp.z + 1.15);
-      this.scene.add(base, bezel, led, disc, keyLt, rimLt);
-      this.dancerRisers.push({ ledMat, keyLt, rimLt, x: sp.x, z: sp.z });
+      this.scene.add(base, bezel, led, innerRing, disc, holoGlow, underLt, keyLt, rimLt);
+      this.dancerRisers.push({ ledMat, holoMat, holoGlowMat, underLt, keyLt, rimLt, x: sp.x, z: sp.z, baseCol: sp.col });
     });
   }
 
@@ -1405,10 +1511,18 @@ export class DJStage3D {
       mat.opacity = clamp((isWarmStyle ? 0.08 : 0.14) + t.snareHit * 0.18 + t.bass * 0.14, 0.06, 0.48);
     });
 
-    // 7. Illuminated Dancer Risers & High-Detail Rigged GLB Dancers (AnimationMixer + BPM sync!).
+    // 7. Illuminated Holodeck Dancer Risers & High-Detail Rigged GLB Dancers (AnimationMixer + BPM sync!).
     this.dancerRisers.forEach((r, i) => {
+      const holoBoost = clamp(0.88 + t.kickHit * 0.12 + t.bass * 0.04, 0.86, 1.06);
       r.ledMat.color.copy(i === 0 ? this.curPrimary : this.curSecondary);
-      r.ledMat.opacity = clamp(0.55 + t.bass * 0.35 + t.kickHit * 0.25, 0.45, 1.0);
+      r.ledMat.opacity = clamp(0.84 + t.kickHit * 0.16, 0.82, 1.0);
+      if (r.holoMat) r.holoMat.color.setScalar(holoBoost);
+      if (r.holoGlowMat) {
+        r.holoGlowMat.opacity = clamp(0.30 + t.kickHit * 0.14 + t.bass * 0.05, 0.28, 0.50);
+      }
+      if (r.underLt) {
+        r.underLt.intensity = 2.1 + t.kickHit * 0.65 + t.bass * 0.22;
+      }
       r.rimLt.color.copy(i === 0 ? this.curPrimary : this.curSecondary);
       r.rimLt.intensity = 2.2 + t.bass * 1.8;
     });
@@ -1760,40 +1874,68 @@ export class DJStage3D {
       this.boothFrontLedMats.push({ mesh: bar, mat: m });
     }
 
-    // DJ-side equipment rack bay (power conditioners & amps with subtle glowing status LEDs).
-    const rackBay = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.62, 0.05), new THREE.MeshStandardMaterial({ color: 0x090c14, roughness: 0.5, metalness: 0.7 }));
-    rackBay.position.set(0, 0.46, -0.76);
-    this.scene.add(rackBay);
-    const rackRailColors = [0x29f58f, 0x38e8ff, 0xffcf5c, 0x29f58f];
-    for (let r = 0; r < 4; r += 1) {
-      const ry = 0.68 - r * 0.14;
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.095, 0.02), new THREE.MeshStandardMaterial({ color: 0x1e2534, metalness: 0.75, roughness: 0.35 }));
-      plate.position.set(0, ry, -0.735);
-      this.scene.add(plate);
-      const led = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.018, 0.015), new THREE.MeshBasicMaterial({ color: rackRailColors[r] }));
-      led.position.set(-0.74, ry, -0.725);
-      const led2 = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.018, 0.015), new THREE.MeshBasicMaterial({ color: 0x38e8ff }));
-      led2.position.set(0.74, ry, -0.725);
-      this.scene.add(led, led2);
-    }
+    // DJ-side glowing live visualizer & illuminated LED console bay (facing +Z toward Stage & Wide cameras!).
+    const djBackBezel = new THREE.Mesh(
+      new THREE.BoxGeometry(2.74, 0.66, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x070a12, roughness: 0.4, metalness: 0.72 })
+    );
+    djBackBezel.position.set(0, 0.47, -0.752);
+    this.scene.add(djBackBezel);
 
-    // Dual angled wedge floor monitors flanking the booth!
+    this.djBackCanvas = document.createElement('canvas');
+    this.djBackCanvas.width = 512;
+    this.djBackCanvas.height = 128;
+    this.djBackCtx = this.djBackCanvas.getContext('2d');
+    this.djBackTex = new THREE.CanvasTexture(this.djBackCanvas);
+    this.djBackTex.colorSpace = THREE.SRGBColorSpace;
+    const djBackScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.64, 0.56),
+      new THREE.MeshBasicMaterial({ map: this.djBackTex, toneMapped: false })
+    );
+    djBackScreen.position.set(0, 0.47, -0.730);
+    this.scene.add(djBackScreen);
+
+    this.djBackTrimMats = [];
+    const trimSpecs = [
+      { w: 2.70, h: 0.022, d: 0.02, x: 0, y: 0.785, z: -0.732, col: 0x2be8ff },
+      { w: 2.70, h: 0.022, d: 0.02, x: 0, y: 0.155, z: -0.732, col: 0xffcf5c },
+      { w: 0.024, h: 0.65, d: 0.02, x: -1.355, y: 0.47, z: -0.732, col: 0x2be8ff },
+      { w: 0.024, h: 0.65, d: 0.02, x:  1.355, y: 0.47, z: -0.732, col: 0xff4fd8 }
+    ];
+    trimSpecs.forEach((ts) => {
+      const m = new THREE.MeshBasicMaterial({ color: ts.col, transparent: true, opacity: 0.9, toneMapped: false });
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(ts.w, ts.h, ts.d), m);
+      bar.position.set(ts.x, ts.y, ts.z);
+      this.scene.add(bar);
+      this.djBackTrimMats.push(m);
+    });
+    this.djBackGlowLight = new THREE.PointLight(0x2be8ff, 1.5, 3.6, 1.5);
+    this.djBackGlowLight.position.set(0, 0.48, -0.45);
+    this.scene.add(this.djBackGlowLight);
+
+    // Dual angled wedge floor monitors set cleanly back behind the booth (zero clipping with dancer risers!).
     const monCabMat = new THREE.MeshStandardMaterial({ color: 0x121620, roughness: 0.55, metalness: 0.42 });
     const grilleMat = new THREE.MeshStandardMaterial({ color: 0x2b3344, roughness: 0.38, metalness: 0.8 });
     [-1, 1].forEach((side) => {
       const mon = new THREE.Group();
-      mon.position.set(side * 1.92, 0.04, -1.28);
-      mon.rotation.y = side * -0.58;
+      mon.position.set(side * 1.82, 0.04, -0.34);
+      mon.rotation.y = side * -1.70;
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.30, 0.44), monCabMat);
       body.position.y = 0.16;
       body.rotation.x = -0.46;
       const woofer = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.03, 16), grilleMat);
       woofer.rotation.x = Math.PI / 2 - 0.46;
       woofer.position.set(-0.13, 0.22, 0.18);
+      const wTrim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.118, 0.008, 6, 18),
+        new THREE.MeshBasicMaterial({ color: side < 0 ? 0x2be8ff : 0xffcf5c, transparent: true, opacity: 0.82 })
+      );
+      wTrim.rotation.x = -0.46;
+      wTrim.position.set(-0.13, 0.225, 0.194);
       const horn = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.03), grilleMat);
       horn.rotation.x = -0.46;
       horn.position.set(0.14, 0.23, 0.18);
-      mon.add(body, woofer, horn);
+      mon.add(body, woofer, wTrim, horn);
       this.scene.add(mon);
     });
 
@@ -2041,24 +2183,17 @@ export class DJStage3D {
         const cab = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.66, 0.68), cabMat);
         cab.position.y = y;
         stack.add(cab);
-        // Crowd-facing recessed acoustic grille & LED accent strip (looks pro from Drone / Rail / Crane!).
-        const backGrille = new THREE.Mesh(
-          new THREE.BoxGeometry(0.76, 0.50, 0.03),
-          new THREE.MeshStandardMaterial({ color: 0x222938, roughness: 0.42, metalness: 0.78 })
-        );
-        backGrille.position.set(0, y, -0.345);
-        const backStrip = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.025, 0.02), stripMat);
-        backStrip.position.set(0, y + 0.22, -0.36);
+        // Vertical accent corner strips on both sides.
         const backStripB = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.52, 0.03), stripMat);
         backStripB.position.set(-side * 0.45, y, -0.345);
-        stack.add(backGrille, backStrip, backStripB);
         const strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.58, 0.045), stripMat);
         strip.position.set(-side * 0.45, y, 0.34);
-        stack.add(strip);
+        stack.add(backStripB, strip);
+
+        // DJ-facing (+Z) woofer rim, glowing LED ring, excursion cone & dust cap.
         const rim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.026, 12, 26), ringMat);
         rim.position.set(0, y, 0.35);
         stack.add(rim);
-        // Glowing bass-reactive LED ring right around the woofer surround!
         const ledRingMat = new THREE.MeshBasicMaterial({
           color: side < 0 ? 0x38e8ff : 0xffcf5c,
           transparent: true, opacity: 0.45
@@ -2075,7 +2210,29 @@ export class DJStage3D {
         dustCap.position.set(0, 0.04, 0);
         cone.add(dustCap);
         stack.add(cone);
-        this.speakerCones.push(cone);
+        this.speakerCones.push({ mesh: cone, dir: 1 });
+
+        // Crowd-facing (-Z) mirrored animated woofer rim, glowing LED ring, excursion cone & dust cap!
+        const rimBack = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.026, 12, 26), ringMat);
+        rimBack.position.set(0, y, -0.35);
+        stack.add(rimBack);
+        const ledRingBackMat = new THREE.MeshBasicMaterial({
+          color: side < 0 ? 0x38e8ff : 0xffcf5c,
+          transparent: true, opacity: 0.45
+        });
+        const ledRingBack = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.011, 8, 28), ledRingBackMat);
+        ledRingBack.position.set(0, y, -0.365);
+        stack.add(ledRingBack);
+        this.speakerRings.push({ mesh: ledRingBack, mat: ledRingBackMat, row, side });
+
+        const coneBack = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.06, 0.09, 24), coneMat);
+        coneBack.rotation.x = -Math.PI / 2;
+        coneBack.position.set(0, y, -0.32);
+        const dustCapBack = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 10), capMat);
+        dustCapBack.position.set(0, 0.04, 0);
+        coneBack.add(dustCapBack);
+        stack.add(coneBack);
+        this.speakerCones.push({ mesh: coneBack, dir: -1 });
       }
       this.scene.add(stack);
       this.speakerStacks.push({ group: stack, baseScale: 0.82, stripMat });
@@ -2109,6 +2266,172 @@ export class DJStage3D {
       }
       this.scene.add(arrayGrp);
     });
+  }
+
+  buildFlankingSpeakerWalls() {
+    // Twin monumental 10-wide x 10-tall animated speaker walls flanking the stage beside the crowd (200 total!).
+    const cabMat = new THREE.MeshStandardMaterial({ color: 0x0f131c, roughness: 0.48, metalness: 0.56 });
+    const plinthMat = new THREE.MeshStandardMaterial({ color: 0x161c28, roughness: 0.52, metalness: 0.70 });
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0x6b7892, roughness: 0.24, metalness: 0.88 });
+    const coneMat = new THREE.MeshStandardMaterial({ color: 0x202838, roughness: 0.38, metalness: 0.45 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x0d111a, roughness: 0.28, metalness: 0.72 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+
+    const cols = 10;
+    const rows = 10;
+    const total = cols * rows * 2;
+    const colStep = 0.82;
+    const rowStep = 0.66;
+    const floorY = -0.78;
+    const plinthH = 0.44;
+    const row0LocalY = plinthH + 0.30; // Bottom of row 0 sits flush on plinth top!
+
+    const cabGeo = new THREE.BoxGeometry(0.76, 0.60, 0.52);
+    const rimGeo = new THREE.TorusGeometry(0.215, 0.022, 10, 20);
+    const ledGeo = new THREE.TorusGeometry(0.248, 0.013, 8, 22);
+    const coneGeo = new THREE.CylinderGeometry(0.205, 0.055, 0.08, 16);
+    coneGeo.rotateX(Math.PI / 2); // Open wide face toward local +Z (outward toward crowd).
+    const capGeo = new THREE.SphereGeometry(0.06, 10, 8);
+
+    const cabInst = new THREE.InstancedMesh(cabGeo, cabMat, total);
+    const rimInst = new THREE.InstancedMesh(rimGeo, ringMat, total);
+    const ledInst = new THREE.InstancedMesh(ledGeo, ledMat, total);
+    const coneInst = new THREE.InstancedMesh(coneGeo, coneMat, total);
+    const capInst = new THREE.InstancedMesh(capGeo, capMat, total);
+    coneInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    capInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+    this.flankingWallSpeakers = [];
+    let idx = 0;
+
+    [-1, 1].forEach((side) => {
+      const wallX = side * 10.95;
+      const wallZ = -2.2;
+      const rotY = Math.PI + side * 0.28; // Faces inward-forward toward center crowd & Drone camera!
+      const sinR = Math.sin(rotY);
+      const cosR = Math.cos(rotY);
+      const normalDir = new THREE.Vector3(sinR, 0, cosR).normalize();
+
+      // Grounded steel plinth, framing rails, top cap & vertical edge LED accent strips.
+      const frameGrp = new THREE.Group();
+      frameGrp.position.set(wallX, floorY, wallZ);
+      frameGrp.rotation.y = rotY;
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(8.56, plinthH, 0.72), plinthMat);
+      plinth.position.set(0, plinthH * 0.5, 0);
+      const topY = plinthH + rows * rowStep;
+      const topCap = new THREE.Mesh(new THREE.BoxGeometry(8.62, 0.16, 0.62), plinthMat);
+      topCap.position.set(0, topY + 0.08, 0);
+      const railH = rows * rowStep;
+      const railGeo = new THREE.BoxGeometry(0.18, railH, 0.60);
+      const railL = new THREE.Mesh(railGeo, plinthMat);
+      railL.position.set(-4.22, plinthH + railH * 0.5, 0);
+      const railR = new THREE.Mesh(railGeo, plinthMat);
+      railR.position.set(4.22, plinthH + railH * 0.5, 0);
+      const stripMat = new THREE.MeshBasicMaterial({ color: side < 0 ? 0x2be8ff : 0xffcf5c, transparent: true, opacity: 0.78, toneMapped: false });
+      const stripGeo = new THREE.BoxGeometry(0.04, railH - 0.12, 0.04);
+      const sL = new THREE.Mesh(stripGeo, stripMat); sL.position.set(-4.22, plinthH + railH * 0.5, 0.31);
+      const sR = new THREE.Mesh(stripGeo, stripMat); sR.position.set(4.22, plinthH + railH * 0.5, 0.31);
+      frameGrp.add(plinth, topCap, railL, railR, sL, sR);
+      this.scene.add(frameGrp);
+
+      const wallPos = new THREE.Vector3(wallX, floorY, wallZ);
+      const wallQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      const localVec = new THREE.Vector3();
+
+      for (let col = 0; col < cols; col += 1) {
+        // Map inner column = 0 (closest to stage) to outer column = 9.
+        const lx = side < 0 ? (col - 4.5) * colStep : (4.5 - col) * colStep;
+        for (let row = 0; row < rows; row += 1) {
+          const ly = row0LocalY + row * rowStep;
+          const basePos = localVec.set(lx, ly, 0).applyQuaternion(wallQuat).add(wallPos).clone();
+
+          // Static cabinet, rim, and LED ring matrices.
+          this.dummy.position.copy(basePos);
+          this.dummy.rotation.set(0, rotY, 0);
+          this.dummy.scale.setScalar(1);
+          this.dummy.updateMatrix();
+          cabInst.setMatrixAt(idx, this.dummy.matrix);
+
+          this.dummy.position.copy(basePos).addScaledVector(normalDir, 0.265);
+          this.dummy.updateMatrix();
+          rimInst.setMatrixAt(idx, this.dummy.matrix);
+
+          this.dummy.position.copy(basePos).addScaledVector(normalDir, 0.282);
+          this.dummy.updateMatrix();
+          ledInst.setMatrixAt(idx, this.dummy.matrix);
+
+          this.tmpColor.setHex(side < 0 ? 0x2be8ff : 0xff4fd8).multiplyScalar(0.35);
+          ledInst.setColorAt(idx, this.tmpColor);
+
+          // Initial cone & dust cap matrices.
+          this.dummy.position.copy(basePos).addScaledVector(normalDir, 0.24);
+          this.dummy.updateMatrix();
+          coneInst.setMatrixAt(idx, this.dummy.matrix);
+
+          this.dummy.position.copy(basePos).addScaledVector(normalDir, 0.28);
+          this.dummy.updateMatrix();
+          capInst.setMatrixAt(idx, this.dummy.matrix);
+
+          this.flankingWallSpeakers.push({ side, col, row, basePos, normalDir, rotY });
+          idx += 1;
+        }
+      }
+    });
+
+    cabInst.instanceMatrix.needsUpdate = true;
+    rimInst.instanceMatrix.needsUpdate = true;
+    ledInst.instanceMatrix.needsUpdate = true;
+    ledInst.instanceColor.needsUpdate = true;
+    coneInst.instanceMatrix.needsUpdate = true;
+    capInst.instanceMatrix.needsUpdate = true;
+    this.flankingWallConeInst = coneInst;
+    this.flankingWallCapInst = capInst;
+    this.flankingWallLedInst = ledInst;
+    this.scene.add(cabInst, rimInst, ledInst, coneInst, capInst);
+  }
+
+  updateFlankingSpeakerWalls(t, sec) {
+    if (!this.flankingWallConeInst || !this.flankingWallSpeakers.length) return;
+    const isDrop = t.dropState === 'wait' || t.dropState === 'build';
+    const hasFft = t.fft && t.fft.length > 0;
+    const goldColor = this._wallGoldCol || (this._wallGoldCol = new THREE.Color(0xffcf5c));
+    const ledCol = this._wallLedCol || (this._wallLedCol = new THREE.Color());
+
+    for (let i = 0; i < this.flankingWallSpeakers.length; i += 1) {
+      const sp = this.flankingWallSpeakers[i];
+      const fftAmp = hasFft
+        ? t.fft[Math.min(t.fft.length - 1, 2 + sp.col * 5)] / 255
+        : (0.28 + 0.18 * Math.sin(sec * 3.2 + sp.col * 0.7));
+      const bandBlend = sp.row < 4 ? (t.sub * 0.65 + fftAmp * 0.35) : fftAmp;
+      const colLevel = clamp(0.24 + fftAmp * 0.95 + t.kickHit * 0.28, 0.18, 1.0);
+      const rowNorm = sp.row / 9;
+
+      // LED ring matrix spectrum glow (stays faintly lit in standby so all 10x10 units read clearly!).
+      const baseCol = sp.side < 0 ? this.curPrimary : this.curSecondary;
+      if (rowNorm <= colLevel) {
+        if (sp.row >= 7 || isDrop) ledCol.copy(goldColor).lerp(baseCol, isDrop ? 0.25 : 0.35);
+        else ledCol.copy(baseCol);
+        ledCol.multiplyScalar(0.88 + t.kickHit * 0.32);
+      } else {
+        ledCol.copy(baseCol).multiplyScalar(0.22);
+      }
+      this.flankingWallLedInst.setColorAt(i, ledCol);
+
+      // Animated cone & dust-cap excursion outward along wall normal.
+      const exc = 0.24 + bandBlend * 0.055 + t.kickHit * 0.065;
+      this.dummy.position.copy(sp.basePos).addScaledVector(sp.normalDir, exc);
+      this.dummy.rotation.set(0, sp.rotY, 0);
+      this.dummy.scale.setScalar(1);
+      this.dummy.updateMatrix();
+      this.flankingWallConeInst.setMatrixAt(i, this.dummy.matrix);
+
+      this.dummy.position.copy(sp.basePos).addScaledVector(sp.normalDir, exc + 0.04);
+      this.dummy.updateMatrix();
+      this.flankingWallCapInst.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.flankingWallLedInst.instanceColor.needsUpdate = true;
+    this.flankingWallConeInst.instanceMatrix.needsUpdate = true;
+    this.flankingWallCapInst.instanceMatrix.needsUpdate = true;
   }
 
   buildCrowd() {
@@ -3615,6 +3938,119 @@ export class DJStage3D {
     this.glassTex.needsUpdate = true;
   }
 
+  redrawDjBackPanel(t, pal) {
+    if (!this.djBackCtx || !this.djBackTex) return;
+    const ctx = this.djBackCtx;
+    const W = 512, H = 128;
+    const isDrop = t.dropState === 'wait' || t.dropState === 'build';
+
+    // Deep glossy dark background with faint horizontal scanlines.
+    ctx.fillStyle = '#050812';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    for (let y = 0; y < H; y += 6) ctx.fillRect(0, y, W, 1);
+
+    // Subtle colored ambient radial backlight wash on left/right wings so camera behind DJ pops!
+    const gL = ctx.createRadialGradient(104, 64, 8, 104, 64, 120);
+    gL.addColorStop(0, isDrop ? 'rgba(255,207,84,0.34)' : 'rgba(43,232,255,0.28)');
+    gL.addColorStop(1, 'rgba(5,8,18,0)');
+    ctx.fillStyle = gL;
+    ctx.fillRect(0, 0, 220, H);
+
+    const gR = ctx.createRadialGradient(408, 64, 8, 408, 64, 120);
+    gR.addColorStop(0, isDrop ? 'rgba(255,207,84,0.34)' : 'rgba(255,79,216,0.26)');
+    gR.addColorStop(1, 'rgba(5,8,18,0)');
+    ctx.fillStyle = gR;
+    ctx.fillRect(292, 0, 220, H);
+
+    // Crisp outer wing dividers.
+    ctx.strokeStyle = isDrop ? '#ffcf54' : pal.cssPrimary;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(4, 4, W - 8, H - 8);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath();
+    ctx.moveTo(198, 8); ctx.lineTo(198, H - 8);
+    ctx.moveTo(314, 8); ctx.lineTo(314, H - 8);
+    ctx.stroke();
+
+    // Draw Left (x=12..192) & Right (x=320..500) live FFT EQ wings + oscilloscope ribbons.
+    const drawWing = (x0, width, mirror, headerLabel, barColA, barColB) => {
+      const bars = 12;
+      const bw = width / bars;
+      for (let i = 0; i < bars; i += 1) {
+        const bi = mirror ? (bars - 1 - i) : i;
+        let amp = 0.24 + 0.18 * Math.sin(t.time * 0.006 + bi * 0.7);
+        if (t.fft && t.fft.length) amp = Math.max(amp * 0.25, t.fft[Math.min(t.fft.length - 1, 2 + bi * 5)] / 255);
+        const bh = Math.max(10, clamp(amp + t.kickHit * 0.18, 0.1, 1.0) * 86);
+        const bx = x0 + i * bw + 2;
+        const by = H - 10 - bh;
+        ctx.fillStyle = bi % 2 === 0 ? barColA : barColB;
+        ctx.globalAlpha = 0.88;
+        ctx.fillRect(bx, by, bw - 4, bh);
+        // Bright peak cap line.
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.95;
+        ctx.fillRect(bx, Math.max(24, by - 4), bw - 4, 2.5);
+      }
+      ctx.globalAlpha = 1;
+
+      // Live scrolling waveform ribbon overlaid across the upper half.
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let px = 0; px <= width; px += 6) {
+        const u = px / width;
+        const waveVal = (t.timeWave && t.timeWave.length)
+          ? t.timeWave[Math.floor(u * (t.timeWave.length - 1))]
+          : Math.sin(u * 14 + t.time * 0.01) * 0.28;
+        const wy = 56 + waveVal * 32;
+        if (px === 0) ctx.moveTo(x0 + px, wy);
+        else ctx.lineTo(x0 + px, wy);
+      }
+      ctx.stroke();
+
+      // Micro-telemetry header.
+      ctx.fillStyle = '#e8f4ff';
+      ctx.font = '800 11px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(headerLabel, x0 + 2, 18);
+    };
+
+    drawWing(12, 180, false, 'DECK A · SPECTRUM', pal.cssPrimary, pal.cssAccent);
+    const modLabel = this.activeModuleMeta && this.activeModuleMeta.name
+      ? `LIVE FX · ${this.activeModuleMeta.name.toUpperCase().slice(0, 14)}`
+      : 'EXCAVATIONPRO · LIVE';
+    drawWing(320, 180, true, modLabel, pal.cssSecondary, pal.cssPrimary);
+
+    // Center pulsing beat ring & BPM readout.
+    const cx = W * 0.5, cy = H * 0.46;
+    const r = 24 + t.kickHit * 9 + t.bass * 4;
+    ctx.strokeStyle = isDrop ? '#ffcf54' : pal.cssPrimary;
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = pal.cssSecondary;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(12, r - 8), 0, Math.PI * 2); ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 18px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(Math.round(t.bpm || 120)), cx, cy - 2);
+    ctx.fillStyle = pal.cssAccent;
+    ctx.font = '700 9px ui-monospace, monospace';
+    ctx.fillText('BPM', cx, cy + 12);
+
+    // Bottom bass energy meter across center core.
+    const mW = 86;
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(cx - mW * 0.5, H - 18, mW, 7);
+    ctx.fillStyle = isDrop ? '#ffcf54' : pal.cssPrimary;
+    ctx.fillRect(cx - mW * 0.5, H - 18, mW * clamp(t.bass * 0.9 + t.kickHit * 0.3, 0.1, 1.0), 7);
+
+    this.djBackTex.needsUpdate = true;
+  }
+
   // ---- Main 60 FPS Render Loop ----
   render(t) {
     if (!t) return;
@@ -3687,9 +4123,9 @@ export class DJStage3D {
       }
     } else if (this.cameraMode === 'crane') {
       this._camDynPos.set(
-        Math.cos(sec * 0.105) * 9.2,
-        4.6 + Math.sin(sec * 0.135) * 1.3,
-        -4.8 + Math.sin(sec * 0.105) * 5.2
+        Math.cos(sec * 0.105) * 8.8,
+        4.8 + Math.sin(sec * 0.135) * 1.25,
+        -7.2 + Math.sin(sec * 0.105) * 2.3
       );
       this._camTargetVec.set(0, 1.9, -2.6);
       this.curCamPos.lerp(this._camDynPos, camLerp);
@@ -3743,9 +4179,9 @@ export class DJStage3D {
       b.mat.opacity = clamp(0.38 + amp * 0.62, 0.32, 1.0);
     });
 
-    // Animated side subwoofer stacks: cone excursion, pulsing LED bass rings, strip brightness & micro cabinet thump!
+    // Animated dual-sided stage subwoofer stacks: cone excursion (front +Z & back -Z), pulsing LED rings & micro thump!
     const punch = 0.32 + t.sub * 0.055 + t.kickHit * 0.07;
-    this.speakerCones.forEach((cone) => { cone.position.z = punch; });
+    this.speakerCones.forEach((c) => { c.mesh.position.z = c.dir * punch; });
     this.speakerRings.forEach((r) => {
       const bandLvl = r.row === 0 ? t.sub : (r.row === 1 ? t.bass : t.lowMid);
       const pulse = clamp(0.25 + bandLvl * 0.85 + t.kickHit * 0.55, 0.2, 1.0);
@@ -3758,6 +4194,20 @@ export class DJStage3D {
       st.group.scale.set(thump, st.baseScale * (1 + t.kickHit * 0.012), thump);
       st.stripMat.opacity = clamp(0.35 + t.rms * 0.65 + t.kickHit * 0.35, 0.3, 1.0);
     });
+    // Twin 10x10 animated flanking speaker walls (200 instanced woofers!).
+    this.updateFlankingSpeakerWalls(t, sec);
+    // DJ-side visualizer frame trim lights & glow.
+    if (this.djBackTrimMats && this.djBackTrimMats.length) {
+      const isDrop = t.dropState === 'wait' || t.dropState === 'build';
+      this.djBackTrimMats.forEach((m, i) => {
+        m.color.copy(isDrop ? this.tmpColor.setHex(0xffcf54) : (i % 2 === 0 ? this.curPrimary : this.curSecondary));
+        m.opacity = clamp(0.75 + t.bass * 0.2 + t.kickHit * 0.15, 0.72, 1.0);
+      });
+    }
+    if (this.djBackGlowLight) {
+      this.djBackGlowLight.color.copy(this.curPrimary);
+      this.djBackGlowLight.intensity = 1.4 + t.bass * 0.8 + t.kickHit * 0.5;
+    }
 
     // Expressive 4-mood music-driven front-row crowd choreography (CHILL / GROOVE / HYPE / PEAK)!
     const crowdHype = t.crowdHype !== undefined ? t.crowdHype : 0.35;
@@ -4165,6 +4615,7 @@ export class DJStage3D {
       this.redrawCdjScreen(this.cdjCtxL, this.cdjTexL, t, pal, false);
       this.redrawCdjScreen(this.cdjCtxR, this.cdjTexR, t, pal, true);
       this.redrawGlassPad(t, pal);
+      this.redrawDjBackPanel(t, pal);
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -4188,6 +4639,9 @@ export class DJStage3D {
       djTorsoY: this.djTorso ? this.djTorso.position.y : null,
       dancersLoaded: this.dancersLoaded,
       dancerClips: this.dancerClips,
+      speakerWallCount: this.flankingWallSpeakers.length,
+      stageSpeakerCones: this.speakerCones.length,
+      djBackVisualizerReady: Boolean(this.djBackTex),
       laserPower: Number(this.laserPower.toFixed(3)),
       showStyle: this.showStyle
     };
