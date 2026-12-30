@@ -1,9 +1,9 @@
-/* Excavationpro Studio v3.0.0 — Live DJ Show Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.0.0';
-import { DJStage3D } from './stage-3d.js?v=3.0.0';
-import { DJHudArc } from './hud-arc.js?v=3.0.0';
-import { AutoDJDirector } from './auto-dj.js?v=3.0.0';
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.0';
+/* Excavationpro Studio v3.0.1 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.0.1';
+import { DJStage3D } from './stage-3d.js?v=3.0.1';
+import { DJHudArc } from './hud-arc.js?v=3.0.1';
+import { AutoDJDirector } from './auto-dj.js?v=3.0.1';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.1';
 
 const $ = (id) => document.getElementById(id);
 
@@ -114,6 +114,8 @@ let autoDj = null;
 let moduleCtx = null;
 let draggingModule = false;
 let lastNonModuleCam = 'stage';
+let userChoseMode = null;
+let bootLoadPromise = null;
 
 let stage = null;
 let hud = null;
@@ -398,6 +400,10 @@ async function boot() {
     onXY: (x, y) => engine.setVisualModuleXY(x, y)
   });
 
+  // Bind controls & start the live 3D animation loop immediately (never block on audio/network!).
+  bindEvents();
+  rafId = requestAnimationFrame(tick);
+
   // Preload default visual FX module cleanly so 3D mix board glass displays live module art immediately!
   engine.setVisualModule('stereo-orbit', null, 0.52).then((st) => syncModuleUi(st)).catch(() => {});
 
@@ -406,28 +412,6 @@ async function boot() {
     if (hud) hud.resize();
     resizeModuleCanvas();
   });
-
-  // Support launching straight into Endless Radio mode via /music/dj/?mode=radio(&track=sha256)!
-  const params = new URLSearchParams(window.location.search);
-  const wantRadio = params.get('mode') === 'radio';
-  const startTrackSha = params.get('track') || null;
-  if (wantRadio) {
-    try {
-      await engine.startRadioMode({ filter: 'music', startSha: startTrackSha, autoPlay: false });
-      showToast('Endless Radio ready — click to go live!', 2800);
-    } catch (e) { console.warn(e); }
-  } else {
-    // Always check for an active Studio unmuted-track handoff BEFORE starting the heavy 3D loop!
-    let loaded = null;
-    try { loaded = await engine.loadFromStudioHandoff(false); } catch (e) { loaded = null; }
-    if (!loaded) {
-      try { await engine.loadDemo('knock', false); } catch (e) { console.error(e); }
-    }
-  }
-  syncMetaUi();
-
-  // Start animation loop now that the song is ready behind the start card!
-  rafId = requestAnimationFrame(tick);
 
   // BroadcastChannel listener for live refreshes from Studio.
   if (typeof window.BroadcastChannel === 'function') {
@@ -445,7 +429,30 @@ async function boot() {
     };
   }
 
-  bindEvents();
+  // Support launching straight into Endless Radio mode via /music/dj/?mode=radio(&track=sha256)!
+  const params = new URLSearchParams(window.location.search);
+  const wantRadio = params.get('mode') === 'radio';
+  const startTrackSha = params.get('track') || null;
+  bootLoadPromise = (async () => {
+    if (wantRadio) {
+      try {
+        await engine.startRadioMode({ filter: 'music', startSha: startTrackSha, autoPlay: false });
+        if (!userChoseMode) {
+          syncMetaUi();
+          showToast('Endless Radio ready — click to go live!', 2800);
+        }
+      } catch (e) { console.warn(e); }
+    } else {
+      // Check for an active Studio unmuted-track handoff in the background (non-blocking!).
+      const cancelled = () => userChoseMode === 'radio';
+      let loaded = null;
+      try { loaded = await engine.loadFromStudioHandoff(false, cancelled); } catch (e) { loaded = null; }
+      if (!loaded && !cancelled()) {
+        try { await engine.loadDemo('knock', false, cancelled); } catch (e) { console.error(e); }
+      }
+      if (!cancelled()) syncMetaUi();
+    }
+  })();
 }
 
 let pendingRefreshResolve = null;
@@ -453,28 +460,42 @@ let pendingRefreshResolve = null;
 function bindEvents() {
   // Start overlay (Go Live with current Studio/Demo OR Endless Radio DJ Show).
   els.enterBtn.addEventListener('click', async () => {
+    userChoseMode = 'live';
     setReducedFlash(els.startReducedFlash.checked);
-    await engine.init();
     entered = true;
     els.startOverlay.hidden = true;
-    if (engine.trackSource === 'radio') await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', startSha: engine.radioCurrentTrack?.sha256 || null, autoPlay: true });
-    else engine.play();
+    await engine.init(true);
+    if (engine.trackSource === 'radio') {
+      await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', startSha: engine.radioCurrentTrack?.sha256 || null, autoPlay: true, fromGesture: true });
+    } else {
+      if (!engine.mixBuffer && bootLoadPromise) {
+        showToast('Finishing audio load…', 2400);
+        await bootLoadPromise;
+      }
+      if (!engine.mixBuffer) {
+        try { await engine.loadDemo('knock', false); } catch (e) { console.error(e); }
+      }
+      engine.play();
+    }
+    syncMetaUi();
     showToast('Press M for full-screen Module Visuals · C to switch Cameras!', 3600);
   });
   els.enterRadioBtn?.addEventListener('click', async () => {
+    userChoseMode = 'radio';
     setReducedFlash(els.startReducedFlash.checked);
-    await engine.init();
     entered = true;
     els.startOverlay.hidden = true;
+    await engine.init(true);
     showToast('Tuning into Endless Hugging Face Radio…', 2600);
-    await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', startSha: engine.radioCurrentTrack?.sha256 || null, autoPlay: true });
+    await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', startSha: engine.radioCurrentTrack?.sha256 || null, autoPlay: true, fromGesture: true });
+    syncMetaUi();
   });
   els.startReducedFlash.addEventListener('change', (e) => setReducedFlash(e.target.checked));
 
   // Drawer, Camera, Full-Screen Module & Endless Radio Controls.
   els.controlsTabBtn.addEventListener('click', () => setDrawerOpen(!drawerOpen));
   els.drawerClose.addEventListener('click', () => setDrawerOpen(false));
-  els.playPill.addEventListener('click', async () => { await engine.init(); entered = true; els.startOverlay.hidden = true; engine.togglePlay(); });
+  els.playPill.addEventListener('click', async () => { await engine.init(true); entered = true; els.startOverlay.hidden = true; engine.togglePlay(); });
   els.fullscreenBtn.addEventListener('click', toggleFullscreen);
   els.modulePill?.addEventListener('click', () => {
     setCameraMode(cameraMode === 'module' ? lastNonModuleCam : 'module');
@@ -538,10 +559,13 @@ function bindEvents() {
 
   // Endless Radio & Auto DJ buttons inside drawer.
   els.startRadioBtn?.addEventListener('click', async () => {
+    userChoseMode = 'radio';
     entered = true;
     els.startOverlay.hidden = true;
+    await engine.init(true);
     showToast('Starting Endless Radio DJ Show…', 2400);
-    await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', autoPlay: true });
+    await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', autoPlay: true, fromGesture: true });
+    syncMetaUi();
   });
   els.radioPrevBtn?.addEventListener('click', async () => { autoDj?.notifyManualInteraction(); await engine.prevRadioTrack(); });
   els.radioNextBtn?.addEventListener('click', async () => { autoDj?.notifyManualInteraction(); await engine.nextRadioTrack(3.2); });
@@ -625,7 +649,7 @@ function bindEvents() {
   });
 
   // Transport & BPM.
-  els.playBtn.addEventListener('click', async () => { await engine.init(); engine.togglePlay(); });
+  els.playBtn.addEventListener('click', async () => { await engine.init(true); engine.togglePlay(); });
   els.restartBtn.addEventListener('click', () => engine.restart());
   els.brakeBtn.addEventListener('pointerdown', () => engine.setBrake(true));
   els.brakeBtn.addEventListener('pointerup', () => engine.setBrake(false));
@@ -686,7 +710,7 @@ function bindEvents() {
 
   // Recording.
   els.recBtn.addEventListener('click', async () => {
-    await engine.init();
+    await engine.init(true);
     if (engine.recording) engine.stopRecording();
     else engine.startRecording();
   });
@@ -901,7 +925,7 @@ window.__EP_DJ_STAGE__ = {
     } : null,
     diagnostics: stage ? stage.getDiagnostics() : null
   }),
-  enter: async () => { if (!entered) { await engine.init(); entered = true; els.startOverlay.hidden = true; engine.play(); } },
+  enter: async () => { if (!entered) { await engine.init(true); entered = true; els.startOverlay.hidden = true; engine.play(); } },
   loadDemo: (id) => engine.loadDemo(id, true),
   setGlassPad: (down, x, y) => engine.setGlassPad(down, x, y),
   forceTension: (v) => { engine.tension = v; engine.dropState = 'build'; engine.fx.glassDown = true; },

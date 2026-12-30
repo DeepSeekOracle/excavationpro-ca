@@ -5,8 +5,8 @@
    BPM detection, XY Glass build/drop countdown, ECHO/ROLL/SWEEP/SING IT FX,
    live pyro/crowd one-shots, auto-vibe analyzer, and live set PCM WAV recording. */
 
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.0';
-import { RadioCatalogLoader } from './radio-loader.js?v=3.0.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.1';
+import { RadioCatalogLoader } from './radio-loader.js?v=3.0.1';
 
 const HANDOFF_DB_NAME = 'epstudio-dj-handoff';
 const HANDOFF_DB_VERSION = 1;
@@ -712,11 +712,17 @@ export class DJAudioEngine {
     this.onEvent(type, payload);
   }
 
-  async init() {
+  async resumeContext(timeoutMs = 400) {
+    if (!this.ctx || this.ctx.state !== 'suspended') return;
+    await Promise.race([
+      this.ctx.resume().catch(() => {}),
+      new Promise((r) => window.setTimeout(r, timeoutMs))
+    ]);
+  }
+
+  async init(fromGesture = false) {
     if (this.initialized) {
-      if (this.ctx.state === 'suspended') {
-        try { await this.ctx.resume(); } catch (e) { /* ok */ }
-      }
+      if (fromGesture) await this.resumeContext(400);
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -878,9 +884,7 @@ export class DJAudioEngine {
 
     this.updateEchoTimes();
     this.initialized = true;
-    if (this.ctx.state === 'suspended') {
-      try { await this.ctx.resume(); } catch (e) { /* will resume on gesture */ }
-    }
+    if (fromGesture) await this.resumeContext(400);
   }
 
   async detectBpm(buffer) {
@@ -923,13 +927,15 @@ export class DJAudioEngine {
     return buf;
   }
 
-  async loadDemo(id = 'knock', autoPlay = false) {
+  async loadDemo(id = 'knock', autoPlay = false, shouldCancel = null) {
     await this.init();
+    if (shouldCancel && shouldCancel()) return null;
     const def = DEMO_TRACKS.find((d) => d.id === id) || DEMO_TRACKS[0];
     const wasPlaying = this.playing;
+    const buf = await synthDemoTrack(def, this.ctx.sampleRate);
+    if (shouldCancel && shouldCancel()) return null;
     this.pause();
     this.stopRadioDecks();
-    const buf = await synthDemoTrack(def, this.ctx.sampleRate);
     this.mixBuffer = buf;
     this.mixPeaks = computeTriBandPeaks(buf, 320);
     this.stemBuffers = [];
@@ -991,8 +997,9 @@ export class DJAudioEngine {
     return out;
   }
 
-  async loadFromStudioHandoff(autoPlay = false) {
+  async loadFromStudioHandoff(autoPlay = false, shouldCancel = null) {
     await this.init();
+    if (shouldCancel && shouldCancel()) return null;
     let payload = null;
     let mixL = null;
     let mixR = null;
@@ -1052,6 +1059,7 @@ export class DJAudioEngine {
       }
     }
     if (!payload || !mixL || !payload.length) return null;
+    if (shouldCancel && shouldCancel()) return null;
 
     this.pause();
     this.stopRadioDecks();
@@ -1096,8 +1104,8 @@ export class DJAudioEngine {
     if (!meta) return null;
     if (this.modRegistry.has(id)) return this.modRegistry.get(id);
     const [jsonRes, entry] = await Promise.all([
-      fetch(`/music/modules/${id}/module.json?v=3.0.0`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      import(`/music/modules/${id}/index.js?v=3.0.0`)
+      fetch(`/music/modules/${id}/module.json?v=3.0.1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      import(`/music/modules/${id}/index.js?v=3.0.1`)
     ]);
     const rec = { meta, manifest: jsonRes, entry };
     this.modRegistry.set(id, rec);
@@ -1261,8 +1269,8 @@ export class DJAudioEngine {
     this.radioPeaksWriteIdx = 0;
   }
 
-  async startRadioMode({ filter = 'music', startSha = null, autoPlay = true } = {}) {
-    if (!this.initialized && autoPlay) await this.init();
+  async startRadioMode({ filter = 'music', startSha = null, autoPlay = true, fromGesture = false } = {}) {
+    if (!this.initialized && autoPlay) await this.init(fromGesture || autoPlay);
     this.stopActiveSources();
     this.radioCatalog.setFilter(filter);
     const info = await this.radioCatalog.load();
@@ -1321,18 +1329,6 @@ export class DJAudioEngine {
       }
       deck.audio.currentTime = 0;
       if (autoPlay && this.ctx) {
-        if (this.ctx.state === 'suspended') {
-          try { await this.ctx.resume(); } catch (e) { /* ok */ }
-        }
-        try {
-          await deck.audio.play();
-          this.playing = true;
-        } catch (err) {
-          console.warn('[DJ Radio] autoplay/stream blocked:', err);
-          if (token === this.radioLoadToken) {
-            this.playing = false;
-          }
-        }
         const now = this.ctx.currentTime;
         deck.gainNode.gain.cancelScheduledValues(now);
         if (fadeInSec > 0.05) {
@@ -1341,6 +1337,8 @@ export class DJAudioEngine {
         } else {
           deck.gainNode.gain.setValueAtTime(1.0, now);
         }
+        await this.resumeContext(350);
+        this.playing = true;
       }
     }
 
@@ -1360,6 +1358,19 @@ export class DJAudioEngine {
       count: this.radioTrackCount,
       pool: this.radioCatalog.getPoolInfo()
     });
+
+    if (autoPlay && this.ctx && deck) {
+      deck.audio.play().catch((err) => {
+        console.warn('[DJ Radio] autoplay/stream blocked:', err);
+        if (token !== this.radioLoadToken || !this.radioMode) return;
+        if (err && err.name === 'NotAllowedError') {
+          this.playing = false;
+          this.emit('transport', { playing: false });
+        } else {
+          this.nextRadioTrack(0.5);
+        }
+      });
+    }
   }
 
   async nextRadioTrack(crossfadeSec = 4.2) {
@@ -1392,7 +1403,7 @@ export class DJAudioEngine {
       inDeck.audio.src = next.stream_url;
     }
     try { inDeck.audio.currentTime = 0; } catch (e) { /* ok */ }
-    try { await inDeck.audio.play(); } catch (e) { /* ok */ }
+    inDeck.audio.play().catch(() => {});
 
     // Smooth equal-power crossfade curve!
     const steps = 16;
