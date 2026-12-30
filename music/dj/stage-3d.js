@@ -655,7 +655,7 @@ function createFemaleSilhouetteGeo(handsUp = false) {
 
 const CAMERA_PRESETS = {
   stage: { pos: [0.88, 2.34, 1.82], yaw: 0.16, pitch: -0.25, fov: 65, label: 'Stage' },
-  drone: { dynamic: true, pos: [6.0, 5.6, -17.5], target: [0, 2.6, -1.2], fov: 58, label: 'Drone' },
+  drone: { dynamic: true, pos: [4.5, 4.8, -14.8], target: [0, 2.6, -1.2], fov: 58, label: 'Drone' },
   crane: { dynamic: true, pos: [8.5, 4.8, -5.5], target: [0, 1.9, -2.6], fov: 60, label: 'Crane' },
   rail:  { dynamic: true, pos: [0.0, 1.55, -7.6], target: [0, 2.3, -1.0], fov: 62, label: 'Rail' },
   pov:   { pos: [0.0,  1.84, 0.22], yaw: 0.0,  pitch: -0.175, fov: 62, label: 'POV' },
@@ -3215,11 +3215,11 @@ export class DJStage3D {
 
     if (this.cameraMode === 'drone') {
       this._camDynPos.set(
-        Math.sin(sec * 0.125) * 12.2,
-        5.4 + Math.sin(sec * 0.165) * 1.65,
-        -17.8 + Math.cos(sec * 0.095) * 4.2
+        Math.sin(sec * 0.13) * 5.6,
+        4.6 + Math.sin(sec * 0.17) * 1.45,
+        -14.8 + Math.cos(sec * 0.10) * 3.0
       );
-      this._camTargetVec.set(Math.sin(sec * 0.08) * 1.2, 2.65, -1.2);
+      this._camTargetVec.set(Math.sin(sec * 0.08) * 1.0, 2.65, -1.2);
       this.curCamPos.lerp(this._camDynPos, camLerp);
       this._camLookMat.lookAt(this.curCamPos, this._camTargetVec, this._camUp);
       this._targetQuat.setFromRotationMatrix(this._camLookMat);
@@ -3230,9 +3230,9 @@ export class DJStage3D {
       }
     } else if (this.cameraMode === 'crane') {
       this._camDynPos.set(
-        Math.cos(sec * 0.105) * 10.2,
-        4.7 + Math.sin(sec * 0.135) * 1.35,
-        -5.2 + Math.sin(sec * 0.105) * 6.4
+        Math.cos(sec * 0.105) * 9.2,
+        4.6 + Math.sin(sec * 0.135) * 1.3,
+        -4.8 + Math.sin(sec * 0.105) * 5.2
       );
       this._camTargetVec.set(0, 1.9, -2.6);
       this.curCamPos.lerp(this._camDynPos, camLerp);
