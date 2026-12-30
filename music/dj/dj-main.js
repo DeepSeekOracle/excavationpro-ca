@@ -1,10 +1,10 @@
-/* Excavationpro Studio v3.3.0 — Live DJ Show Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.3.0';
-import { DJStage3D } from './stage-3d.js?v=3.3.0';
-import { DJHudArc } from './hud-arc.js?v=3.3.0';
-import { AutoDJDirector } from './auto-dj.js?v=3.3.0';
-import { LygoTvFeed } from './lygo-tv-feed.js?v=3.3.0';
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.3.0';
+/* Excavationpro Studio v3.4.0 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.4.0';
+import { DJStage3D } from './stage-3d.js?v=3.4.0';
+import { DJHudArc } from './hud-arc.js?v=3.4.0';
+import { AutoDJDirector } from './auto-dj.js?v=3.4.0';
+import { LygoTvFeed } from './lygo-tv-feed.js?v=3.4.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.4.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -35,6 +35,11 @@ const els = {
   enterRadioBtn: $('djEnterRadioBtn'),
   modulePill: $('djModulePill'),
   dronePill: $('djDronePill'),
+  tvPill: $('djTvPill'),
+  nowBanner: $('djNowBanner'),
+  nowKicker: $('djNowKicker'),
+  nowTitle: $('djNowTitle'),
+  nowMeta: $('djNowMeta'),
   moodBadge: $('djMoodBadge'),
   trackTitle: $('djTrackTitle'),
   bpmBadge: $('djBpmBadge'),
@@ -83,6 +88,7 @@ const els = {
   padSingIt: $('djPadSingIt'),
   vibeSelect: $('djVibeSelect'),
   screenModeSelect: $('djScreenModeSelect'),
+  qualitySelect: $('djQualitySelect'),
   nextTvBtn: $('djNextTvBtn'),
   nextVisBtn: $('djNextVisBtn'),
   tvStatus: $('djTvStatus'),
@@ -98,7 +104,8 @@ const engine = new DJAudioEngine({
   onEvent(type, payload) {
     if (type === 'track-loaded' || type === 'mixer-mode' || type === 'bpm' || type === 'transport') {
       if (type === 'track-loaded' && stage) {
-        stage.nextWallVisualizer(engine.trackTitle || '');
+        const wv = stage.nextWallVisualizer(engine.trackTitle || '');
+        if (entered) showNowPlayingBanner(engine.trackTitle, engine.bpm, engine.vibe, wv ? wv.name : '');
       }
       syncMetaUi();
     } else if (type === 'recording') {
@@ -116,7 +123,13 @@ const engine = new DJAudioEngine({
           const scrTxt = wallVis ? ` · Screen: ${wallVis.name}` : '';
           showToast(`${payload.track.title} · FX: ${picked.name}${scrTxt}`, 3000);
         }
+        // Subtle director camera cut on each new Endless Radio song!
+        if (autoDj.enabled && autoDj.autoCam && cameraMode !== 'module' && performance.now() - autoDj.lastManualAt > 12000) {
+          autoDj.camIdx = (autoDj.camIdx + 1) % autoDj.camCycle.length;
+          setCameraMode(autoDj.camCycle[autoDj.camIdx], true);
+        }
       }
+      showNowPlayingBanner(payload.track?.title || engine.trackTitle, engine.bpm, payload.vibe || engine.vibe, wallVis ? wallVis.name : '');
       syncMetaUi();
     } else if (type === 'radio-error') {
       showToast(payload.message || 'Could not load radio stream.');
@@ -137,6 +150,7 @@ let hud = null;
 let rafId = 0;
 let drawerOpen = false;
 let toastTimer = 0;
+let nowBannerTimer = 0;
 let lookHeld = false;
 let draggingGlass = false;
 let draggingLook = false;
@@ -243,6 +257,24 @@ function showToast(msg, ms = 2400) {
   els.toast.hidden = false;
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => { els.toast.hidden = true; }, ms);
+}
+
+function showNowPlayingBanner(title, bpm, vibe, screenName = '', ms = 3800) {
+  if (!els.nowBanner) return;
+  if (els.nowKicker) els.nowKicker.textContent = tvFeed && tvFeed.getState().active ? 'NOW PLAYING · LYGO TV ON AIR' : 'NOW PLAYING';
+  if (els.nowTitle) els.nowTitle.textContent = String(title || 'LIVE SHOW').slice(0, 32);
+  if (els.nowMeta) {
+    const parts = [`${Math.round(bpm || 120)} BPM`, String(vibe || 'EDM').toUpperCase()];
+    if (screenName) parts.push(screenName);
+    els.nowMeta.textContent = parts.join(' · ');
+  }
+  els.nowBanner.hidden = false;
+  els.nowBanner.classList.add('show');
+  window.clearTimeout(nowBannerTimer);
+  nowBannerTimer = window.setTimeout(() => {
+    els.nowBanner.classList.remove('show');
+    els.nowBanner.hidden = true;
+  }, ms);
 }
 
 function setDrawerOpen(open) {
@@ -403,17 +435,21 @@ async function handleAudioFile(file) {
 }
 
 function syncTvUi(tvSt) {
-  if (!els.tvStatus) return;
   const st = tvSt || (tvFeed ? tvFeed.getState() : null);
   if (!st) return;
+  if (els.tvPill) els.tvPill.classList.toggle('active', Boolean(st.active));
+  if (!els.tvStatus) return;
   const link = '<a href="/sources/" target="_blank" rel="noopener noreferrer">LYGO TV Portal ↗</a>';
   if (st.active && st.channelTitle) {
     const safeTitle = String(st.channelTitle).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    els.tvStatus.innerHTML = `ON AIR (Silent): <strong>${safeTitle}</strong> · ${link}`;
+    const lay = st.layout === 'rear-tv' ? 'Split Rear' : (st.layout === 'side-tv' ? 'Split Sides' : 'All Screens');
+    els.tvStatus.innerHTML = `ON AIR (${lay}, Silent): <strong>${safeTitle}</strong> · ${link}`;
   } else if (st.status === 'tuning' || st.status === 'loading-catalog') {
     els.tvStatus.innerHTML = `Tuning silent LYGO TV… (${st.poolSize} ch ready) · ${link}`;
   } else if (st.mode === 'visuals') {
     els.tvStatus.innerHTML = `Screens: Concert Visualizers Only · ${link}`;
+  } else if (st.mode === 'split') {
+    els.tvStatus.innerHTML = `Screens: Split Broadcast (${st.poolSize ? `${st.poolSize} ch loaded` : 'tuning'}) · ${link}`;
   } else {
     els.tvStatus.innerHTML = `Screens: Auto Mix (${st.poolSize ? `${st.poolSize} ch loaded` : 'visuals active'}) · ${link}`;
   }
@@ -427,7 +463,8 @@ async function boot() {
   if (els.moduleCanvas) moduleCtx = els.moduleCanvas.getContext('2d');
   renderModulePills();
   resizeModuleCanvas();
-  setRailCollapsed(window.innerWidth <= 720);
+  // Collapse left FX action rail by default so the entire left Holodeck dancer pad stays unobstructed!
+  setRailCollapsed(true);
   setCameraMode('stage', true);
 
   autoDj = new AutoDJDirector({
@@ -547,6 +584,12 @@ function bindEvents() {
   els.dronePill?.addEventListener('click', () => {
     autoDj?.notifyManualInteraction();
     setCameraMode(cameraMode === 'drone' ? 'stage' : 'drone');
+  });
+  els.tvPill?.addEventListener('click', async () => {
+    tvFeed?.start();
+    if (els.screenModeSelect && els.screenModeSelect.value === 'visuals') els.screenModeSelect.value = 'mix';
+    const ch = await tvFeed?.nextChannel();
+    if (ch) showToast(`Tuning silent TV: ${ch.title}`, 2200);
   });
   els.dockStageBtn?.addEventListener('click', () => setCameraMode(lastNonModuleCam));
   els.dockPrevBtn?.addEventListener('click', async () => { autoDj?.notifyManualInteraction(); await engine.prevRadioTrack(); });
@@ -759,11 +802,15 @@ function bindEvents() {
 
   // Show settings.
   els.vibeSelect.addEventListener('change', (e) => engine.setVibeOverride(e.target.value));
+  els.qualitySelect?.addEventListener('change', (e) => {
+    const eff = stage?.setQuality(e.target.value);
+    showToast(`Render quality: ${String(eff || e.target.value).toUpperCase()}`, 1800);
+  });
   els.screenModeSelect?.addEventListener('change', (e) => {
     const mode = e.target.value;
     tvFeed?.start();
     tvFeed?.setMode(mode);
-    showToast(mode === 'tv' ? 'Screens: LYGO TV Live (Silent)' : (mode === 'visuals' ? 'Screens: Visualizers Only' : 'Screens: Auto Mix (Visuals + LYGO TV)'), 2200);
+    showToast(mode === 'split' ? 'Screens: Split Broadcast (TV + Visuals)' : (mode === 'tv' ? 'Screens: LYGO TV Live (Silent)' : (mode === 'visuals' ? 'Screens: Visualizers Only' : 'Screens: Auto Mix (Visuals + LYGO TV)')), 2200);
   });
   els.nextTvBtn?.addEventListener('click', async () => {
     tvFeed?.start();
@@ -919,6 +966,12 @@ function bindEvents() {
       setCameraMode(cameraMode === 'module' ? lastNonModuleCam : 'module');
       return;
     }
+    if (k === 't') {
+      tvFeed?.start();
+      if (els.screenModeSelect && els.screenModeSelect.value === 'visuals') els.screenModeSelect.value = 'mix';
+      tvFeed?.nextChannel().then((ch) => { if (ch) showToast(`Tuning silent TV: ${ch.title}`, 2200); });
+      return;
+    }
     if (k === 'f' && !ev.ctrlKey && !ev.metaKey) {
       // Allow F for CROWD pad during play; fullscreen via button or Alt+F.
       if (ev.altKey) { toggleFullscreen(); return; }
@@ -1026,8 +1079,11 @@ window.__EP_DJ_STAGE__ = {
   setWallVisualizer: (v) => stage ? stage.setWallVisualizer(v) : null,
   getWallVisualizers: () => stage ? stage.getWallVisualizers() : [],
   setScreenMode: (m) => { tvFeed?.start(); tvFeed?.setMode(m); if (els.screenModeSelect) els.screenModeSelect.value = m; },
+  setTvLayout: (l) => { if (tvFeed) tvFeed.setLayout(l); },
   nextTvChannel: () => { tvFeed?.start(); return tvFeed?.nextChannel(); },
   getTvState: () => tvFeed ? tvFeed.getState() : null,
+  setQuality: (q) => { const eff = stage?.setQuality(q); if (els.qualitySelect) els.qualitySelect.value = q; return eff; },
+  showNowBanner: (title, bpm, vibe, scr) => showNowPlayingBanner(title, bpm, vibe, scr),
   setMoonPhase: (p) => { if (stage) stage.setMoonPhase(p); },
   triggerFirework: () => { if (stage) stage.spawnFireworkBurst(); },
   setAutoDj: (on) => { if (autoDj) { autoDj.setEnabled(on); if (els.autoDjToggle) els.autoDjToggle.checked = !!on; } },

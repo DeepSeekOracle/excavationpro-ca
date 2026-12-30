@@ -1,9 +1,10 @@
-/* Excavationpro Studio v3.3.0 — Silent Live LYGO TV Feed
+/* Excavationpro Studio v3.4.0 — Silent Live LYGO TV Feed
    Pulls public All-Ages HTTPS HLS channels directly from /sources/catalog.json
    (fallback /LYGOTV/catalog.json), plays them 100% silently offscreen via hls.js
-   (same-origin MSE blob so WebGL canvas textures never taint), verifies every
-   frame with a 4x4 SecurityError probe, and organically mixes/rotates random
-   working channels onto the 3 big stadium LED screens. */
+   (same-origin MSE blob so WebGL canvas textures never taint), prioritizes music
+   videos/concerts/scenic feeds over talking-head news, verifies every frame with
+   a 4x4 SecurityError probe, and organically rotates channels & split layouts
+   across the 3 big stadium LED screens. */
 
 const HLS_CDN = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js';
 const CATALOG_URLS = ['/sources/catalog.json', '/LYGOTV/catalog.json'];
@@ -11,6 +12,7 @@ const FAST_BOUQUETS = ['src_stingray', 'relax', 'ftv_music'];
 const LAZY_BOUQUETS = ['music', 'outdoor', 'science', 'travel', 'ftv_docs', 'culture', 'ftv_usa', 'entertainment'];
 const MAX_POOL = 250;
 const ADULT_RE = /\b(xxx|adult|nsfw|porn|porno|hentai|18\s*\+|mature|erotic|playboy)\b/i;
+const NEWS_TALK_RE = /\b(news|bloomberg|cnbc|biz tv|parliament|legislative|c-span|weather|press tv|rt |france 24|euronews|dw |al jazeera|cnn|fox business|sky news|gb news|talk)\b/i;
 const SKIP_TAG_RE = /\[(geo-?blocked|not 24\/7|offline)\]/i;
 
 let hlsLoadPromise = null;
@@ -103,6 +105,10 @@ function parseM3uEntries(text, bouquetId) {
       pendingInfo = '';
       continue;
     }
+    if (NEWS_TALK_RE.test(`${title} ${rawGroup}`)) {
+      pendingInfo = '';
+      continue;
+    }
     out.push({ title, url: l, group: rawGroup || bouquetId, bouquetId });
     pendingInfo = '';
   }
@@ -111,7 +117,9 @@ function parseM3uEntries(text, bouquetId) {
 
 export class LygoTvFeed {
   constructor(opts = {}) {
-    this.mode = ['mix', 'tv', 'visuals'].includes(opts.mode) ? opts.mode : 'mix';
+    this.mode = ['mix', 'split', 'tv', 'visuals'].includes(opts.mode) ? opts.mode : 'mix';
+    this.tvLayout = 'rear-tv'; // 'rear-tv' | 'side-tv' | 'all-tv'
+    this._layoutIdx = 0;
     this.onChange = typeof opts.onChange === 'function' ? opts.onChange : () => {};
 
     this.started = false;
@@ -263,6 +271,29 @@ export class LygoTvFeed {
     return this.catalogPromise;
   }
 
+  setLayout(layout) {
+    if (['rear-tv', 'side-tv', 'all-tv'].includes(layout)) {
+      this.tvLayout = layout;
+      this._emitChange();
+    }
+    return this.tvLayout;
+  }
+
+  _advanceLayoutForMode() {
+    if (this.mode === 'tv') {
+      this.tvLayout = 'all-tv';
+    } else if (this.mode === 'split') {
+      const seq = ['rear-tv', 'side-tv'];
+      this._layoutIdx = (this._layoutIdx + 1) % seq.length;
+      this.tvLayout = seq[this._layoutIdx];
+    } else {
+      const seq = ['rear-tv', 'side-tv', 'all-tv'];
+      this._layoutIdx = (this._layoutIdx + 1) % seq.length;
+      this.tvLayout = seq[this._layoutIdx];
+    }
+    return this.tvLayout;
+  }
+
   start() {
     if (this.started || this.destroyed) return;
     this.started = true;
@@ -274,18 +305,20 @@ export class LygoTvFeed {
     }
     this._ensureCatalog().then(() => {
       if (this.destroyed || this.mode === 'visuals') return;
-      if (this.mode === 'tv' && !this.tuning && !this.frameReady) {
+      if ((this.mode === 'tv' || this.mode === 'split') && !this.tuning && !this.frameReady) {
         this.inTvSegment = true;
+        this.tvLayout = this.mode === 'tv' ? 'all-tv' : 'rear-tv';
         this.nextSwitchAt = performance.now() + randRange(120000, 180000);
         this.nextChannel();
       }
     });
     if (this.mode === 'mix') {
       this.inTvSegment = false;
-      this.nextSwitchAt = now + randRange(28000, 40000);
+      this.nextSwitchAt = now + randRange(24000, 36000);
       this.status = 'visuals-wait';
-    } else if (this.mode === 'tv') {
+    } else {
       this.inTvSegment = true;
+      this.tvLayout = this.mode === 'tv' ? 'all-tv' : 'rear-tv';
       this.nextSwitchAt = now + randRange(120000, 180000);
       this.status = 'tuning';
     }
@@ -293,7 +326,7 @@ export class LygoTvFeed {
   }
 
   setMode(mode) {
-    const next = ['mix', 'tv', 'visuals'].includes(mode) ? mode : 'mix';
+    const next = ['mix', 'split', 'tv', 'visuals'].includes(mode) ? mode : 'mix';
     if (next === this.mode && this.started) return next;
     this.mode = next;
     const now = performance.now();
@@ -313,8 +346,9 @@ export class LygoTvFeed {
 
     this._ensureCatalog().then(() => {
       if (this.destroyed || this.mode !== next) return;
-      if (next === 'tv') {
+      if (next === 'tv' || next === 'split') {
         this.inTvSegment = true;
+        this.tvLayout = next === 'tv' ? 'all-tv' : (this.tvLayout === 'side-tv' ? 'side-tv' : 'rear-tv');
         this.nextSwitchAt = performance.now() + randRange(120000, 180000);
         if (!this.tuning && !this.frameReady) this.nextChannel();
       }
@@ -322,18 +356,25 @@ export class LygoTvFeed {
 
     if (next === 'tv') {
       this.inTvSegment = true;
+      this.tvLayout = 'all-tv';
+      this.nextSwitchAt = now + randRange(120000, 180000);
+      if (this.pool.length && !this.tuning && !this.frameReady) {
+        this.nextChannel();
+      }
+    } else if (next === 'split') {
+      this.inTvSegment = true;
+      if (this.tvLayout === 'all-tv') this.tvLayout = 'rear-tv';
       this.nextSwitchAt = now + randRange(120000, 180000);
       if (this.pool.length && !this.tuning && !this.frameReady) {
         this.nextChannel();
       }
     } else if (next === 'mix') {
-      // If currently showing a TV channel, keep playing it until its segment timer expires.
       if (this.frameReady || this.tuning) {
         this.inTvSegment = true;
         this.nextSwitchAt = now + randRange(95000, 155000);
       } else {
         this.inTvSegment = false;
-        this.nextSwitchAt = now + randRange(28000, 40000);
+        this.nextSwitchAt = now + randRange(24000, 36000);
       }
     }
     this._emitChange();
@@ -391,14 +432,17 @@ export class LygoTvFeed {
 
   async nextChannel(isRetry = false) {
     if (this.destroyed) return null;
-    if (!isRetry) this.consecutiveFails = 0;
+    if (!isRetry) {
+      this.consecutiveFails = 0;
+      this._advanceLayoutForMode();
+    }
     if (this.mode === 'visuals') {
       this.mode = 'mix';
     }
     this.started = true;
     this.inTvSegment = true;
     const now = performance.now();
-    this.nextSwitchAt = now + (this.mode === 'tv' ? randRange(120000, 180000) : randRange(95000, 155000));
+    this.nextSwitchAt = now + (this.mode === 'mix' ? randRange(95000, 155000) : randRange(120000, 180000));
 
     if (!this.pool.length) {
       this.status = 'loading-catalog';
@@ -490,6 +534,7 @@ export class LygoTvFeed {
         video: null,
         channel: null,
         mode: this.mode,
+        layout: this.tvLayout,
         status: this.mode === 'visuals' ? 'visuals-only' : 'idle',
         poolSize: this.pool.length,
         muted: true
@@ -503,6 +548,7 @@ export class LygoTvFeed {
         video: null,
         channel: null,
         mode: this.mode,
+        layout: this.tvLayout,
         status: 'backoff',
         poolSize: this.pool.length,
         muted: true
@@ -512,7 +558,7 @@ export class LygoTvFeed {
       this.backoffUntil = 0;
     }
 
-    // Organic mix / TV rotation timers.
+    // Organic mix / split / TV rotation timers.
     if (this.mode === 'mix') {
       if (!this.inTvSegment && nowMs >= this.nextSwitchAt && this.pool.length > 0) {
         this.nextChannel();
@@ -523,7 +569,7 @@ export class LygoTvFeed {
         this.status = 'visuals-wait';
         this._emitChange();
       }
-    } else if (this.mode === 'tv') {
+    } else if (this.mode === 'tv' || this.mode === 'split') {
       if (!this.tuning && !this.frameReady && this.pool.length > 0) {
         this.nextChannel();
       } else if (nowMs >= this.nextSwitchAt && this.pool.length > 0) {
@@ -561,6 +607,7 @@ export class LygoTvFeed {
       video: this.frameReady ? this.video : null,
       channel: this.currentChannel,
       mode: this.mode,
+      layout: this.tvLayout,
       status: this.status,
       poolSize: this.pool.length,
       muted: true
@@ -570,6 +617,7 @@ export class LygoTvFeed {
   getState() {
     return {
       mode: this.mode,
+      layout: this.tvLayout,
       active: this.inTvSegment && this.frameReady && Boolean(this.currentChannel),
       channelTitle: this.currentChannel ? this.currentChannel.title : '',
       channelUrl: this.currentChannel ? this.currentChannel.url : '',

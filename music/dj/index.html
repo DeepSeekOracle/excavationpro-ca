@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#070a14">
   <title>Excavationpro Live DJ Stage — 3D Crowd &amp; Festival Booth</title>
   <meta name="description" content="First-person 3D WebGL festival DJ stage connected to Excavationpro Studio. Play your unmuted studio tracks or any audio file live for a reactive 80,000-person crowd.">
-  <link rel="stylesheet" href="/music/dj/dj.css?v=3.3.0">
+  <link rel="stylesheet" href="/music/dj/dj.css?v=3.4.0">
 </head>
 <body>
   <div class="dj-root" id="djRoot">
@@ -51,6 +51,7 @@
       <button type="button" class="dj-pill-btn" id="djPlayPill" title="Play / Pause">Play</button>
       <button type="button" class="dj-pill-btn" id="djModulePill" title="Toggle Full-Screen Visual Module (M)"><span>Module</span><kbd>M</kbd></button>
       <button type="button" class="dj-pill-btn" id="djDronePill" title="Crowd Drone Camera orbiting the mainstage"><span>Drone</span></button>
+      <button type="button" class="dj-pill-btn" id="djTvPill" title="Zap Next Silent LYGO TV Channel (T)"><span>TV</span><kbd>T</kbd></button>
       <button type="button" class="dj-pill-btn" id="djCamBtn" title="Switch Camera View (C)"><span>Cam: Stage</span><kbd>C</kbd></button>
       <button type="button" class="dj-pill-btn accent" id="djControlsTabBtn" aria-expanded="false" aria-controls="djDrawer" title="Toggle Controls Drawer (Tab)">
         <span>Controls</span><kbd>Tab</kbd>
@@ -265,8 +266,17 @@
             <label for="djScreenModeSelect">Screens</label>
             <select id="djScreenModeSelect">
               <option value="mix" selected>Auto Mix (Visuals + LYGO TV Silent)</option>
+              <option value="split">Split Broadcast (TV + Visuals Always)</option>
               <option value="tv">LYGO TV Live Channels (Silent)</option>
               <option value="visuals">Concert Visualizers Only</option>
+            </select>
+          </div>
+          <div class="dj-field-row">
+            <label for="djQualitySelect">Quality</label>
+            <select id="djQualitySelect">
+              <option value="auto" selected>Auto (Recommended)</option>
+              <option value="high">High (Desktop GPU)</option>
+              <option value="eco">Eco (Laptop / Mobile)</option>
             </select>
           </div>
           <div class="dj-btn-row">
@@ -293,10 +303,17 @@
       </div>
     </aside>
 
+    <!-- Broadcast Now-Playing Lower-Third (auto-shows on song transitions) -->
+    <div class="dj-now-banner" id="djNowBanner" hidden aria-live="polite">
+      <span class="dj-now-kicker" id="djNowKicker">NOW PLAYING</span>
+      <strong class="dj-now-title" id="djNowTitle">01 KNOCK</strong>
+      <span class="dj-now-meta" id="djNowMeta">140 BPM · EDM · Neon Prism Tunnel</span>
+    </div>
+
     <!-- Non-blocking Toast -->
     <div class="dj-toast" id="djToast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="/music/dj/dj-main.js?v=3.3.0"></script>
+  <script type="module" src="/music/dj/dj-main.js?v=3.4.0"></script>
 </body>
 </html>

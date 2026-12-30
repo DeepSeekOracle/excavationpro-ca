@@ -1038,7 +1038,18 @@ export class DJStage3D {
     this.lastWallTrackKey = '';
     this.tvFeed = null;
     this.tvBlend = 0;
-    this.tvState = { mode: 'mix', active: false, channelTitle: '', channelUrl: '', poolSize: 0, status: 'idle', muted: true };
+    this.rearTvBlend = 0;
+    this.sideTvBlend = 0;
+    this.tvState = { mode: 'mix', layout: 'rear-tv', active: false, channelTitle: '', channelUrl: '', poolSize: 0, status: 'idle', muted: true };
+    this.rearWallCanvas = null;
+    this.rearWallCtx = null;
+    this.rearWallTex = null;
+    this.ribbonCanvas = null;
+    this.ribbonCtx = null;
+    this.ribbonTex = null;
+    this._ribbonKey = '';
+    this.qualitySetting = 'auto';
+    this.activeQuality = 'high';
     this.nextRareFireworkAt = performance.now() + 26000 + Math.random() * 24000;
     this.moonStartMs = performance.now();
     this.moonPhaseOffset = 0.26;
@@ -1213,6 +1224,7 @@ export class DJStage3D {
     this.buildDJCharacter();
     this.buildStageDancerRisers();
     this.loadStageDancers();
+    this.setQuality('auto');
     this.setCameraMode('stage', true);
   }
 
@@ -2148,11 +2160,28 @@ export class DJStage3D {
     tier1.position.y = 5.4;
     bowlGroup.add(tier1);
 
-    // Continuous bass-reactive Stadium Ribbon LED Fascia band wrapping full 360° mid-bowl!
-    this.stadiumRibbonMat = new THREE.MeshBasicMaterial({ color: 0x2be8ff, transparent: true, opacity: 0.72, side: THREE.BackSide });
-    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(62.4, 62.4, 0.85, 64, 1, true), this.stadiumRibbonMat);
+    // Continuous live scrolling 360° Stadium Ribbon LED Ticker wrapping mid-bowl!
+    this.ribbonCanvas = document.createElement('canvas');
+    this.ribbonCanvas.width = 1024;
+    this.ribbonCanvas.height = 64;
+    this.ribbonCtx = this.ribbonCanvas.getContext('2d');
+    this.ribbonTex = new THREE.CanvasTexture(this.ribbonCanvas);
+    this.ribbonTex.colorSpace = THREE.SRGBColorSpace;
+    this.ribbonTex.wrapS = THREE.RepeatWrapping;
+    this.ribbonTex.wrapT = THREE.ClampToEdgeWrapping;
+    this.ribbonTex.repeat.set(-14, 1); // Flip X on BackSide cylinder so ticker text reads left-to-right!
+    this.stadiumRibbonMat = new THREE.MeshBasicMaterial({
+      map: this.ribbonTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.94,
+      toneMapped: false,
+      side: THREE.BackSide
+    });
+    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(62.4, 62.4, 0.92, 64, 1, true), this.stadiumRibbonMat);
     ribbon.position.y = 8.62;
     bowlGroup.add(ribbon);
+    this.redrawStadiumRibbon('init', 'EXCAVATIONPRO', 120, 'LIVE', '', VIBE_PALETTES.edm);
 
     // Upper stepped bleacher seating bowl (r = 62.6 -> 71.0, y = 9.05 -> 16.0).
     const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(71.0, 62.6, 6.95, 64, 1, true), tierMat);
@@ -2287,9 +2316,14 @@ export class DJStage3D {
       this.scene.add(wallGroup);
     });
 
-    // Mainstage Rear LED Backdrop Wall facing -Z (sits safely behind stage z=1.82 & wide z=2.18,
-    // single-sided so behind-DJ cameras never hit it, giving Drone/Rail/Crane a huge festival backdrop!).
-    const rearWallMat = new THREE.MeshBasicMaterial({ map: this.wallTex, toneMapped: false, side: THREE.FrontSide });
+    // Mainstage Rear LED Backdrop Wall facing -Z — independent 768x768 canvas for Split Broadcast mode!
+    this.rearWallCanvas = document.createElement('canvas');
+    this.rearWallCanvas.width = 768;
+    this.rearWallCanvas.height = 768;
+    this.rearWallCtx = this.rearWallCanvas.getContext('2d');
+    this.rearWallTex = new THREE.CanvasTexture(this.rearWallCanvas);
+    this.rearWallTex.colorSpace = THREE.SRGBColorSpace;
+    const rearWallMat = new THREE.MeshBasicMaterial({ map: this.rearWallTex, toneMapped: false, side: THREE.FrontSide });
     const rearScreen = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 8.4), rearWallMat);
     rearScreen.position.set(0, 4.9, 2.85);
     rearScreen.rotation.y = Math.PI;
@@ -2635,6 +2669,19 @@ export class DJStage3D {
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x131118 });
     const phoneCaseMat = new THREE.MeshStandardMaterial({ color: 0x161b26, roughness: 0.3, metalness: 0.7 });
 
+    // Shared merged static leg geometries (cuts 360+ draw calls across 90 front-row fans!).
+    const buildMergedLegGeo = (isFem) => {
+      const calf = new THREE.CylinderGeometry(isFem ? 0.06 : 0.068, isFem ? 0.048 : 0.056, 0.64, 7);
+      calf.translate(0, -0.32, 0);
+      const shoe = new THREE.BoxGeometry(isFem ? 0.088 : 0.10, 0.06, 0.18);
+      shoe.translate(0, -0.64, 0.032);
+      const sole = new THREE.BoxGeometry(isFem ? 0.092 : 0.104, 0.022, 0.188);
+      sole.translate(0, -0.675, 0.032);
+      return mergeNonIndexedGeos([calf, shoe, sole]);
+    };
+    const maleLegGeo = buildMergedLegGeo(false);
+    const femaleLegGeo = buildMergedLegGeo(true);
+
     // Tier 1: 90 sculpted male & female front-row fans in 3 staggered rows facing the DJ (+Z).
     const frontCount = 90;
     for (let i = 0; i < frontCount; i += 1) {
@@ -2656,20 +2703,12 @@ export class DJStage3D {
       const skinMat = new THREE.MeshStandardMaterial({ color: skCol, roughness: 0.62 });
       const hairMat = new THREE.MeshStandardMaterial({ color: hCol, roughness: 0.88 });
       const pantsMat = new THREE.MeshStandardMaterial({ color: isFemale ? 0x1a2030 : 0x1b1e28, roughness: 0.85 });
-      const shoeMat = new THREE.MeshStandardMaterial({ color: isFemale ? 0x262936 : 0x1d2029, roughness: 0.72 });
-      const soleMat = new THREE.MeshStandardMaterial({ color: 0xcbd2df, roughness: 0.65 });
 
-      // Stationary lower legs planted on floor (slight knee flex synced to beat groove!).
-      const legGeo = new THREE.CylinderGeometry(isFemale ? 0.06 : 0.068, isFemale ? 0.048 : 0.056, 0.64, 8);
-      const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(isFemale ? -0.072 : -0.082, -0.32, 0);
-      const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(isFemale ? 0.072 : 0.082, -0.32, 0);
-      const shoeGeo = new THREE.BoxGeometry(isFemale ? 0.088 : 0.10, 0.06, 0.18);
-      const soleGeo = new THREE.BoxGeometry(isFemale ? 0.092 : 0.104, 0.022, 0.188);
-      const shoeL = new THREE.Mesh(shoeGeo, shoeMat); shoeL.position.set(isFemale ? -0.072 : -0.082, -0.64, 0.032);
-      const shoeR = new THREE.Mesh(shoeGeo, shoeMat); shoeR.position.set(isFemale ? 0.072 : 0.082, -0.64, 0.032);
-      const soleL = new THREE.Mesh(soleGeo, soleMat); soleL.position.set(isFemale ? -0.072 : -0.082, -0.675, 0.032);
-      const soleR = new THREE.Mesh(soleGeo, soleMat); soleR.position.set(isFemale ? 0.072 : 0.082, -0.675, 0.032);
-      g.add(legL, legR, shoeL, shoeR, soleL, soleR);
+      // Merged lower legs + shoes + soles (1 mesh per leg instead of 3!).
+      const legGeo = isFemale ? femaleLegGeo : maleLegGeo;
+      const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(isFemale ? -0.072 : -0.082, 0, 0);
+      const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(isFemale ? 0.072 : 0.082, 0, 0);
+      g.add(legL, legR);
 
       // Articulated waist/hip pivot so torso dips, twists, sways & nods naturally without sliding feet!
       const bodyPivot = new THREE.Group();
@@ -2682,30 +2721,34 @@ export class DJStage3D {
       pelvis.position.set(0, -0.01, 0);
       bodyPivot.add(pelvis);
 
-      // Subtle collar trim / neckline detail for crisp silhouette.
-      const collarRing = new THREE.Mesh(
-        new THREE.TorusGeometry(isFemale ? 0.068 : 0.08, 0.012, 6, 12),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 })
-      );
-      collarRing.rotation.x = Math.PI / 2;
-      collarRing.position.set(0, isFemale ? 0.56 : 0.585, 0.008);
-      collarRing.material.color.setHex(sCol).offsetHSL(0, 0, 0.14);
-      bodyPivot.add(collarRing);
+      // Collar trim on nearest row only (saves 60 draw calls on rear rows with identical silhouette!).
+      if (row === 0) {
+        const collarRing = new THREE.Mesh(
+          new THREE.TorusGeometry(isFemale ? 0.068 : 0.08, 0.012, 6, 12),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 })
+        );
+        collarRing.rotation.x = Math.PI / 2;
+        collarRing.position.set(0, isFemale ? 0.56 : 0.585, 0.008);
+        collarRing.material.color.setHex(sCol).offsetHSL(0, 0, 0.14);
+        bodyPivot.add(collarRing);
+      }
 
-      // Head group with natural sculpted face (eyes, brows, ears, nose — sunglasses rare ~14%!).
+      // Head group with natural sculpted face (micro features on row 0, crisp clean silhouette behind!).
       const headGroup = new THREE.Group();
       headGroup.position.set(0, isFemale ? 0.74 : 0.77, 0.01);
       const head = new THREE.Mesh(headGeo, skinMat);
       headGroup.add(head);
 
-      const nose = new THREE.Mesh(noseGeo, skinMat);
-      nose.position.set(0, -0.01, 0.105);
-      headGroup.add(nose);
-      [-1, 1].forEach((side) => {
-        const ear = new THREE.Mesh(earGeo, skinMat);
-        ear.position.set(side * 0.10, 0.005, -0.005);
-        headGroup.add(ear);
-      });
+      if (row === 0) {
+        const nose = new THREE.Mesh(noseGeo, skinMat);
+        nose.position.set(0, -0.01, 0.105);
+        headGroup.add(nose);
+        [-1, 1].forEach((side) => {
+          const ear = new THREE.Mesh(earGeo, skinMat);
+          ear.position.set(side * 0.10, 0.005, -0.005);
+          headGroup.add(ear);
+        });
+      }
       if (rand() < 0.14) {
         const shades = new THREE.Mesh(glassGeo, glassMat);
         shades.position.set(0, 0.016, 0.10);
@@ -2714,9 +2757,12 @@ export class DJStage3D {
         [-1, 1].forEach((side) => {
           const eye = new THREE.Mesh(eyeGeo, eyeMat);
           eye.position.set(side * 0.036, 0.016, 0.096);
-          const brow = new THREE.Mesh(browGeo, hairMat);
-          brow.position.set(side * 0.036, 0.036, 0.096);
-          headGroup.add(eye, brow);
+          headGroup.add(eye);
+          if (row === 0) {
+            const brow = new THREE.Mesh(browGeo, hairMat);
+            brow.position.set(side * 0.036, 0.036, 0.096);
+            headGroup.add(brow);
+          }
         });
       }
 
@@ -2856,7 +2902,7 @@ export class DJStage3D {
       this.scene.add(g);
 
       this.frontFans.push({
-        group: g, bodyPivot, legL, legR, headGroup, armL, armR, lighter, phone, isFemale,
+        group: g, bodyPivot, legL, legR, headGroup, armL, armR, lighter, phone, isFemale, row,
         baseY, baseRotY: g.rotation.y, x, z,
         phase: rand() * Math.PI * 2,
         waveSeed: rand(),
@@ -3841,6 +3887,53 @@ export class DJStage3D {
     this.tvFeed = feed || null;
   }
 
+  setQuality(mode = 'auto') {
+    this.qualitySetting = ['auto', 'high', 'eco'].includes(mode) ? mode : 'auto';
+    const autoEco = (window.innerWidth <= 768) || (typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    const eff = this.qualitySetting === 'auto' ? (autoEco ? 'eco' : 'high') : this.qualitySetting;
+    this.activeQuality = eff;
+    const isEco = eff === 'eco';
+    this.renderer.setPixelRatio(isEco ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.frontFans.forEach((f) => {
+      if (f.row === 2) f.group.visible = !isEco;
+    });
+    if (this.midGroups) {
+      this.midGroups.forEach((grp) => {
+        grp.mesh.count = isEco ? Math.max(40, Math.round(grp.data.length * 0.45)) : grp.data.length;
+      });
+    }
+    if (this.crowdColorPoints && this.lightCount) {
+      this.crowdColorPoints.geometry.setDrawRange(0, isEco ? Math.round(this.lightCount * 0.45) : this.lightCount);
+    }
+    if (this.phonePoints && this.lightCount) {
+      this.phonePoints.geometry.setDrawRange(0, isEco ? Math.round(this.lightCount * 0.45) : this.lightCount);
+    }
+    return eff;
+  }
+
+  redrawStadiumRibbon(key, trackTitle, bpm, fxName, tvTitle, pal) {
+    if (!this.ribbonCtx || !this.ribbonTex || key === this._ribbonKey) return;
+    this._ribbonKey = key;
+    const ctx = this.ribbonCtx;
+    const W = 1024, H = 64;
+    ctx.fillStyle = '#070b18';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.cssPrimary;
+    ctx.fillRect(0, 0, W, 4);
+    ctx.fillStyle = pal.cssSecondary;
+    ctx.fillRect(0, H - 4, W, 4);
+
+    const track = String(trackTitle || 'LIVE SHOW').toUpperCase().slice(0, 18);
+    const tail = tvTitle ? `TV: ${String(tvTitle).toUpperCase().slice(0, 16)}` : `FX: ${String(fxName || 'LIVE').toUpperCase().slice(0, 14)}`;
+    const text = `EXCAVATIONPRO LIVE   ★   ${track}   ★   ${Math.round(bpm || 120)} BPM   ★   ${tail}   ★   `;
+    ctx.font = '900 28px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, W * 0.5, H * 0.5 + 1);
+    this.ribbonTex.needsUpdate = true;
+  }
+
   triggerHandPad(id) {
     const p = this.padMeshes[id];
     if (!p) return;
@@ -3957,13 +4050,8 @@ export class DJStage3D {
     }
   }
 
-  // ---- Dynamic Canvas Textures (3 Big Concert LED Screens — 8 Rotating Visualizers + Live Silent LYGO TV) ----
-  redrawWalls(t, pal, tvSnap = null) {
-    const ctx = this.wallCtx;
-    const W = 768, H = 768;
-    const sec = (t.time || 0) * 0.001;
-    const flash = this.reducedFlash ? 0.15 : (t.kickHit * 0.42 + (t.lastDropResult ? 0.35 : 0));
-
+  // ---- Dynamic Canvas Textures (Independent Side & Rear 768x768 LED Screens + Beat-Synced VJ TV!) ----
+  drawConcertVisualizer(ctx, W, H, t, pal, sec, flash) {
     // Safety-net rotation if track title changed externally without firing the event.
     if (t.trackTitle && this.lastWallTrackKey && t.trackTitle !== this.lastWallTrackKey) {
       this.nextWallVisualizer(t.trackTitle);
@@ -3984,13 +4072,9 @@ export class DJStage3D {
     const colB = isGold ? '#ff8b3d' : pal.cssSecondary;
     const colC = pal.cssAccent || '#ffffff';
 
-    const hasTvFrame = this.tvBlend > 0.01 && tvSnap && tvSnap.video && tvSnap.video.readyState >= 2 && tvSnap.video.videoWidth > 0;
-    const drawVisualizerBase = !(hasTvFrame && this.tvBlend >= 0.99);
-
     ctx.save();
-    if (drawVisualizerBase) {
-      ctx.fillStyle = '#050712';
-      ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#050712';
+    ctx.fillRect(0, 0, W, H);
 
     if (vis.id === 'neon-prism-tunnel') {
       // 14 depth-projected rotating glowing hexagonal/octagonal tunnel frames + radial kick beams.
@@ -4401,97 +4485,145 @@ export class DJStage3D {
         ctx.fillStyle = this.activeModuleMeta.accent || '#38e8ff';
         ctx.fillText(`FX · ${this.activeModuleMeta.name.toUpperCase()}`, W / 2, H * 0.77);
       }
-    }
-
-    // Live silent LYGO TV broadcast layer (smooth crossfade with concert framing & bottom broadcast strip!).
-    if (hasTvFrame) {
-      try {
-        const vid = tvSnap.video;
-        const vw = vid.videoWidth;
-        const vh = vid.videoHeight;
-        // Aspect-ratio "cover" crop so 16:9 TV video fills the 768x768 LED walls cleanly.
-        const vAspect = vw / Math.max(1, vh);
-        const cAspect = W / H;
-        let sx = 0, sy = 0, sw = vw, sh = vh;
-        if (vAspect > cAspect) {
-          sw = vh * cAspect;
-          sx = (vw - sw) * 0.5;
-        } else {
-          sh = vw / cAspect;
-          sy = (vh - sh) * 0.5;
-        }
-        ctx.globalAlpha = clamp(this.tvBlend, 0, 1);
-        ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, W, H);
-
-        // Subtle concert-stage vignette blending LED frame into dark festival arena.
-        const vigT = ctx.createLinearGradient(0, 0, 0, 96);
-        vigT.addColorStop(0, 'rgba(4,6,14,0.68)');
-        vigT.addColorStop(1, 'rgba(4,6,14,0)');
-        ctx.fillStyle = vigT;
-        ctx.fillRect(0, 0, W, 96);
-
-        const vigB = ctx.createLinearGradient(0, H - 120, 0, H);
-        vigB.addColorStop(0, 'rgba(4,6,14,0)');
-        vigB.addColorStop(1, 'rgba(4,6,14,0.88)');
-        ctx.fillStyle = vigB;
-        ctx.fillRect(0, H - 120, W, 120);
-
-        // Beat-reactive glowing outer border around the TV screen.
-        ctx.strokeStyle = isGold ? '#ffcf54' : colA;
-        ctx.lineWidth = 8 + t.kickHit * 8;
-        ctx.strokeRect(4, 4, W - 8, H - 8);
-
-        // Sleek bottom broadcast strip: ● LYGO TV | Channel Title | SILENT | Song & BPM.
-        const barY = H - 72;
-        ctx.fillStyle = 'rgba(5, 9, 20, 0.84)';
-        ctx.fillRect(14, barY, W - 28, 56);
-        ctx.strokeStyle = colA;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(14, barY, W - 28, 56);
-
-        // Glowing LIVE pill.
-        ctx.fillStyle = '#ff3b5c';
-        ctx.beginPath(); ctx.arc(38, barY + 28, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '900 18px ui-monospace, monospace';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('LYGO TV', 54, barY + 28);
-
-        const chName = String(tvSnap.channel?.title || 'LIVE CHANNEL').slice(0, 26);
-        ctx.fillStyle = colC;
-        ctx.font = '700 18px ui-sans-serif, system-ui, sans-serif';
-        ctx.fillText(`|  ${chName}`, 144, barY + 28);
-
-        ctx.textAlign = 'right';
-        ctx.fillStyle = 'rgba(200,225,255,0.85)';
-        ctx.font = '700 14px ui-monospace, monospace';
-        const trackShort = String(t.trackTitle || 'LIVE').slice(0, 14).toUpperCase();
-        ctx.fillText(`SILENT · ${trackShort} · ${Math.round(t.bpm)} BPM`, W - 28, barY + 28);
-
-        // Preserve urgent gameplay cues cleanly over live TV without hiding the music video.
-        const cueWord = t.dropState === 'wait'
-          ? 'WAIT'
-          : (t.lastDropResult
-            ? t.lastDropResult.label
-            : (t.singIt ? 'SING' : (t.fireAmount > 0.45 ? 'FIRE' : (t.dropState === 'build' ? 'BUILD' : ''))));
-        if (cueWord) {
-          ctx.textAlign = 'center';
-          ctx.font = '900 118px ui-sans-serif, system-ui, sans-serif';
-          ctx.strokeStyle = isGold ? '#ffd15c' : pal.cssPrimary;
-          ctx.lineWidth = 10;
-          ctx.strokeText(cueWord, W / 2, H * 0.44);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(cueWord, W / 2, H * 0.44);
-        }
-        ctx.globalAlpha = 1;
-      } catch (e) {
-        this.tvBlend = 0;
-      }
-    }
 
     ctx.restore();
+  }
+
+  drawTvBroadcast(ctx, W, H, t, pal, tvSnap, blend) {
+    const isGold = t.dropState === 'wait' || t.dropState === 'build';
+    const colA = isGold ? '#ffcf54' : pal.cssPrimary;
+    const colC = pal.cssAccent || '#ffffff';
+    try {
+      const vid = tvSnap.video;
+      const vw = vid.videoWidth;
+      const vh = vid.videoHeight;
+      // Aspect-ratio "cover" crop + subtle beat-synced VJ zoom pulse (2-3%)!
+      const vjZoom = 1 + (this.reducedFlash ? 0.008 : (t.kickHit * 0.032 + t.sub * 0.014));
+      const vAspect = vw / Math.max(1, vh);
+      const cAspect = W / H;
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (vAspect > cAspect) {
+        sw = vh * cAspect;
+      } else {
+        sh = vw / cAspect;
+      }
+      sw /= vjZoom;
+      sh /= vjZoom;
+      sx = (vw - sw) * 0.5;
+      sy = (vh - sh) * 0.5;
+
+      ctx.save();
+      ctx.globalAlpha = clamp(blend, 0, 1);
+      ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, W, H);
+
+      // Subtle beat/drop color-grade pulse locking TV imagery into the stage light show.
+      if (!this.reducedFlash && (isGold || t.lastDropResult)) {
+        ctx.fillStyle = isGold ? 'rgba(255,207,84,0.14)' : 'rgba(43,232,255,0.14)';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      const vigT = ctx.createLinearGradient(0, 0, 0, 96);
+      vigT.addColorStop(0, 'rgba(4,6,14,0.68)');
+      vigT.addColorStop(1, 'rgba(4,6,14,0)');
+      ctx.fillStyle = vigT;
+      ctx.fillRect(0, 0, W, 96);
+
+      const vigB = ctx.createLinearGradient(0, H - 120, 0, H);
+      vigB.addColorStop(0, 'rgba(4,6,14,0)');
+      vigB.addColorStop(1, 'rgba(4,6,14,0.88)');
+      ctx.fillStyle = vigB;
+      ctx.fillRect(0, H - 120, W, 120);
+
+      // Beat-reactive glowing outer border.
+      ctx.strokeStyle = isGold ? '#ffcf54' : colA;
+      ctx.lineWidth = 8 + t.kickHit * 8;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+
+      // Sleek bottom broadcast strip.
+      const barY = H - 72;
+      ctx.fillStyle = 'rgba(5, 9, 20, 0.84)';
+      ctx.fillRect(14, barY, W - 28, 56);
+      ctx.strokeStyle = colA;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, barY, W - 28, 56);
+
+      ctx.fillStyle = '#ff3b5c';
+      ctx.beginPath(); ctx.arc(38, barY + 28, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 18px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('LYGO TV', 54, barY + 28);
+
+      const chName = String(tvSnap.channel?.title || 'LIVE CHANNEL').slice(0, 26);
+      ctx.fillStyle = colC;
+      ctx.font = '700 18px ui-sans-serif, system-ui, sans-serif';
+      ctx.fillText(`|  ${chName}`, 144, barY + 28);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(200,225,255,0.85)';
+      ctx.font = '700 14px ui-monospace, monospace';
+      const trackShort = String(t.trackTitle || 'LIVE').slice(0, 14).toUpperCase();
+      ctx.fillText(`SILENT · ${trackShort} · ${Math.round(t.bpm)} BPM`, W - 28, barY + 28);
+
+      // Preserve urgent gameplay cues cleanly over live TV.
+      const cueWord = t.dropState === 'wait'
+        ? 'WAIT'
+        : (t.lastDropResult
+          ? t.lastDropResult.label
+          : (t.singIt ? 'SING' : (t.fireAmount > 0.45 ? 'FIRE' : (t.dropState === 'build' ? 'BUILD' : ''))));
+      if (cueWord) {
+        ctx.textAlign = 'center';
+        ctx.font = '900 118px ui-sans-serif, system-ui, sans-serif';
+        ctx.strokeStyle = isGold ? '#ffd15c' : pal.cssPrimary;
+        ctx.lineWidth = 10;
+        ctx.strokeText(cueWord, W / 2, H * 0.44);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(cueWord, W / 2, H * 0.44);
+      }
+      ctx.restore();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  redrawWalls(t, pal, tvSnap = null) {
+    const W = 768, H = 768;
+    const sec = (t.time || 0) * 0.001;
+    const flash = this.reducedFlash ? 0.15 : (t.kickHit * 0.42 + (t.lastDropResult ? 0.35 : 0));
+    const hasVid = tvSnap && tvSnap.video && tvSnap.video.readyState >= 2 && tvSnap.video.videoWidth > 0;
+    const sideTv = hasVid && this.sideTvBlend > 0.01;
+    const rearTv = hasVid && this.rearTvBlend > 0.01;
+
+    // 1. Flanking side walls (wallCanvas).
+    if (!sideTv || this.sideTvBlend < 0.99) {
+      this.drawConcertVisualizer(this.wallCtx, W, H, t, pal, sec, flash);
+    }
+    if (sideTv) {
+      if (!this.drawTvBroadcast(this.wallCtx, W, H, t, pal, tvSnap, this.sideTvBlend)) {
+        this.sideTvBlend = 0;
+      }
+    }
     this.wallTex.needsUpdate = true;
+
+    // 2. Center rear backdrop wall (rearWallCanvas).
+    if (this.rearWallCtx && this.rearWallTex) {
+      if (!rearTv && !sideTv) {
+        // Fast blit when all 3 screens share the exact same concert visualizer!
+        this.rearWallCtx.drawImage(this.wallCanvas, 0, 0);
+      } else {
+        if (!rearTv || this.rearTvBlend < 0.99) {
+          this.drawConcertVisualizer(this.rearWallCtx, W, H, t, pal, sec, flash);
+        }
+        if (rearTv) {
+          if (!this.drawTvBroadcast(this.rearWallCtx, W, H, t, pal, tvSnap, this.rearTvBlend)) {
+            this.rearTvBlend = 0;
+          }
+        }
+      }
+      this.rearWallTex.needsUpdate = true;
+    }
   }
 
   redrawCdjScreen(ctx, tex, t, pal, isRight) {
@@ -4739,28 +4871,27 @@ export class DJStage3D {
 
     drawWing(12, 180, false, 'DECK A · SPECTRUM', pal.cssPrimary, pal.cssAccent);
     const modLabel = this.activeModuleMeta && this.activeModuleMeta.name
-      ? `LIVE FX · ${this.activeModuleMeta.name.toUpperCase().slice(0, 14)}`
-      : 'EXCAVATIONPRO · LIVE';
+      ? `FX · ${this.activeModuleMeta.name.toUpperCase().slice(0, 12)}`
+      : 'LIVE SHOW';
     drawWing(320, 180, true, modLabel, pal.cssSecondary, pal.cssPrimary);
 
-    // Center pulsing beat ring & BPM readout.
-    const cx = W * 0.5, cy = H * 0.46;
-    const r = 24 + t.kickHit * 9 + t.bass * 4;
+    // Unobstructed BPM pill (left wing top-right) & Bass Energy pill (right wing top-right)!
+    ctx.textAlign = 'right';
+    ctx.fillStyle = pal.cssAccent;
+    ctx.font = '900 11px ui-monospace, monospace';
+    ctx.fillText(`${Math.round(t.bpm || 120)} BPM`, 190, 18);
+    ctx.fillStyle = '#5ef5d5';
+    ctx.fillText(`${Math.round(clamp((t.bass || 0) * 100, 0, 100))}% BASS`, 498, 18);
+
+    // Center ambient pulsing energy ring (clean glow behind DJ stance, no blocked tiny text!).
+    const cx = W * 0.5, cy = H * 0.48;
+    const r = 26 + t.kickHit * 11 + t.bass * 6;
     ctx.strokeStyle = isDrop ? '#ffcf54' : pal.cssPrimary;
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = pal.cssSecondary;
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(cx, cy, Math.max(12, r - 8), 0, Math.PI * 2); ctx.stroke();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 18px ui-monospace, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(Math.round(t.bpm || 120)), cx, cy - 2);
-    ctx.fillStyle = pal.cssAccent;
-    ctx.font = '700 9px ui-monospace, monospace';
-    ctx.fillText('BPM', cx, cy + 12);
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(12, r - 9), 0, Math.PI * 2); ctx.stroke();
 
     // Bottom bass energy meter across center core.
     const mW = 86;
@@ -5109,10 +5240,14 @@ export class DJStage3D {
     this.phoneFlashMat.size = t.singIt ? 1.05 : 0.68;
     this.phoneBaseMat.opacity = t.singIt ? 0.10 : (t.vibe === 'rnb' ? 0.14 : (0.14 + t.bass * 0.12));
 
-    // Subtle bass-reactive stadium ribbon LED fascia wrapping the bowl.
-    if (this.stadiumRibbonMat) {
-      this.stadiumRibbonMat.color.copy(t.dropState === 'wait' || t.dropState === 'build' ? this.tmpColor.setHex(0xffcf54) : this.curPrimary);
-      this.stadiumRibbonMat.opacity = clamp(0.45 + t.bass * 0.42 + t.kickHit * 0.22, 0.38, 0.96);
+    // Live scrolling 360° Stadium Ribbon LED Ticker wrapping the bowl (scrolls right-to-left!).
+    if (this.stadiumRibbonMat && this.ribbonTex) {
+      this.ribbonTex.offset.x = (this.ribbonTex.offset.x - dt * 0.065) % 1;
+      const fxShort = this.activeModuleMeta && this.activeModuleMeta.name ? this.activeModuleMeta.name : 'LIVE';
+      const tvShort = this.tvState && this.tvState.active ? this.tvState.channelTitle : '';
+      const rKey = `${t.trackTitle}|${Math.round(t.bpm)}|${fxShort}|${tvShort}|${t.vibe}`;
+      this.redrawStadiumRibbon(rKey, t.trackTitle, t.bpm, fxShort, tvShort, pal);
+      this.stadiumRibbonMat.opacity = clamp(0.76 + t.bass * 0.2 + t.kickHit * 0.14, 0.72, 1.0);
     }
 
     // Flags sway in breeze & beat.
@@ -5337,14 +5472,21 @@ export class DJStage3D {
       }
     }
 
-    // Tick silent LYGO TV screen feed & smoothly crossfade between visualizers & live TV.
+    // Tick silent LYGO TV screen feed & smoothly crossfade independent Rear vs Flanking LED screens!
     const tvSnap = this.tvFeed ? this.tvFeed.tick(performance.now()) : null;
-    const tvTarget = tvSnap && tvSnap.active ? 1 : 0;
-    this.tvBlend += (tvTarget - this.tvBlend) * Math.min(1, dt * 0.9);
+    const layout = tvSnap && tvSnap.layout ? tvSnap.layout : 'rear-tv';
+    const isActive = Boolean(tvSnap && tvSnap.active);
+    const rearTarget = isActive && (layout === 'rear-tv' || layout === 'all-tv') ? 1 : 0;
+    const sideTarget = isActive && (layout === 'side-tv' || layout === 'all-tv') ? 1 : 0;
+    const blendStep = Math.min(1, dt * 1.5);
+    this.rearTvBlend += (rearTarget - this.rearTvBlend) * blendStep;
+    this.sideTvBlend += (sideTarget - this.sideTvBlend) * blendStep;
+    this.tvBlend = Math.max(this.rearTvBlend, this.sideTvBlend);
     if (tvSnap) {
       this.tvState = {
         mode: tvSnap.mode,
-        active: Boolean(tvSnap.active),
+        layout,
+        active: isActive,
         channelTitle: tvSnap.channel ? tvSnap.channel.title : '',
         channelUrl: tvSnap.channel ? tvSnap.channel.url : '',
         poolSize: tvSnap.poolSize || 0,
@@ -5353,8 +5495,8 @@ export class DJStage3D {
       };
     }
 
-    // Throttled high-DPI CanvasTexture updates (faster ~29 fps while live TV video is active!).
-    const wallThrottle = this.tvBlend > 0.02 ? 34 : 42;
+    // Throttled high-DPI CanvasTexture updates (Eco throttles slightly for mobile/laptops!).
+    const wallThrottle = this.tvBlend > 0.02 ? (this.activeQuality === 'eco' ? 50 : 34) : (this.activeQuality === 'eco' ? 58 : 42);
     if (t.time - this.lastWallRedraw > wallThrottle) {
       this.lastWallRedraw = t.time;
       this.redrawWalls(t, pal, tvSnap);
@@ -5399,13 +5541,18 @@ export class DJStage3D {
       moonCycleSeconds: MOON_CYCLE_SECONDS,
       dancerRiserCoords: this.dancerRisers.map((r) => [r.x, r.z]),
       tvMode: this.tvState.mode,
+      tvLayout: this.tvState.layout,
       tvActive: this.tvState.active,
       tvBlend: Number(this.tvBlend.toFixed(3)),
+      rearTvBlend: Number(this.rearTvBlend.toFixed(3)),
+      sideTvBlend: Number(this.sideTvBlend.toFixed(3)),
       tvChannelTitle: this.tvState.channelTitle,
       tvChannelUrl: this.tvState.channelUrl,
       tvPoolSize: this.tvState.poolSize,
       tvStatus: this.tvState.status,
       tvMuted: this.tvState.muted,
+      ribbonTickerReady: Boolean(this.ribbonTex),
+      qualityMode: this.activeQuality,
       laserPower: Number(this.laserPower.toFixed(3)),
       showStyle: this.showStyle
     };
