@@ -5,7 +5,7 @@
    downbeats, rotates visual FX modules per track, and glides XY parameters.
    Defers gracefully whenever the user manually touches any control. */
 
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.7.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.7.1';
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));

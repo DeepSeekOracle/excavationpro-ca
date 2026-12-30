@@ -1304,6 +1304,13 @@ export class DJStage3D {
     this.bandTomPulseR = 0;
     this.bandSingerMouthOpen = 0;
     this.bandGuitarAmpLed = null;
+    this.bandLastAudibleMs = 0;
+    this.bandPlayingLatch = false;
+    this.bandDrummerHipsY = 0;
+    this.bandDrummerTimeScale = 0;
+    this.bandSingerMaxArmDeltaDeg = 0;
+    this.bandGuitaristMaxYawStepDeg = 0;
+    this.bandThroneGroup = null;
     this.rearScreenPos = [0, 5.75, 4.95];
 
     // Smooth human DJ movement state (zero beat bouncing!).
@@ -1741,6 +1748,33 @@ export class DJStage3D {
     rGlow.position.set(0, 0.346, 2.85);
     this.scene.add(riser, rTrim, rLed, rGlow);
 
+    // 1b. Grounded padded drum throne directly beneath the drummer on the riser (y = 0.34).
+    const throne = new THREE.Group();
+    throne.position.set(0, 0.34, 3.24);
+    const vinylMat = new THREE.MeshStandardMaterial({ color: 0x181c26, roughness: 0.72, metalness: 0.14 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xc2cbd8, roughness: 0.22, metalness: 0.92 });
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.085, 20), vinylMat);
+    cushion.position.y = 0.4175; // Top default at local 0.46 (synced cleanly to drummer Hips on load).
+    const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.44, 10), chromeMat);
+    spindle.position.y = 0.22;
+    throne.add(cushion, spindle);
+    for (let i = 0; i < 3; i += 1) {
+      const ang = (i * Math.PI * 2) / 3 + 0.52;
+      const legLen = 0.29;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, legLen, 8), chromeMat);
+      const rMid = 0.12;
+      leg.position.set(Math.sin(ang) * rMid, 0.09, Math.cos(ang) * rMid);
+      leg.rotation.order = 'YXZ';
+      leg.rotation.y = ang;
+      leg.rotation.x = -0.82;
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.02, 8), vinylMat);
+      foot.position.set(Math.sin(ang) * 0.22, 0.01, Math.cos(ang) * 0.22);
+      throne.add(leg, foot);
+    }
+    throne.userData = { cushion, spindle };
+    this.bandThroneGroup = throne;
+    this.scene.add(throne);
+
     // 2. Guitar Amp Half-Stack (4x12 cab + gold-faceplate tube head) behind the guitarist!
     const ampGrp = new THREE.Group();
     ampGrp.position.set(-4.25, 0.04, 3.45);
@@ -1805,13 +1839,85 @@ export class DJStage3D {
     return wrap;
   }
 
+  smoothCyclicClipQuaternions(clip, defaultPasses = 1, bonePassOverrides = {}) {
+    if (!clip || !Array.isArray(clip.tracks)) return;
+    const qPrev = new THREE.Quaternion();
+    const qNext = new THREE.Quaternion();
+    const qMid = new THREE.Quaternion();
+    const radToDeg = 180 / Math.PI;
+
+    clip.tracks.forEach((track) => {
+      if (!(track instanceof THREE.QuaternionKeyframeTrack)) return;
+      const boneName = String(track.name || '').split('.')[0];
+      const passes = bonePassOverrides[boneName] !== undefined ? bonePassOverrides[boneName] : defaultPasses;
+      const vals = track.values;
+      const n = Math.floor(vals.length / 4);
+      if (passes <= 0 || n < 4) return;
+      const m = n - 1; // Cyclic unique frames; frame n-1 mirrors frame 0.
+
+      const quats = new Array(m);
+      for (let i = 0; i < m; i += 1) {
+        quats[i] = new THREE.Quaternion(vals[i * 4], vals[i * 4 + 1], vals[i * 4 + 2], vals[i * 4 + 3]).normalize();
+      }
+      // Hemisphere-align consecutive frames so slerp always takes the shortest arc.
+      for (let i = 1; i < m; i += 1) {
+        if (quats[i - 1].dot(quats[i]) < 0) {
+          quats[i].set(-quats[i].x, -quats[i].y, -quats[i].z, -quats[i].w);
+        }
+      }
+
+      // Circular geodesic [0.25, 0.50, 0.25] smoothing passes.
+      for (let p = 0; p < passes; p += 1) {
+        const nextArr = new Array(m);
+        for (let i = 0; i < m; i += 1) {
+          qPrev.copy(quats[(i - 1 + m) % m]);
+          qNext.copy(quats[(i + 1) % m]);
+          if (qPrev.dot(qNext) < 0) qNext.set(-qNext.x, -qNext.y, -qNext.z, -qNext.w);
+          qMid.copy(qPrev).slerp(qNext, 0.5);
+          const cur = quats[i].clone();
+          if (cur.dot(qMid) < 0) qMid.set(-qMid.x, -qMid.y, -qMid.z, -qMid.w);
+          nextArr[i] = cur.slerp(qMid, 0.5).normalize();
+        }
+        for (let i = 0; i < m; i += 1) quats[i] = nextArr[i];
+      }
+
+      // Extra spike clamp for extreme baked keyframe glitches (e.g., drummer 122.9 deg RightHand flip).
+      if (passes >= 4) {
+        for (let p = 0; p < 2; p += 1) {
+          for (let i = 0; i < m; i += 1) {
+            qPrev.copy(quats[(i - 1 + m) % m]);
+            qNext.copy(quats[(i + 1) % m]);
+            if (quats[i].angleTo(qPrev) * radToDeg > 16) {
+              if (qPrev.dot(qNext) < 0) qNext.set(-qNext.x, -qNext.y, -qNext.z, -qNext.w);
+              qMid.copy(qPrev).slerp(qNext, 0.5);
+              if (quats[i].dot(qMid) < 0) qMid.set(-qMid.x, -qMid.y, -qMid.z, -qMid.w);
+              quats[i].slerp(qMid, 0.5).normalize();
+            }
+          }
+        }
+      }
+
+      // Write back with exact cyclic closure q[n-1] === q[0].
+      for (let i = 0; i < m; i += 1) {
+        vals[i * 4] = quats[i].x;
+        vals[i * 4 + 1] = quats[i].y;
+        vals[i * 4 + 2] = quats[i].z;
+        vals[i * 4 + 3] = quats[i].w;
+      }
+      vals[m * 4] = quats[0].x;
+      vals[m * 4 + 1] = quats[0].y;
+      vals[m * 4 + 2] = quats[0].z;
+      vals[m * 4 + 3] = quats[0].w;
+    });
+  }
+
   loadStageBand() {
     const loader = new GLTFLoader();
     const pickClip = (clips, name) => clips.find((c) => c.name === name) || clips[0];
 
-    // 1. Drummer (humanoid-robot.glb, CC0, standing cleanly behind kit on riser y = 0.34).
+    // 1. Drummer (humanoid-robot.glb, CC0, permanently seated on drum throne behind kit on riser y = 0.34).
     loader.load(
-      '/music/dj/models/band-drummer.glb?v=3.7.0',
+      '/music/dj/models/band-drummer.glb?v=3.7.1',
       (gltf) => {
         const root = gltf.scene;
         const box = new THREE.Box3().setFromObject(root);
@@ -1843,18 +1949,48 @@ export class DJStage3D {
           bone.add(sg);
         });
 
-        const mixer = new THREE.AnimationMixer(root);
-        const actions = {};
-        gltf.animations.forEach((clip) => {
-          const act = mixer.clipAction(clip);
-          act.setLoop(THREE.LoopRepeat, Infinity);
-          actions[clip.name] = act;
-        });
+        // Smooth baked keyframe spikes (frames 71-80 RightHand 122.9 deg flip) before building mixer action.
         const drumClip = pickClip(gltf.animations, 'drumming');
-        const idleClip = pickClip(gltf.animations, 'idle-a');
-        const startAct = actions[drumClip.name] || actions[idleClip.name];
-        if (startAct) startAct.play();
-        this.bandDrummer = { wrap, root, mixer, actions, curClip: drumClip.name, curAction: startAct };
+        this.smoothCyclicClipQuaternions(drumClip, 2, {
+          RightHand: 6,
+          LeftHand: 4,
+          RightUpperArm: 4,
+          LeftUpperArm: 3,
+          RightLowerArm: 3,
+          LeftLowerArm: 2
+        });
+
+        const mixer = new THREE.AnimationMixer(root);
+        const startAct = mixer.clipAction(drumClip);
+        startAct.setLoop(THREE.LoopRepeat, Infinity);
+        startAct.play();
+        // Evaluate frame 0 immediately so drummer starts seated (NEVER standing idle-a!).
+        mixer.timeScale = 1;
+        mixer.update(0);
+        mixer.timeScale = 0;
+        wrap.updateMatrixWorld(true);
+
+        const hipsBone = root.getObjectByName('Hips');
+        if (hipsBone) {
+          const hipsWorld = new THREE.Vector3();
+          hipsBone.getWorldPosition(hipsWorld);
+          this.bandDrummerHipsY = hipsBone.position.y;
+          if (this.bandThroneGroup && this.bandThroneGroup.userData?.cushion) {
+            const topLocal = clamp(hipsWorld.y - 0.34 - 0.08, 0.34, 0.56);
+            const { cushion, spindle } = this.bandThroneGroup.userData;
+            cushion.position.y = topLocal - 0.0425;
+            const h = Math.max(0.20, topLocal - 0.08);
+            spindle.scale.y = h / 0.44;
+            spindle.position.y = h * 0.5;
+          }
+        }
+
+        this.bandDrummer = {
+          wrap, root, mixer, hipsBone,
+          curClip: drumClip.name,
+          curAction: startAct
+        };
+        this.bandDrummerTimeScale = 0;
         this.bandLoaded += 1;
       },
       undefined,
@@ -1863,7 +1999,7 @@ export class DJStage3D {
 
     // 2. Working 22-part Concert Drum Kit (inst-drum-kit.glb, CC0, bass head faces -Z toward crowd!).
     loader.load(
-      '/music/dj/models/inst-drum-kit.glb?v=3.7.0',
+      '/music/dj/models/inst-drum-kit.glb?v=3.7.1',
       (gltf) => {
         const kit = this.normalizeGlbModel(gltf.scene, 1.75, 'max');
         kit.position.set(0, 0.34, 2.58);
@@ -1885,7 +2021,7 @@ export class DJStage3D {
           if (!node.isMesh) return;
           const nm = node.name || '';
           if (nm === 'stool-seat' || nm === 'stool-post') {
-            node.visible = false; // Keep clear behind drummer's legs.
+            node.visible = false; // Replaced by grounded drum throne centered under drummer.
             return;
           }
           if (nm === 'bass-head-front') node.material = logoHeadMat;
@@ -1933,7 +2069,7 @@ export class DJStage3D {
 
     // 3. Guitarist (samurai-warrior-character.glb, CC0) + attached Electric Guitar (inst-guitar.glb, CC0).
     loader.load(
-      '/music/dj/models/band-guitarist.glb?v=3.7.0',
+      '/music/dj/models/band-guitarist.glb?v=3.7.1',
       (gltf) => {
         const root = gltf.scene;
         const box = new THREE.Box3().setFromObject(root);
@@ -1944,10 +2080,14 @@ export class DJStage3D {
         const b2 = new THREE.Box3().setFromObject(root);
         const wrap = new THREE.Group();
         root.position.y = -b2.min.y;
+        const baseRotY = Math.PI + 0.24;
         wrap.position.set(-2.95, 0.04, 2.78);
-        wrap.rotation.y = Math.PI + 0.24; // Angled slightly inward toward stage center.
+        wrap.rotation.y = baseRotY; // Angled slightly inward toward stage center.
         wrap.add(root);
         this.scene.add(wrap);
+
+        const gtrClip = pickClip(gltf.animations, 'guitar-playing');
+        this.smoothCyclicClipQuaternions(gtrClip, 1, { RightLowerArm: 2, RightHand: 2 });
 
         const mixer = new THREE.AnimationMixer(root);
         const actions = {};
@@ -1956,7 +2096,6 @@ export class DJStage3D {
           act.setLoop(THREE.LoopRepeat, Infinity);
           actions[clip.name] = act;
         });
-        const gtrClip = pickClip(gltf.animations, 'guitar-playing');
         const startAct = actions[gtrClip.name];
         if (startAct) startAct.play();
 
@@ -1967,13 +2106,18 @@ export class DJStage3D {
           curAction: startAct,
           chestBone: root.getObjectByName('Chest') || root.getObjectByName('Spine') || root,
           guitarWrap: null,
-          baseRotY: Math.PI + 0.24
+          baseRotY,
+          swayPhase: 0,
+          smoothSwayRate: 0.6,
+          smoothSwayAmp: 0,
+          curYaw: baseRotY,
+          lastClipSwitchMs: 0
         };
         this.bandLoaded += 1;
 
         // Attach high-detail Electric Guitar across guitarist's torso once loaded!
         loader.load(
-          '/music/dj/models/inst-guitar.glb?v=3.7.0',
+          '/music/dj/models/inst-guitar.glb?v=3.7.1',
           (gg) => {
             const gtr = this.normalizeGlbModel(gg.scene, 1.02, 'height');
             const bodyMat = new THREE.MeshStandardMaterial({ color: 0xa61d2e, roughness: 0.20, metalness: 0.65 });
@@ -2006,7 +2150,7 @@ export class DJStage3D {
 
     // 4. Lead Singer (readyplayer.me.glb, MIT, full realistic human + mouthOpen/mouthSmile lip-sync!).
     loader.load(
-      '/music/dj/models/band-singer.glb?v=3.7.0',
+      '/music/dj/models/band-singer.glb?v=3.7.1',
       (gltf) => {
         const root = gltf.scene;
         const box = new THREE.Box3().setFromObject(root);
@@ -2017,8 +2161,9 @@ export class DJStage3D {
         const b2 = new THREE.Box3().setFromObject(root);
         const wrap = new THREE.Group();
         root.position.y = -b2.min.y;
+        const baseRotY = Math.PI - 0.22;
         wrap.position.set(2.85, 0.04, 2.74);
-        wrap.rotation.y = Math.PI - 0.22; // Faces -Z angled slightly toward stage center.
+        wrap.rotation.y = baseRotY; // Faces -Z angled slightly toward stage center.
         wrap.add(root);
         this.scene.add(wrap);
 
@@ -2039,10 +2184,35 @@ export class DJStage3D {
           }
         });
 
+        const qTmp = new THREE.Quaternion();
+        const eTmp = new THREE.Euler(0, 0, 0, 'XYZ');
+        const snapIdle = (nm, rx, ry, rz) => {
+          if (!bones[nm] || !rest[nm]) return;
+          eTmp.set(rx, ry, rz, 'XYZ');
+          qTmp.setFromEuler(eTmp);
+          bones[nm].quaternion.copy(rest[nm]).multiply(qTmp);
+        };
+        // Snap immediately to calm idle pose so he never flashes a T/A-pose on frame 0!
+        snapIdle('RightArm', 0.38, 0, -0.08);
+        snapIdle('RightForeArm', 0, 0, -0.35);
+        snapIdle('LeftArm', 0.38, 0, 0.08);
+        snapIdle('LeftForeArm', 0, 0, 0.35);
+
         this.bandSinger = {
           wrap, root, bones, rest, morphMeshes,
-          baseRotY: Math.PI - 0.22,
-          _qTmp: new THREE.Quaternion(),
+          baseRotY,
+          mode: 'idle',
+          modeChangedMs: 0,
+          swayPhase: 0,
+          armPhase: 0,
+          smoothActive: 0,
+          smoothWave: 0,
+          smoothBeat: 0,
+          smoothSwayRate: 0.85,
+          smoothArmRate: 1.1,
+          curYaw: baseRotY,
+          _qTarget: new THREE.Quaternion(),
+          _qPrev: new THREE.Quaternion(),
           _eTmp: new THREE.Euler(0, 0, 0, 'XYZ')
         };
         this.bandLoaded += 1;
@@ -2053,7 +2223,7 @@ export class DJStage3D {
 
     // 5. Boom Microphone Stand in front of singer (inst-mic-stand.glb, CC0).
     loader.load(
-      '/music/dj/models/inst-mic-stand.glb?v=3.7.0',
+      '/music/dj/models/inst-mic-stand.glb?v=3.7.1',
       (gltf) => {
         const mic = this.normalizeGlbModel(gltf.scene, 1.52, 'height');
         const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1c212d, roughness: 0.32, metalness: 0.85 });
@@ -2074,13 +2244,29 @@ export class DJStage3D {
   }
 
   updateStageBand(t, dt, sec) {
+    const safeDt = Math.min(Math.max(dt || 0.016, 0.001), 0.1);
+    const damp = (rate) => 1 - Math.exp(-rate * safeDt);
+    const nowMs = performance.now();
+
     const audioActive = t.audioActive !== undefined ? t.audioActive : (t.playing && (t.rms || 0) > 0.04 ? 1 : 0);
     const beatPresence = t.beatPresence !== undefined ? t.beatPresence : 0;
     const waveEnergy = t.waveEnergy !== undefined ? t.waveEnergy : audioActive;
     const isWarm = t.vibe === 'country' || t.vibe === 'rnb' || t.vibe === 'chill';
     const isPeak = (t.crowdHype || 0) >= 0.70 && beatPresence >= 0.50;
-    const isActive = t.playing && audioActive > 0.14;
+    const isAudible = t.playing && audioActive > 0.12;
     const bpmRate = clamp((t.bpm || 115) / 115, 0.65, 1.42);
+
+    // Shared hysteresis-gated playing latch (prevents rapid mode/clip flapping on quiet phrases).
+    if (t.playing && audioActive > 0.16) {
+      this.bandLastAudibleMs = nowMs;
+      this.bandPlayingLatch = true;
+    } else if (!t.playing) {
+      this.bandPlayingLatch = false;
+      this.bandLastAudibleMs = 0;
+    } else if (audioActive <= 0.08 && (nowMs - this.bandLastAudibleMs) > 2200) {
+      this.bandPlayingLatch = false;
+    }
+    const bandActive = this.bandPlayingLatch;
 
     // Drum riser accent LED tracks real beat energy.
     if (this.bandRiserLedMat) {
@@ -2088,57 +2274,54 @@ export class DJStage3D {
       this.bandRiserLedMat.opacity = clamp(0.45 + audioActive * 0.30 + this.crowdBeatImpulse * 0.25, 0.4, 1.0);
     }
     if (this.bandGuitarAmpLed) {
-      this.bandGuitarAmpLed.color.setHex(isActive ? 0xff7038 : 0x552211);
+      this.bandGuitarAmpLed.color.setHex(bandActive ? 0xff7038 : 0x552211);
     }
 
-    // 1. Drummer clip crossfade & BPM/wave-locked speed.
+    // 1. Drummer — stays permanently on smoothed seated 'drumming' clip (NEVER pops up into standing idle-a!).
     if (this.bandDrummer) {
       const dr = this.bandDrummer;
-      const wantClip = isActive ? 'drumming' : 'idle-a';
-      if (wantClip !== dr.curClip && dr.actions[wantClip]) {
-        const nextAct = dr.actions[wantClip];
-        nextAct.reset().setEffectiveWeight(1).play();
-        if (dr.curAction) dr.curAction.crossFadeTo(nextAct, 0.40, false);
-        dr.curClip = wantClip;
-        dr.curAction = nextAct;
-      }
-      const targetSpd = !isActive
-        ? 0.25
-        : (beatPresence < 0.25 ? 0.42 : clamp(bpmRate * (0.82 + waveEnergy * 0.45), 0.72, 1.55));
-      dr.mixer.timeScale += (targetSpd - dr.mixer.timeScale) * Math.min(1, dt * 4.0);
-      dr.mixer.update(dt);
+      const targetSpd = !bandActive
+        ? 0.0
+        : (beatPresence < 0.25
+          ? 0.26 + clamp(waveEnergy, 0, 1) * 0.14
+          : clamp(bpmRate * (0.66 + clamp(waveEnergy, 0, 1) * 0.28), 0.56, 1.12));
+      dr.mixer.timeScale += (targetSpd - dr.mixer.timeScale) * damp(2.4);
+      if (Math.abs(dr.mixer.timeScale) < 0.005 && !bandActive) dr.mixer.timeScale = 0;
+      dr.mixer.update(safeDt);
+      this.bandDrummerTimeScale = dr.mixer.timeScale;
+      if (dr.hipsBone) this.bandDrummerHipsY = dr.hipsBone.position.y;
     }
 
     // 2. Working Drum Kit physics (kick punch, snare snap, tom bounce, damped cymbal rock!).
-    const hasNewKick = isActive && t.kickPulseId && t.kickPulseId !== this.lastBandKickId;
+    const hasNewKick = isAudible && t.kickPulseId && t.kickPulseId !== this.lastBandKickId;
     if (hasNewKick) {
       this.lastBandKickId = t.kickPulseId;
       this.bandDrumKickPulse = clamp(0.82 + (t.kickPunch || 0) * 0.18, 0.82, 1.0);
       this.bandCymbalVel += (Math.random() > 0.5 ? 1 : -1) * 0.95 * Math.max(t.kickPunch || 0, 0.6);
-    } else if (isActive && ((t.kickHit || 0) > 0.38 || this.crowdBeatImpulse > 0.45)) {
+    } else if (isAudible && ((t.kickHit || 0) > 0.38 || this.crowdBeatImpulse > 0.45)) {
       this.bandDrumKickPulse = Math.max(this.bandDrumKickPulse, clamp(Math.max(t.kickHit || 0, this.crowdBeatImpulse), 0.55, 1.0));
       this.bandCymbalVel += (Math.random() > 0.5 ? 1 : -1) * 0.9 * Math.max(t.kickHit || 0, 0.5);
     }
-    if (isActive && (t.snareHit || 0) > 0.40) {
+    if (isAudible && (t.snareHit || 0) > 0.40) {
       this.bandDrumSnarePulse = Math.max(this.bandDrumSnarePulse, clamp(t.snareHit, 0.5, 1.0));
       this.bandCymbalVel += (Math.random() > 0.5 ? 1 : -1) * 1.45 * t.snareHit;
       if ((t.lowMid || 0) > 0.28) this.bandTomPulseL = 0.85;
     }
-    if (isActive && (t.high || 0) > 0.30 && Math.abs(this.bandCymbalTilt) < 0.04) {
+    if (isAudible && (t.high || 0) > 0.30 && Math.abs(this.bandCymbalTilt) < 0.04) {
       this.bandCymbalVel += (Math.random() > 0.5 ? 1 : -1) * 0.45 * t.high;
     }
-    if (isActive && (t.lowMid || 0) > 0.38 && this.bandTomPulseR < 0.2) {
+    if (isAudible && (t.lowMid || 0) > 0.38 && this.bandTomPulseR < 0.2) {
       this.bandTomPulseR = clamp((t.lowMid || 0) * 0.9, 0.25, 0.75);
     }
 
-    this.bandDrumKickPulse *= Math.pow(0.06, dt);
-    this.bandDrumSnarePulse *= Math.pow(0.008, dt);
-    this.bandTomPulseL *= Math.pow(0.006, dt);
-    this.bandTomPulseR *= Math.pow(0.006, dt);
+    this.bandDrumKickPulse *= Math.pow(0.06, safeDt);
+    this.bandDrumSnarePulse *= Math.pow(0.008, safeDt);
+    this.bandTomPulseL *= Math.pow(0.006, safeDt);
+    this.bandTomPulseR *= Math.pow(0.006, safeDt);
     // Damped spring oscillator for cymbals.
     const cAcc = -48.0 * this.bandCymbalTilt - 4.2 * this.bandCymbalVel;
-    this.bandCymbalVel += cAcc * dt;
-    this.bandCymbalTilt = clamp(this.bandCymbalTilt + this.bandCymbalVel * dt, -0.22, 0.22);
+    this.bandCymbalVel += cAcc * safeDt;
+    this.bandCymbalTilt = clamp(this.bandCymbalTilt + this.bandCymbalVel * safeDt, -0.22, 0.22);
 
     const dp = this.bandDrumParts;
     if (dp['bass-drum']) {
@@ -2167,94 +2350,142 @@ export class DJStage3D {
       dp['cymbal-two'].pivot.rotation.z = this.bandCymbalTilt * 0.55;
     }
 
-    // 3. Guitarist style-adaptive performance (soulful slow chill vs energetic fast rock/EDM shred!).
+    // 3. Guitarist — grounded continuous-phase sway, strictly guitar-playing <-> idle-a (no cheer-two-arms snaps!).
     if (this.bandGuitarist) {
       const gt = this.bandGuitarist;
-      const isDropNow = performance.now() < this.autoDropShowcaseUntil || Boolean(t.lastDropResult);
-      const wantClip = !isActive
-        ? 'idle-a'
-        : ((isDropNow && gt.actions['cheer-two-arms'] && !isWarm) ? 'cheer-two-arms' : 'guitar-playing');
-      if (wantClip !== gt.curClip && gt.actions[wantClip]) {
+      const wantClip = bandActive ? 'guitar-playing' : 'idle-a';
+      if (wantClip !== gt.curClip && gt.actions[wantClip] && (!bandActive || nowMs - gt.lastClipSwitchMs > 1500)) {
         const nextAct = gt.actions[wantClip];
-        nextAct.reset().setEffectiveWeight(1).play();
-        if (gt.curAction) gt.curAction.crossFadeTo(nextAct, 0.42, false);
+        nextAct.enabled = true;
+        nextAct.setEffectiveTimeScale(1);
+        nextAct.setEffectiveWeight(1);
+        nextAct.reset().play();
+        if (gt.curAction && gt.curAction !== nextAct) {
+          gt.curAction.crossFadeTo(nextAct, 0.70, false);
+        }
         gt.curClip = wantClip;
         gt.curAction = nextAct;
+        gt.lastClipSwitchMs = nowMs;
       }
-      const gSpd = !isActive
-        ? 0.25
+      const gSpd = !bandActive
+        ? 0.35
         : ((isWarm || beatPresence < 0.30)
-          ? clamp(0.50 + waveEnergy * 0.22, 0.50, 0.72)
-          : clamp(bpmRate * (isPeak ? 1.15 : 0.95), 0.88, 1.38));
-      gt.mixer.timeScale += (gSpd - gt.mixer.timeScale) * Math.min(1, dt * 3.2);
-      gt.mixer.update(dt);
-      const swayAmp = !isActive ? 0.01 : (isWarm ? 0.14 : (isPeak ? 0.28 : 0.18));
-      gt.wrap.rotation.y = gt.baseRotY + Math.sin(sec * (isWarm ? 0.65 : 1.45)) * swayAmp;
+          ? clamp(0.54 + clamp(waveEnergy, 0, 1) * 0.18, 0.52, 0.74)
+          : clamp(bpmRate * (isPeak ? 1.02 : 0.88), 0.74, 1.10));
+      gt.mixer.timeScale += (gSpd - gt.mixer.timeScale) * damp(2.0);
+      gt.mixer.update(safeDt);
+
+      const targetSwayRate = isWarm ? 0.55 : (isPeak ? 0.95 : 0.75);
+      gt.smoothSwayRate += (targetSwayRate - gt.smoothSwayRate) * damp(1.6);
+      gt.swayPhase += safeDt * gt.smoothSwayRate;
+      const targetSwayAmp = !bandActive ? 0.0 : (isWarm ? 0.045 : (isPeak ? 0.095 : 0.070));
+      gt.smoothSwayAmp += (targetSwayAmp - gt.smoothSwayAmp) * damp(1.8);
+      const targetYaw = gt.baseRotY + Math.sin(gt.swayPhase) * gt.smoothSwayAmp;
+      const prevYaw = gt.curYaw;
+      gt.curYaw += (targetYaw - gt.curYaw) * damp(4.0);
+      gt.wrap.rotation.y = gt.curYaw;
+      this.bandGuitaristMaxYawStepDeg = Math.abs(gt.curYaw - prevYaw) * (180 / Math.PI);
     }
 
-    // 4. Lead Singer live vocal lip-sync + relative-quaternion style-adaptive choreography!
+    // 4. Lead Singer — damped envelopes, 2.5 s mode hysteresis, and max-step-clamped quaternion slerp!
     if (this.bandSinger) {
       const sg = this.bandSinger;
-      const targetMouth = isActive ? clamp((t.vocal || 0) * 1.45 + (t.rms || 0) * 0.45, 0, 1) : 0;
-      this.bandSingerMouthOpen += (targetMouth - this.bandSingerMouthOpen) * Math.min(1, dt * 11.0);
+      const rawMode = !bandActive
+        ? 'idle'
+        : ((isWarm || beatPresence < 0.30)
+          ? 'warm'
+          : ((isPeak || nowMs < this.autoDropShowcaseUntil) ? 'peak' : 'groove'));
+
+      if (rawMode !== sg.mode) {
+        const allowImmediate = (rawMode === 'idle' && !t.playing) || (sg.mode === 'idle' && rawMode !== 'idle');
+        if (allowImmediate || (nowMs - sg.modeChangedMs) >= 2500) {
+          sg.mode = rawMode;
+          sg.modeChangedMs = nowMs;
+        }
+      }
+
+      sg.smoothActive += ((bandActive ? 1 : 0) - sg.smoothActive) * damp(2.2);
+      sg.smoothWave += (clamp(waveEnergy, 0, 1) - sg.smoothWave) * damp(2.8);
+      const rawBeat = isAudible ? clamp(this.crowdBeatImpulse, 0, 1) : 0;
+      sg.smoothBeat += (rawBeat - sg.smoothBeat) * damp(rawBeat > sg.smoothBeat ? 5.0 : 2.4);
+
+      const targetMouth = isAudible ? clamp((t.vocal || 0) * 1.45 + (t.rms || 0) * 0.45, 0, 1) : 0;
+      this.bandSingerMouthOpen += (targetMouth - this.bandSingerMouthOpen) * damp(targetMouth > this.bandSingerMouthOpen ? 7.0 : 4.5);
       sg.morphMeshes.forEach((m) => {
         const mi = m.morphTargetDictionary.mouthOpen;
         if (mi !== undefined) m.morphTargetInfluences[mi] = this.bandSingerMouthOpen;
         const si = m.morphTargetDictionary.mouthSmile;
-        if (si !== undefined) m.morphTargetInfluences[si] = isActive ? (isWarm ? 0.38 : 0.20) : 0.08;
+        if (si !== undefined) m.morphTargetInfluences[si] = sg.smoothActive * (sg.mode === 'warm' ? 0.36 : 0.20) + (1 - sg.smoothActive) * 0.08;
       });
 
-      const applyRel = (name, rx, ry, rz) => {
-        if (!sg.bones[name] || !sg.rest[name]) return;
+      const targetSwayRate = sg.mode === 'warm' ? 0.72 : (sg.mode === 'peak' ? 1.35 : 1.05);
+      sg.smoothSwayRate += (targetSwayRate - sg.smoothSwayRate) * damp(1.4);
+      sg.swayPhase += safeDt * sg.smoothSwayRate;
+      const targetArmRate = sg.mode === 'peak' ? 1.75 : (sg.mode === 'groove' ? 1.25 : 0.85);
+      sg.smoothArmRate += (targetArmRate - sg.smoothArmRate) * damp(1.4);
+      sg.armPhase += safeDt * sg.smoothArmRate;
+
+      const slerpRel = (name, rx, ry, rz, rate = 4.0) => {
+        const bone = sg.bones[name];
+        const restQ = sg.rest[name];
+        if (!bone || !restQ) return 0;
+        sg._qPrev.copy(bone.quaternion);
         sg._eTmp.set(rx, ry, rz, 'XYZ');
-        sg._qTmp.setFromEuler(sg._eTmp);
-        sg.bones[name].quaternion.copy(sg.rest[name]).multiply(sg._qTmp);
+        sg._qTarget.setFromEuler(sg._eTmp);
+        sg._qTarget.premultiply(restQ); // restQ * qDelta
+        const alpha = damp(rate);
+        const angle = bone.quaternion.angleTo(sg._qTarget);
+        const maxStep = 0.157; // <= 9 deg per frame so mode switches never snap!
+        const tStep = angle > 1e-4 ? Math.min(alpha, maxStep / angle) : 1;
+        bone.quaternion.slerp(sg._qTarget, tStep);
+        return sg._qPrev.angleTo(bone.quaternion) * (180 / Math.PI);
       };
 
-      const breath = Math.sin(sec * 1.4) * 0.025;
-      const beatNod = isActive ? (this.crowdBeatImpulse * 0.14) : 0;
-      if (!isActive) {
-        // ReadyPlayerMe bones: +rx drops arm down; +rz swings LeftArm forward; -rz swings RightArm forward.
-        applyRel('Spine', breath, 0, 0);
-        applyRel('Neck', 0, Math.sin(sec * 0.4) * 0.06, 0);
-        applyRel('Head', 0.02, 0, 0);
-        applyRel('RightArm', 0.38, 0, -0.08);
-        applyRel('RightForeArm', 0, 0, -0.35);
-        applyRel('LeftArm', 0.38, 0, 0.08);
-        applyRel('LeftForeArm', 0, 0, 0.35);
-      } else if (isWarm || beatPresence < 0.30) {
-        // Country / R&B / Chill / Breakdown: soulful lean, right hand up at mic, left relaxed & expressive.
-        const sw = Math.sin(sec * 0.95) * (0.06 + waveEnergy * 0.07);
-        applyRel('Spine', 0.08 + breath, sw * 0.6, sw * 0.4);
-        applyRel('Neck', -0.04, sw * 0.5, 0);
-        applyRel('Head', 0.05 + this.bandSingerMouthOpen * 0.10, -sw * 0.4, sw * 0.35);
-        applyRel('RightArm', 0.18, 0, -0.78);
-        applyRel('RightForeArm', 0, 0, -1.20);
-        applyRel('LeftArm', 0.34, 0, 0.25 + Math.sin(sec * 1.45) * 0.16 * waveEnergy);
-        applyRel('LeftForeArm', 0, 0, 0.65 + this.bandSingerMouthOpen * 0.28);
-      } else if (isPeak || performance.now() < this.autoDropShowcaseUntil) {
-        // Rock / EDM Hype / Peak: passionate head tilt, energetic torso rock, left arm cheering overhead!
-        const rock = Math.sin(sec * 2.4) * 0.14;
-        const pump = Math.sin(sec * 5.2) * 0.18;
-        applyRel('Spine', 0.06 + beatNod * 0.7, rock, rock * 0.35);
-        applyRel('Neck', -0.06, -rock * 0.4, 0);
-        applyRel('Head', -0.10 - this.bandSingerMouthOpen * 0.10 + beatNod, rock * 0.6, rock * 0.25);
-        applyRel('RightArm', 0.18, 0, -0.82);
-        applyRel('RightForeArm', 0, 0, -1.20);
-        applyRel('LeftArm', 0.24 + pump * 0.22, 0, 2.18 + pump * 0.22);
-        applyRel('LeftForeArm', 0, 0, 0.38);
+      const breath = Math.sin(sg.swayPhase * 0.85) * 0.018;
+      const nod = sg.smoothBeat * 0.055 * sg.smoothActive;
+      const sw = Math.sin(sg.swayPhase) * (0.045 + sg.smoothWave * 0.04) * sg.smoothActive;
+      let dL = 0;
+      let dR = 0;
+
+      if (sg.mode === 'idle') {
+        slerpRel('Spine', breath, 0, 0, 3.0);
+        slerpRel('Neck', 0, Math.sin(sg.swayPhase * 0.35) * 0.04, 0, 2.5);
+        slerpRel('Head', 0.02, 0, 0, 2.5);
+        dR = slerpRel('RightArm', 0.38, 0, -0.08, 3.2);
+        slerpRel('RightForeArm', 0, 0, -0.35, 3.2);
+        dL = slerpRel('LeftArm', 0.38, 0, 0.08, 3.2);
+        slerpRel('LeftForeArm', 0, 0, 0.35, 3.2);
+      } else if (sg.mode === 'warm') {
+        slerpRel('Spine', 0.06 + breath, sw * 0.55, sw * 0.35, 3.0);
+        slerpRel('Neck', -0.03, sw * 0.4, 0, 3.0);
+        slerpRel('Head', 0.04 + this.bandSingerMouthOpen * 0.07, -sw * 0.35, sw * 0.25, 3.5);
+        dR = slerpRel('RightArm', 0.18, 0, -0.78, 3.6);
+        slerpRel('RightForeArm', 0, 0, -1.20, 3.6);
+        dL = slerpRel('LeftArm', 0.34, 0, 0.24 + Math.sin(sg.armPhase) * 0.10 * sg.smoothWave, 3.2);
+        slerpRel('LeftForeArm', 0, 0, 0.62 + this.bandSingerMouthOpen * 0.18, 3.2);
+      } else if (sg.mode === 'peak') {
+        slerpRel('Spine', 0.05 + nod * 0.55, sw * 0.9, sw * 0.30, 3.8);
+        slerpRel('Neck', -0.04, -sw * 0.35, 0, 3.6);
+        slerpRel('Head', -0.07 - this.bandSingerMouthOpen * 0.06 + nod, sw * 0.45, sw * 0.18, 4.0);
+        dR = slerpRel('RightArm', 0.18, 0, -0.82, 4.0);
+        slerpRel('RightForeArm', 0, 0, -1.20, 4.0);
+        dL = slerpRel('LeftArm', 0.24 + Math.sin(sg.armPhase) * 0.08, 0, 2.08 + Math.sin(sg.armPhase) * 0.16, 3.6);
+        slerpRel('LeftForeArm', 0, 0, 0.42, 3.6);
       } else {
-        // Groove / Hip-Hop: punchy beat-synced nod + right hand near mic + rhythmic left arm bounce!
-        const gv = Math.sin(sec * 1.8) * 0.08;
-        applyRel('Spine', 0.07 + beatNod * 0.55, gv, gv * 0.25);
-        applyRel('Neck', 0.0, gv * 0.4, 0);
-        applyRel('Head', 0.04 + beatNod * 1.15, -gv * 0.4, 0);
-        applyRel('RightArm', 0.18, 0, -0.82);
-        applyRel('RightForeArm', 0, 0, -1.22);
-        applyRel('LeftArm', 0.30, 0, 0.42 + this.crowdBeatImpulse * 0.26);
-        applyRel('LeftForeArm', 0, 0, 0.85 + this.crowdSnareImpulse * 0.25);
+        // groove
+        slerpRel('Spine', 0.06 + nod * 0.5, sw * 0.65, sw * 0.22, 3.6);
+        slerpRel('Neck', 0, sw * 0.35, 0, 3.4);
+        slerpRel('Head', 0.03 + nod * 0.85, -sw * 0.3, 0, 4.0);
+        dR = slerpRel('RightArm', 0.18, 0, -0.82, 3.8);
+        slerpRel('RightForeArm', 0, 0, -1.22, 3.8);
+        dL = slerpRel('LeftArm', 0.30, 0, 0.40 + Math.sin(sg.armPhase) * 0.10 + sg.smoothBeat * 0.08, 3.6);
+        slerpRel('LeftForeArm', 0, 0, 0.82 + sg.smoothBeat * 0.10, 3.6);
       }
-      sg.wrap.rotation.y = sg.baseRotY + (isActive ? Math.sin(sec * 0.75) * 0.08 : 0);
+      this.bandSingerMaxArmDeltaDeg = Math.max(dL, dR);
+
+      const targetYaw = sg.baseRotY + Math.sin(sg.swayPhase) * 0.045 * sg.smoothActive;
+      sg.curYaw += (targetYaw - sg.curYaw) * damp(2.2);
+      sg.wrap.rotation.y = sg.curYaw;
     }
   }
 
@@ -6696,7 +6927,13 @@ export class DJStage3D {
       bandCymbalTilt: Number(Math.abs(this.bandCymbalTilt).toFixed(4)),
       bandSingerMouthOpen: Number(this.bandSingerMouthOpen.toFixed(3)),
       bandDrummerClip: this.bandDrummer ? this.bandDrummer.curClip : null,
+      bandDrummerHipsY: Number(this.bandDrummerHipsY.toFixed(3)),
+      bandDrummerTimeScale: Number(this.bandDrummerTimeScale.toFixed(3)),
       bandGuitarClip: this.bandGuitarist ? this.bandGuitarist.curClip : null,
+      bandGuitarYawStepDeg: Number(this.bandGuitaristMaxYawStepDeg.toFixed(2)),
+      bandSingerMode: this.bandSinger ? this.bandSinger.mode : null,
+      bandSingerArmStepDeg: Number(this.bandSingerMaxArmDeltaDeg.toFixed(2)),
+      bandThroneReady: Boolean(this.bandThroneGroup),
       rearScreenPos: this.rearScreenPos
     };
   }
