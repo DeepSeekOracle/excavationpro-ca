@@ -1,0 +1,18 @@
+{
+  "id": "diode-core",
+  "name": "Analog Diode Core",
+  "version": "1.0.0",
+  "category": "wave",
+  "kind": "effect",
+  "description": "Asymmetric diode saturation with transformer low-mid bump and dynamic supply-sag compression. Visualized as a live hysteresis Lissajous plasma core.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "drive", "label": "Diode drive", "type": "range", "min": 0, "max": 100, "step": 1, "default": 44, "unit": "%" },
+    { "id": "sag", "label": "Supply sag", "type": "range", "min": 0, "max": 100, "step": 1, "default": 36, "unit": "%" },
+    { "id": "tone", "label": "Core tone", "type": "range", "min": 0, "max": 100, "step": 1, "default": 72, "unit": "%" },
+    { "id": "mix", "label": "Wet mix", "type": "range", "min": 0, "max": 100, "step": 1, "default": 54, "unit": "%" }
+  ]
+}

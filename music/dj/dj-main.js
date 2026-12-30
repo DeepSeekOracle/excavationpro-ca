@@ -1,13 +1,38 @@
-/* Excavationpro Studio v2.4.2 — Live DJ Stage Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=2.4.2';
-import { DJStage3D } from './stage-3d.js?v=2.4.2';
-import { DJHudArc } from './hud-arc.js?v=2.4.2';
+/* Excavationpro Studio v3.0.0 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.0.0';
+import { DJStage3D } from './stage-3d.js?v=3.0.0';
+import { DJHudArc } from './hud-arc.js?v=3.0.0';
+import { AutoDJDirector } from './auto-dj.js?v=3.0.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.0';
 
 const $ = (id) => document.getElementById(id);
 
 const els = {
   stageCanvas: $('djStageCanvas'),
   hudCanvas: $('djHudCanvas'),
+  moduleCanvas: $('djModuleCanvas'),
+  moduleDock: $('djModuleDock'),
+  dockModPills: $('djDockModPills'),
+  dockPrevBtn: $('djDockPrevBtn'),
+  dockNextBtn: $('djDockNextBtn'),
+  dockAutoBtn: $('djDockAutoBtn'),
+  dockWet: $('djDockWet'),
+  dockStageBtn: $('djDockStageBtn'),
+  modHint: $('djModHint'),
+  drawerModPills: $('djDrawerModPills'),
+  drawerModName: $('djDrawerModName'),
+  modMixSlider: $('djModMixSlider'),
+  modMixVal: $('djModMixVal'),
+  modParams: $('djModParams'),
+  startRadioBtn: $('djStartRadioBtn'),
+  radioPrevBtn: $('djRadioPrevBtn'),
+  radioNextBtn: $('djRadioNextBtn'),
+  radioFilterSel: $('djRadioFilterSel'),
+  autoDjToggle: $('djAutoDjToggle'),
+  autoModToggle: $('djAutoModToggle'),
+  autoCamToggle: $('djAutoCamToggle'),
+  enterRadioBtn: $('djEnterRadioBtn'),
+  modulePill: $('djModulePill'),
   trackTitle: $('djTrackTitle'),
   bpmBadge: $('djBpmBadge'),
   vibeBadge: $('djVibeBadge'),
@@ -68,9 +93,27 @@ const engine = new DJAudioEngine({
       syncMetaUi();
     } else if (type === 'recording') {
       syncRecordingUi(payload);
+    } else if (type === 'visual-module') {
+      syncModuleUi(payload);
+    } else if (type === 'radio-track-changed') {
+      if (autoDj) {
+        const picked = autoDj.onTrackChange({
+          vibe: payload.vibe,
+          currentModuleId: engine.activeModId
+        });
+        if (picked) showToast(`${payload.track.title} · FX: ${picked.name}`, 2800);
+      }
+      syncMetaUi();
+    } else if (type === 'radio-error') {
+      showToast(payload.message || 'Could not load radio stream.');
     }
   }
 });
+
+let autoDj = null;
+let moduleCtx = null;
+let draggingModule = false;
+let lastNonModuleCam = 'stage';
 
 let stage = null;
 let hud = null;
@@ -90,10 +133,60 @@ let curLookPitch = 0;
 let entered = false;
 let lastTelemetry = null;
 let activeDragPad = null;
-const CAM_ORDER = ['stage', 'pov', 'wide'];
-const CAM_LABELS = { stage: 'Stage', pov: 'POV', wide: 'Wide' };
+const CAM_ORDER = ['stage', 'pov', 'wide', 'module'];
+const CAM_LABELS = { stage: 'Stage', pov: 'POV', wide: 'Wide', module: 'Module' };
 let cameraMode = 'stage';
 let railCollapsed = false;
+
+function renderModulePills() {
+  const mk = (target) => {
+    if (!target) return;
+    target.innerHTML = VISUAL_FX_CATALOG.map((m) =>
+      `<button type="button" class="dj-mod-pill" data-mod-id="${m.id}" style="--mod-accent:${m.accent}">${m.short}</button>`
+    ).join('');
+  };
+  mk(els.dockModPills);
+  mk(els.drawerModPills);
+}
+
+function syncModuleUi(modState) {
+  const s = modState || engine.getVisualModuleState();
+  if (!s) return;
+  if (stage) stage.setActiveModuleRenderer(s.entry, s.meta);
+  if (els.drawerModName) els.drawerModName.textContent = s.name || s.id;
+  const pct = Math.round((s.mix || 0) * 100);
+  if (els.modMixSlider) els.modMixSlider.value = String(pct);
+  if (els.modMixVal) els.modMixVal.textContent = `${pct}%`;
+  if (els.dockWet) els.dockWet.value = String(pct);
+  if (els.modHint && s.meta) {
+    els.modHint.textContent = `${s.name} · Drag X for ${s.meta.xLabel} / Y for ${s.meta.yLabel}`;
+  }
+  document.querySelectorAll('[data-mod-id]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.modId === s.id);
+  });
+  if (els.modParams && Array.isArray(s.parameters)) {
+    els.modParams.innerHTML = s.parameters.map((p) => {
+      const val = s.params[p.id] !== undefined ? s.params[p.id] : p.default;
+      return `<div class="dj-mod-param-row">
+        <span>${p.label}</span>
+        <input type="range" data-mod-param="${p.id}" min="${p.min}" max="${p.max}" step="${p.step || 1}" value="${val}">
+        <output>${Math.round(val)}${p.unit || ''}</output>
+      </div>`;
+    }).join('');
+  }
+}
+
+function resizeModuleCanvas() {
+  if (!els.moduleCanvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(320, Math.round(window.innerWidth));
+  const h = Math.max(200, Math.round(window.innerHeight));
+  els.moduleCanvas.width = Math.round(w * dpr);
+  els.moduleCanvas.height = Math.round(h * dpr);
+  els.moduleCanvas.style.width = `${w}px`;
+  els.moduleCanvas.style.height = `${h}px`;
+  if (moduleCtx) moduleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
 
 function setRailCollapsed(collapsed) {
   railCollapsed = !!collapsed;
@@ -106,14 +199,24 @@ function setRailCollapsed(collapsed) {
 
 function setCameraMode(mode, silent = false) {
   const next = CAM_ORDER.includes(mode) ? mode : 'stage';
+  if (next !== 'module') lastNonModuleCam = next;
   cameraMode = next;
-  if (stage) stage.setCameraMode(next, false);
+  const isMod = next === 'module';
+  if (stage && !isMod) stage.setCameraMode(next, false);
+  if (els.moduleCanvas) els.moduleCanvas.hidden = !isMod;
+  if (els.moduleDock) els.moduleDock.hidden = !isMod;
+  if (els.hudCanvas) els.hudCanvas.style.visibility = isMod ? 'hidden' : 'visible';
+  if (els.actionRail) els.actionRail.style.visibility = isMod ? 'hidden' : 'visible';
+  const lookHint = document.querySelector('.dj-look-hint');
+  if (lookHint) lookHint.style.visibility = isMod ? 'hidden' : 'visible';
+  if (els.modulePill) els.modulePill.classList.toggle('active', isMod);
+  if (isMod) resizeModuleCanvas();
   if (els.camBtn) {
     const lbl = els.camBtn.querySelector('span');
     if (lbl) lbl.textContent = `Cam: ${CAM_LABELS[next]}`;
   }
   if (els.camSelect && els.camSelect.value !== next) els.camSelect.value = next;
-  if (!silent) showToast(`Camera: ${CAM_LABELS[next]}`, 1400);
+  if (!silent) showToast(`View: ${CAM_LABELS[next]}`, 1400);
 }
 
 function showToast(msg, ms = 2400) {
@@ -149,8 +252,13 @@ function syncMetaUi() {
 
   if (els.drawerSourceName) els.drawerSourceName.textContent = m.title;
   if (els.drawerSourceMeta) {
-    const srcLabel = m.source === 'studio' ? 'Studio Unmuted Session' : (m.source === 'file' ? 'Local Audio File' : 'Built-in Demo');
+    const srcLabel = m.source === 'radio'
+      ? `Endless Radio (${(m.radioInfo && m.radioInfo.poolCount ? m.radioInfo.poolCount.toLocaleString() : '∞')} tracks)`
+      : (m.source === 'studio' ? 'Studio Unmuted Session' : (m.source === 'file' ? 'Local Audio File' : 'Built-in Demo'));
     els.drawerSourceMeta.textContent = `${srcLabel} · ${Math.round(m.bpm)} BPM · ${m.subtitle}`;
+  }
+  if (els.dockAutoBtn && autoDj) {
+    els.dockAutoBtn.classList.toggle('active', autoDj.enabled);
   }
   if (els.startSource) {
     els.startSource.textContent = m.source === 'studio'
@@ -204,8 +312,38 @@ function syncRecordingUi(payload) {
 function tick() {
   const t = engine.getTelemetry();
   lastTelemetry = t;
-  if (stage) stage.render(t);
-  if (hud) hud.render(t);
+  if (autoDj) autoDj.tick(t);
+  if (cameraMode === 'module' && moduleCtx && els.moduleCanvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = els.moduleCanvas.width / dpr;
+    const h = els.moduleCanvas.height / dpr;
+    const entry = engine.activeModEntry;
+    if (entry && typeof entry.renderVisual === 'function') {
+      try {
+        entry.renderVisual(moduleCtx, w, h, t, t.visualModuleParams || {});
+      } catch (e) { /* keep loop alive */ }
+    } else {
+      moduleCtx.fillStyle = '#070a14';
+      moduleCtx.fillRect(0, 0, w, h);
+    }
+    // Draw subtle glowing XY crosshair on full-screen module view.
+    const rx = (t.glassX || 0.5) * w;
+    const ry = (1 - (t.glassY || 0.5)) * h;
+    moduleCtx.save();
+    moduleCtx.strokeStyle = 'rgba(255,255,255,0.45)';
+    moduleCtx.lineWidth = 1.6;
+    moduleCtx.beginPath();
+    moduleCtx.arc(rx, ry, 14 + (t.kickHit || 0) * 10, 0, Math.PI * 2);
+    moduleCtx.stroke();
+    moduleCtx.fillStyle = '#fff';
+    moduleCtx.beginPath();
+    moduleCtx.arc(rx, ry, 3.5, 0, Math.PI * 2);
+    moduleCtx.fill();
+    moduleCtx.restore();
+  } else {
+    if (stage) stage.render(t);
+    if (hud) hud.render(t);
+  }
 
   // Update minimal top-left DOM HUD gently.
   if (els.vibeBadge) els.vibeBadge.textContent = String(t.vibe).toUpperCase();
@@ -244,20 +382,47 @@ async function handleAudioFile(file) {
 async function boot() {
   stage = new DJStage3D(els.stageCanvas, { reducedFlash: false, density: 'high' });
   hud = new DJHudArc(els.hudCanvas);
+  if (els.moduleCanvas) moduleCtx = els.moduleCanvas.getContext('2d');
+  renderModulePills();
+  resizeModuleCanvas();
   setRailCollapsed(window.innerWidth <= 720);
   setCameraMode('stage', true);
+
+  autoDj = new AutoDJDirector({
+    enabled: true,
+    autoRotateModule: true,
+    autoCam: false,
+    onModulePick: (id, mix) => { engine.setVisualModule(id, null, mix).catch(() => {}); },
+    onCamPick: (cam) => setCameraMode(cam),
+    onAccent: (pad) => { engine.triggerPad(pad); stage?.triggerHandPad(pad); },
+    onXY: (x, y) => engine.setVisualModuleXY(x, y)
+  });
+
+  // Preload default visual FX module cleanly so 3D mix board glass displays live module art immediately!
+  engine.setVisualModule('stereo-orbit', null, 0.52).then((st) => syncModuleUi(st)).catch(() => {});
 
   window.addEventListener('resize', () => {
     if (stage) stage.resize();
     if (hud) hud.resize();
+    resizeModuleCanvas();
   });
 
-  // Always check for an active Studio unmuted-track handoff BEFORE starting the heavy 3D loop
-  // so multi-minute songs load instantaneously from IndexedDB without frame contention!
-  let loaded = null;
-  try { loaded = await engine.loadFromStudioHandoff(false); } catch (e) { loaded = null; }
-  if (!loaded) {
-    try { await engine.loadDemo('knock', false); } catch (e) { console.error(e); }
+  // Support launching straight into Endless Radio mode via /music/dj/?mode=radio(&track=sha256)!
+  const params = new URLSearchParams(window.location.search);
+  const wantRadio = params.get('mode') === 'radio';
+  const startTrackSha = params.get('track') || null;
+  if (wantRadio) {
+    try {
+      await engine.startRadioMode({ filter: 'music', startSha: startTrackSha, autoPlay: false });
+      showToast('Endless Radio ready — click to go live!', 2800);
+    } catch (e) { console.warn(e); }
+  } else {
+    // Always check for an active Studio unmuted-track handoff BEFORE starting the heavy 3D loop!
+    let loaded = null;
+    try { loaded = await engine.loadFromStudioHandoff(false); } catch (e) { loaded = null; }
+    if (!loaded) {
+      try { await engine.loadDemo('knock', false); } catch (e) { console.error(e); }
+    }
   }
   syncMetaUi();
 
@@ -286,22 +451,104 @@ async function boot() {
 let pendingRefreshResolve = null;
 
 function bindEvents() {
-  // Start overlay.
+  // Start overlay (Go Live with current Studio/Demo OR Endless Radio DJ Show).
   els.enterBtn.addEventListener('click', async () => {
     setReducedFlash(els.startReducedFlash.checked);
     await engine.init();
     entered = true;
     els.startOverlay.hidden = true;
-    engine.play();
-    showToast('Hold Glass Pad or Space to build · Release in Gold · Hit on 4!', 3600);
+    if (engine.trackSource === 'radio') await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', startSha: engine.radioCurrentTrack?.sha256 || null, autoPlay: true });
+    else engine.play();
+    showToast('Press M for full-screen Module Visuals · C to switch Cameras!', 3600);
+  });
+  els.enterRadioBtn?.addEventListener('click', async () => {
+    setReducedFlash(els.startReducedFlash.checked);
+    await engine.init();
+    entered = true;
+    els.startOverlay.hidden = true;
+    showToast('Tuning into Endless Hugging Face Radio…', 2600);
+    await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', startSha: engine.radioCurrentTrack?.sha256 || null, autoPlay: true });
   });
   els.startReducedFlash.addEventListener('change', (e) => setReducedFlash(e.target.checked));
 
-  // Drawer, Camera & Left Action Rail toggles.
+  // Drawer, Camera, Full-Screen Module & Endless Radio Controls.
   els.controlsTabBtn.addEventListener('click', () => setDrawerOpen(!drawerOpen));
   els.drawerClose.addEventListener('click', () => setDrawerOpen(false));
   els.playPill.addEventListener('click', async () => { await engine.init(); entered = true; els.startOverlay.hidden = true; engine.togglePlay(); });
   els.fullscreenBtn.addEventListener('click', toggleFullscreen);
+  els.modulePill?.addEventListener('click', () => {
+    setCameraMode(cameraMode === 'module' ? lastNonModuleCam : 'module');
+  });
+  els.dockStageBtn?.addEventListener('click', () => setCameraMode(lastNonModuleCam));
+  els.dockPrevBtn?.addEventListener('click', async () => { autoDj?.notifyManualInteraction(); await engine.prevRadioTrack(); });
+  els.dockNextBtn?.addEventListener('click', async () => { autoDj?.notifyManualInteraction(); await engine.nextRadioTrack(3.2); });
+  els.dockAutoBtn?.addEventListener('click', () => {
+    if (!autoDj) return;
+    autoDj.setEnabled(!autoDj.enabled);
+    if (els.autoDjToggle) els.autoDjToggle.checked = autoDj.enabled;
+    syncMetaUi();
+    showToast(autoDj.enabled ? 'Auto DJ ON' : 'Auto DJ paused', 1400);
+  });
+  els.dockWet?.addEventListener('input', (e) => {
+    autoDj?.notifyManualInteraction();
+    engine.setVisualModuleMix(parseFloat(e.target.value) / 100);
+  });
+  els.modMixSlider?.addEventListener('input', (e) => {
+    autoDj?.notifyManualInteraction();
+    engine.setVisualModuleMix(parseFloat(e.target.value) / 100);
+  });
+  els.modParams?.addEventListener('input', (e) => {
+    const inp = e.target.closest('[data-mod-param]');
+    if (!inp) return;
+    autoDj?.notifyManualInteraction();
+    const key = inp.dataset.modParam;
+    const val = parseFloat(inp.value);
+    engine.setVisualModuleParam(key, val);
+    const out = inp.parentElement?.querySelector('output');
+    if (out) out.textContent = String(Math.round(val));
+  });
+  const bindModPillClicks = (el) => {
+    el?.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-mod-id]');
+      if (!b) return;
+      autoDj?.notifyManualInteraction();
+      engine.setVisualModule(b.dataset.modId).then(() => showToast(`FX Module: ${engine.activeModMeta?.name || b.dataset.modId}`, 1600));
+    });
+  };
+  bindModPillClicks(els.dockModPills);
+  bindModPillClicks(els.drawerModPills);
+
+  // Interactive XY drag directly on full-screen Module canvas!
+  const applyModuleCanvasPtr = (ev) => {
+    if (!els.moduleCanvas) return;
+    const rect = els.moduleCanvas.getBoundingClientRect();
+    const ux = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+    const uy = Math.max(0, Math.min(1, 1 - (ev.clientY - rect.top) / Math.max(1, rect.height)));
+    autoDj?.notifyManualInteraction();
+    engine.setVisualModuleXY(ux, uy);
+  };
+  els.moduleCanvas?.addEventListener('pointerdown', (ev) => {
+    draggingModule = true;
+    applyModuleCanvasPtr(ev);
+  });
+  window.addEventListener('pointermove', (ev) => {
+    if (draggingModule) applyModuleCanvasPtr(ev);
+  });
+  window.addEventListener('pointerup', () => { draggingModule = false; });
+
+  // Endless Radio & Auto DJ buttons inside drawer.
+  els.startRadioBtn?.addEventListener('click', async () => {
+    entered = true;
+    els.startOverlay.hidden = true;
+    showToast('Starting Endless Radio DJ Show…', 2400);
+    await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', autoPlay: true });
+  });
+  els.radioPrevBtn?.addEventListener('click', async () => { autoDj?.notifyManualInteraction(); await engine.prevRadioTrack(); });
+  els.radioNextBtn?.addEventListener('click', async () => { autoDj?.notifyManualInteraction(); await engine.nextRadioTrack(3.2); });
+  els.radioFilterSel?.addEventListener('change', (e) => { engine.setRadioFilter(e.target.value); showToast(`Radio pool: ${e.target.value}`); });
+  els.autoDjToggle?.addEventListener('change', (e) => { autoDj?.setEnabled(e.target.checked); syncMetaUi(); });
+  els.autoModToggle?.addEventListener('change', (e) => { autoDj?.setAutoRotateModule(e.target.checked); });
+  els.autoCamToggle?.addEventListener('change', (e) => { autoDj?.setAutoCam(e.target.checked); });
   if (els.camBtn) {
     els.camBtn.addEventListener('click', () => {
       const idx = (CAM_ORDER.indexOf(cameraMode) + 1) % CAM_ORDER.length;
@@ -569,6 +816,10 @@ function bindEvents() {
       setCameraMode(CAM_ORDER[idx]);
       return;
     }
+    if (k === 'm') {
+      setCameraMode(cameraMode === 'module' ? lastNonModuleCam : 'module');
+      return;
+    }
     if (k === 'f' && !ev.ctrlKey && !ev.metaKey) {
       // Allow F for CROWD pad during play; fullscreen via button or Alt+F.
       if (ev.altKey) { toggleFullscreen(); return; }
@@ -622,6 +873,8 @@ window.__EP_DJ_STAGE__ = {
     drawerOpen,
     cameraMode,
     railCollapsed,
+    autoDjEnabled: autoDj ? autoDj.enabled : false,
+    visualModule: engine.getVisualModuleState().id,
     meta: engine.getMeta(),
     telemetry: lastTelemetry ? {
       playing: lastTelemetry.playing,
@@ -662,9 +915,14 @@ window.__EP_DJ_STAGE__ = {
     if (on) stage?.triggerHandPad(fx);
   },
   toggleDrawer: (open) => setDrawerOpen(open === undefined ? !drawerOpen : !!open),
-  setCameraMode: (m) => { setCameraMode(m, true); if (stage) stage.setCameraMode(m, true); },
+  setCameraMode: (m) => { setCameraMode(m, true); if (stage && m !== 'module') stage.setCameraMode(m, true); },
   setLookOffset: (yaw, pitch) => { if (stage) { stage.setLookOffset(yaw, pitch); stage.lookYaw = yaw; stage.lookPitch = pitch; } },
   resetLook: () => { if (stage) { stage.resetLook(); stage.lookYaw = 0; stage.lookPitch = 0; } },
+  startRadio: (opts) => engine.startRadioMode(opts || { filter: 'music', autoPlay: true }),
+  nextRadioTrack: (fade) => engine.nextRadioTrack(fade || 0.6),
+  setVisualModule: (id, mix) => engine.setVisualModule(id, null, mix),
+  setAutoDj: (on) => { if (autoDj) { autoDj.setEnabled(on); if (els.autoDjToggle) els.autoDjToggle.checked = !!on; } },
+  getModuleList: () => VISUAL_FX_CATALOG.map((m) => m.id),
   setRailCollapsed: (c) => setRailCollapsed(c),
   setVibeOverride: (v) => { engine.setVibeOverride(v); if (els.vibeSelect) els.vibeSelect.value = v; },
   setReducedFlash,

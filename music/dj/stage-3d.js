@@ -799,6 +799,10 @@ export class DJStage3D {
     this.handLeftPress = { x: -0.5, z: -1.16, timer: 0 };
     this.handRightTarget = { x: 0.56, y: 1.07, z: -1.14 };
 
+    // Active Visual FX Module renderer (draws live module art directly onto the 3D mix board glass!).
+    this.activeModuleEntry = null;
+    this.activeModuleMeta = null;
+
     // Smooth human DJ movement state (zero beat bouncing!).
     this.djCurYaw = 0;
     this.djCurRoll = 0;
@@ -2710,6 +2714,11 @@ export class DJStage3D {
     this.reducedFlash = !!val;
   }
 
+  setActiveModuleRenderer(modEntry, modMeta) {
+    this.activeModuleEntry = modEntry || null;
+    this.activeModuleMeta = modMeta || null;
+  }
+
   triggerHandPad(id) {
     const p = this.padMeshes[id];
     if (!p) return;
@@ -2811,6 +2820,11 @@ export class DJStage3D {
     ctx.font = '700 16px ui-monospace, monospace';
     ctx.fillStyle = 'rgba(255,255,255,0.88)';
     ctx.fillText('EXCAVATIONPRO', W / 2, H * 0.68);
+    if (this.activeModuleMeta && this.activeModuleMeta.name) {
+      ctx.font = '700 13px ui-monospace, monospace';
+      ctx.fillStyle = this.activeModuleMeta.accent || '#38e8ff';
+      ctx.fillText(`FX · ${this.activeModuleMeta.name.toUpperCase()}`, W / 2, H * 0.745);
+    }
     this.wallTex.needsUpdate = true;
   }
 
@@ -2879,54 +2893,79 @@ export class DJStage3D {
     const W = 512, H = 512;
     const isGold = t.dropState === 'build' || t.dropState === 'wait';
     const isSing = t.singIt;
-    ctx.fillStyle = '#060a13';
-    ctx.fillRect(0, 0, W, H);
 
-    // Subtle XY precision grid reticle.
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 2;
-    for (let i = 1; i < 6; i += 1) {
-      ctx.beginPath(); ctx.moveTo((W / 6) * i, 12); ctx.lineTo((W / 6) * i, H - 12); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(12, (H / 6) * i); ctx.lineTo(W - 12, (H / 6) * i); ctx.stroke();
-    }
-
-    // Inner ambient gradient.
-    const g = ctx.createRadialGradient(t.glassX * W, t.glassY * H, 16, W / 2, H / 2, 340);
-    g.addColorStop(0, isGold ? 'rgba(255,204,70,0.58)' : (isSing ? 'rgba(72,245,212,0.52)' : 'rgba(43,232,255,0.28)'));
-    g.addColorStop(1, 'rgba(6,10,18,0.1)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-
-    // Glowing border.
-    ctx.strokeStyle = isGold ? '#ffcf54' : (isSing ? '#5ef5d5' : pal.cssPrimary);
-    ctx.lineWidth = isGold ? 14 : 9;
-    ctx.strokeRect(8, 8, W - 16, H - 16);
-
-    // Live crisp waveform or SING IT sine curve.
-    ctx.strokeStyle = isGold ? '#fff2b3' : (isSing ? '#7affdf' : pal.cssPrimary);
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    for (let x = 24; x < W - 24; x += 4) {
-      const u = (x - 24) / (W - 48);
-      let y = H * 0.5;
-      if (isSing) {
-        y += Math.sin(u * Math.PI * 3 + t.time * 0.008) * (88 + t.vocal * 62);
-      } else if (t.timeWave && t.timeWave.length) {
-        const wi = Math.floor(u * (t.timeWave.length - 1));
-        y += t.timeWave[wi] * 175;
-      } else {
-        y += Math.sin(u * 12 + t.time * 0.01) * 32;
+    // Render the active Visual FX Module live right on the 3D mix board glass display!
+    const hasModVisual = this.activeModuleEntry && typeof this.activeModuleEntry.renderVisual === 'function';
+    if (hasModVisual && !isSing) {
+      try {
+        this.activeModuleEntry.renderVisual(ctx, W, H, t, t.visualModuleParams || {});
+      } catch (e) {
+        ctx.fillStyle = '#060a13';
+        ctx.fillRect(0, 0, W, H);
       }
-      if (x === 24) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+      // Subtle edge tint + header pill so it stays readable as a tactile DJ mix-board glass pad.
+      ctx.fillStyle = 'rgba(4, 7, 14, 0.56)';
+      ctx.fillRect(14, 14, W - 28, 48);
+      ctx.strokeStyle = isGold ? '#ffcf54' : (this.activeModuleMeta?.accent || pal.cssPrimary);
+      ctx.lineWidth = isGold ? 12 : 8;
+      ctx.strokeRect(6, 6, W - 12, H - 12);
+    } else {
+      ctx.fillStyle = '#060a13';
+      ctx.fillRect(0, 0, W, H);
+      // Subtle XY precision grid reticle.
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      for (let i = 1; i < 6; i += 1) {
+        ctx.beginPath(); ctx.moveTo((W / 6) * i, 12); ctx.lineTo((W / 6) * i, H - 12); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(12, (H / 6) * i); ctx.lineTo(W - 12, (H / 6) * i); ctx.stroke();
+      }
+      // Inner ambient gradient.
+      const g = ctx.createRadialGradient(t.glassX * W, t.glassY * H, 16, W / 2, H / 2, 340);
+      g.addColorStop(0, isGold ? 'rgba(255,204,70,0.58)' : (isSing ? 'rgba(72,245,212,0.52)' : 'rgba(43,232,255,0.28)'));
+      g.addColorStop(1, 'rgba(6,10,18,0.1)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = isGold ? '#ffcf54' : (isSing ? '#5ef5d5' : pal.cssPrimary);
+      ctx.lineWidth = isGold ? 14 : 9;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+      // Live crisp waveform or SING IT sine curve.
+      ctx.strokeStyle = isGold ? '#fff2b3' : (isSing ? '#7affdf' : pal.cssPrimary);
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      for (let x = 24; x < W - 24; x += 4) {
+        const u = (x - 24) / (W - 48);
+        let y = H * 0.5;
+        if (isSing) y += Math.sin(u * Math.PI * 3 + t.time * 0.008) * (88 + t.vocal * 62);
+        else if (t.timeWave && t.timeWave.length) y += t.timeWave[Math.floor(u * (t.timeWave.length - 1))] * 175;
+        else y += Math.sin(u * 12 + t.time * 0.01) * 32;
+        if (x === 24) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
+
+    // Subtle XY crosshair reticle when active module is running.
+    if (hasModVisual && !isSing) {
+      const rx = t.glassX * W;
+      const ry = t.glassY * H;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.62)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 18 + t.kickHit * 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Tension fill bar along bottom.
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.fillRect(28, H - 56, W - 56, 26);
-    ctx.fillStyle = t.tension >= 0.55 ? '#ffcf54' : pal.cssPrimary;
-    ctx.fillRect(28, H - 56, (W - 56) * t.tension, 26);
+    ctx.fillStyle = 'rgba(4,7,14,0.58)';
+    ctx.fillRect(28, H - 48, W - 56, 20);
+    ctx.fillStyle = t.tension >= 0.55 ? '#ffcf54' : (this.activeModuleMeta?.accent || pal.cssPrimary);
+    ctx.fillRect(28, H - 48, (W - 56) * t.tension, 20);
 
     // Multi-ring touch ripple.
     if (t.glassDown || t.dropState === 'wait') {
@@ -2943,10 +2982,14 @@ export class DJStage3D {
     }
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 32px ui-monospace, monospace';
+    ctx.font = '800 24px ui-monospace, monospace';
     ctx.textAlign = 'center';
-    const label = t.dropState === 'wait' ? 'HIT ON 4!' : (t.glassDown ? `${Math.round(t.tension * 100)}% BUILD` : (isSing ? 'SING IT' : 'HOLD / DROP'));
-    ctx.fillText(label, W / 2, 62);
+    const label = t.dropState === 'wait'
+      ? 'HIT ON 4!'
+      : (t.glassDown
+        ? `${Math.round(t.tension * 100)}% BUILD`
+        : (isSing ? 'SING IT' : (hasModVisual ? String(this.activeModuleMeta?.name || 'FX MODULE').toUpperCase() : 'HOLD / DROP')));
+    ctx.fillText(label, W / 2, 46);
     this.glassTex.needsUpdate = true;
   }
 

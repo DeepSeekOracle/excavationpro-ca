@@ -1,0 +1,18 @@
+{
+  "id": "dual-strata",
+  "name": "Dual Strata Comp",
+  "version": "1.0.0",
+  "category": "master",
+  "kind": "effect",
+  "description": "Two-stage optical body and discrete peak compressor feeding a warm transformer saturation stage. Visualized as a glowing vacuum tube and dual amber GR lamps.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["project"],
+  "parameters": [
+    { "id": "squash", "label": "Opto squash", "type": "range", "min": 0, "max": 100, "step": 1, "default": 48, "unit": "%" },
+    { "id": "peak", "label": "Peak catch", "type": "range", "min": 0, "max": 100, "step": 1, "default": 42, "unit": "%" },
+    { "id": "drive", "label": "Transformer", "type": "range", "min": 0, "max": 100, "step": 1, "default": 36, "unit": "%" },
+    { "id": "mix", "label": "Parallel mix", "type": "range", "min": 0, "max": 100, "step": 1, "default": 80, "unit": "%" }
+  ]
+}

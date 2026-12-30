@@ -6,13 +6,27 @@
   <meta name="theme-color" content="#070a14">
   <title>Excavationpro Live DJ Stage — 3D Crowd &amp; Festival Booth</title>
   <meta name="description" content="First-person 3D WebGL festival DJ stage connected to Excavationpro Studio. Play your unmuted studio tracks or any audio file live for a reactive 80,000-person crowd.">
-  <link rel="stylesheet" href="/music/dj/dj.css?v=2.4.2">
+  <link rel="stylesheet" href="/music/dj/dj.css?v=3.0.0">
 </head>
 <body>
   <div class="dj-root" id="djRoot">
     <!-- Full-viewport 3D WebGL stage + curved HUD arc overlay -->
     <canvas id="djStageCanvas" aria-label="3D live festival DJ booth and crowd"></canvas>
     <canvas id="djHudCanvas" aria-hidden="true"></canvas>
+    <canvas id="djModuleCanvas" aria-label="Interactive full-screen visual FX module" hidden></canvas>
+
+    <!-- Floating dock shown only in full-screen Module visual mode -->
+    <div class="dj-module-dock" id="djModuleDock" hidden>
+      <div class="dj-mod-pills" id="djDockModPills"></div>
+      <div class="dj-mod-controls">
+        <button type="button" class="dj-pill-btn sm" id="djDockPrevBtn" title="Previous Radio Track">⏮</button>
+        <button type="button" class="dj-pill-btn sm" id="djDockNextBtn" title="Next Radio Track (Crossfade)">⏭</button>
+        <button type="button" class="dj-pill-btn sm accent" id="djDockAutoBtn" title="Toggle Auto DJ">Auto DJ</button>
+        <label class="dj-dock-wet"><span>Wet</span><input type="range" id="djDockWet" min="0" max="100" value="52"></label>
+        <button type="button" class="dj-pill-btn sm" id="djDockStageBtn" title="Back to 3D Stage (C)">3D Stage</button>
+      </div>
+      <div class="dj-mod-hint" id="djModHint">Drag anywhere to modulate live audio &amp; visuals</div>
+    </div>
 
     <!-- Minimal Diegetic Top-Left Status -->
     <header class="dj-hud-tl" aria-live="polite">
@@ -34,6 +48,7 @@
     <nav class="dj-hud-tr" aria-label="DJ Stage controls">
       <span class="dj-look-hint">V + LOOK / WHEEL ZOOM</span>
       <button type="button" class="dj-pill-btn" id="djPlayPill" title="Play / Pause">Play</button>
+      <button type="button" class="dj-pill-btn" id="djModulePill" title="Toggle Full-Screen Visual Module (M)"><span>Module</span><kbd>M</kbd></button>
       <button type="button" class="dj-pill-btn" id="djCamBtn" title="Switch Camera View (C)"><span>Cam: Stage</span><kbd>C</kbd></button>
       <button type="button" class="dj-pill-btn accent" id="djControlsTabBtn" aria-expanded="false" aria-controls="djDrawer" title="Toggle Controls Drawer (Tab)">
         <span>Controls</span><kbd>Tab</kbd>
@@ -71,13 +86,16 @@
     <!-- Start Overlay (transparent so live animated sunset stadium shines behind it!) -->
     <div class="dj-start-overlay" id="djStartOverlay" role="dialog" aria-modal="true" aria-labelledby="djStartTitle">
       <div class="dj-start-card">
-        <p class="dj-kicker">EXCAVATIONPRO STUDIO · LIVE DJ STAGE v2.4</p>
+        <p class="dj-kicker">EXCAVATIONPRO STUDIO · LIVE DJ SHOW v3.0</p>
         <h1 id="djStartTitle">ENTER THE BOOTH</h1>
         <p class="dj-start-sub" id="djStartSub">
-          Play your unmuted Studio tracks — or drop any song — live in front of 80,000 reactive fans.
+          Play your unmuted Studio tracks, endless Radio from Hugging Face, or drop any song — with 7 live visual FX modules.
         </p>
         <div class="dj-start-source" id="djStartSource">Loading stage audio…</div>
-        <button type="button" class="dj-enter-btn" id="djEnterBtn">GO LIVE</button>
+        <div class="dj-start-actions">
+          <button type="button" class="dj-enter-btn" id="djEnterBtn">GO LIVE</button>
+          <button type="button" class="dj-radio-enter-btn" id="djEnterRadioBtn">📡 ENDLESS RADIO DJ SHOW</button>
+        </div>
         <label class="dj-safe-check">
           <input type="checkbox" id="djStartReducedFlash">
           <span>Reduced flashing lights</span>
@@ -97,6 +115,45 @@
       </div>
 
       <div class="dj-drawer-body">
+        <!-- Song & Studio Sync -->
+        <section class="dj-section">
+          <h3>Endless Radio &amp; Auto DJ</h3>
+          <div class="dj-btn-row">
+            <button type="button" class="dj-btn primary" id="djStartRadioBtn">📡 Endless Radio</button>
+            <button type="button" class="dj-btn sm" id="djRadioPrevBtn" title="Previous track">⏮</button>
+            <button type="button" class="dj-btn sm" id="djRadioNextBtn" title="Crossfade next track">⏭ Next</button>
+          </div>
+          <div class="dj-field-row">
+            <label for="djRadioFilterSel">Catalog</label>
+            <select id="djRadioFilterSel">
+              <option value="music" selected>Music Only (Shuffle)</option>
+              <option value="favorites">♥ Favorites</option>
+              <option value="all">Full Catalog</option>
+            </select>
+          </div>
+          <div class="dj-toggle-grid">
+            <label class="dj-toggle-row"><input type="checkbox" id="djAutoDjToggle" checked><span>Auto DJ FX &amp; Energy</span></label>
+            <label class="dj-toggle-row"><input type="checkbox" id="djAutoModToggle" checked><span>Rotate module per song</span></label>
+            <label class="dj-toggle-row"><input type="checkbox" id="djAutoCamToggle"><span>Auto-switch cameras</span></label>
+          </div>
+        </section>
+
+        <!-- Visual FX Module Rack -->
+        <section class="dj-section">
+          <div class="dj-sec-head">
+            <h3>Visual FX Module</h3>
+            <span class="dj-mod-badge" id="djDrawerModName">Stereo Orbit</span>
+          </div>
+          <div class="dj-mod-pills drawer" id="djDrawerModPills"></div>
+          <div class="dj-master-row">
+            <label for="djModMixSlider">Wet</label>
+            <input type="range" id="djModMixSlider" min="0" max="100" value="52">
+            <output id="djModMixVal">52%</output>
+          </div>
+          <div class="dj-mod-params" id="djModParams"></div>
+          <p class="dj-credit-note">Visual FX concepts inspired by <a href="https://tomislavrupic.github.io/Possessed-Plugins/" target="_blank" rel="noopener noreferrer">Tomislav Rupić / Pixel Records ↗</a></p>
+        </section>
+
         <!-- Song & Studio Sync -->
         <section class="dj-section">
           <h3>Song &amp; Studio Sync</h3>
@@ -184,6 +241,7 @@
               <option value="stage" selected>Stage (Full DJ &amp; Rig)</option>
               <option value="pov">Booth POV (1st Person)</option>
               <option value="wide">Wide Festival Stage</option>
+              <option value="module">Module Visual (Fullscreen)</option>
             </select>
           </div>
           <div class="dj-field-row">
@@ -220,6 +278,6 @@
     <div class="dj-toast" id="djToast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="/music/dj/dj-main.js?v=2.4.2"></script>
+  <script type="module" src="/music/dj/dj-main.js?v=3.0.0"></script>
 </body>
 </html>

@@ -832,6 +832,7 @@ html,body{overflow-x:hidden}
       <button type="button" id="btn-next" title="Next (N)">Next ⏭</button>
       <button type="button" id="btn-shuffle" title="Shuffle queue (S)">Shuffle</button>
       <button type="button" id="btn-radio" title="Radio — random forever (R)" class="radio-btn">📡 Radio</button>
+      <button type="button" id="btn-dj-show" title="Open Endless Live 3D DJ Show with visual FX modules" style="border-color:rgba(212,175,55,.65);color:#ffd766;">🎧 DJ Show</button>
       <button type="button" id="btn-repeat" title="Repeat one track">Repeat 1</button>
       <button type="button" id="btn-copy" title="Copy stream URL">Copy link</button>
     </div>
@@ -1608,6 +1609,15 @@ document.getElementById('btn-play').onclick = () => {
 document.getElementById('btn-shuffle').onclick = toggleShuffle;
 const btnRadio = document.getElementById('btn-radio');
 if (btnRadio) btnRadio.onclick = toggleRadio;
+const btnDjShow = document.getElementById('btn-dj-show');
+if (btnDjShow) {
+  btnDjShow.onclick = () => {
+    const tr = current >= 0 ? tracks[current] : null;
+    const url = tr && tr.sha256 ? `/music/dj/?mode=radio&track=${encodeURIComponent(tr.sha256)}` : '/music/dj/?mode=radio';
+    try { if (audio && !audio.paused) audio.pause(); } catch (e) {}
+    window.open(url, '_blank', 'noopener');
+  };
+}
 document.getElementById('btn-repeat').onclick = toggleRepeatOne;
 document.getElementById('btn-copy').onclick = async () => {
   const t = current >= 0 ? tracks[current] : null;

@@ -1,0 +1,18 @@
+{
+  "id": "tape-drift",
+  "name": "Tape Drift",
+  "version": "1.0.0",
+  "category": "turntable",
+  "kind": "effect",
+  "description": "Liquid tape wobble with dual-LFO wow/flutter viscosity, prism high-shelf shimmer, and warm tape saturation. Visualized as glowing glass fluid pipes.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "viscosity", "label": "Viscosity", "type": "range", "min": 0, "max": 100, "step": 1, "default": 42, "unit": "%" },
+    { "id": "prism", "label": "Prism air", "type": "range", "min": 0, "max": 100, "step": 1, "default": 54, "unit": "%" },
+    { "id": "warmth", "label": "Tape warmth", "type": "range", "min": 0, "max": 100, "step": 1, "default": 38, "unit": "%" },
+    { "id": "mix", "label": "Wet mix", "type": "range", "min": 0, "max": 100, "step": 1, "default": 50, "unit": "%" }
+  ]
+}

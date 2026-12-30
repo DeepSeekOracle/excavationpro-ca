@@ -1,8 +1,12 @@
-/* Excavationpro Studio v2.2.0 — Live DJ Stage Audio Engine
+/* Excavationpro Studio v3.0.0 — Live DJ Stage Audio Engine
    Universal any-genre Web Audio DJ engine with Studio unmuted-stem handoff,
-   4-band isolator crossover, BPM detection, XY Glass build/drop countdown,
-   ECHO/ROLL/SWEEP/SING IT FX, live pyro/crowd one-shots, auto-vibe analyzer,
-   and live set PCM WAV recording. */
+   Endless Hugging Face Radio dual-deck crossfade streaming, live Visual FX
+   module insert rack (7 original studio-built modules), 4-band isolator crossover,
+   BPM detection, XY Glass build/drop countdown, ECHO/ROLL/SWEEP/SING IT FX,
+   live pyro/crowd one-shots, auto-vibe analyzer, and live set PCM WAV recording. */
+
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.0';
+import { RadioCatalogLoader } from './radio-loader.js?v=3.0.0';
 
 const HANDOFF_DB_NAME = 'epstudio-dj-handoff';
 const HANDOFF_DB_VERSION = 1;
@@ -648,6 +652,33 @@ export class DJAudioEngine {
       ? new window.BroadcastChannel(HANDOFF_CHANNEL)
       : null;
 
+    // Live Visual FX Module insert slot state (7 original studio-built modules).
+    this.modRegistry = new Map();
+    this.activeModId = 'stereo-orbit';
+    this.activeModMeta = VISUAL_FX_CATALOG[0];
+    this.activeModInstance = null;
+    this.activeModEntry = null;
+    this.activeModParams = {};
+    this.activeModMix = 0.52;
+    this.modBypassGain = null;
+    this.modIn = null;
+    this.modWetGain = null;
+
+    // Dual-deck Endless Hugging Face Radio streaming state.
+    this.radioCatalog = new RadioCatalogLoader();
+    this.radioDecks = [null, null]; // [{ audio, srcNode, gainNode, track, ready }]
+    this.activeRadioDeck = 0;
+    this.radioMode = false;
+    this.radioCrossfading = false;
+    this.radioPreloadedTrack = null;
+    this.radioFailTimer = 0;
+    this.radioPeaksWriteIdx = 0;
+    this.radioPeaksLastAt = 0;
+    this.radioTrackCount = 0;
+    this.radioCurrentTrack = null;
+    this.radioNextTrack = null;
+    this.radioLoadToken = 0;
+
     // Audio nodes.
     this.sourceBus = null;
     this.chGainNodes = [];
@@ -792,13 +823,24 @@ export class DJAudioEngine {
       this.chTimeBufs.push(new Float32Array(128));
     }
 
-    // Wire main processing chain.
+    // Wire main processing chain + Visual FX Module dry/wet insert rack!
+    this.modBypassGain = this.ctx.createGain();
+    this.modBypassGain.gain.value = 1 - this.activeModMix * 0.65;
+    this.modIn = this.ctx.createGain();
+    this.modIn.gain.value = 1;
+    this.modWetGain = this.ctx.createGain();
+    this.modWetGain.gain.value = 0; // Opened once module instance is loaded.
+
     this.fxIn.connect(this.fxFilter);
     this.fxFilter.connect(this.singFilter);
     this.singFilter.connect(this.sweepFilter);
     this.sweepFilter.connect(this.rollGate);
     this.rollGate.connect(this.dropGate);
-    this.dropGate.connect(this.masterGain);
+
+    this.dropGate.connect(this.modBypassGain);
+    this.modBypassGain.connect(this.masterGain);
+    this.dropGate.connect(this.modIn);
+    this.modWetGain.connect(this.masterGain);
 
     // Sends stay open across drop gate so tails ring dramatically during WAIT.
     this.rollGate.connect(this.echoSend);
@@ -811,6 +853,11 @@ export class DJAudioEngine {
     this.masterGain.connect(this.limiter);
     this.limiter.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
+
+    // Lazy-prepare dual-deck Radio stream audio graphs (CORS enabled before setting src!).
+    this.ensureRadioDecks();
+    // Load initial visual FX module cleanly without blocking audio start.
+    this.setVisualModule(this.activeModId, null, this.activeModMix).catch(() => {});
 
     // PCM Recorder tap (silent sink prevents feedback).
     this.recTap = this.ctx.createScriptProcessor(2048, 2, 2);
@@ -881,6 +928,7 @@ export class DJAudioEngine {
     const def = DEMO_TRACKS.find((d) => d.id === id) || DEMO_TRACKS[0];
     const wasPlaying = this.playing;
     this.pause();
+    this.stopRadioDecks();
     const buf = await synthDemoTrack(def, this.ctx.sampleRate);
     this.mixBuffer = buf;
     this.mixPeaks = computeTriBandPeaks(buf, 320);
@@ -910,6 +958,7 @@ export class DJAudioEngine {
     const buf = await this.ctx.decodeAudioData(ab.slice(0));
     const bpm = await this.detectBpm(buf);
     this.pause();
+    this.stopRadioDecks();
     this.mixBuffer = buf;
     this.mixPeaks = computeTriBandPeaks(buf, 320);
     this.stemBuffers = [];
@@ -1005,6 +1054,7 @@ export class DJAudioEngine {
     if (!payload || !mixL || !payload.length) return null;
 
     this.pause();
+    this.stopRadioDecks();
     const sr = payload.sampleRate || this.ctx.sampleRate;
     const mixBuf = this.buildBufferFromChannels(mixL, mixR || mixL, sr);
     this.mixBuffer = mixBuf;
@@ -1034,6 +1084,382 @@ export class DJAudioEngine {
     this.emit('track-loaded', this.getMeta());
     if (autoPlay) this.play();
     return this.getMeta();
+  }
+
+  // ---- Visual FX Module Insert Rack (shared 7 modules from /music/modules/) ----
+  getModuleCatalog() {
+    return VISUAL_FX_CATALOG;
+  }
+
+  async ensureModuleLoaded(id) {
+    const meta = VISUAL_FX_CATALOG.find((m) => m.id === id);
+    if (!meta) return null;
+    if (this.modRegistry.has(id)) return this.modRegistry.get(id);
+    const [jsonRes, entry] = await Promise.all([
+      fetch(`/music/modules/${id}/module.json?v=3.0.0`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      import(`/music/modules/${id}/index.js?v=3.0.0`)
+    ]);
+    const rec = { meta, manifest: jsonRes, entry };
+    this.modRegistry.set(id, rec);
+    return rec;
+  }
+
+  async setVisualModule(id, paramOverrides = null, mixOverride = null) {
+    const rec = await this.ensureModuleLoaded(id);
+    if (!rec) return null;
+    this.activeModId = rec.meta.id;
+    this.activeModMeta = rec.meta;
+    this.activeModEntry = rec.entry;
+    if (mixOverride !== null && Number.isFinite(Number(mixOverride))) {
+      this.activeModMix = clamp(Number(mixOverride), 0, 1);
+    }
+
+    // Build normalized default params from manifest + any overrides.
+    const nextParams = {};
+    const defs = rec.manifest && Array.isArray(rec.manifest.parameters) ? rec.manifest.parameters : [];
+    for (const p of defs) nextParams[p.id] = p.default;
+    if (paramOverrides && typeof paramOverrides === 'object') {
+      Object.assign(nextParams, paramOverrides);
+    }
+    this.activeModParams = nextParams;
+
+    // Hot-swap DSP node on live AudioContext cleanly (with safe fallback if audio not booted yet).
+    if (this.ctx && this.modIn && this.modWetGain && typeof rec.entry.createInstance === 'function') {
+      const oldInst = this.activeModInstance;
+      try {
+        const inst = rec.entry.createInstance(this.ctx, { params: nextParams });
+        if (inst && inst.input && inst.output) {
+          this.modIn.disconnect();
+          this.modIn.connect(inst.input);
+          inst.output.connect(this.modWetGain);
+          this.activeModInstance = inst;
+          this.applyVisualModuleMix();
+        }
+      } catch (err) {
+        console.warn('[DJ Stage] visual module insert failed', id, err);
+        this.activeModInstance = null;
+        this.modWetGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+        this.modBypassGain.gain.setTargetAtTime(1, this.ctx.currentTime, 0.02);
+      }
+      if (oldInst && typeof oldInst.destroy === 'function') {
+        try { oldInst.destroy(); } catch (e) { /* ok */ }
+      }
+    }
+    this.emit('visual-module', this.getVisualModuleState());
+    return this.getVisualModuleState();
+  }
+
+  applyVisualModuleMix() {
+    if (!this.ctx || !this.modBypassGain || !this.modWetGain) return;
+    const now = this.ctx.currentTime;
+    const hasInst = !!this.activeModInstance;
+    const wet = hasInst ? this.activeModMix : 0;
+    const dry = hasInst ? Math.max(0.18, 1 - wet * 0.72) : 1;
+    this.modWetGain.gain.setTargetAtTime(wet, now, 0.04);
+    this.modBypassGain.gain.setTargetAtTime(dry, now, 0.04);
+  }
+
+  setVisualModuleMix(val) {
+    this.activeModMix = clamp(Number(val), 0, 1);
+    this.applyVisualModuleMix();
+    this.emit('visual-module', this.getVisualModuleState());
+  }
+
+  setVisualModuleParam(key, val) {
+    if (!key) return;
+    this.activeModParams[key] = Number(val);
+    if (this.activeModInstance && typeof this.activeModInstance.update === 'function') {
+      try { this.activeModInstance.update(this.activeModParams); } catch (e) { /* ok */ }
+    }
+    this.emit('visual-module', this.getVisualModuleState());
+  }
+
+  setVisualModuleXY(ux, uy) {
+    const m = this.activeModMeta;
+    if (!m) return;
+    const x = clamp(Number(ux), 0, 1);
+    const y = clamp(Number(uy), 0, 1);
+    this.fx.glassX = x;
+    this.fx.glassY = y;
+    const xVal = Math.round(m.xMin + x * (m.xMax - m.xMin));
+    const yVal = Math.round(m.yMin + y * (m.yMax - m.yMin));
+    this.activeModParams[m.xParam] = xVal;
+    this.activeModParams[m.yParam] = yVal;
+    if (this.activeModInstance && typeof this.activeModInstance.update === 'function') {
+      try { this.activeModInstance.update(this.activeModParams); } catch (e) { /* ok */ }
+    }
+  }
+
+  getVisualModuleState() {
+    const rec = this.modRegistry.get(this.activeModId);
+    return {
+      id: this.activeModId,
+      name: this.activeModMeta ? this.activeModMeta.name : this.activeModId,
+      short: this.activeModMeta ? this.activeModMeta.short : '',
+      accent: this.activeModMeta ? this.activeModMeta.accent : '#38e8ff',
+      mix: this.activeModMix,
+      params: { ...this.activeModParams },
+      parameters: rec && rec.manifest && Array.isArray(rec.manifest.parameters) ? rec.manifest.parameters : [],
+      meta: this.activeModMeta,
+      entry: this.activeModEntry
+    };
+  }
+
+  // ---- Endless Hugging Face Radio Dual-Deck Crossfade Streaming ----
+  ensureRadioDecks() {
+    if (!this.ctx || this.radioDecks[0]) return;
+    for (let i = 0; i < 2; i += 1) {
+      const el = document.createElement('audio');
+      el.crossOrigin = 'anonymous';
+      el.preload = 'auto';
+      el.playsInline = true;
+      const srcNode = this.ctx.createMediaElementSource(el);
+      const gainNode = this.ctx.createGain();
+      gainNode.gain.value = 0;
+      srcNode.connect(gainNode);
+      this.createIsolatorGraph(gainNode);
+      const deck = { idx: i, audio: el, srcNode, gainNode, track: null, ready: false };
+
+      el.addEventListener('canplay', () => { deck.ready = true; });
+      el.addEventListener('ended', () => {
+        if (this.radioMode && i === this.activeRadioDeck && !this.radioCrossfading) {
+          this.nextRadioTrack(0.6);
+        }
+      });
+      el.addEventListener('error', () => {
+        if (this.radioMode && i === this.activeRadioDeck && !this.radioCrossfading) {
+          console.warn('[DJ Radio] stream failed, advancing:', deck.track && deck.track.title);
+          this.nextRadioTrack(0.4);
+        }
+      });
+      this.radioDecks[i] = deck;
+    }
+  }
+
+  stopRadioDecks() {
+    this.radioMode = false;
+    this.radioCrossfading = false;
+    if (this.radioFailTimer) { window.clearTimeout(this.radioFailTimer); this.radioFailTimer = 0; }
+    for (const d of this.radioDecks) {
+      if (!d) continue;
+      try { d.audio.pause(); } catch (e) { /* ok */ }
+      if (this.ctx) {
+        d.gainNode.gain.cancelScheduledValues(this.ctx.currentTime);
+        d.gainNode.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+      }
+    }
+  }
+
+  initSyntheticPeaks() {
+    const n = 256;
+    this.mixPeaks = {
+      buckets: n,
+      low: new Float32Array(n).fill(0.18),
+      mid: new Float32Array(n).fill(0.16),
+      high: new Float32Array(n).fill(0.12)
+    };
+    this.radioPeaksWriteIdx = 0;
+  }
+
+  async startRadioMode({ filter = 'music', startSha = null, autoPlay = true } = {}) {
+    if (!this.initialized && autoPlay) await this.init();
+    this.stopActiveSources();
+    this.radioCatalog.setFilter(filter);
+    const info = await this.radioCatalog.load();
+    if (!info.loaded) {
+      this.emit('radio-error', { message: 'Radio playlist unavailable.' });
+      return null;
+    }
+    this.radioMode = true;
+    this.trackSource = 'radio';
+    this.mixerMode = 'isolator';
+    this.channelLabels = ['LOW', 'DRUMS', 'VOCAL', 'AIR'];
+    this.initSyntheticPeaks();
+    const first = (startSha && this.radioCatalog.pickBySha(startSha)) || this.radioCatalog.nextTrack();
+    if (!first) return null;
+    await this.playRadioTrackOnDeck(first, this.activeRadioDeck, 0, autoPlay);
+    this.preloadStandbyRadioDeck();
+    return this.getMeta();
+  }
+
+  preloadStandbyRadioDeck() {
+    const standbyIdx = 1 - this.activeRadioDeck;
+    const deck = this.radioDecks[standbyIdx];
+    const next = this.radioCatalog.peekNext();
+    this.radioNextTrack = next;
+    if (!deck || !next || (deck.track && deck.track.stream_url === next.stream_url)) return;
+    deck.ready = false;
+    deck.track = next;
+    deck.audio.crossOrigin = 'anonymous';
+    deck.audio.src = next.stream_url;
+    try { deck.audio.load(); } catch (e) { /* ok */ }
+    this.radioPreloadedTrack = next;
+  }
+
+  async playRadioTrackOnDeck(track, deckIdx, fadeInSec = 0, autoPlay = true) {
+    if (!track) return;
+    const token = ++this.radioLoadToken;
+    this.radioCurrentTrack = track;
+    this.trackTitle = String(track.title || 'RADIO TRACK').toUpperCase().slice(0, 34);
+    this.trackSubtitle = `Endless Radio · ${this.radioCatalog.pool.length.toLocaleString()} tracks`;
+    this.trackSource = 'radio';
+    this.trackSourceId = track.sha256 || track.stream_url;
+    this.bpm = track.bpmHint || this.bpm || 112;
+    this.detectedBpm = this.bpm;
+    this.duration = 0;
+    this.songOffset = 0;
+    this.radioTrackCount += 1;
+
+    if (!this.radioDecks[0] && this.ctx) this.ensureRadioDecks();
+    const deck = this.radioDecks[deckIdx];
+    if (deck) {
+      if (!deck.track || deck.track.stream_url !== track.stream_url) {
+        deck.ready = false;
+        deck.track = track;
+        deck.audio.crossOrigin = 'anonymous';
+        deck.audio.src = track.stream_url;
+      }
+      deck.audio.currentTime = 0;
+      if (autoPlay && this.ctx) {
+        if (this.ctx.state === 'suspended') {
+          try { await this.ctx.resume(); } catch (e) { /* ok */ }
+        }
+        try {
+          await deck.audio.play();
+          this.playing = true;
+        } catch (err) {
+          console.warn('[DJ Radio] autoplay/stream blocked:', err);
+          if (token === this.radioLoadToken) {
+            this.playing = false;
+          }
+        }
+        const now = this.ctx.currentTime;
+        deck.gainNode.gain.cancelScheduledValues(now);
+        if (fadeInSec > 0.05) {
+          deck.gainNode.gain.setValueAtTime(0.001, now);
+          deck.gainNode.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
+        } else {
+          deck.gainNode.gain.setValueAtTime(1.0, now);
+        }
+      }
+    }
+
+    if (this.radioFailTimer) window.clearTimeout(this.radioFailTimer);
+    if (autoPlay && this.radioMode) {
+      this.radioFailTimer = window.setTimeout(() => {
+        if (token === this.radioLoadToken && this.radioMode && deck && deck.audio.readyState === 0) {
+          this.nextRadioTrack(0.5);
+        }
+      }, 9000);
+    }
+
+    this.emit('track-loaded', this.getMeta());
+    this.emit('radio-track-changed', {
+      track,
+      vibe: this.getActiveVibe(),
+      count: this.radioTrackCount,
+      pool: this.radioCatalog.getPoolInfo()
+    });
+  }
+
+  async nextRadioTrack(crossfadeSec = 4.2) {
+    if (!this.radioCatalog.loaded) {
+      return this.startRadioMode({ autoPlay: true });
+    }
+    if (this.radioCrossfading) return null;
+    const outIdx = this.activeRadioDeck;
+    const inIdx = 1 - outIdx;
+    const next = this.radioCatalog.nextTrack();
+    if (!next) return null;
+
+    this.radioMode = true;
+    this.radioCrossfading = true;
+    const outDeck = this.radioDecks[outIdx];
+    const inDeck = this.radioDecks[inIdx];
+
+    if (!inDeck || !this.ctx) {
+      this.activeRadioDeck = inIdx;
+      this.radioCrossfading = false;
+      await this.playRadioTrackOnDeck(next, inIdx, 0, true);
+      return this.getMeta();
+    }
+
+    const fade = clamp(Number(crossfadeSec) || 0, 0.25, 8.0);
+    const now = this.ctx.currentTime;
+    if (!inDeck.track || inDeck.track.stream_url !== next.stream_url) {
+      inDeck.track = next;
+      inDeck.audio.crossOrigin = 'anonymous';
+      inDeck.audio.src = next.stream_url;
+    }
+    try { inDeck.audio.currentTime = 0; } catch (e) { /* ok */ }
+    try { await inDeck.audio.play(); } catch (e) { /* ok */ }
+
+    // Smooth equal-power crossfade curve!
+    const steps = 16;
+    const outCurve = new Float32Array(steps);
+    const inCurve = new Float32Array(steps);
+    const startOut = outDeck ? Math.max(0.001, outDeck.gainNode.gain.value || 1) : 1;
+    for (let s = 0; s < steps; s += 1) {
+      const u = s / (steps - 1);
+      outCurve[s] = Math.cos(u * Math.PI * 0.5) * startOut;
+      inCurve[s] = Math.sin(u * Math.PI * 0.5);
+    }
+    if (outDeck) {
+      outDeck.gainNode.gain.cancelScheduledValues(now);
+      outDeck.gainNode.gain.setValueCurveAtTime(outCurve, now, fade);
+    }
+    inDeck.gainNode.gain.cancelScheduledValues(now);
+    inDeck.gainNode.gain.setValueCurveAtTime(inCurve, now, fade);
+
+    this.activeRadioDeck = inIdx;
+    this.radioCurrentTrack = next;
+    this.trackTitle = String(next.title || 'RADIO TRACK').toUpperCase().slice(0, 34);
+    this.trackSubtitle = `Endless Radio · ${this.radioCatalog.pool.length.toLocaleString()} tracks`;
+    this.trackSource = 'radio';
+    this.trackSourceId = next.sha256 || next.stream_url;
+    if (next.bpmHint) this.bpm = next.bpmHint;
+    this.playing = true;
+    this.pushCallout('MIX IN', '#38e8ff');
+    this.emit('track-loaded', this.getMeta());
+    this.emit('radio-track-changed', {
+      track: next,
+      vibe: this.getActiveVibe(),
+      count: ++this.radioTrackCount,
+      pool: this.radioCatalog.getPoolInfo()
+    });
+
+    window.setTimeout(() => {
+      if (outDeck && this.activeRadioDeck !== outIdx) {
+        try { outDeck.audio.pause(); } catch (e) { /* ok */ }
+        if (this.ctx) outDeck.gainNode.gain.setValueAtTime(0, this.ctx.currentTime);
+      }
+      this.radioCrossfading = false;
+      this.preloadStandbyRadioDeck();
+    }, Math.round(fade * 1000) + 180);
+
+    return this.getMeta();
+  }
+
+  async prevRadioTrack() {
+    if (!this.radioCatalog.loaded) return null;
+    const prev = this.radioCatalog.prevTrack();
+    if (!prev) return null;
+    this.stopRadioDecks();
+    this.radioMode = true;
+    await this.playRadioTrackOnDeck(prev, this.activeRadioDeck, 0.4, true);
+    this.preloadStandbyRadioDeck();
+    return this.getMeta();
+  }
+
+  setRadioFilter(filter) {
+    const info = this.radioCatalog.setFilter(filter);
+    this.preloadStandbyRadioDeck();
+    this.emit('track-loaded', this.getMeta());
+    return info;
+  }
+
+  getActiveVibe() {
+    return this.vibeOverride === 'auto' ? this.autoVibe : this.vibeOverride;
   }
 
   requestStudioRefresh() {
@@ -1115,10 +1541,23 @@ export class DJAudioEngine {
   }
 
   play(offsetOverride) {
-    if (!this.initialized || !this.mixBuffer) return;
+    if (!this.initialized) return;
+    if (this.trackSource === 'radio') {
+      const deck = this.radioDecks[this.activeRadioDeck];
+      if (!deck) return;
+      if (this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) { /* ok */ } }
+      this.radioMode = true;
+      deck.gainNode.gain.setTargetAtTime(1, this.ctx.currentTime, 0.04);
+      deck.audio.play().catch(() => {});
+      this.playing = true;
+      this.emit('transport', { playing: true });
+      return;
+    }
+    if (!this.mixBuffer) return;
     if (this.ctx.state === 'suspended') {
       try { this.ctx.resume(); } catch (e) { /* ok */ }
     }
+    this.stopRadioDecks();
     this.stopActiveSources();
     if (Number.isFinite(offsetOverride)) {
       this.songOffset = clamp(offsetOverride, 0, Math.max(0, this.duration - 0.01));
@@ -1151,6 +1590,13 @@ export class DJAudioEngine {
 
   pause() {
     if (!this.playing) return;
+    if (this.trackSource === 'radio') {
+      const deck = this.radioDecks[this.activeRadioDeck];
+      if (deck) { try { deck.audio.pause(); } catch (e) { /* ok */ } }
+      this.playing = false;
+      this.emit('transport', { playing: false });
+      return;
+    }
     this.songOffset = this.getSongPosition();
     this.stopActiveSources();
     this.playing = false;
@@ -1197,6 +1643,15 @@ export class DJAudioEngine {
   }
 
   getSongPosition() {
+    if (this.trackSource === 'radio') {
+      const deck = this.radioDecks[this.activeRadioDeck];
+      if (deck && deck.audio) {
+        const d = deck.audio.duration;
+        if (Number.isFinite(d) && d > 0) this.duration = d;
+        return Number.isFinite(deck.audio.currentTime) ? deck.audio.currentTime : 0;
+      }
+      return 0;
+    }
     if (!this.duration) return 0;
     if (!this.playing || !this.ctx) return this.songOffset % this.duration;
     const elapsed = (this.ctx.currentTime - this.playStartCtxTime) * this.playbackRate;
@@ -1836,6 +2291,30 @@ export class DJAudioEngine {
     this.swayDrive += (targetSway - this.swayDrive) * Math.min(1, dt * 2.4);
     this.lighterDrive += (targetLighters - this.lighterDrive) * Math.min(1, dt * 1.8);
 
+    // Endless Radio pre-buffer + automatic smooth DJ crossfade into next song!
+    if (this.radioMode && this.playing && this.trackSource === 'radio') {
+      const deck = this.radioDecks[this.activeRadioDeck];
+      if (deck && deck.audio && Number.isFinite(deck.audio.duration) && deck.audio.duration > 10) {
+        this.duration = deck.audio.duration;
+        const rem = deck.audio.duration - deck.audio.currentTime;
+        if (rem <= 14 && !this.radioPreloadedTrack) {
+          this.preloadStandbyRadioDeck();
+        }
+        if (rem <= 4.5 && !this.radioCrossfading) {
+          this.nextRadioTrack(4.2);
+        }
+      }
+      // Feed live rolling synthetic CDJ peaks while streaming from Hugging Face.
+      if (this.mixPeaks && nowPerf - this.radioPeaksLastAt > 95) {
+        this.radioPeaksLastAt = nowPerf;
+        const wi = this.radioPeaksWriteIdx % this.mixPeaks.buckets;
+        this.mixPeaks.low[wi] = clamp(bass * 1.25, 0.05, 1);
+        this.mixPeaks.mid[wi] = clamp((lowMid + vocal) * 0.72, 0.05, 1);
+        this.mixPeaks.high[wi] = clamp(high * 1.3, 0.04, 1);
+        this.radioPeaksWriteIdx += 1;
+      }
+    }
+
     return {
       dt,
       time: nowPerf,
@@ -1886,7 +2365,13 @@ export class DJAudioEngine {
       glassY: this.fx.glassY,
       fireAmount: this.fireAmount,
       co2Amount: this.co2Amount,
-      shockwaveAmount: this.shockwaveAmount
+      shockwaveAmount: this.shockwaveAmount,
+      radioMode: this.radioMode,
+      radioCrossfading: this.radioCrossfading,
+      visualModuleId: this.activeModId,
+      visualModuleName: this.activeModMeta ? this.activeModMeta.name : '',
+      visualModuleMix: this.activeModMix,
+      visualModuleParams: this.activeModParams
     };
   }
 
@@ -1908,7 +2393,12 @@ export class DJAudioEngine {
       autoVibe: this.autoVibe,
       recording: this.recording,
       hasRecording: !!this.lastRecorded,
-      recordingFilename: this.lastRecorded ? this.lastRecorded.filename : null
+      recordingFilename: this.lastRecorded ? this.lastRecorded.filename : null,
+      radioMode: this.radioMode,
+      radioInfo: this.radioCatalog.getPoolInfo(),
+      visualModuleId: this.activeModId,
+      visualModuleName: this.activeModMeta ? this.activeModMeta.name : '',
+      visualModuleMix: this.activeModMix
     };
   }
 }

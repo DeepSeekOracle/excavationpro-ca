@@ -1,0 +1,18 @@
+{
+  "id": "space-heads",
+  "name": "Space Tape Echo",
+  "version": "1.0.0",
+  "category": "morph",
+  "kind": "effect",
+  "description": "Three-head stereo tape echo with motor wear flutter feeding an 8-tap diffused chamber reverb. Visualized as mercury echo rings in a wide chamber.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "speed", "label": "Tape speed", "type": "range", "min": 35, "max": 165, "step": 1, "default": 100, "unit": "%" },
+    { "id": "wear", "label": "Motor wear", "type": "range", "min": 0, "max": 100, "step": 1, "default": 32, "unit": "%" },
+    { "id": "space", "label": "Chamber send", "type": "range", "min": 0, "max": 100, "step": 1, "default": 52, "unit": "%" },
+    { "id": "mix", "label": "Wet mix", "type": "range", "min": 0, "max": 100, "step": 1, "default": 44, "unit": "%" }
+  ]
+}

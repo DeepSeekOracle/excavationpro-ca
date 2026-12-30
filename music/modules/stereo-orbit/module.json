@@ -1,0 +1,18 @@
+{
+  "id": "stereo-orbit",
+  "name": "Stereo Orbit",
+  "version": "1.0.0",
+  "category": "morph",
+  "kind": "effect",
+  "description": "True Mid/Side stereo imager with a low-end mono maker, smooth stereo width expansion, and binaural pan steering. Features a 6-band orbital field visualizer.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "width", "label": "Width", "type": "range", "min": 0, "max": 200, "step": 1, "default": 135, "unit": "%" },
+    { "id": "monoMaker", "label": "Mono maker", "type": "range", "min": 40, "max": 320, "step": 5, "default": 110, "unit": "Hz" },
+    { "id": "pan", "label": "Orbit pan", "type": "range", "min": -100, "max": 100, "step": 1, "default": 0, "unit": "%" },
+    { "id": "room", "label": "Air spread", "type": "range", "min": 0, "max": 100, "step": 1, "default": 32, "unit": "%" }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "orbital-delay",
+  "name": "Orbital Grains",
+  "version": "1.0.0",
+  "category": "wave",
+  "kind": "effect",
+  "description": "Four-tap polyrhythmic granular stereo delay with filtered shimmer feedback and freeze hold. Rendered as 24 orbiting planets synced to audio energy.",
+  "license": "Free · studio-built",
+  "source": "",
+  "scopes": ["track", "project"],
+  "defaultScopes": ["track"],
+  "parameters": [
+    { "id": "orbit", "label": "Orbit time", "type": "range", "min": 0, "max": 100, "step": 1, "default": 48, "unit": "%" },
+    { "id": "feedback", "label": "Feedback", "type": "range", "min": 0, "max": 85, "step": 1, "default": 44, "unit": "%" },
+    { "id": "shimmer", "label": "Shimmer", "type": "range", "min": 0, "max": 100, "step": 1, "default": 58, "unit": "%" },
+    { "id": "mix", "label": "Wet mix", "type": "range", "min": 0, "max": 100, "step": 1, "default": 42, "unit": "%" }
+  ]
+}
