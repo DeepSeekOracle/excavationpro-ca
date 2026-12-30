@@ -660,12 +660,12 @@ function createFemaleSilhouetteGeo(handsUp = false) {
 }
 
 const CAMERA_PRESETS = {
-  stage: { pos: [0.88, 2.34, 1.82], yaw: 0.16, pitch: -0.25, fov: 65, label: 'Stage' },
+  stage: { pos: [0.35, 2.38, 2.48], yaw: 0.05, pitch: -0.15, fov: 68, label: 'Stage' },
   drone: { dynamic: true, pos: [4.5, 4.8, -14.8], target: [0, 2.6, -1.2], fov: 58, label: 'Drone' },
   crane: { dynamic: true, pos: [8.5, 4.8, -5.5], target: [0, 1.9, -2.6], fov: 60, label: 'Crane' },
   rail:  { dynamic: true, pos: [0.0, 1.55, -7.6], target: [0, 2.3, -1.0], fov: 62, label: 'Rail' },
   pov:   { pos: [0.0,  1.84, 0.22], yaw: 0.0,  pitch: -0.175, fov: 62, label: 'POV' },
-  wide:  { pos: [-1.45, 2.48, 2.18], yaw: -0.22, pitch: -0.21, fov: 66, label: 'Wide' }
+  wide:  { pos: [-1.45, 2.46, 2.45], yaw: -0.20, pitch: -0.14, fov: 68, label: 'Wide' }
 };
 
 function createStageHeaderTexture() {
@@ -814,6 +814,85 @@ function createHolodeckDiscTexture(coreHex, gridHex, rimHex) {
   return tex;
 }
 
+const MOON_CYCLE_SECONDS = 1440; // 24-min full loop: ~20 min visible slow drift, ~4 min dark interval.
+
+const WALL_VISUALIZERS = [
+  { id: 'neon-prism-tunnel', name: 'Neon Prism Tunnel' },
+  { id: 'solar-corona', name: 'Solar Corona' },
+  { id: 'cyber-horizon', name: 'Cyber Horizon' },
+  { id: 'liquid-aurora', name: 'Liquid Aurora' },
+  { id: 'fractal-kaleidoscope', name: 'Fractal Kaleidoscope' },
+  { id: 'hyper-matrix', name: 'Hyper Spectrum Matrix' },
+  { id: 'starfield-warp', name: 'Warp Speed Nebula' },
+  { id: 'soundwave-cathedral', name: 'Soundwave Cathedral' }
+];
+
+function createMoonTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const cx = 256, cy = 256;
+
+  // Bright luminous ivory-silver lunar sphere base.
+  const base = ctx.createRadialGradient(cx - 28, cy - 28, 12, cx, cy, 256);
+  base.addColorStop(0.0, '#ffffff');
+  base.addColorStop(0.45, '#f6f2e8');
+  base.addColorStop(0.84, '#e5dfd2');
+  base.addColorStop(1.0, '#d2ccc2');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle dark basalt maria (organic overlapping pools like Mare Imbrium / Tranquillitatis).
+  const maria = [
+    [182, 168, 74, 58, -0.3, 0.24],
+    [138, 224, 54, 46, 0.4, 0.20],
+    [248, 198, 44, 34, 0.1, 0.19],
+    [298, 214, 62, 48, -0.2, 0.24],
+    [332, 276, 48, 36, 0.25, 0.22],
+    [214, 294, 52, 32, -0.1, 0.16],
+    [176, 128, 38, 28, 0.15, 0.18],
+    [308, 148, 34, 24, -0.4, 0.17]
+  ];
+  maria.forEach(([x, y, rx, ry, rot, a]) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    const mg = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
+    mg.addColorStop(0.0, `rgba(148, 146, 152, ${a})`);
+    mg.addColorStop(0.65, `rgba(170, 168, 172, ${a * 0.65})`);
+    mg.addColorStop(1.0, 'rgba(182, 178, 170, 0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // Seeded subtle crater rings with lit rims & soft interiors.
+  const rand = seededRand(1969);
+  for (let i = 0; i < 42; i += 1) {
+    const x = 40 + rand() * 432;
+    const y = 40 + rand() * 432;
+    const r = 4 + rand() * 19;
+    ctx.fillStyle = `rgba(150, 146, 142, ${0.07 + rand() * 0.11})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.22 + rand() * 0.25})`;
+    ctx.lineWidth = Math.max(1, r * 0.14);
+    ctx.beginPath(); ctx.arc(x - r * 0.08, y - r * 0.08, r * 0.94, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // Faint bright Tycho-style ray highlight in lower hemisphere.
+  const tycho = ctx.createRadialGradient(236, 376, 2, 236, 376, 90);
+  tycho.addColorStop(0, 'rgba(255,255,255,0.42)');
+  tycho.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = tycho;
+  ctx.fillRect(140, 280, 192, 192);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createTrussSegment(len, width, axis, mat) {
   const hw = width * 0.5;
   const chordR = Math.max(0.024, width * 0.055);
@@ -955,6 +1034,24 @@ export class DJStage3D {
     this.lastScreenRedraw = 0;
     this.lastFireworkAt = 0;
     this.lastDropSeen = null;
+    this.wallVisIdx = 0;
+    this.lastWallTrackKey = '';
+    this.nextRareFireworkAt = performance.now() + 26000 + Math.random() * 24000;
+    this.moonStartMs = performance.now();
+    this.moonPhaseOffset = 0.26;
+    this.moonManualPhase = null;
+    this.moonGroup = null;
+    this.moonMesh = null;
+    this.moonHaloInner = null;
+    this.moonHaloOuter = null;
+    this.moonLight = null;
+    this.moonPhase = this.moonPhaseOffset;
+    this.moonVisibility = 1;
+    this.starMat = null;
+    this.wallStarSeeds = Array.from({ length: 140 }, (_, i) => {
+      const r = seededRand(9001 + i * 37);
+      return { a: r() * Math.PI * 2, d: 0.08 + r() * 0.92, spd: 0.35 + r() * 0.85, sz: 1 + r() * 2.5 };
+    });
     this.handLeftPress = { x: -0.5, z: -1.16, timer: 0 };
     this.handRightTarget = { x: 0.56, y: 1.07, z: -1.14 };
 
@@ -1268,8 +1365,8 @@ export class DJStage3D {
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4456, roughness: 0.25, metalness: 0.88 });
     const glowTex = createGlowDotTexture();
     const specs = [
-      { x: -2.95, z: -1.65, col: 0x38e8ff, coreHex: '#e6ffff', gridHex: '#4ff4ff', rimHex: '#16b8ff', keyCol: 0xfff0dd, rimCol: 0x38e8ff },
-      { x:  2.95, z: -1.65, col: 0xffcf5c, coreHex: '#fff7d6', gridHex: '#ffd262', rimHex: '#ff8e2b', keyCol: 0xfff4e6, rimCol: 0xff9d42 }
+      { x: -3.35, z: -1.22, col: 0x38e8ff, coreHex: '#e6ffff', gridHex: '#4ff4ff', rimHex: '#16b8ff', keyCol: 0xfff0dd, rimCol: 0x38e8ff },
+      { x:  3.35, z: -1.22, col: 0xffcf5c, coreHex: '#fff7d6', gridHex: '#ffd262', rimHex: '#ff8e2b', keyCol: 0xfff4e6, rimCol: 0xff9d42 }
     ];
     specs.forEach((sp) => {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.90, 0.96, 0.24, 28), deckMat);
@@ -1332,8 +1429,8 @@ export class DJStage3D {
   loadStageDancers() {
     const loader = new GLTFLoader();
     const defs = [
-      { url: '/music/dj/models/dancer-left.glb?v=3.2.0', x: -2.95, z: -1.65, rotY: Math.PI + 0.24, height: 1.72, delay: 0 },
-      { url: '/music/dj/models/dancer-right.glb?v=3.2.0', x:  2.95, z: -1.65, rotY: Math.PI - 0.24, height: 1.78, delay: 5.5 }
+      { url: '/music/dj/models/dancer-left.glb?v=3.2.0', x: -3.35, z: -1.22, rotY: Math.PI + 0.28, height: 1.72, delay: 0 },
+      { url: '/music/dj/models/dancer-right.glb?v=3.2.0', x:  3.35, z: -1.22, rotY: Math.PI - 0.28, height: 1.78, delay: 5.5 }
     ];
     defs.forEach((def, idx) => {
       loader.load(
@@ -1553,14 +1650,16 @@ export class DJStage3D {
   }
 
   buildSkyAndCity() {
-    // Rich dusk-to-night gradient dome with layered sunset cloud bands.
+    // Rich dusk-to-night gradient dome with Milky Way nebula, twilight clouds & moonlight scatter.
     const skyGeo = new THREE.SphereGeometry(210, 32, 20);
     this.skyUniforms = {
       uTop: { value: this.curSkyTop.clone() },
       uMid: { value: this.curSkyMid.clone() },
       uHor: { value: this.curSkyHor.clone() },
       uGlow: { value: 0.2 },
-      uTime: { value: 0 }
+      uTime: { value: 0 },
+      uMoonDir: { value: new THREE.Vector3(-0.22, 0.26, -0.94).normalize() },
+      uMoonVis: { value: 1.0 }
     };
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -1580,6 +1679,8 @@ export class DJStage3D {
         uniform vec3 uHor;
         uniform float uGlow;
         uniform float uTime;
+        uniform vec3 uMoonDir;
+        uniform float uMoonVis;
         varying vec3 vWorldPos;
         void main() {
           vec3 dir = normalize(vWorldPos);
@@ -1588,34 +1689,90 @@ export class DJStage3D {
           col = mix(col, uTop, smoothstep(0.26, 0.80, h));
           float sunsetBand = exp(-pow((h - 0.095) * 5.8, 2.0));
           col += mix(uHor, vec3(1.0, 0.56, 0.24), 0.52) * sunsetBand * (0.72 + uGlow * 0.38);
-          // Procedural sunset cloud wisps above the city skyline.
+
+          // Subtle diagonal Milky Way cosmic nebula band across the upper night sky.
+          float mwAxis = dir.x * 0.62 + dir.y * 0.52 - dir.z * 0.58;
+          float mwBand = exp(-pow((mwAxis - 0.14) * 5.4, 2.0)) * smoothstep(0.18, 0.78, h);
+          float mwSwirl = 0.55 + 0.45 * sin(dir.x * 9.0 + dir.z * 7.5 + sin(dir.y * 14.0) * 1.4);
+          vec3 mwCol = mix(vec3(0.18, 0.28, 0.64), vec3(0.46, 0.24, 0.62), mwSwirl);
+          col += mwCol * mwBand * 0.26;
+
+          // Layered high-altitude wispy sunset/night clouds.
           float cx = atan(dir.x, -dir.z);
           float cloudA = sin(cx * 5.5 + uTime * 0.03) * 0.5 + 0.5;
           float cloudB = cos(cx * 11.0 - h * 26.0 + uTime * 0.02) * 0.5 + 0.5;
           float cloudBand = exp(-pow((h - 0.16) * 9.5, 2.0)) * smoothstep(0.32, 0.85, cloudA * cloudB);
-          col += mix(vec3(1.0, 0.45, 0.32), uHor, 0.4) * cloudBand * 0.46;
+          col += mix(vec3(1.0, 0.45, 0.32), uHor, 0.4) * cloudBand * 0.44;
+
+          // Soft atmospheric silver moonlight scatter glow around the rising/setting Moon.
+          float moonDot = max(0.0, dot(dir, normalize(uMoonDir)));
+          float moonScatter = smoothstep(0.70, 0.995, moonDot);
+          float moonWide = pow(moonDot, 8.0) * 0.18;
+          col += vec3(0.76, 0.86, 1.0) * (moonScatter * 0.28 + moonWide) * uMoonVis;
+          col += vec3(0.88, 0.94, 1.0) * cloudBand * moonScatter * 0.42 * uMoonVis;
+
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
     this.scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // Distant twilight stars.
-    const starCount = 480;
+    // Upgraded multi-tint 360° twinkling starfield (ice-white, faint blue-white & soft gold).
+    const starCount = 900;
     const starPos = new Float32Array(starCount * 3);
+    const starCols = new Float32Array(starCount * 3);
     const rand = seededRand(101);
+    const starPal = [0xffffff, 0xcfe6ff, 0xfff0c8, 0xe2ecff];
     for (let i = 0; i < starCount; i += 1) {
       const th = rand() * Math.PI * 2;
-      const phi = rand() * Math.PI * 0.42;
-      const r = 185;
+      const phi = 0.06 + rand() * Math.PI * 0.42;
+      const r = 192;
       starPos[i * 3] = Math.cos(th) * Math.cos(phi) * r;
-      starPos[i * 3 + 1] = 28 + Math.sin(phi) * r * 0.75;
+      starPos[i * 3 + 1] = 24 + Math.sin(phi) * r * 0.78;
       starPos[i * 3 + 2] = Math.sin(th) * Math.cos(phi) * r;
+      this.tmpColor.setHex(starPal[Math.floor(rand() * starPal.length)]).multiplyScalar(0.65 + rand() * 0.35);
+      starCols[i * 3] = this.tmpColor.r;
+      starCols[i * 3 + 1] = this.tmpColor.g;
+      starCols[i * 3 + 2] = this.tmpColor.b;
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.1, transparent: true, opacity: 0.72, depthWrite: false });
-    this.scene.add(new THREE.Points(starGeo, starMat));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(starCols, 3));
+    this.starMat = new THREE.PointsMaterial({
+      size: 1.75,
+      map: createGlowDotTexture(),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.80,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.scene.add(new THREE.Points(starGeo, this.starMat));
+
+    // Big bright slow-moving Full Moon (glacially drifts across the sky over ~20 min visible / 24 min loop!).
+    const moonGlowTex = createGlowDotTexture();
+    const moonTex = createMoonTexture();
+    this.moonGroup = new THREE.Group();
+    this.moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(13.5, 32, 24),
+      new THREE.MeshBasicMaterial({ map: moonTex, color: 0xfff9ee, transparent: true, opacity: 1, fog: false, toneMapped: false })
+    );
+    this.moonHaloInner = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: moonGlowTex, color: 0xf4f8ff, transparent: true, opacity: 0.50,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    this.moonHaloInner.scale.set(52, 52, 1);
+    this.moonHaloOuter = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: moonGlowTex, color: 0x9ec4ff, transparent: true, opacity: 0.24,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    this.moonHaloOuter.scale.set(110, 110, 1);
+    this.moonGroup.add(this.moonHaloOuter, this.moonHaloInner, this.moonMesh);
+    this.scene.add(this.moonGroup);
+
+    this.moonLight = new THREE.DirectionalLight(0xdceaff, 0.35);
+    this.scene.add(this.moonLight);
+    this.updateMoonAndSky(0);
 
     // Complete 360° multi-ring metropolitan skyline wrapping around the entire stadium horizon!
     const cityGroup = new THREE.Group();
@@ -1655,7 +1812,7 @@ export class DJStage3D {
         const flankWeight = Math.abs(Math.sin(ang)) * 0.35;
         const w = 6.5 + cRand() * 7.5;
         const d = w * (0.72 + cRand() * 0.42);
-        const bh = hBaseMin + cRand() * (hBaseMax - hBaseMin) + forwardWeight * 16 + flankWeight * 5;
+        const bh = hBaseMin + cRand() * (hBaseMax - hBaseMin) + forwardWeight * 8 + flankWeight * 4;
         const style = Math.floor(cRand() * 3);
         const rotY = -ang + (cRand() - 0.5) * 0.16;
 
@@ -1681,8 +1838,8 @@ export class DJStage3D {
       }
     };
 
-    addCityRing(68, 92, 114, 14, 29);
-    addCityRing(76, 118, 152, 11, 24);
+    addCityRing(68, 92, 114, 11, 22);
+    addCityRing(76, 118, 152, 10, 19);
 
     // Build 3 merged textured skyscraper facade meshes (just 3 draw calls for 144+ buildings!).
     styleBuckets.forEach((geos, styleIdx) => {
@@ -2092,10 +2249,10 @@ export class DJStage3D {
       this.scene.add(lamp);
     });
 
-    // Giant flanking LED Video Walls (live dynamic CanvasTexture!) + grounded steel support legs!
+    // Giant flanking LED Video Walls (high-res 768x768 live rotating concert visualizers!) + grounded steel legs!
     this.wallCanvas = document.createElement('canvas');
-    this.wallCanvas.width = 512;
-    this.wallCanvas.height = 512;
+    this.wallCanvas.width = 768;
+    this.wallCanvas.height = 768;
     this.wallCtx = this.wallCanvas.getContext('2d');
     this.wallTex = new THREE.CanvasTexture(this.wallCanvas);
     this.wallTex.colorSpace = THREE.SRGBColorSpace;
@@ -2979,25 +3136,38 @@ export class DJStage3D {
     this.fireworkTex = glowTex;
   }
 
-  spawnFireworkBurst(x = (Math.random() - 0.5) * 44, y = 21 + Math.random() * 14, z = -60 - Math.random() * 20) {
-    const count = 90;
+  spawnFireworkBurst(x, y, z) {
+    // Default coordinates target the open sky visible from the ACTIVE camera!
+    const lookingBack = this.cameraMode === 'drone' || this.cameraMode === 'crane' || this.cameraMode === 'rail';
+    const fSide = Math.random() < 0.5 ? -1 : 1;
+    const bx = x !== undefined ? x : (lookingBack ? fSide * (14 + Math.random() * 14) : (Math.random() - 0.5) * 30);
+    const by = y !== undefined ? y : (lookingBack ? 15.5 + Math.random() * 8 : 18 + Math.random() * 8);
+    const bz = z !== undefined ? z : (lookingBack ? 24 + Math.random() * 18 : -56 - Math.random() * 16);
+
+    const count = 120;
     const pos = new Float32Array(count * 3);
+    const cols = new Float32Array(count * 3);
     const vel = [];
-    const palette = [0x38e8ff, 0xff5fd8, 0xffd15c, 0x68ffbe, 0xff824c];
-    const color = palette[Math.floor(Math.random() * palette.length)];
+    const palette = [0x38e8ff, 0xff5fd8, 0xffd15c, 0x68ffbe, 0xff824c, 0x9c82ff];
+    const outerCol = new THREE.Color(palette[Math.floor(Math.random() * palette.length)]);
+    const coreCol = new THREE.Color(0xfff4cf);
     for (let i = 0; i < count; i += 1) {
-      pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+      pos[i * 3] = bx; pos[i * 3 + 1] = by; pos[i * 3 + 2] = bz;
+      const isCore = i < 36;
       const th = Math.random() * Math.PI * 2;
       const ph = Math.acos(2 * Math.random() - 1);
-      const sp = 5.5 + Math.random() * 9.5;
+      const sp = isCore ? (2.8 + Math.random() * 4.5) : (6.8 + Math.random() * 9.8);
       vel.push(Math.sin(ph) * Math.cos(th) * sp, Math.cos(ph) * sp, Math.sin(ph) * Math.sin(th) * sp);
+      const c = isCore ? coreCol : outerCol;
+      cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     const mat = new THREE.PointsMaterial({
-      color,
-      size: 1.5,
+      size: 1.85,
       map: this.fireworkTex,
+      vertexColors: true,
       transparent: true,
       opacity: 1,
       blending: THREE.AdditiveBlending,
@@ -3005,7 +3175,7 @@ export class DJStage3D {
     });
     const pts = new THREE.Points(geo, mat);
     this.scene.add(pts);
-    this.fireworks.push({ pts, geo, mat, vel, age: 0, life: 1.55 });
+    this.fireworks.push({ pts, geo, mat, vel, age: 0, life: 1.85 });
   }
 
   burstConfetti() {
@@ -3699,45 +3869,492 @@ export class DJStage3D {
     this.camera.updateProjectionMatrix();
   }
 
-  // ---- Dynamic Canvas Textures ----
+  setWallVisualizer(idOrIdx) {
+    if (typeof idOrIdx === 'number' && Number.isFinite(idOrIdx)) {
+      this.wallVisIdx = ((Math.floor(idOrIdx) % WALL_VISUALIZERS.length) + WALL_VISUALIZERS.length) % WALL_VISUALIZERS.length;
+    } else if (typeof idOrIdx === 'string') {
+      const found = WALL_VISUALIZERS.findIndex((v) => v.id === idOrIdx);
+      if (found >= 0) this.wallVisIdx = found;
+    }
+    const v = WALL_VISUALIZERS[this.wallVisIdx] || WALL_VISUALIZERS[0];
+    return { index: this.wallVisIdx, id: v.id, name: v.name };
+  }
+
+  nextWallVisualizer(trackKey = '') {
+    if (trackKey && trackKey === this.lastWallTrackKey) {
+      const cur = WALL_VISUALIZERS[this.wallVisIdx] || WALL_VISUALIZERS[0];
+      return { index: this.wallVisIdx, id: cur.id, name: cur.name };
+    }
+    this.lastWallTrackKey = trackKey;
+    this.wallVisIdx = (this.wallVisIdx + 1) % WALL_VISUALIZERS.length;
+    const v = WALL_VISUALIZERS[this.wallVisIdx] || WALL_VISUALIZERS[0];
+    return { index: this.wallVisIdx, id: v.id, name: v.name };
+  }
+
+  getWallVisualizers() {
+    return WALL_VISUALIZERS.map((v, i) => ({ index: i, id: v.id, name: v.name }));
+  }
+
+  setMoonPhase(phase) {
+    this.moonManualPhase = (phase === null || phase === undefined) ? null : Number(phase);
+    this.updateMoonAndSky(performance.now() * 0.001);
+  }
+
+  updateMoonAndSky(sec) {
+    if (!this.moonGroup) return;
+    const phase = this.moonManualPhase !== null
+      ? (((this.moonManualPhase % 1) + 1) % 1)
+      : ((((performance.now() - this.moonStartMs) / 1000) / MOON_CYCLE_SECONDS + this.moonPhaseOffset) % 1);
+    this.moonPhase = phase;
+
+    // 20 minutes visible out of 24-minute cycle (u in [0, 1)), 4 minutes dark interval.
+    const u = phase / 0.8333;
+    if (u >= 1.0) {
+      this.moonVisibility = 0;
+      this.moonGroup.visible = false;
+      if (this.moonLight) this.moonLight.intensity = 0;
+      if (this.skyUniforms) this.skyUniforms.uMoonVis.value = 0;
+    } else {
+      const fadeIn = clamp(u / 0.12, 0, 1);
+      const fadeOut = clamp((1 - u) / 0.14, 0, 1);
+      const vis = fadeIn * fadeIn * (3 - 2 * fadeIn) * fadeOut * fadeOut * (3 - 2 * fadeOut);
+      this.moonVisibility = vis;
+      this.moonGroup.visible = vis > 0.005;
+
+      // Glacial arc across the skyline gap (cleanly above skyscrapers & inside Stage/Wide/Drone views!).
+      const az = -0.36 + u * 0.72;
+      const elev = 0.22 + Math.sin(u * Math.PI) * 0.12;
+      const orbitR = 176;
+      const mx = Math.sin(az) * Math.cos(elev) * orbitR;
+      const my = -0.78 + Math.sin(elev) * orbitR;
+      const mz = -24 - Math.cos(az) * Math.cos(elev) * orbitR;
+
+      this.moonGroup.position.set(mx, my, mz);
+      if (this.moonMesh) {
+        this.moonMesh.lookAt(0, 10, 0);
+        this.moonMesh.material.opacity = vis;
+      }
+      if (this.moonHaloInner) this.moonHaloInner.material.opacity = 0.50 * vis;
+      if (this.moonHaloOuter) this.moonHaloOuter.material.opacity = 0.24 * vis;
+      if (this.moonLight) {
+        this.moonLight.position.set(mx, my, mz);
+        this.moonLight.intensity = 0.38 * vis;
+      }
+      if (this.skyUniforms) {
+        this.skyUniforms.uMoonDir.value.set(mx, my, mz).normalize();
+        this.skyUniforms.uMoonVis.value = vis;
+      }
+    }
+    if (this.starMat) {
+      this.starMat.opacity = 0.74 + Math.sin(sec * 0.35) * 0.08;
+    }
+  }
+
+  // ---- Dynamic Canvas Textures (3 Big Concert LED Screens — 8 Rotating Visualizers) ----
   redrawWalls(t, pal) {
     const ctx = this.wallCtx;
-    const W = 512, H = 512;
+    const W = 768, H = 768;
+    const sec = (t.time || 0) * 0.001;
     const flash = this.reducedFlash ? 0.15 : (t.kickHit * 0.42 + (t.lastDropResult ? 0.35 : 0));
-    ctx.fillStyle = '#070914';
+
+    // Safety-net rotation if track title changed externally without firing the event.
+    if (t.trackTitle && this.lastWallTrackKey && t.trackTitle !== this.lastWallTrackKey) {
+      this.nextWallVisualizer(t.trackTitle);
+    } else if (t.trackTitle && !this.lastWallTrackKey) {
+      this.lastWallTrackKey = t.trackTitle;
+    }
+
+    const vis = WALL_VISUALIZERS[this.wallVisIdx] || WALL_VISUALIZERS[0];
+    const fftVal = (i, total = 32) => {
+      if (t.fft && t.fft.length) {
+        const idx = Math.min(t.fft.length - 1, Math.floor(2 + (i / total) * (t.fft.length * 0.58)));
+        return t.fft[idx] / 255;
+      }
+      return 0.25 + 0.18 * Math.sin(sec * 3.1 + i * 0.55);
+    };
+    const isGold = t.dropState === 'wait' || t.dropState === 'build';
+    const colA = isGold ? '#ffcf54' : pal.cssPrimary;
+    const colB = isGold ? '#ff8b3d' : pal.cssSecondary;
+    const colC = pal.cssAccent || '#ffffff';
+
+    ctx.save();
+    ctx.fillStyle = '#050712';
     ctx.fillRect(0, 0, W, H);
 
-    // Background radial strobe.
-    const bg = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 340);
-    bg.addColorStop(0, t.dropState === 'wait' || t.dropState === 'build' ? '#ffae2b' : pal.cssSecondary);
-    bg.addColorStop(1, '#070914');
-    ctx.globalAlpha = 0.25 + flash * 0.5;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 1;
+    if (vis.id === 'neon-prism-tunnel') {
+      // 14 depth-projected rotating glowing hexagonal/octagonal tunnel frames + radial kick beams.
+      const cx = W * 0.5, cy = H * 0.5;
+      const bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, W * 0.62);
+      bg.addColorStop(0, colB);
+      bg.addColorStop(0.35, '#120a2c');
+      bg.addColorStop(1, '#04060f');
+      ctx.globalAlpha = 0.55 + flash * 0.35;
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
 
-    // Kinetic spectrum equalizer pillars + subtle cyber horizon grid.
-    ctx.strokeStyle = pal.cssPrimary;
-    ctx.globalAlpha = 0.16;
-    ctx.lineWidth = 2;
-    for (let gy = 90; gy < H - 40; gy += 56) {
-      ctx.beginPath(); ctx.moveTo(48, gy); ctx.lineTo(W - 48, gy); ctx.stroke();
+      const speed = (t.bpm || 120) / 110;
+      for (let i = 0; i < 14; i += 1) {
+        const depth = ((i / 14) + sec * 0.22 * speed) % 1;
+        const r = Math.pow(depth, 1.85) * W * 0.72 + 24;
+        const rot = sec * 0.28 + depth * 1.15;
+        const sides = 6;
+        ctx.strokeStyle = i % 2 === 0 ? colA : colB;
+        ctx.lineWidth = 1.5 + depth * 8.5 + t.kickHit * 2.5;
+        ctx.globalAlpha = Math.sin(depth * Math.PI) * 0.92;
+        ctx.beginPath();
+        for (let s = 0; s <= sides; s += 1) {
+          const ang = rot + (s / sides) * Math.PI * 2;
+          const px = cx + Math.cos(ang) * r;
+          const py = cy + Math.sin(ang) * r;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.55 + t.kickHit * 0.4;
+      for (let b = 0; b < 12; b += 1) {
+        const ang = (b / 12) * Math.PI * 2 + sec * 0.16;
+        const len = 110 + fftVal(b, 12) * 320;
+        ctx.strokeStyle = b % 2 === 0 ? colA : colC;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * 48, cy + Math.sin(ang) * 48);
+        ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 36; i += 1) {
+        const a0 = (i / 36) * Math.PI * 2;
+        const rArc = 265 + fftVal(i, 36) * 85;
+        ctx.strokeStyle = i % 3 === 0 ? colC : (i % 2 === 0 ? colA : colB);
+        ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(cx, cy, rArc, a0, a0 + 0.11); ctx.stroke();
+      }
+    } else if (vis.id === 'solar-corona') {
+      // Radiant eclipse core + 84 radial FFT corona flares + 3 tilted glowing orbital ellipses.
+      const cx = W * 0.5, cy = H * 0.5;
+      const g = ctx.createRadialGradient(cx, cy, 40, cx, cy, W * 0.56);
+      g.addColorStop(0, colC);
+      g.addColorStop(0.28, colA);
+      g.addColorStop(0.62, colB);
+      g.addColorStop(1, '#04050e');
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+
+      const rays = 84;
+      for (let i = 0; i < rays; i += 1) {
+        const ang = (i / rays) * Math.PI * 2 + sec * 0.12;
+        const amp = fftVal(i % 24, 24);
+        const r0 = 135;
+        const r1 = 165 + amp * 195 + t.kickHit * 38;
+        ctx.strokeStyle = i % 3 === 0 ? colC : (i % 2 === 0 ? colA : colB);
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+        ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+        ctx.stroke();
+      }
+      // Tilted glowing orbital ellipses.
+      for (let o = 0; o < 3; o += 1) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(o * 1.05 + sec * (0.28 - o * 0.08));
+        ctx.strokeStyle = o === 0 ? colA : (o === 1 ? colB : colC);
+        ctx.lineWidth = 5;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 290 + o * 24, 110 + t.bass * 38, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#070812';
+      ctx.beginPath(); ctx.arc(cx, cy, 126 + t.sub * 14, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = colC; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(cx, cy, 130 + t.sub * 14, 0, Math.PI * 2); ctx.stroke();
+    } else if (vis.id === 'cyber-horizon') {
+      // Classic sliced neon sun disk + receding 3D wireframe floor + mirrored FFT mountain ridge!
+      const hy = H * 0.54;
+      const skyG = ctx.createLinearGradient(0, 0, 0, hy);
+      skyG.addColorStop(0, '#070618');
+      skyG.addColorStop(0.6, '#1f0d3b');
+      skyG.addColorStop(1, colB);
+      ctx.fillStyle = skyG; ctx.fillRect(0, 0, W, hy);
+
+      // Crisp background stars.
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      for (let i = 0; i < 48; i += 1) {
+        const s = this.wallStarSeeds[i];
+        ctx.fillRect((s.a / (Math.PI * 2)) * W, s.d * hy * 0.78, s.sz, s.sz);
+      }
+
+      // Sliced retro neon sun disk pulsing on sub-bass.
+      const sunR = 165 + t.sub * 26 + t.kickHit * 18;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(W * 0.5, hy - 35, sunR, 0, Math.PI * 2); ctx.clip();
+      const sunG = ctx.createLinearGradient(0, hy - 35 - sunR, 0, hy + sunR * 0.5);
+      sunG.addColorStop(0, '#fff4a3');
+      sunG.addColorStop(0.5, colC);
+      sunG.addColorStop(1, colB);
+      ctx.fillStyle = sunG; ctx.fillRect(0, 0, W, hy + 10);
+      ctx.fillStyle = '#1b0b34';
+      for (let sy = 0; sy < 7; sy += 1) {
+        ctx.fillRect(0, hy - 18 + sy * 22, W, 3 + sy * 1.9);
+      }
+      ctx.restore();
+
+      // Glowing FFT mountain ridge along the horizon.
+      ctx.fillStyle = '#090718';
+      ctx.strokeStyle = colA;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, hy);
+      for (let i = 0; i <= 32; i += 1) {
+        const px = (i / 32) * W;
+        const centerFade = Math.abs(i - 16) / 16;
+        const ridgeH = (24 + fftVal(i, 32) * 165) * (0.35 + centerFade * 0.9);
+        ctx.lineTo(px, hy - ridgeH);
+      }
+      ctx.lineTo(W, hy);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Receding 3D synthwave perspective floor grid.
+      ctx.fillStyle = '#070414'; ctx.fillRect(0, hy, W, H - hy);
+      ctx.strokeStyle = colA; ctx.lineWidth = 2.5;
+      for (let i = -8; i <= 8; i += 1) {
+        ctx.globalAlpha = 0.68;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 + i * 26, hy);
+        ctx.lineTo(W * 0.5 + i * 165, H);
+        ctx.stroke();
+      }
+      const gridScroll = (sec * 1.6) % 1;
+      for (let r = 0; r < 14; r += 1) {
+        const z = ((r + gridScroll) / 14);
+        const py = hy + Math.pow(z, 2.2) * (H - hy);
+        ctx.strokeStyle = r % 2 === 0 ? colB : colA;
+        ctx.globalAlpha = 0.25 + z * 0.72;
+        ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (vis.id === 'liquid-aurora') {
+      // 6 silky overlapping luminous aurora ribbon curves + drifting bokeh orbs.
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#040a18');
+      bg.addColorStop(0.5, '#0b1630');
+      bg.addColorStop(1, '#040610');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      const colors = [colA, colB, colC, '#4ff4ff', '#ff5fd8', '#68ffbe'];
+      ctx.globalCompositeOperation = 'lighter';
+      for (let r = 0; r < 6; r += 1) {
+        const baseY = 175 + r * 88;
+        const grad = ctx.createLinearGradient(0, baseY - 120, 0, baseY + 140);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(0.45, colors[r % colors.length]);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.globalAlpha = 0.34 + t.bass * 0.16;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W; x += 24) {
+          const u = x / W;
+          const waveVal = (t.timeWave && t.timeWave.length)
+            ? t.timeWave[Math.floor(u * (t.timeWave.length - 1))] * 62
+            : 0;
+          const y = baseY + Math.sin(u * 5.2 + sec * (0.9 + r * 0.18) + r) * (58 + t.bass * 36) + waveVal;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (let i = 0; i < 22; i += 1) {
+        const s = this.wallStarSeeds[i];
+        const ox = ((s.a * 140 + sec * 32 * s.spd) % (W + 80)) - 40;
+        const oy = (s.d * H * 0.9) + Math.sin(sec + i) * 28;
+        const rad = 18 + s.sz * 14 + t.kickHit * 14;
+        const og = ctx.createRadialGradient(ox, oy, 2, ox, oy, rad);
+        og.addColorStop(0, i % 2 === 0 ? colA : colB);
+        og.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = og; ctx.globalAlpha = 0.38;
+        ctx.beginPath(); ctx.arc(ox, oy, rad, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    } else if (vis.id === 'fractal-kaleidoscope') {
+      // 12-fold counter-rotating sacred-geometry mandala with glowing arc petals & star flares.
+      const cx = W * 0.5, cy = H * 0.5;
+      const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, W * 0.58);
+      bg.addColorStop(0, '#1e0b3a');
+      bg.addColorStop(1, '#040510');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.translate(cx, cy);
+      const petals = 12;
+      for (let layer = 0; layer < 4; layer += 1) {
+        const dir = layer % 2 === 0 ? 1 : -1;
+        const r = 105 + layer * 78 + fftVal(layer * 4, 20) * 55 + t.kickHit * 18;
+        ctx.save();
+        ctx.rotate(sec * 0.22 * dir * (1 + layer * 0.22));
+        ctx.strokeStyle = layer % 3 === 0 ? colC : (layer % 2 === 0 ? colA : colB);
+        ctx.lineWidth = 4.2 - layer * 0.4;
+        for (let p = 0; p < petals; p += 1) {
+          ctx.rotate((Math.PI * 2) / petals);
+          ctx.beginPath();
+          ctx.moveTo(0, r * 0.28);
+          ctx.quadraticCurveTo(r * 0.34, r * 0.65, 0, r);
+          ctx.quadraticCurveTo(-r * 0.34, r * 0.65, 0, r * 0.28);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      for (let tRing = 0; tRing < 3; tRing += 1) {
+        ctx.save();
+        ctx.rotate(-sec * 0.35 + tRing * 0.52);
+        const tr = 180 + tRing * 68 + t.bass * 32;
+        ctx.strokeStyle = tRing === 1 ? colC : (tRing === 0 ? colA : colB);
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        for (let v = 0; v <= 3; v += 1) {
+          const a = (v / 3) * Math.PI * 2;
+          if (v === 0) ctx.moveTo(Math.cos(a) * tr, Math.sin(a) * tr);
+          else ctx.lineTo(Math.cos(a) * tr, Math.sin(a) * tr);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    } else if (vis.id === 'hyper-matrix') {
+      // High-res 20x22 segmented stadium LED block equalizer with peak caps & glossy floor mirror!
+      ctx.fillStyle = '#050812'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      for (let g = 0; g < W; g += 48) { ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, H); ctx.stroke(); }
+      const cols = 20, rows = 22;
+      const padX = 44, topY = 48, floorY = H * 0.78;
+      const bw = (W - padX * 2) / cols;
+      const bh = (floorY - topY) / rows;
+      for (let c = 0; c < cols; c += 1) {
+        const amp = clamp(fftVal(c, cols) * 1.15 + t.kickHit * 0.22, 0.12, 1.0);
+        const lit = Math.round(amp * rows);
+        const bx = padX + c * bw + 3;
+        for (let r = 0; r < rows; r += 1) {
+          const by = floorY - (r + 1) * bh + 2;
+          if (r < lit) {
+            ctx.fillStyle = r >= 18 ? '#ffffff' : (r >= 13 ? colC : (c % 2 === 0 ? colA : colB));
+            ctx.globalAlpha = 0.94;
+          } else {
+            ctx.fillStyle = 'rgba(255,255,255,0.06)';
+            ctx.globalAlpha = 1;
+          }
+          ctx.fillRect(bx, by, bw - 6, bh - 4);
+        }
+        // Glossy floor mirror reflection on bottom 22%.
+        const reflH = (lit / rows) * (H - floorY - 20);
+        const rg = ctx.createLinearGradient(0, floorY, 0, floorY + reflH);
+        rg.addColorStop(0, c % 2 === 0 ? colA : colB);
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(bx, floorY + 6, bw - 6, reflH);
+      }
+      ctx.globalAlpha = 1;
+    } else if (vis.id === 'starfield-warp') {
+      // 140-star hyperdrive warp streaks through a swirling dual-tone nebula + sonar rings.
+      const cx = W * 0.5, cy = H * 0.5;
+      const ng = ctx.createRadialGradient(cx, cy, 24, cx, cy, W * 0.65);
+      ng.addColorStop(0, colA);
+      ng.addColorStop(0.32, colB);
+      ng.addColorStop(0.7, '#090924');
+      ng.addColorStop(1, '#02040a');
+      ctx.globalAlpha = 0.55 + flash * 0.3;
+      ctx.fillStyle = ng; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+
+      const warpSpd = 0.65 + t.rms * 1.45 + t.kickHit * 0.9;
+      for (let i = 0; i < this.wallStarSeeds.length; i += 1) {
+        const s = this.wallStarSeeds[i];
+        const z = ((s.d + sec * 0.38 * s.spd * warpSpd) % 1);
+        const r0 = Math.pow(z, 2.1) * W * 0.62;
+        const r1 = r0 + 14 + z * 58 * warpSpd;
+        const ang = s.a + sec * 0.08;
+        ctx.strokeStyle = i % 5 === 0 ? colC : (i % 2 === 0 ? '#ffffff' : colA);
+        ctx.lineWidth = 1.4 + z * 2.8;
+        ctx.globalAlpha = 0.25 + z * 0.75;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+        ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.6;
+      for (let k = 0; k < 4; k += 1) {
+        const kr = ((k / 4 + sec * 0.35) % 1) * W * 0.55;
+        ctx.strokeStyle = k % 2 === 0 ? colA : colB;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(cx, cy, kr, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      // 'soundwave-cathedral': receding neon cathedral arches + side EQ + blazing dual lightning wave!
+      const cx = W * 0.5, cy = H * 0.5;
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#07081a');
+      bg.addColorStop(0.5, '#170c32');
+      bg.addColorStop(1, '#060712');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 10; i += 1) {
+        const d = ((i / 10 + sec * 0.24) % 1);
+        const aw = 80 + Math.pow(d, 1.7) * 340;
+        const ah = 120 + Math.pow(d, 1.7) * 420;
+        ctx.strokeStyle = i % 2 === 0 ? colA : colB;
+        ctx.lineWidth = 2 + d * 7;
+        ctx.globalAlpha = Math.sin(d * Math.PI) * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(cx - aw, H - 30);
+        ctx.lineTo(cx - aw, cy - ah * 0.22);
+        ctx.quadraticCurveTo(cx, cy - ah * 0.85, cx + aw, cy - ah * 0.22);
+        ctx.lineTo(cx + aw, H - 30);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 14; i += 1) {
+        const barW = 14 + fftVal(i, 14) * 110;
+        const by = 60 + i * 48;
+        ctx.fillStyle = i % 2 === 0 ? colA : colB;
+        ctx.globalAlpha = 0.72;
+        ctx.fillRect(16, by, barW, 24);
+        ctx.fillRect(W - 16 - barW, by, barW, 24);
+      }
+      ctx.globalAlpha = 1;
+      // Blazing dual-trace horizontal oscilloscope lightning wave.
+      [colA, '#ffffff'].forEach((c, pass) => {
+        ctx.strokeStyle = c;
+        ctx.lineWidth = pass === 0 ? 11 : 4;
+        ctx.globalAlpha = pass === 0 ? 0.52 : 0.96;
+        ctx.beginPath();
+        for (let x = 24; x < W - 24; x += 6) {
+          const u = (x - 24) / (W - 48);
+          const wv = (t.timeWave && t.timeWave.length)
+            ? t.timeWave[Math.floor(u * (t.timeWave.length - 1))]
+            : Math.sin(u * 16 + sec * 6) * 0.35;
+          const wy = cy + wv * (220 + t.kickHit * 85) + (pass === 0 ? 0 : Math.sin(u * 30 + sec * 10) * 6);
+          if (x === 24) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
 
-    const cols = 14;
-    const barW = (W - 120) / cols;
-    for (let i = 0; i < cols; i += 1) {
-      let amp = 0.18 + 0.15 * Math.sin(t.time * 0.005 + i);
-      if (t.fft && t.fft.length) amp = t.fft[Math.min(t.fft.length - 1, 2 + i * 5)] / 255;
-      const bh = Math.max(18, amp * 310);
-      ctx.fillStyle = i % 2 === 0 ? pal.cssPrimary : pal.cssSecondary;
-      ctx.globalAlpha = 0.72;
-      ctx.fillRect(60 + i * barW + 3, H - 42 - bh, barW - 6, bh);
-    }
-    ctx.globalAlpha = 1;
+    // Crisp translucent center band so track typography reads sharply on EVERY visualizer!
+    const band = ctx.createLinearGradient(0, H * 0.28, 0, H * 0.80);
+    band.addColorStop(0, 'rgba(4,6,14,0)');
+    band.addColorStop(0.28, 'rgba(4,6,14,0.58)');
+    band.addColorStop(0.72, 'rgba(4,6,14,0.62)');
+    band.addColorStop(1, 'rgba(4,6,14,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, H * 0.28, W, H * 0.52);
 
-    // Centered kinetic typography safely inside inner 70% — never truncates mid-word!
     let text = 'LIVE';
     if (t.dropState === 'wait') text = 'WAIT';
     else if (t.lastDropResult) text = t.lastDropResult.label;
@@ -3749,27 +4366,31 @@ export class DJStage3D {
       const pick = cleanWords.length > 1 && /^\d+$/.test(cleanWords[0]) ? cleanWords[1] : (cleanWords[0] || 'LIVE');
       text = pick.slice(0, 10);
     }
-    const fontSize = text.length <= 5 ? 84 : (text.length <= 7 ? 68 : 54);
+    const fontSize = text.length <= 5 ? 124 : (text.length <= 7 ? 98 : 80);
     ctx.font = `900 ${fontSize}px ui-sans-serif, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = t.dropState === 'wait' ? '#ffd15c' : pal.cssPrimary;
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = isGold ? '#ffd15c' : pal.cssPrimary;
+    ctx.lineWidth = 10;
     ctx.strokeText(text, W / 2, H * 0.44);
     ctx.fillText(text, W / 2, H * 0.44);
 
-    ctx.font = '700 24px ui-monospace, monospace';
+    ctx.font = '800 34px ui-monospace, monospace';
     ctx.fillStyle = pal.cssAccent;
-    ctx.fillText(`${Math.round(t.bpm)} BPM`, W / 2, H * 0.59);
-    ctx.font = '700 16px ui-monospace, monospace';
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.fillText('EXCAVATIONPRO', W / 2, H * 0.68);
+    ctx.fillText(`${Math.round(t.bpm)} BPM`, W / 2, H * 0.585);
+    ctx.font = '800 22px ui-monospace, monospace';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillText('EXCAVATIONPRO', W / 2, H * 0.66);
+    ctx.font = '700 18px ui-monospace, monospace';
+    ctx.fillStyle = colA;
+    ctx.fillText(`SCREEN · ${vis.name.toUpperCase()}`, W / 2, H * 0.72);
     if (this.activeModuleMeta && this.activeModuleMeta.name) {
-      ctx.font = '700 13px ui-monospace, monospace';
+      ctx.font = '700 16px ui-monospace, monospace';
       ctx.fillStyle = this.activeModuleMeta.accent || '#38e8ff';
-      ctx.fillText(`FX · ${this.activeModuleMeta.name.toUpperCase()}`, W / 2, H * 0.745);
+      ctx.fillText(`FX · ${this.activeModuleMeta.name.toUpperCase()}`, W / 2, H * 0.77);
     }
+    ctx.restore();
     this.wallTex.needsUpdate = true;
   }
 
@@ -4070,11 +4691,20 @@ export class DJStage3D {
       this.lastDropSeen = null;
     }
 
-    // Occasional celebratory sky fireworks at high crowd energy during EDM drops.
-    if (t.playing && t.crowdEnergy > 0.88 && t.vibe === 'edm' && t.time - this.lastFireworkAt > 3600) {
-      this.lastFireworkAt = t.time;
-      this.spawnFireworkBurst();
+    // Rare, tasteful universal festival firework salvos (every 45–95 s, visible from ANY camera!).
+    if (t.playing && !this.reducedFlash) {
+      const nowMs = performance.now();
+      if (nowMs >= this.nextRareFireworkAt && (t.kickHit > 0.35 || t.snareHit > 0.35 || nowMs >= this.nextRareFireworkAt + 8000)) {
+        this.nextRareFireworkAt = nowMs + 45000 + Math.random() * 50000;
+        const salvo = 2 + (Math.random() > 0.45 ? 1 : 0);
+        for (let i = 0; i < salvo; i += 1) {
+          window.setTimeout(() => this.spawnFireworkBurst(), i * 440);
+        }
+      }
     }
+
+    // Update slow-drifting Moon & twinkling sky (~20 min visible arc across the horizon).
+    this.updateMoonAndSky(sec);
 
     // Smooth vibe palette crossfade.
     const lerpC = Math.min(1, dt * 1.4);
@@ -4109,10 +4739,10 @@ export class DJStage3D {
     if (this.cameraMode === 'drone') {
       this._camDynPos.set(
         Math.sin(sec * 0.13) * 5.6,
-        4.6 + Math.sin(sec * 0.17) * 1.45,
+        4.15 + Math.sin(sec * 0.17) * 1.2,
         -14.8 + Math.cos(sec * 0.10) * 3.0
       );
-      this._camTargetVec.set(Math.sin(sec * 0.08) * 1.0, 2.65, -1.2);
+      this._camTargetVec.set(Math.sin(sec * 0.08) * 1.0, 3.35, -1.2);
       this.curCamPos.lerp(this._camDynPos, camLerp);
       this._camLookMat.lookAt(this.curCamPos, this._camTargetVec, this._camUp);
       this._targetQuat.setFromRotationMatrix(this._camLookMat);
@@ -4431,8 +5061,10 @@ export class DJStage3D {
       }
       const attr = fw.geo.attributes.position;
       for (let k = 0; k < attr.count; k += 1) {
+        fw.vel[k * 3] *= 1 - dt * 0.35;
+        fw.vel[k * 3 + 2] *= 1 - dt * 0.35;
         attr.array[k * 3] += fw.vel[k * 3] * dt;
-        attr.array[k * 3 + 1] += (fw.vel[k * 3 + 1] - fw.age * 4.5) * dt;
+        attr.array[k * 3 + 1] += (fw.vel[k * 3 + 1] - fw.age * 4.2) * dt;
         attr.array[k * 3 + 2] += fw.vel[k * 3 + 2] * dt;
       }
       attr.needsUpdate = true;
@@ -4642,6 +5274,13 @@ export class DJStage3D {
       speakerWallCount: this.flankingWallSpeakers.length,
       stageSpeakerCones: this.speakerCones.length,
       djBackVisualizerReady: Boolean(this.djBackTex),
+      wallVisualizerId: (WALL_VISUALIZERS[this.wallVisIdx] || WALL_VISUALIZERS[0]).id,
+      wallVisualizerName: (WALL_VISUALIZERS[this.wallVisIdx] || WALL_VISUALIZERS[0]).name,
+      wallVisualizerCount: WALL_VISUALIZERS.length,
+      moonPhase: Number(this.moonPhase.toFixed(4)),
+      moonVisibility: Number(this.moonVisibility.toFixed(3)),
+      moonCycleSeconds: MOON_CYCLE_SECONDS,
+      dancerRiserCoords: this.dancerRisers.map((r) => [r.x, r.z]),
       laserPower: Number(this.laserPower.toFixed(3)),
       showStyle: this.showStyle
     };

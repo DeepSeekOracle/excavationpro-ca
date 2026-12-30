@@ -1,9 +1,9 @@
-/* Excavationpro Studio v3.2.1 — Live DJ Show Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.2.1';
-import { DJStage3D } from './stage-3d.js?v=3.2.1';
-import { DJHudArc } from './hud-arc.js?v=3.2.1';
-import { AutoDJDirector } from './auto-dj.js?v=3.2.1';
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.2.1';
+/* Excavationpro Studio v3.2.2 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.2.2';
+import { DJStage3D } from './stage-3d.js?v=3.2.2';
+import { DJHudArc } from './hud-arc.js?v=3.2.2';
+import { AutoDJDirector } from './auto-dj.js?v=3.2.2';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.2.2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -92,18 +92,25 @@ const els = {
 const engine = new DJAudioEngine({
   onEvent(type, payload) {
     if (type === 'track-loaded' || type === 'mixer-mode' || type === 'bpm' || type === 'transport') {
+      if (type === 'track-loaded' && stage) {
+        stage.nextWallVisualizer(engine.trackTitle || '');
+      }
       syncMetaUi();
     } else if (type === 'recording') {
       syncRecordingUi(payload);
     } else if (type === 'visual-module') {
       syncModuleUi(payload);
     } else if (type === 'radio-track-changed') {
+      const wallVis = stage ? stage.nextWallVisualizer(payload?.track?.sha256 || payload?.track?.title || '') : null;
       if (autoDj) {
         const picked = autoDj.onTrackChange({
           vibe: payload.vibe,
           currentModuleId: engine.activeModId
         });
-        if (picked) showToast(`${payload.track.title} · FX: ${picked.name}`, 2800);
+        if (picked) {
+          const scrTxt = wallVis ? ` · Screen: ${wallVis.name}` : '';
+          showToast(`${payload.track.title} · FX: ${picked.name}${scrTxt}`, 3000);
+        }
       }
       syncMetaUi();
     } else if (type === 'radio-error') {
@@ -968,6 +975,10 @@ window.__EP_DJ_STAGE__ = {
   startRadio: (opts) => engine.startRadioMode(opts || { filter: 'music', autoPlay: true }),
   nextRadioTrack: (fade) => engine.nextRadioTrack(fade || 0.6),
   setVisualModule: (id, mix) => engine.setVisualModule(id, null, mix),
+  setWallVisualizer: (v) => stage ? stage.setWallVisualizer(v) : null,
+  getWallVisualizers: () => stage ? stage.getWallVisualizers() : [],
+  setMoonPhase: (p) => { if (stage) stage.setMoonPhase(p); },
+  triggerFirework: () => { if (stage) stage.spawnFireworkBurst(); },
   setAutoDj: (on) => { if (autoDj) { autoDj.setEnabled(on); if (els.autoDjToggle) els.autoDjToggle.checked = !!on; } },
   getModuleList: () => VISUAL_FX_CATALOG.map((m) => m.id),
   setRailCollapsed: (c) => setRailCollapsed(c),
