@@ -85,6 +85,10 @@ export function createInstance(context, options = {}) {
   const ironDriveGain = context.createGain();
   const ironShaper = context.createWaveShaper();
   ironShaper.oversample = '2x';
+  const ironReturnHp = context.createBiquadFilter();
+  ironReturnHp.type = 'highpass';
+  ironReturnHp.frequency.value = 70;
+  ironReturnHp.Q.value = 0.707;
   const ironMix = context.createGain();
 
   const midEq = context.createBiquadFilter();
@@ -104,7 +108,8 @@ export function createInstance(context, options = {}) {
   input.connect(ironLp);
   ironLp.connect(ironDriveGain);
   ironDriveGain.connect(ironShaper);
-  ironShaper.connect(ironMix);
+  ironShaper.connect(ironReturnHp);
+  ironReturnHp.connect(ironMix);
   ironMix.connect(output);
 
   const tap = createTapAnalyser(context, 512);
@@ -118,10 +123,11 @@ export function createInstance(context, options = {}) {
     const air = clamp(next.air ?? 2, -6, 9);
 
     ironLp.frequency.value = freq;
-    ironDriveGain.gain.value = 1 + drive * 2.2;
-    ironMix.gain.value = drive * 0.58;
+    ironDriveGain.gain.value = 1 + drive * 0.75;
+    ironMix.gain.value = drive * 0.20;
     midEq.gain.value = midTrim;
     airEq.gain.value = air;
+    output.gain.value = clamp(1 / (1 + drive * 0.24 + Math.max(0, midTrim) * 0.032 + Math.max(0, air) * 0.024), 0.56, 1.0);
     if (Math.abs(drive - lastDrive) > 0.01) {
       ironShaper.curve = makeIronHysteresisCurve(drive);
       lastDrive = drive;
@@ -133,7 +139,7 @@ export function createInstance(context, options = {}) {
   }
 
   function destroy() {
-    [input, ironLp, ironDriveGain, ironShaper, ironMix, midEq, airEq, output, tap?.node]
+    [input, ironLp, ironDriveGain, ironShaper, ironReturnHp, ironMix, midEq, airEq, output, tap?.node]
       .filter(Boolean)
       .forEach((n) => { try { n.disconnect(); } catch (e) { /* ok */ } });
   }

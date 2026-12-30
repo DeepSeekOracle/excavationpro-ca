@@ -112,9 +112,15 @@ export function createInstance(context, options = {}) {
   taps[0].d.connect(taps[2].fb);
   taps[1].d.connect(taps[3].fb);
 
+  const wetHp = context.createBiquadFilter();
+  wetHp.type = 'highpass';
+  wetHp.frequency.value = 180;
+  wetHp.Q.value = 0.707;
+
   input.connect(dry);
   dry.connect(output);
-  merger.connect(wet);
+  merger.connect(wetHp);
+  wetHp.connect(wet);
   wet.connect(output);
 
   const tap = createTapAnalyser(context, 512);
@@ -132,8 +138,8 @@ export function createInstance(context, options = {}) {
       tp.g.gain.value = 0.34 - i * 0.03;
     });
     shimmerFilter.frequency.value = 700 + shimmer * 3200;
-    dry.gain.value = 1 - mix * 0.4;
-    wet.gain.value = mix * 0.85;
+    dry.gain.value = 1 - mix * 0.45;
+    wet.gain.value = mix * 0.52;
   }
 
   function readVisual() {
@@ -144,7 +150,7 @@ export function createInstance(context, options = {}) {
     taps.forEach((tp) => {
       [tp.d, tp.g, tp.fb].forEach((n) => { try { n.disconnect(); } catch (e) { /* ok */ } });
     });
-    [input, dry, wet, merger, shimmerFilter, output, tap?.node].filter(Boolean)
+    [input, dry, wet, merger, wetHp, shimmerFilter, output, tap?.node].filter(Boolean)
       .forEach((n) => { try { n.disconnect(); } catch (e) { /* ok */ } });
   }
 

@@ -143,14 +143,14 @@ export function createInstance(context, options = {}) {
     opto.ratio.value = 2.0 + squash * 4.5;
     peakComp.threshold.value = -4 - peak * 18;
     peakComp.ratio.value = 4.0 + peak * 8.0;
-    driveGain.gain.value = 0.9 + drive * 1.45;
-    makeup.gain.value = 0.95 + squash * 0.32;
+    driveGain.gain.value = 0.95 + drive * 0.55;
+    makeup.gain.value = clamp(0.90 / (1 + drive * 0.48 + squash * 0.42), 0.44, 0.92);
     if (Math.abs(drive - lastDrive) > 0.01) {
-      shaper.curve = makeSoftClipCurve(drive * 0.72);
+      shaper.curve = makeSoftClipCurve(drive * 0.42);
       lastDrive = drive;
     }
     dry.gain.value = 1 - mix;
-    wet.gain.value = mix;
+    wet.gain.value = mix * 0.86;
   }
 
   function readVisual() {

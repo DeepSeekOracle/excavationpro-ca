@@ -106,8 +106,8 @@ export function createInstance(context, options = {}) {
     const tone = clamp(next.tone ?? 72, 0, 100) / 100;
     const mix = clamp(next.mix ?? 54, 0, 100) / 100;
 
-    bump.gain.value = 0.8 + drive * 3.8;
-    driveGain.gain.value = 0.95 + drive * 2.1;
+    bump.gain.value = 0.3 + drive * 1.4;
+    driveGain.gain.value = 1.0 + drive * 0.75;
     sagComp.threshold.value = -6 - sag * 22;
     sagComp.ratio.value = 2 + sag * 6;
     toneLp.frequency.value = 2200 + tone * 14500;
@@ -116,7 +116,7 @@ export function createInstance(context, options = {}) {
       lastDrive = drive;
     }
     dry.gain.value = 1 - mix;
-    wet.gain.value = mix * 0.92;
+    wet.gain.value = mix * (0.86 / (1 + drive * 0.38));
   }
 
   function readVisual() {

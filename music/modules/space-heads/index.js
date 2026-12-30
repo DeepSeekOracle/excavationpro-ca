@@ -97,14 +97,20 @@ export function createInstance(context, options = {}) {
   wearLp.type = 'lowpass';
   wearLp.frequency.value = 11500;
 
+  const wetHp = context.createBiquadFilter();
+  wetHp.type = 'highpass';
+  wetHp.frequency.value = 180;
+  wetHp.Q.value = 0.707;
+
   const convolver = context.createConvolver();
   convolver.buffer = makeTapeImpulse(context, 2.3, 2.1, 8);
   const spaceSend = context.createGain();
   const spaceOut = context.createGain();
 
   tapeSum.connect(wearLp);
-  wearLp.connect(wet);
-  wearLp.connect(spaceSend);
+  wearLp.connect(wetHp);
+  wetHp.connect(wet);
+  wetHp.connect(spaceSend);
   spaceSend.connect(convolver);
   convolver.connect(spaceOut);
   spaceOut.connect(wet);
@@ -130,8 +136,8 @@ export function createInstance(context, options = {}) {
     wearLp.frequency.value = 15000 - wear * 9500;
     spaceSend.gain.value = space * 0.72;
     spaceOut.gain.value = 0.85;
-    dry.gain.value = 1 - mix * 0.35;
-    wet.gain.value = mix * 0.9;
+    dry.gain.value = 1 - mix * 0.45;
+    wet.gain.value = mix * 0.52;
   }
 
   function readVisual() {
@@ -141,7 +147,7 @@ export function createInstance(context, options = {}) {
   function destroy() {
     try { lfo.stop(); } catch (e) { /* ok */ }
     heads.forEach((hd) => { [hd.d, hd.g, hd.fb].forEach((n) => { try { n.disconnect(); } catch (e) { /* ok */ } }); });
-    [lfo, lfoDepth, input, dry, wet, tapeSum, wearLp, spaceSend, convolver, spaceOut, output, tap?.node]
+    [lfo, lfoDepth, input, dry, wet, tapeSum, wearLp, wetHp, spaceSend, convolver, spaceOut, output, tap?.node]
       .filter(Boolean)
       .forEach((n) => { try { n.disconnect(); } catch (e) { /* ok */ } });
   }

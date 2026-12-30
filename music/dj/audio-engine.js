@@ -5,8 +5,8 @@
    BPM detection, XY Glass build/drop countdown, ECHO/ROLL/SWEEP/SING IT FX,
    live pyro/crowd one-shots, auto-vibe analyzer, and live set PCM WAV recording. */
 
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.1';
-import { RadioCatalogLoader } from './radio-loader.js?v=3.0.1';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.1.0';
+import { RadioCatalogLoader } from './radio-loader.js?v=3.1.0';
 
 const HANDOFF_DB_NAME = 'epstudio-dj-handoff';
 const HANDOFF_DB_VERSION = 1;
@@ -626,6 +626,15 @@ export class DJAudioEngine {
     this.energyAvg = 0.25;
     this.bassAvg = 0.2;
     this.vocalRatio = 0.3;
+    this.rmsSlow = 0.14;
+    this.rmsMed = 0.18;
+    this.percEnergy = 0.15;
+    this.bassModAvg = 0.12;
+    this.crowdHype = 0.35;
+    this.crowdMood = 'groove';
+    this.grooveDrive = 0.55;
+    this.beatIntervals = [];
+    this.lastBeatOnsetAt = 0;
     this.jumpDrive = 0;
     this.swayDrive = 0.55;
     this.lighterDrive = 0.2;
@@ -659,7 +668,7 @@ export class DJAudioEngine {
     this.activeModInstance = null;
     this.activeModEntry = null;
     this.activeModParams = {};
-    this.activeModMix = 0.52;
+    this.activeModMix = 0;
     this.modBypassGain = null;
     this.modIn = null;
     this.modWetGain = null;
@@ -829,13 +838,13 @@ export class DJAudioEngine {
       this.chTimeBufs.push(new Float32Array(128));
     }
 
-    // Wire main processing chain + Visual FX Module dry/wet insert rack!
+    // Wire main processing chain + Visual FX Module dry/wet insert rack (Clean 0% bypass by default!).
     this.modBypassGain = this.ctx.createGain();
-    this.modBypassGain.gain.value = 1 - this.activeModMix * 0.65;
+    this.modBypassGain.gain.value = 1;
     this.modIn = this.ctx.createGain();
     this.modIn.gain.value = 1;
     this.modWetGain = this.ctx.createGain();
-    this.modWetGain.gain.value = 0; // Opened once module instance is loaded.
+    this.modWetGain.gain.value = 0;
 
     this.fxIn.connect(this.fxFilter);
     this.fxFilter.connect(this.singFilter);
@@ -1104,8 +1113,8 @@ export class DJAudioEngine {
     if (!meta) return null;
     if (this.modRegistry.has(id)) return this.modRegistry.get(id);
     const [jsonRes, entry] = await Promise.all([
-      fetch(`/music/modules/${id}/module.json?v=3.0.1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      import(`/music/modules/${id}/index.js?v=3.0.1`)
+      fetch(`/music/modules/${id}/module.json?v=3.1.0`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      import(`/music/modules/${id}/index.js?v=3.1.0`)
     ]);
     const rec = { meta, manifest: jsonRes, entry };
     this.modRegistry.set(id, rec);
@@ -1118,7 +1127,7 @@ export class DJAudioEngine {
     this.activeModId = rec.meta.id;
     this.activeModMeta = rec.meta;
     this.activeModEntry = rec.entry;
-    if (mixOverride !== null && Number.isFinite(Number(mixOverride))) {
+    if (mixOverride !== null && mixOverride !== undefined && Number.isFinite(Number(mixOverride))) {
       this.activeModMix = clamp(Number(mixOverride), 0, 1);
     }
 
@@ -1161,8 +1170,13 @@ export class DJAudioEngine {
     if (!this.ctx || !this.modBypassGain || !this.modWetGain) return;
     const now = this.ctx.currentTime;
     const hasInst = !!this.activeModInstance;
-    const wet = hasInst ? this.activeModMix : 0;
-    const dry = hasInst ? Math.max(0.18, 1 - wet * 0.72) : 1;
+    if (!hasInst || this.activeModMix <= 0.001) {
+      this.modWetGain.gain.setTargetAtTime(0, now, 0.04);
+      this.modBypassGain.gain.setTargetAtTime(1, now, 0.04);
+      return;
+    }
+    const wet = clamp(this.activeModMix, 0, 1);
+    const dry = 1 - wet;
     this.modWetGain.gain.setTargetAtTime(wet, now, 0.04);
     this.modBypassGain.gain.setTargetAtTime(dry, now, 0.04);
   }
@@ -1308,6 +1322,7 @@ export class DJAudioEngine {
     if (!track) return;
     const token = ++this.radioLoadToken;
     this.radioCurrentTrack = track;
+    this.resetEnergyTracker();
     this.trackTitle = String(track.title || 'RADIO TRACK').toUpperCase().slice(0, 34);
     this.trackSubtitle = `Endless Radio · ${this.radioCatalog.pool.length.toLocaleString()} tracks`;
     this.trackSource = 'radio';
@@ -1424,6 +1439,7 @@ export class DJAudioEngine {
 
     this.activeRadioDeck = inIdx;
     this.radioCurrentTrack = next;
+    this.resetEnergyTracker();
     this.trackTitle = String(next.title || 'RADIO TRACK').toUpperCase().slice(0, 34);
     this.trackSubtitle = `Endless Radio · ${this.radioCatalog.pool.length.toLocaleString()} tracks`;
     this.trackSource = 'radio';
@@ -1478,7 +1494,20 @@ export class DJAudioEngine {
     this.channel.postMessage({ type: 'request-studio-refresh', timestamp: Date.now() });
   }
 
+  resetEnergyTracker() {
+    this.rmsSlow = 0.16;
+    this.rmsMed = 0.16;
+    this.bassAvg = 0.2;
+    this.bassModAvg = 0.12;
+    this.percEnergy = 0.15;
+    this.crowdHype = 0.28;
+    this.onsetHistory = [];
+    this.beatIntervals = [];
+    this.lastBeatOnsetAt = 0;
+  }
+
   resetFxState() {
+    this.resetEnergyTracker();
     this.fx.echo = false;
     this.fx.roll = false;
     this.fx.sweep = false;
@@ -2178,11 +2207,25 @@ export class DJAudioEngine {
       }
     }
 
-    // Spectral-flux transient detection.
+    // Spectral-flux transient detection & live IOI tempo tracking for untagged Radio tracks.
     const bassFlux = bass - this.prevBass;
     this.prevBass = this.prevBass * 0.65 + bass * 0.35;
-    if (bassFlux > 0.075 && bass > 0.24 && nowPerf - this.lastKickAt > 180) {
+    if (bassFlux > 0.045 && bass > 0.22 && nowPerf - this.lastKickAt > 180) {
       this.kickHit = 1.0;
+      if (this.lastBeatOnsetAt > 0) {
+        const ioi = nowPerf - this.lastBeatOnsetAt;
+        if (ioi >= 340 && ioi <= 950) {
+          this.beatIntervals.push(ioi);
+          if (this.beatIntervals.length > 12) this.beatIntervals.shift();
+          if (this.trackSource === 'radio' && !(this.radioCurrentTrack && this.radioCurrentTrack.bpmHint) && this.beatIntervals.length >= 6) {
+            const sorted = this.beatIntervals.slice().sort((a, b) => a - b);
+            const med = sorted[Math.floor(sorted.length / 2)];
+            const liveBpm = clamp(Math.round(60000 / med), 68, 172);
+            this.bpm += (liveBpm - this.bpm) * 0.18;
+          }
+        }
+      }
+      this.lastBeatOnsetAt = nowPerf;
       this.lastKickAt = nowPerf;
       this.onsetHistory.push(nowPerf);
     } else {
@@ -2245,60 +2288,76 @@ export class DJAudioEngine {
     }
     this.crowdEnergy += (this.crowdTarget - this.crowdEnergy) * Math.min(1, dt * 2.5);
 
-    // Running waveform dynamics so crowd reacts to actual beat/energy instead of jumping nonstop.
+    // Real-time musical energy, onset density & crowd mood analyzer (works on ANY song!).
     const instEnergy = clamp(rms * 0.72 + bass * 0.28, 0, 1);
     this.energyAvg += (instEnergy - this.energyAvg) * Math.min(1, dt * 0.85);
     this.bassAvg += (bass - this.bassAvg) * Math.min(1, dt * 1.1);
+    this.rmsSlow += (rms - this.rmsSlow) * Math.min(1, dt * 0.10);
+    this.rmsMed += (rms - this.rmsMed) * Math.min(1, dt * 0.68);
+    this.percEnergy += (clamp(this.snareHit * 0.65 + high * 0.7, 0, 1) - this.percEnergy) * Math.min(1, dt * 0.9);
+    this.bassModAvg += (clamp(Math.abs(bassFlux) * 4.0 + this.kickHit * 0.5, 0, 1) - this.bassModAvg) * Math.min(1, dt * 0.9);
     const kickPunch = clamp((bass - this.bassAvg * 1.08) * 3.4, 0, 1);
     const rawVocalRatio = vocal / (bass + high + 0.08);
     this.vocalRatio += (clamp(rawVocalRatio, 0, 1.5) - this.vocalRatio) * Math.min(1, dt * 1.4);
-    const onsetRate = this.onsetHistory.length / 4.0;
+    const beatsPerSec = this.onsetHistory.length / 4.0;
+    const inDropBoost = nowPerf < this.dropBoostUntil;
 
-    // Auto-Vibe classifier for universal genre reaction (including R&B / Soul / Slow Jam!).
+    let rawHype =
+      clamp((this.rmsMed - 0.07) / 0.30, 0, 1) * 0.30 +
+      clamp((this.bassAvg - 0.16) / 0.42, 0, 1) * 0.25 +
+      clamp((beatsPerSec - 0.30) / 1.45, 0, 1) * 0.20 +
+      clamp(((this.bassModAvg + this.percEnergy) * 0.5 - 0.08) / 0.30, 0, 1) * 0.15 +
+      clamp((this.bpm - 88) / 52, 0, 1) * clamp((this.rmsMed - 0.08) / 0.18, 0, 1) * 0.18;
+    if (this.vocalRatio > 0.48 && this.bassAvg < 0.44) rawHype *= 0.62;
+    if (this.bpm <= 104 && this.bassAvg < 0.48) rawHype *= 0.72;
+    rawHype += clamp((this.rmsMed - this.rmsSlow) * 1.6, -0.14, 0.22);
+    rawHype = clamp(rawHype, 0, 1);
+    if (!this.playing || this.dropState === 'wait' || this.fx.singIt) {
+      rawHype = 0.08;
+    } else if (inDropBoost) {
+      rawHype = Math.max(rawHype, 0.94);
+    }
+    this.crowdHype += (rawHype - this.crowdHype) * Math.min(1, dt * (rawHype > this.crowdHype ? 1.6 : 0.9));
+
+    let effectiveHype = this.crowdHype;
+    if (this.vibeOverride === 'rnb' || this.vibeOverride === 'chill') {
+      effectiveHype = Math.min(this.crowdHype, 0.32);
+    } else if (this.vibeOverride === 'edm' || this.vibeOverride === 'rock') {
+      effectiveHype = Math.max(this.crowdHype, this.playing ? 0.64 : 0.08);
+    }
+    effectiveHype = clamp(effectiveHype, 0, 1);
+    this.crowdMood = effectiveHype < 0.30 ? 'chill' : (effectiveHype < 0.58 ? 'groove' : (effectiveHype < 0.82 ? 'hype' : 'peak'));
+
+    // Auto-Vibe classifier for lighting palette matched to real acoustic energy + BPM.
     if (this.trackSource !== 'demo' || this.vibeOverride === 'auto') {
       if (this.playing && rms > 0.04) {
-        if (this.bpm <= 112 && (this.vocalRatio > 0.42 || onsetRate < 1.05 || this.energyAvg < 0.28)) {
+        if (effectiveHype < 0.32 && this.vocalRatio > 0.42) {
           this.autoVibe = 'rnb';
-        } else if (this.bpm >= 126 && this.energyAvg >= 0.24) {
-          this.autoVibe = 'edm';
-        } else if (this.bpm >= 108 && this.bpm <= 134 && vocal > 0.28 && high > 0.22 && this.trackSource !== 'demo') {
-          this.autoVibe = 'rock';
-        } else if (this.bpm >= 80 && this.bpm <= 114 && bass >= 0.20) {
-          this.autoVibe = 'hiphop';
-        } else if (this.bpm < 124 && rms < 0.42) {
+        } else if (effectiveHype < 0.38 && this.bpm < 124) {
           this.autoVibe = 'chill';
+        } else if (this.bpm >= 124 && effectiveHype >= 0.54) {
+          this.autoVibe = 'edm';
+        } else if (this.bpm >= 106 && this.bpm <= 136 && vocal > 0.26 && high > 0.2 && effectiveHype >= 0.46 && this.trackSource !== 'demo') {
+          this.autoVibe = 'rock';
+        } else if (this.bpm >= 80 && this.bpm <= 116 && bass >= 0.18) {
+          this.autoVibe = 'hiphop';
+        } else {
+          this.autoVibe = effectiveHype >= 0.52 ? 'edm' : 'chill';
         }
       }
     }
     const activeVibe = this.vibeOverride === 'auto' ? this.autoVibe : this.vibeOverride;
 
-    // Compute smooth waveform-driven crowd physics scalars!
-    const inDropBoost = nowPerf < this.dropBoostUntil;
-    let targetJump = 0;
-    let targetSway = 0.7;
-    let targetLighters = 0.2;
-
-    if (!this.playing || this.fx.singIt || this.dropState === 'wait' || activeVibe === 'rnb' || activeVibe === 'chill') {
-      // Standing grounded, slow swaying, waving & popping flickering lighters! NEVER jumping.
-      targetJump = 0;
-      targetSway = this.fx.singIt ? 1.0 : (activeVibe === 'rnb' ? 0.92 : 0.82);
-      targetLighters = this.fx.singIt ? 0.95 : (activeVibe === 'rnb' ? 0.78 : (activeVibe === 'chill' ? 0.58 : 0.3));
-    } else if (activeVibe === 'hiphop') {
-      // Grounded head-nod & pocket knee-dip bounce — only lifts slightly after a giant drop hit.
-      targetJump = inDropBoost ? 0.42 : clamp((kickPunch * 0.22 + this.kickHit * 0.14) * (this.energyAvg > 0.28 ? 1 : 0.3), 0, 0.24);
-      targetSway = 0.56;
-      targetLighters = this.vocalRatio > 0.45 ? 0.42 : 0.14;
-    } else {
-      // EDM / Rock: jump only when actual waveform energy & kick transients are strong (or right after a drop hit!).
-      const energyGate = clamp((this.energyAvg - 0.18) / 0.36, 0, 1);
-      targetJump = inDropBoost
-        ? 0.95
-        : (onsetRate >= 0.85 ? clamp(energyGate * 0.88 + kickPunch * 0.25, 0, 1) : 0.08);
-      targetSway = inDropBoost ? 0.18 : 0.34;
-      targetLighters = energyGate < 0.25 ? 0.45 : 0.06;
-    }
+    // Smooth expressive crowd physics drives straight from effectiveHype!
+    const targetJump = (!this.playing || this.fx.singIt || this.dropState === 'wait')
+      ? 0
+      : (inDropBoost ? 0.98 : (effectiveHype < 0.42 ? 0 : clamp(0.15 + ((effectiveHype - 0.42) / 0.46) * 0.85, 0, 1)));
+    const targetGroove = (!this.playing || this.dropState === 'wait') ? 0.12 : (0.22 + clamp(effectiveHype * 1.35, 0, 0.78));
+    const targetSway = clamp(1.05 - effectiveHype * 0.95, 0.18, 1.0);
+    const targetLighters = this.fx.singIt ? 0.95 : clamp(0.88 - effectiveHype * 1.35, 0.04, 0.86);
 
     this.jumpDrive += (targetJump - this.jumpDrive) * Math.min(1, dt * (targetJump > this.jumpDrive ? 4.5 : 2.2));
+    this.grooveDrive += (targetGroove - this.grooveDrive) * Math.min(1, dt * 3.0);
     this.swayDrive += (targetSway - this.swayDrive) * Math.min(1, dt * 2.4);
     this.lighterDrive += (targetLighters - this.lighterDrive) * Math.min(1, dt * 1.8);
 
@@ -2359,6 +2418,9 @@ export class DJAudioEngine {
       trackTitle: this.trackTitle,
       vibe: activeVibe,
       crowdEnergy: this.crowdEnergy,
+      crowdHype: effectiveHype,
+      crowdMood: this.crowdMood,
+      grooveDrive: this.grooveDrive,
       tension: this.tension,
       dropState: this.dropState,
       waitBeatsLeft: this.waitBeatsLeft,

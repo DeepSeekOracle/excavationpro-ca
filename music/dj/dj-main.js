@@ -1,9 +1,9 @@
-/* Excavationpro Studio v3.0.1 — Live DJ Show Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.0.1';
-import { DJStage3D } from './stage-3d.js?v=3.0.1';
-import { DJHudArc } from './hud-arc.js?v=3.0.1';
-import { AutoDJDirector } from './auto-dj.js?v=3.0.1';
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.1';
+/* Excavationpro Studio v3.1.0 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.1.0';
+import { DJStage3D } from './stage-3d.js?v=3.1.0';
+import { DJHudArc } from './hud-arc.js?v=3.1.0';
+import { AutoDJDirector } from './auto-dj.js?v=3.1.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.1.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,6 +33,8 @@ const els = {
   autoCamToggle: $('djAutoCamToggle'),
   enterRadioBtn: $('djEnterRadioBtn'),
   modulePill: $('djModulePill'),
+  dronePill: $('djDronePill'),
+  moodBadge: $('djMoodBadge'),
   trackTitle: $('djTrackTitle'),
   bpmBadge: $('djBpmBadge'),
   vibeBadge: $('djVibeBadge'),
@@ -135,8 +137,8 @@ let curLookPitch = 0;
 let entered = false;
 let lastTelemetry = null;
 let activeDragPad = null;
-const CAM_ORDER = ['stage', 'pov', 'wide', 'module'];
-const CAM_LABELS = { stage: 'Stage', pov: 'POV', wide: 'Wide', module: 'Module' };
+const CAM_ORDER = ['stage', 'drone', 'crane', 'rail', 'wide', 'pov', 'module'];
+const CAM_LABELS = { stage: 'Stage', drone: 'Drone', crane: 'Crane', rail: 'Rail', pov: 'POV', wide: 'Wide', module: 'Module' };
 let cameraMode = 'stage';
 let railCollapsed = false;
 
@@ -158,7 +160,7 @@ function syncModuleUi(modState) {
   if (els.drawerModName) els.drawerModName.textContent = s.name || s.id;
   const pct = Math.round((s.mix || 0) * 100);
   if (els.modMixSlider) els.modMixSlider.value = String(pct);
-  if (els.modMixVal) els.modMixVal.textContent = `${pct}%`;
+  if (els.modMixVal) els.modMixVal.textContent = pct === 0 ? '0% (Clean)' : `${pct}%`;
   if (els.dockWet) els.dockWet.value = String(pct);
   if (els.modHint && s.meta) {
     els.modHint.textContent = `${s.name} · Drag X for ${s.meta.xLabel} / Y for ${s.meta.yLabel}`;
@@ -212,6 +214,7 @@ function setCameraMode(mode, silent = false) {
   const lookHint = document.querySelector('.dj-look-hint');
   if (lookHint) lookHint.style.visibility = isMod ? 'hidden' : 'visible';
   if (els.modulePill) els.modulePill.classList.toggle('active', isMod);
+  if (els.dronePill) els.dronePill.classList.toggle('active', next === 'drone');
   if (isMod) resizeModuleCanvas();
   if (els.camBtn) {
     const lbl = els.camBtn.querySelector('span');
@@ -349,6 +352,11 @@ function tick() {
 
   // Update minimal top-left DOM HUD gently.
   if (els.vibeBadge) els.vibeBadge.textContent = String(t.vibe).toUpperCase();
+  if (els.moodBadge && t.crowdMood) {
+    const mood = String(t.crowdMood).toLowerCase();
+    els.moodBadge.textContent = mood.toUpperCase();
+    els.moodBadge.dataset.mood = mood;
+  }
   const pct = Math.round(t.crowdEnergy * 100);
   if (els.crowdPct) els.crowdPct.textContent = `${pct}%`;
   if (els.crowdFill) els.crowdFill.style.width = `${pct}%`;
@@ -393,7 +401,8 @@ async function boot() {
   autoDj = new AutoDJDirector({
     enabled: true,
     autoRotateModule: true,
-    autoCam: false,
+    autoCam: true,
+    getCameraMode: () => cameraMode,
     onModulePick: (id, mix) => { engine.setVisualModule(id, null, mix).catch(() => {}); },
     onCamPick: (cam) => setCameraMode(cam),
     onAccent: (pad) => { engine.triggerPad(pad); stage?.triggerHandPad(pad); },
@@ -404,8 +413,8 @@ async function boot() {
   bindEvents();
   rafId = requestAnimationFrame(tick);
 
-  // Preload default visual FX module cleanly so 3D mix board glass displays live module art immediately!
-  engine.setVisualModule('stereo-orbit', null, 0.52).then((st) => syncModuleUi(st)).catch(() => {});
+  // Preload default visual FX module cleanly at 0% (Clean / Visual-Only by default so audio is untouched!).
+  engine.setVisualModule('stereo-orbit', null, 0).then((st) => syncModuleUi(st)).catch(() => {});
 
   window.addEventListener('resize', () => {
     if (stage) stage.resize();
@@ -498,7 +507,12 @@ function bindEvents() {
   els.playPill.addEventListener('click', async () => { await engine.init(true); entered = true; els.startOverlay.hidden = true; engine.togglePlay(); });
   els.fullscreenBtn.addEventListener('click', toggleFullscreen);
   els.modulePill?.addEventListener('click', () => {
+    autoDj?.notifyManualInteraction();
     setCameraMode(cameraMode === 'module' ? lastNonModuleCam : 'module');
+  });
+  els.dronePill?.addEventListener('click', () => {
+    autoDj?.notifyManualInteraction();
+    setCameraMode(cameraMode === 'drone' ? 'stage' : 'drone');
   });
   els.dockStageBtn?.addEventListener('click', () => setCameraMode(lastNonModuleCam));
   els.dockPrevBtn?.addEventListener('click', async () => { autoDj?.notifyManualInteraction(); await engine.prevRadioTrack(); });
@@ -575,12 +589,16 @@ function bindEvents() {
   els.autoCamToggle?.addEventListener('change', (e) => { autoDj?.setAutoCam(e.target.checked); });
   if (els.camBtn) {
     els.camBtn.addEventListener('click', () => {
+      autoDj?.notifyManualInteraction();
       const idx = (CAM_ORDER.indexOf(cameraMode) + 1) % CAM_ORDER.length;
       setCameraMode(CAM_ORDER[idx]);
     });
   }
   if (els.camSelect) {
-    els.camSelect.addEventListener('change', (e) => setCameraMode(e.target.value));
+    els.camSelect.addEventListener('change', (e) => {
+      autoDj?.notifyManualInteraction();
+      setCameraMode(e.target.value);
+    });
   }
   if (els.actionRailToggle) {
     els.actionRailToggle.addEventListener('click', () => setRailCollapsed(!railCollapsed));
@@ -733,6 +751,7 @@ function bindEvents() {
   // 3D Stage Pointer Interaction (XY Glass Pad, 3D Pads, 3D Faders, Free-Look & Zoom).
   els.stageCanvas.addEventListener('pointerdown', async (ev) => {
     if (!entered) return;
+    autoDj?.notifyManualInteraction();
     if (ev.button === 2 || lookHeld) {
       draggingLook = true;
       lastLookX = ev.clientX; lastLookY = ev.clientY;
@@ -836,6 +855,7 @@ function bindEvents() {
     const k = String(ev.key || '').toLowerCase();
     if (k === 'v') { lookHeld = true; return; }
     if (k === 'c') {
+      autoDj?.notifyManualInteraction();
       const idx = (CAM_ORDER.indexOf(cameraMode) + 1) % CAM_ORDER.length;
       setCameraMode(CAM_ORDER[idx]);
       return;
@@ -913,6 +933,9 @@ window.__EP_DJ_STAGE__ = {
       kickPunch: lastTelemetry.kickPunch,
       energyAvg: lastTelemetry.energyAvg,
       crowdEnergy: lastTelemetry.crowdEnergy,
+      crowdHype: lastTelemetry.crowdHype,
+      crowdMood: lastTelemetry.crowdMood,
+      grooveDrive: lastTelemetry.grooveDrive,
       tension: lastTelemetry.tension,
       dropState: lastTelemetry.dropState,
       cleanDrops: lastTelemetry.cleanDrops,
@@ -939,7 +962,7 @@ window.__EP_DJ_STAGE__ = {
     if (on) stage?.triggerHandPad(fx);
   },
   toggleDrawer: (open) => setDrawerOpen(open === undefined ? !drawerOpen : !!open),
-  setCameraMode: (m) => { setCameraMode(m, true); if (stage && m !== 'module') stage.setCameraMode(m, true); },
+  setCameraMode: (m) => { autoDj?.notifyManualInteraction(); setCameraMode(m, true); if (stage && m !== 'module') stage.setCameraMode(m, true); },
   setLookOffset: (yaw, pitch) => { if (stage) { stage.setLookOffset(yaw, pitch); stage.lookYaw = yaw; stage.lookPitch = pitch; } },
   resetLook: () => { if (stage) { stage.resetLook(); stage.lookYaw = 0; stage.lookPitch = 0; } },
   startRadio: (opts) => engine.startRadioMode(opts || { filter: 'music', autoPlay: true }),

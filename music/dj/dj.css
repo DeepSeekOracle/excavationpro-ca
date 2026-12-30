@@ -92,6 +92,24 @@ html, body {
   color: rgba(255,255,255,0.88);
 }
 .dj-crowd-pct { color: var(--mint); min-width: 34px; }
+.dj-mood-pill {
+  padding: 2px 7px;
+  border-radius: 99px;
+  font: 800 9.5px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  border: 1px solid rgba(94, 245, 213, 0.45);
+  background: rgba(94, 245, 213, 0.14);
+  color: var(--mint);
+}
+.dj-mood-pill[data-mood="chill"] { border-color: rgba(140, 184, 255, 0.5); background: rgba(140, 184, 255, 0.16); color: #b7d3ff; }
+.dj-mood-pill[data-mood="groove"] { border-color: rgba(94, 245, 213, 0.48); background: rgba(94, 245, 213, 0.14); color: #7fffe3; }
+.dj-mood-pill[data-mood="hype"] { border-color: rgba(255, 207, 92, 0.58); background: rgba(255, 207, 92, 0.18); color: #ffe08a; }
+.dj-mood-pill[data-mood="peak"] { border-color: rgba(255, 102, 71, 0.68); background: rgba(255, 92, 56, 0.22); color: #ffad96; }
+.dj-pill-btn.active {
+  border-color: rgba(56, 232, 255, 0.65);
+  background: rgba(56, 232, 255, 0.18);
+  color: #fff;
+}
 .dj-crowd-bar {
   width: 120px;
   height: 5px;

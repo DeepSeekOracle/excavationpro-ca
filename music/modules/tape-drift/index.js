@@ -125,15 +125,16 @@ export function createInstance(context, options = {}) {
     const warmth = clamp(next.warmth ?? 38, 0, 100) / 100;
     const mix = clamp(next.mix ?? 50, 0, 100) / 100;
 
-    wowDepth.gain.value = 0.0005 + visc * 0.0068;
-    flutterDepth.gain.value = 0.0002 + visc * 0.0018;
+    wowDepth.gain.value = 0.0003 + visc * 0.0023;
+    flutterDepth.gain.value = 0.0001 + visc * 0.0006;
     wowLfo.frequency.value = 0.38 + visc * 0.75;
-    prismShelf.gain.value = -1.5 + prism * 7.5;
+    prismShelf.gain.value = -1.0 + prism * 4.2;
     toneLp.frequency.value = 16500 - warmth * 7500;
     if (Math.abs(warmth - lastWarm) > 0.01) {
-      shaper.curve = makeSoftClipCurve(0.15 + warmth * 0.58);
+      shaper.curve = makeSoftClipCurve(0.10 + warmth * 0.32);
       lastWarm = warmth;
     }
+    output.gain.value = clamp(1 / (1 + warmth * 0.62 + Math.max(0, prismShelf.gain.value) * 0.05), 0.48, 0.96);
     dry.gain.value = 1 - mix;
     wet.gain.value = mix;
   }

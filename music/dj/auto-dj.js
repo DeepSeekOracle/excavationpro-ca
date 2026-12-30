@@ -4,13 +4,14 @@
    on genuine energy peaks, and optionally cycles cameras in Auto Cam mode.
    Defers for 6 s whenever the user manually touches any control. */
 
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.0.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.1.0';
 
 export class AutoDJDirector {
   constructor(opts = {}) {
     this.enabled = opts.enabled !== undefined ? !!opts.enabled : true;
     this.autoRotateModule = opts.autoRotateModule !== undefined ? !!opts.autoRotateModule : true;
-    this.autoCam = !!opts.autoCam;
+    this.autoCam = opts.autoCam !== undefined ? !!opts.autoCam : true;
+    this.getCameraMode = typeof opts.getCameraMode === 'function' ? opts.getCameraMode : () => 'stage';
     this.onModulePick = typeof opts.onModulePick === 'function' ? opts.onModulePick : () => {};
     this.onCamPick = typeof opts.onCamPick === 'function' ? opts.onCamPick : () => {};
     this.onAccent = typeof opts.onAccent === 'function' ? opts.onAccent : () => {};
@@ -20,7 +21,7 @@ export class AutoDJDirector {
     this.lastManualAt = 0;
     this.lastAccentAt = 0;
     this.lastCamSwitchAt = performance.now();
-    this.camCycle = ['stage', 'module', 'pov', 'wide'];
+    this.camCycle = ['stage', 'drone', 'crane', 'rail', 'wide'];
     this.camIdx = 0;
   }
 
@@ -54,7 +55,8 @@ export class AutoDJDirector {
     const vibe = trackInfo.vibe || 'edm';
     const nextMod = this.pickNextModuleForVibe(vibe, trackInfo.currentModuleId || '');
     if (nextMod) {
-      this.onModulePick(nextMod.id, nextMod.defaultMix);
+      // Never override the user's FX Wet mix level on track change!
+      this.onModulePick(nextMod.id, null);
     }
     return nextMod;
   }
@@ -80,7 +82,8 @@ export class AutoDJDirector {
       }
     }
 
-    if (this.autoCam && !userPaused && now - this.lastCamSwitchAt > 24000) {
+    const camPaused = now - this.lastManualAt < 12000;
+    if (this.autoCam && !camPaused && this.getCameraMode() !== 'module' && now - this.lastCamSwitchAt > 20000) {
       this.lastCamSwitchAt = now;
       this.camIdx = (this.camIdx + 1) % this.camCycle.length;
       this.onCamPick(this.camCycle[this.camIdx]);

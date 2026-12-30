@@ -174,6 +174,7 @@ export function createInstance(context, options = {}) {
     monoHpf.frequency.value = monoHz;
     airGain.gain.value = room * 0.28;
     airDelay.delayTime.value = 0.006 + room * 0.022;
+    output.gain.value = clamp(1 / (1 + Math.max(0, width - 1) * 0.18 + room * 0.12), 0.76, 1.0);
     if (panner) panner.pan.value = pan;
   }
 

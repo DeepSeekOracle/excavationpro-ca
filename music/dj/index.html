@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#070a14">
   <title>Excavationpro Live DJ Stage — 3D Crowd &amp; Festival Booth</title>
   <meta name="description" content="First-person 3D WebGL festival DJ stage connected to Excavationpro Studio. Play your unmuted studio tracks or any audio file live for a reactive 80,000-person crowd.">
-  <link rel="stylesheet" href="/music/dj/dj.css?v=3.0.1">
+  <link rel="stylesheet" href="/music/dj/dj.css?v=3.1.0">
 </head>
 <body>
   <div class="dj-root" id="djRoot">
@@ -22,7 +22,7 @@
         <button type="button" class="dj-pill-btn sm" id="djDockPrevBtn" title="Previous Radio Track">⏮</button>
         <button type="button" class="dj-pill-btn sm" id="djDockNextBtn" title="Next Radio Track (Crossfade)">⏭</button>
         <button type="button" class="dj-pill-btn sm accent" id="djDockAutoBtn" title="Toggle Auto DJ">Auto DJ</button>
-        <label class="dj-dock-wet"><span>Wet</span><input type="range" id="djDockWet" min="0" max="100" value="52"></label>
+        <label class="dj-dock-wet"><span>Wet</span><input type="range" id="djDockWet" min="0" max="100" value="0"></label>
         <button type="button" class="dj-pill-btn sm" id="djDockStageBtn" title="Back to 3D Stage (C)">3D Stage</button>
       </div>
       <div class="dj-mod-hint" id="djModHint">Drag anywhere to modulate live audio &amp; visuals</div>
@@ -39,6 +39,7 @@
       <div class="dj-crowd-row">
         <span>CROWD</span>
         <span class="dj-crowd-pct" id="djCrowdPct">72%</span>
+        <span class="dj-mood-pill" id="djMoodBadge" data-mood="groove">GROOVE</span>
         <div class="dj-crowd-bar"><i id="djCrowdFill"></i></div>
       </div>
       <div class="dj-streak" id="djStreakText">0 CLEAN DROPS</div>
@@ -49,6 +50,7 @@
       <span class="dj-look-hint">V + LOOK / WHEEL ZOOM</span>
       <button type="button" class="dj-pill-btn" id="djPlayPill" title="Play / Pause">Play</button>
       <button type="button" class="dj-pill-btn" id="djModulePill" title="Toggle Full-Screen Visual Module (M)"><span>Module</span><kbd>M</kbd></button>
+      <button type="button" class="dj-pill-btn" id="djDronePill" title="Crowd Drone Camera orbiting the mainstage"><span>Drone</span></button>
       <button type="button" class="dj-pill-btn" id="djCamBtn" title="Switch Camera View (C)"><span>Cam: Stage</span><kbd>C</kbd></button>
       <button type="button" class="dj-pill-btn accent" id="djControlsTabBtn" aria-expanded="false" aria-controls="djDrawer" title="Toggle Controls Drawer (Tab)">
         <span>Controls</span><kbd>Tab</kbd>
@@ -134,7 +136,7 @@
           <div class="dj-toggle-grid">
             <label class="dj-toggle-row"><input type="checkbox" id="djAutoDjToggle" checked><span>Auto DJ FX &amp; Energy</span></label>
             <label class="dj-toggle-row"><input type="checkbox" id="djAutoModToggle" checked><span>Rotate module per song</span></label>
-            <label class="dj-toggle-row"><input type="checkbox" id="djAutoCamToggle"><span>Auto-switch cameras</span></label>
+            <label class="dj-toggle-row"><input type="checkbox" id="djAutoCamToggle" checked><span>Auto-switch cameras</span></label>
           </div>
         </section>
 
@@ -147,8 +149,8 @@
           <div class="dj-mod-pills drawer" id="djDrawerModPills"></div>
           <div class="dj-master-row">
             <label for="djModMixSlider">Wet</label>
-            <input type="range" id="djModMixSlider" min="0" max="100" value="52">
-            <output id="djModMixVal">52%</output>
+            <input type="range" id="djModMixSlider" min="0" max="100" value="0">
+            <output id="djModMixVal">0% (Clean)</output>
           </div>
           <div class="dj-mod-params" id="djModParams"></div>
           <p class="dj-credit-note">Visual FX concepts inspired by <a href="https://tomislavrupic.github.io/Possessed-Plugins/" target="_blank" rel="noopener noreferrer">Tomislav Rupić / Pixel Records ↗</a></p>
@@ -239,6 +241,9 @@
             <label for="djCamSelect">Camera</label>
             <select id="djCamSelect">
               <option value="stage" selected>Stage (Full DJ &amp; Rig)</option>
+              <option value="drone">Crowd Drone (Orbit Stage)</option>
+              <option value="crane">Stage Crane (3/4 Sweep)</option>
+              <option value="rail">Front-Row Crowd (Pit)</option>
               <option value="pov">Booth POV (1st Person)</option>
               <option value="wide">Wide Festival Stage</option>
               <option value="module">Module Visual (Fullscreen)</option>
@@ -278,6 +283,6 @@
     <div class="dj-toast" id="djToast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="/music/dj/dj-main.js?v=3.0.1"></script>
+  <script type="module" src="/music/dj/dj-main.js?v=3.1.0"></script>
 </body>
 </html>
