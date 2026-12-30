@@ -12,61 +12,116 @@ export function renderVisual(ctx, w, h, t, params = {}) {
   const sec = (t.time || performance.now()) * 0.001;
   const visc = clamp(params.viscosity ?? 42, 0, 100) / 100;
   const prism = clamp(params.prism ?? 54, 0, 100) / 100;
-  const rms = t.rms || 0.16;
-  const bass = t.bass || 0.22;
+  const rms = t.rms || 0.18;
+  const bass = t.bass || 0.24;
+  const high = t.high || 0.16;
 
   const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#041418');
-  bg.addColorStop(0.5, '#071b24');
-  bg.addColorStop(1, '#091022');
+  bg.addColorStop(0, '#04121b');
+  bg.addColorStop(0.5, '#071d29');
+  bg.addColorStop(1, '#0d0d22');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // 5 flowing liquid-glass capillary pipes reacting smoothly to wobble & prism shimmer.
-  const pipes = 5;
-  const colors = ['#5ef5d5', '#38e8ff', '#89a8ff', '#7affd4', '#ffd88a'];
-  for (let p = 0; p < pipes; p += 1) {
-    const f = (p + 0.5) / pipes;
-    const baseY = h * (0.20 + f * 0.60);
-    const amp = h * (0.04 + visc * 0.07 + bass * 0.05) * (p % 2 === 0 ? 1 : -1);
-    const pipeThick = Math.max(8, h * (0.055 + rms * 0.025));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
 
-    // Outer glass sheath.
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let i = 0; i <= 40; i += 1) {
-      const u = i / 40;
-      const x = u * w;
-      const y = baseY + Math.sin(u * Math.PI * (2.2 + p * 0.4) + sec * (1.2 + visc * 2.2) + p * 1.1) * amp;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.strokeStyle = 'rgba(200, 245, 255, 0.12)';
-    ctx.lineWidth = pipeThick + 4;
-    ctx.stroke();
+  // 7 layered iridescent ferrofluid silk ribbons with chromatic RGB separation!
+  const ribbons = 7;
+  const pal = ['#5ef5d5', '#38e8ff', '#89a8ff', '#c99bff', '#ffd88a', '#4cf0e2', '#ff99c8'];
+  for (let p = 0; p < ribbons; p += 1) {
+    const f = (p + 0.5) / ribbons;
+    const baseY = h * (0.18 + f * 0.64);
+    const amp = h * (0.045 + visc * 0.08 + bass * 0.055) * (p % 2 === 0 ? 1 : -1);
+    const thick = Math.max(6, h * (0.04 + rms * 0.025));
 
-    // Glowing liquid core flowing through pipe.
-    ctx.strokeStyle = colors[p];
-    ctx.globalAlpha = 0.42 + prism * 0.44 + (t.high || 0.15) * 0.28;
-    ctx.lineWidth = pipeThick * 0.52;
-    ctx.shadowColor = colors[p];
-    ctx.shadowBlur = 16 + prism * 14;
-    ctx.stroke();
-
-    // Traveling specular fluid bubbles.
-    for (let b = 0; b < 3; b += 1) {
-      const bu = ((sec * (0.14 + p * 0.04 + prism * 0.12) + b * 0.33 + p * 0.17) % 1);
-      const bx = bu * w;
-      const by = baseY + Math.sin(bu * Math.PI * (2.2 + p * 0.4) + sec * (1.2 + visc * 2.2) + p * 1.1) * amp;
-      ctx.fillStyle = '#ffffff';
-      ctx.globalAlpha = 0.62;
+    const trace = (shiftX, yOff) => {
       ctx.beginPath();
-      ctx.arc(bx, by, Math.max(2.2, pipeThick * 0.18), 0, Math.PI * 2);
-      ctx.fill();
+      for (let i = 0; i <= 52; i += 1) {
+        const u = i / 52;
+        const x = u * w;
+        const y = baseY + yOff
+          + Math.sin(u * Math.PI * (2.2 + p * 0.35) + sec * (1.1 + visc * 1.9) + p * 1.1 + shiftX) * amp
+          + Math.cos(u * Math.PI * 5.0 - sec * 1.7 + p) * amp * 0.24;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+    };
+
+    // Chromatic bloom edge + glowing silk core.
+    trace(0.08, -2);
+    ctx.strokeStyle = 'rgba(80,235,255,0.16)';
+    ctx.lineWidth = thick * 1.4;
+    ctx.stroke();
+
+    trace(0, 0);
+    ctx.strokeStyle = pal[p];
+    ctx.globalAlpha = 0.28 + prism * 0.36 + high * 0.22;
+    ctx.lineWidth = thick * 0.55;
+    ctx.stroke();
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = Math.max(1.6, thick * 0.14);
+    ctx.stroke();
+
+    // Floating refractive specular bubbles traveling along each ribbon.
+    for (let b = 0; b < 3; b += 1) {
+      const bu = (sec * (0.11 + p * 0.025 + prism * 0.1) + b * 0.33 + p * 0.19) % 1;
+      const bx = bu * w;
+      const by = baseY
+        + Math.sin(bu * Math.PI * (2.2 + p * 0.35) + sec * (1.1 + visc * 1.9) + p * 1.1) * amp
+        + Math.cos(bu * Math.PI * 5.0 - sec * 1.7 + p) * amp * 0.24;
+      const br = Math.max(3, thick * 0.35);
+      const bg2 = ctx.createRadialGradient(bx, by, 0.5, bx, by, br * 2.1);
+      bg2.addColorStop(0, '#ffffff'); bg2.addColorStop(0.35, pal[p]); bg2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = bg2;
+      ctx.beginPath(); ctx.arc(bx, by, br * 2.1, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Dual translucent spinning magnetic tape reels + vibrating live tape strand!
+  const reelR = Math.min(w * 0.14, h * 0.22, 120);
+  const reelY = h * 0.50;
+  const reelL = w * 0.24;
+  const reelRgt = w * 0.76;
+  const flutter = Math.sin(sec * 7.2) * visc * 0.08 + Math.cos(sec * 1.6) * visc * 0.12;
+  const rot = sec * (0.95 + prism * 0.45) + flutter;
+
+  // Tape strand stretched between reels with subtle flutter vibration.
+  ctx.beginPath();
+  for (let i = 0; i <= 28; i += 1) {
+    const u = i / 28;
+    const x = reelL + u * (reelRgt - reelL);
+    const y = reelY - reelR * 0.85 + Math.sin(u * Math.PI) * Math.sin(sec * 16 + u * 8) * (4 + visc * 10 + bass * 8);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.globalAlpha = 0.75;
+  ctx.strokeStyle = '#73f7e8';
+  ctx.lineWidth = Math.max(2, w / 460);
+  ctx.stroke();
+
+  const drawReel = (rx, ry, phase) => {
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(rot + phase);
+    ctx.globalAlpha = 0.48;
+    ctx.strokeStyle = '#89f5ff';
+    ctx.lineWidth = Math.max(2.2, reelR * 0.04);
+    ctx.beginPath(); ctx.arc(0, 0, reelR, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,216,138,0.55)';
+    ctx.beginPath(); ctx.arc(0, 0, reelR * 0.62, 0, Math.PI * 2); ctx.stroke();
+    for (let s = 0; s < 3; s += 1) {
+      const a = (s / 3) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * reelR * 0.24, Math.sin(a) * reelR * 0.24);
+      ctx.lineTo(Math.cos(a) * reelR * 0.92, Math.sin(a) * reelR * 0.92);
+      ctx.stroke();
     }
     ctx.restore();
-  }
+  };
+  drawReel(reelL, reelY, 0);
+  drawReel(reelRgt, reelY, 0.7);
+
+  ctx.restore();
 }
 
 export function createInstance(context, options = {}) {

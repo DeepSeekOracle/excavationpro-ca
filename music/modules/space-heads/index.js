@@ -14,51 +14,93 @@ export function renderVisual(ctx, w, h, t, params = {}) {
   const wear = clamp(params.wear ?? 32, 0, 100) / 100;
   const space = clamp(params.space ?? 52, 0, 100) / 100;
   const bass = t.bass || 0.25;
-  const rms = t.rms || 0.16;
-
-  const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 12, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-  bg.addColorStop(0, '#1c1538');
-  bg.addColorStop(0.55, '#0b0e1e');
-  bg.addColorStop(1, '#04060d');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  const rms = t.rms || 0.18;
+  const kick = t.kickHit || 0;
 
   const cx = w * 0.5;
   const cy = h * 0.5;
-  const maxR = Math.min(w, h) * 0.44;
+  const maxR = Math.min(w, h) * 0.54;
+  const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.78);
+  bg.addColorStop(0, '#22184a');
+  bg.addColorStop(0.45, '#0b0e22');
+  bg.addColorStop(1, '#020309');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
 
-  // 8-tap chamber reflection ripples.
-  for (let i = 0; i < 8; i += 1) {
-    const u = ((sec * 0.35 * speed + i / 8) % 1);
-    const rad = u * maxR * (0.75 + space * 0.45);
-    ctx.save();
-    ctx.strokeStyle = i % 2 === 0 ? '#bfa6ff' : '#56e8ff';
-    ctx.globalAlpha = (1 - u) * (0.34 + space * 0.44 + rms * 0.22);
-    ctx.lineWidth = Math.max(1.4, (w / 320) * (1.2 + (1 - u) * 1.4));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Infinite radial star-streak lines rushing outward from vanishing point.
+  for (let s = 0; s < 36; s += 1) {
+    const ang = (s / 36) * Math.PI * 2 + Math.sin(sec * 0.2 + s) * 0.04;
+    const u = ((sec * 0.45 * speed + s * 0.19) % 1);
+    const r0 = Math.pow(u, 2.0) * maxR * 1.4;
+    const r1 = r0 + (18 + speed * 32 + rms * 24) * u;
+    ctx.strokeStyle = s % 2 === 0 ? '#56e8ff' : '#c6abff';
+    ctx.globalAlpha = u * (0.28 + space * 0.35);
+    ctx.lineWidth = Math.max(1, u * 2.4);
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rad * 1.24, rad * 0.86, Math.sin(sec * 0.4 + i) * wear * 0.12, 0, Math.PI * 2);
+    ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+    ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
     ctx.stroke();
-    ctx.restore();
   }
 
-  // Three glowing mercury tape heads spanning left-center-right.
+  // 18 depth-projected 3D warp-tunnel rings rushing through space at tape speed!
+  const rings = 18;
+  for (let i = 0; i < rings; i += 1) {
+    const u = ((sec * 0.36 * speed + i / rings) % 1);
+    const persp = Math.pow(u, 2.2);
+    const rad = persp * maxR * (1.28 + space * 0.25 + kick * 0.08);
+    if (rad < 3) continue;
+    const wx = cx + Math.sin(sec * 0.65 + i * 0.4) * wear * (1 - u) * w * 0.08;
+    const wy = cy + Math.cos(sec * 0.55 + i * 0.5) * wear * (1 - u) * h * 0.06;
+    ctx.strokeStyle = i % 3 === 0 ? '#bfa6ff' : (i % 3 === 1 ? '#56e8ff' : '#ffd88a');
+    ctx.globalAlpha = Math.sin(u * Math.PI) * (0.28 + space * 0.45 + rms * 0.22);
+    ctx.lineWidth = Math.max(1.2, 0.8 + persp * 5.2);
+    ctx.beginPath();
+    ctx.ellipse(wx, wy, rad * 1.24, rad * 0.88, Math.sin(sec * 0.3 + i) * wear * 0.14, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 3 hovering liquid-mercury chrome tape-head spheres with glossy reflections!
   const heads = [-0.28, 0, 0.28];
   const hCols = ['#56e8ff', '#ffd88a', '#bfa6ff'];
   heads.forEach((ox, hi) => {
-    const wobble = Math.sin(sec * (2.6 + hi) + hi * 1.7) * wear * h * 0.045;
+    const wobble = Math.sin(sec * (2.2 + hi * 0.6) + hi * 1.7) * (0.015 + wear * 0.05) * h;
     const hx = cx + ox * w;
     const hy = cy + wobble;
-    const hr = Math.max(8, Math.min(w, h) * (0.078 + bass * 0.036));
-    const g = ctx.createRadialGradient(hx, hy, 1, hx, hy, hr * 2.2);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.32, hCols[hi]);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(hx, hy, hr * 2.2, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(hx, hy, hr * 0.68, 0, Math.PI * 2); ctx.stroke();
+    const hr = Math.max(14, Math.min(w, h) * (0.085 + bass * 0.032 + kick * 0.02));
+
+    // Iridescent echo halo.
+    const halo = ctx.createRadialGradient(hx, hy, hr * 0.2, hx, hy, hr * 2.5);
+    halo.addColorStop(0, hCols[hi]);
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.45 + space * 0.3;
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(hx, hy, hr * 2.5, 0, Math.PI * 2); ctx.fill();
+
+    // Liquid mercury sphere body.
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    const chrome = ctx.createRadialGradient(hx - hr * 0.34, hy - hr * 0.36, hr * 0.08, hx, hy, hr);
+    chrome.addColorStop(0, '#ffffff');
+    chrome.addColorStop(0.28, hCols[hi]);
+    chrome.addColorStop(0.72, '#1d2238');
+    chrome.addColorStop(1, '#080914');
+    ctx.fillStyle = chrome;
+    ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.68)';
+    ctx.lineWidth = Math.max(1.5, hr * 0.05);
+    ctx.beginPath(); ctx.arc(hx, hy, hr * 0.94, 0, Math.PI * 2); ctx.stroke();
+
+    // Specular window glint.
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.beginPath(); ctx.ellipse(hx - hr * 0.3, hy - hr * 0.32, hr * 0.24, hr * 0.14, -0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
   });
+
+  ctx.restore();
 }
 
 export function createInstance(context, options = {}) {

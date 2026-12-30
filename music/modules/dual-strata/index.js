@@ -13,89 +13,164 @@ export function renderVisual(ctx, w, h, t, params = {}) {
   const squash = clamp(params.squash ?? 48, 0, 100) / 100;
   const drive = clamp(params.drive ?? 36, 0, 100) / 100;
   const peak = clamp(params.peak ?? 42, 0, 100) / 100;
-  const rms = t.rms || 0.18;
-  const bass = t.bass || 0.25;
-  const gr1 = clamp((rms * 1.9 + bass * 0.6) * (0.4 + squash), 0, 1);
-  const gr2 = clamp(((t.peak || rms) * 1.6) * (0.4 + peak), 0, 1);
+  const rms = t.rms || 0.20;
+  const bass = t.bass || 0.26;
+  const gr1 = clamp((rms * 1.9 + bass * 0.55) * (0.38 + squash), 0, 1);
+  const gr2 = clamp(((t.kickHit || rms) * 1.2 + rms * 0.7) * (0.38 + peak), 0, 1);
 
+  // Brushed obsidian analog rack faceplate.
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#140f0a');
-  bg.addColorStop(0.55, '#0b0a0c');
-  bg.addColorStop(1, '#1a1108');
+  bg.addColorStop(0, '#191410');
+  bg.addColorStop(0.5, '#0c0b0e');
+  bg.addColorStop(1, '#1a120b');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(255,220,175,0.025)';
+  for (let y = 0; y < h; y += Math.max(3, Math.round(h / 90))) ctx.fillRect(0, y, w, 1);
 
   const cx = w * 0.5;
-  const cy = h * 0.5;
-  const tubeW = Math.min(w * 0.62, 420);
-  const tubeH = Math.min(h * 0.34, 130);
-
-  // Horizontal glass vacuum transformer tube housing.
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 210, 140, 0.38)';
-  ctx.lineWidth = Math.max(2, w / 280);
+  const cy = h * 0.52;
+  const tubeW = Math.min(w * 0.52, h * 0.92, 560);
+  const tubeH = Math.min(h * 0.36, tubeW * 0.38);
   const rx = cx - tubeW * 0.5;
   const ry = cy - tubeH * 0.5;
-  ctx.beginPath();
-  ctx.roundRect(rx, ry, tubeW, tubeH, tubeH * 0.5);
-  ctx.fillStyle = 'rgba(255, 165, 68, 0.06)';
-  ctx.fill();
-  ctx.stroke();
 
-  // Heated filament glow inside tube scaled by transformer drive & RMS!
-  const heat = 0.25 + drive * 0.5 + gr1 * 0.45;
-  const fg = ctx.createRadialGradient(cx, cy, 4, cx, cy, tubeW * 0.52);
-  fg.addColorStop(0, `rgba(255, 240, 175, ${clamp(heat * 0.92, 0.2, 0.95)})`);
-  fg.addColorStop(0.45, `rgba(255, 138, 42, ${clamp(heat * 0.65, 0.15, 0.72)})`);
+  // Ambient warm tube backlight bleed onto chassis.
+  const bleed = ctx.createRadialGradient(cx, cy, tubeH * 0.2, cx, cy, tubeW * 0.85);
+  bleed.addColorStop(0, `rgba(255,148,48,${0.26 + drive * 0.28 + gr1 * 0.22})`);
+  bleed.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = bleed;
+  ctx.fillRect(0, 0, w, h);
+
+  // Metallic end-caps anchoring the vacuum tube.
+  const capW = Math.max(16, tubeW * 0.08);
+  [rx - capW * 0.65, rx + tubeW - capW * 0.35].forEach((mx) => {
+    const cg = ctx.createLinearGradient(0, ry, 0, ry + tubeH);
+    cg.addColorStop(0, '#6a6560'); cg.addColorStop(0.3, '#c8c2ba'); cg.addColorStop(0.65, '#3b3733'); cg.addColorStop(1, '#1d1a18');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.roundRect(mx, ry + tubeH * 0.14, capW, tubeH * 0.72, 6); ctx.fill();
+  });
+
+  // Curved glass vacuum tube envelope + internal metal anode plates.
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, tubeW, tubeH, tubeH * 0.44);
+  ctx.fillStyle = 'rgba(255,175,92,0.08)';
+  ctx.fill();
+  ctx.clip();
+
+  // Dark internal twin anode plates.
+  ctx.fillStyle = 'rgba(42,36,34,0.72)';
+  ctx.fillRect(rx + tubeW * 0.16, ry + tubeH * 0.14, tubeW * 0.68, tubeH * 0.14);
+  ctx.fillRect(rx + tubeW * 0.16, ry + tubeH * 0.72, tubeW * 0.68, tubeH * 0.14);
+
+  // Incandescent plasma core reacting to drive + opto GR.
+  const heat = 0.32 + drive * 0.45 + gr1 * 0.45;
+  const fg = ctx.createRadialGradient(cx, cy, 4, cx, cy, tubeW * 0.56);
+  fg.addColorStop(0, `rgba(255,248,200,${clamp(heat, 0.3, 0.98)})`);
+  fg.addColorStop(0.38, `rgba(255,148,48,${clamp(heat * 0.72, 0.2, 0.8)})`);
   fg.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = fg;
-  ctx.beginPath();
-  ctx.roundRect(rx + 6, ry + 6, tubeW - 12, tubeH - 12, tubeH * 0.45);
-  ctx.fill();
+  ctx.fillRect(rx, ry, tubeW, tubeH);
 
-  // Internal dual compression strata waveforms.
-  ctx.strokeStyle = '#ffe5a3';
-  ctx.lineWidth = Math.max(2, w / 280);
+  // Live glowing oscilloscope waveform ribbon inside the glass!
+  ctx.globalCompositeOperation = 'lighter';
   ctx.beginPath();
-  for (let i = 0; i <= 48; i += 1) {
-    const u = i / 48;
-    const px = rx + 18 + u * (tubeW - 36);
-    const wave = t.timeWave && t.timeWave.length
-      ? t.timeWave[Math.floor(u * (t.timeWave.length - 1))] * (tubeH * 0.72)
-      : Math.sin(u * 16 + sec * 5.2) * tubeH * (0.14 + bass * 0.18);
-    const py = cy + clamp(wave, -tubeH * 0.36, tubeH * 0.36);
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+  for (let i = 0; i <= 56; i += 1) {
+    const u = i / 56;
+    const px = rx + 20 + u * (tubeW - 40);
+    const wv = t.timeWave && t.timeWave.length
+      ? t.timeWave[Math.floor(u * (t.timeWave.length - 1))] * (tubeH * 0.74)
+      : Math.sin(u * 18 + sec * 5.2) * tubeH * (0.14 + bass * 0.18);
+    const py = cy + clamp(wv, -tubeH * 0.36, tubeH * 0.36);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
+  ctx.strokeStyle = 'rgba(255,140,42,0.52)';
+  ctx.lineWidth = Math.max(6, tubeH * 0.08);
   ctx.stroke();
+  ctx.strokeStyle = '#fff3c4';
+  ctx.lineWidth = Math.max(2, tubeH * 0.022);
+  ctx.stroke();
+
+  // Top & bottom curved specular glass reflections.
+  const spec = ctx.createLinearGradient(0, ry, 0, ry + tubeH * 0.32);
+  spec.addColorStop(0, 'rgba(255,255,255,0.42)');
+  spec.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = spec;
+  ctx.fillRect(rx + 18, ry + 6, tubeW - 36, tubeH * 0.24);
   ctx.restore();
 
-  // Twin Amber Gain-Reduction Lamps flanking the glass tube.
-  const drawLamp = (lx, ly, val, label) => {
-    const r = Math.max(10, Math.min(w, h) * 0.085);
-    const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, r * 2.1);
-    lg.addColorStop(0, `rgba(255, 245, 200, ${0.3 + val * 0.7})`);
-    lg.addColorStop(0.45, `rgba(255, 162, 52, ${0.18 + val * 0.65})`);
-    lg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = lg;
-    ctx.beginPath(); ctx.arc(lx, ly, r * 2.1, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 200, 120, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(lx, ly, r * 0.72, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 224, 170, 0.75)';
-    ctx.font = `700 ${Math.max(10, Math.round(w * 0.022))}px ui-monospace, monospace`;
-    ctx.textAlign = 'center';
-    ctx.fillText(label, lx, ly + r * 1.48);
-  };
-  drawLamp(cx - tubeW * 0.58, cy, gr1, 'OPTO');
-  drawLamp(cx + tubeW * 0.58, cy, gr2, 'PEAK');
+  ctx.strokeStyle = 'rgba(255,224,170,0.58)';
+  ctx.lineWidth = Math.max(2, w / 360);
+  ctx.beginPath(); ctx.roundRect(rx, ry, tubeW, tubeH, tubeH * 0.44); ctx.stroke();
 
-  // Top compression gain-reduction bar arcs.
-  const barY = ry - Math.max(18, h * 0.08);
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.fillRect(rx, barY, tubeW, 6);
-  ctx.fillStyle = '#ffc374';
-  ctx.fillRect(rx, barY, tubeW * clamp((gr1 + gr2) * 0.55, 0.06, 1), 6);
+  // Twin Backlit Vintage Analog VU Meter Dials (OPTO & PEAK)!
+  const dialR = Math.min(w * 0.145, h * 0.22, 130);
+  if (w >= 260) {
+    const drawVuDial = (dx, dy, val, label) => {
+      const dw = dialR * 1.65;
+      const dh = dialR * 1.15;
+      // Backlit parchment glow face.
+      const face = ctx.createRadialGradient(dx, dy + dh * 0.1, 4, dx, dy, dw * 0.72);
+      face.addColorStop(0, '#fff2c4');
+      face.addColorStop(0.68, '#d9b56c');
+      face.addColorStop(1, '#614620');
+      ctx.save();
+      ctx.fillStyle = face;
+      ctx.strokeStyle = '#3c342b';
+      ctx.lineWidth = Math.max(4, dw * 0.04);
+      ctx.beginPath(); ctx.roundRect(dx - dw * 0.5, dy - dh * 0.5, dw, dh, 12); ctx.fill(); ctx.stroke();
+      ctx.clip();
+
+      // Curved dB scale ticks (black normal, crimson +3 dB redline).
+      const pivotX = dx;
+      const pivotY = dy + dh * 0.44;
+      const scaleR = dh * 0.74;
+      for (let k = 0; k <= 10; k += 1) {
+        const u = k / 10;
+        const ang = -Math.PI * 0.78 + u * (Math.PI * 0.56);
+        const r0 = scaleR * (k % 2 === 0 ? 0.80 : 0.87);
+        ctx.strokeStyle = k >= 8 ? '#b81d18' : '#261d14';
+        ctx.lineWidth = k % 2 === 0 ? 2.2 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(pivotX + Math.cos(ang) * r0, pivotY + Math.sin(ang) * r0);
+        ctx.lineTo(pivotX + Math.cos(ang) * scaleR, pivotY + Math.sin(ang) * scaleR);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#2c2116';
+      ctx.font = `800 ${Math.max(9, Math.round(dw * 0.11))}px ui-monospace, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(label, dx, dy + dh * 0.12);
+
+      // Moving analog VU needle!
+      const nAng = -Math.PI * 0.78 + clamp(val, 0.04, 0.98) * (Math.PI * 0.56);
+      ctx.strokeStyle = '#191410';
+      ctx.lineWidth = Math.max(1.8, dw * 0.016);
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(pivotX + Math.cos(nAng) * (scaleR * 0.98), pivotY + Math.sin(nAng) * (scaleR * 0.98));
+      ctx.stroke();
+      ctx.restore();
+    };
+    const sideOffset = tubeW * 0.5 + dialR * 1.15;
+    if (sideOffset + dialR * 0.85 < w * 0.5) {
+      drawVuDial(cx - sideOffset, cy, gr1, 'OPTO');
+      drawVuDial(cx + sideOffset, cy, gr2, 'PEAK');
+    } else {
+      drawVuDial(cx - dialR * 1.0, ry + tubeH + dialR * 0.82, gr1, 'OPTO');
+      drawVuDial(cx + dialR * 1.0, ry + tubeH + dialR * 0.82, gr2, 'PEAK');
+    }
+  }
+
+  // Segmented LED Gain-Reduction bar above tube.
+  const segs = 24;
+  const barY = ry - Math.max(20, h * 0.075);
+  const sw = (tubeW - (segs - 1) * 3) / segs;
+  const lit = Math.round(clamp((gr1 + gr2) * 0.52, 0.05, 1) * segs);
+  for (let i = 0; i < segs; i += 1) {
+    ctx.fillStyle = i < lit ? (i > 18 ? '#ff5538' : (i > 13 ? '#ffc354' : '#ffe699')) : 'rgba(255,255,255,0.09)';
+    ctx.fillRect(rx + i * (sw + 3), barY, Math.max(2, sw), 7);
+  }
 }
 
 export function createInstance(context, options = {}) {

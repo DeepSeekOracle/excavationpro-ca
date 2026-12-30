@@ -7,6 +7,7 @@
    booth, animated crowd, volumetric lasers, flame towers, CO2 cryo jets & fireworks. */
 
 import * as THREE from './vendor/three/three.module.min.js';
+import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 
 const VIBE_PALETTES = {
   edm: {
@@ -33,6 +34,11 @@ const VIBE_PALETTES = {
     skyTop: 0x050918, skyMid: 0x1f224d, skyHorizon: 0xf28d52,
     primary: 0x61f2d5, secondary: 0xffa873, accent: 0xffe4b8,
     cssPrimary: '#61f2d5', cssSecondary: '#ffa873', cssAccent: '#ffe4b8'
+  },
+  country: {
+    skyTop: 0x0e0a16, skyMid: 0x38201e, skyHorizon: 0xe6843c,
+    primary: 0xffc872, secondary: 0xff8a3d, accent: 0xfff5d8,
+    cssPrimary: '#ffc872', cssSecondary: '#ff8a3d', cssAccent: '#fff5d8'
   }
 };
 
@@ -866,6 +872,26 @@ export class DJStage3D {
     this.activeModuleEntry = null;
     this.activeModuleMeta = null;
 
+    // Balanced Style/Tempo Light FX & High-Detail Rigged Stage Dancers.
+    this.laserPower = 0;
+    this.showStyle = 'warm';
+    this.precisionLasers = [];
+    this.precisionLaserMats = [];
+    this.warmStringBulbs = [];
+    this.warmFloodLight = null;
+    this.blinders = [];
+    this.coldSparks = null;
+    this.sparkData = [];
+    this.coldSparkUntil = 0;
+    this.coldSparkCooldown = 0;
+    this.warmEmbers = null;
+    this.warmEmberMeta = [];
+    this.trussUplights = [];
+    this.stageDancers = [];
+    this.dancerRisers = [];
+    this.dancersLoaded = 0;
+    this.dancerClips = [];
+
     // Smooth human DJ movement state (zero beat bouncing!).
     this.djCurYaw = 0;
     this.djCurRoll = 0;
@@ -969,16 +995,447 @@ export class DJStage3D {
     this.pyroLightR.position.set(5.5, 5.2, -4.5);
     this.scene.add(this.pyroLightR);
 
+    // Lightweight procedural dusk/stage environment map so PBR materials on high-detail dancers gleam!
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new THREE.Scene();
+      const envGeo = new THREE.SphereGeometry(20, 16, 12);
+      const envMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: 'varying vec3 vP; void main(){ float h = clamp(normalize(vP).y * 0.5 + 0.5, 0.0, 1.0); vec3 c = mix(vec3(0.14,0.10,0.18), vec3(0.95,0.62,0.42), smoothstep(0.28,0.52,h)); c = mix(c, vec3(0.28,0.48,0.88), smoothstep(0.58,0.92,h)); gl_FragColor = vec4(c, 1.0); }'
+      });
+      envScene.add(new THREE.Mesh(envGeo, envMat));
+      this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      envGeo.dispose(); envMat.dispose(); pmrem.dispose();
+    } catch (e) { /* graceful fallback without IBL */ }
+
     this.buildSkyAndCity();
     this.buildStageDeck();
     this.buildStadiumAndWalls();
     this.buildSpeakers();
     this.buildCrowd();
     this.buildLasers();
+    this.buildAdvancedLightingFX();
     this.buildPyroAndFX();
     this.buildBoothAndHands();
     this.buildDJCharacter();
+    this.buildStageDancerRisers();
+    this.loadStageDancers();
     this.setCameraMode('stage', true);
+  }
+
+  buildAdvancedLightingFX() {
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0x161b26, metalness: 0.78, roughness: 0.34 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x455066, metalness: 0.85, roughness: 0.25 });
+    const glowTex = createGlowDotTexture();
+    const beamTex = createBeamTexture();
+
+    // 1. Precision Laser Show Banks (3 truss-mounted housings × 10 razor-thin beams = 30 additive lasers).
+    const bankDefs = [
+      { x: -5.5, y: 9.4, z: -4.2, side: -1 },
+      { x:  5.5, y: 9.4, z: -4.2, side:  1 },
+      { x:  0.0, y: 8.75, z: -4.25, side: 0 }
+    ];
+    const thinBeamGeo = new THREE.CylinderGeometry(0.014, 0.14, 38, 6, 1, true);
+    thinBeamGeo.translate(0, -19, 0);
+    bankDefs.forEach((bk, bi) => {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.28, 0.36), housingMat);
+      box.position.set(bk.x, bk.y, bk.z);
+      this.scene.add(box);
+      for (let i = 0; i < 10; i += 1) {
+        const u = (i / 9) - 0.5;
+        const mat = new THREE.MeshBasicMaterial({
+          color: bi === 2 ? 0x38f5d5 : (bk.side < 0 ? 0x2be8ff : 0xff4fd8),
+          map: beamTex,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        const beam = new THREE.Mesh(thinBeamGeo, mat);
+        beam.position.set(bk.x + u * 0.52, bk.y - 0.12, bk.z);
+        this.scene.add(beam);
+        this.precisionLasers.push({ mesh: beam, mat, bank: bi, side: bk.side, idx: i, u });
+        this.precisionLaserMats.push(mat);
+      }
+    });
+
+    // 2. Warm Edison String Lights catenary arc across the front portal truss (Country / Chill / R&B).
+    const bulbGeo = new THREE.SphereGeometry(0.068, 8, 6);
+    const bulbCount = 24;
+    const cordPts = [];
+    for (let i = 0; i < bulbCount; i += 1) {
+      const u = i / (bulbCount - 1);
+      const bx = -5.9 + u * 11.8;
+      const sag = Math.sin(u * Math.PI) * 0.72;
+      const by = 9.32 - sag;
+      const bz = -4.0;
+      cordPts.push(new THREE.Vector3(bx, by + 0.06, bz));
+      const bMat = new THREE.MeshBasicMaterial({ color: 0xffd280, transparent: true, opacity: 0.25 });
+      const bulb = new THREE.Mesh(bulbGeo, bMat);
+      bulb.position.set(bx, by, bz);
+      const haloMat = new THREE.SpriteMaterial({
+        map: glowTex, color: 0xffc668, transparent: true, opacity: 0.08,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const halo = new THREE.Sprite(haloMat);
+      halo.scale.set(0.68, 0.68, 1);
+      bulb.add(halo);
+      this.scene.add(bulb);
+      this.warmStringBulbs.push({ mesh: bulb, mat: bMat, haloMat, phase: i * 0.5 });
+    }
+    const cordGeo = new THREE.BufferGeometry().setFromPoints(cordPts);
+    this.scene.add(new THREE.Line(cordGeo, new THREE.LineBasicMaterial({ color: 0x222630 })));
+
+    this.warmFloodLight = new THREE.PointLight(0xffd699, 0, 28, 1.25);
+    this.warmFloodLight.position.set(0, 6.8, -5.2);
+    this.scene.add(this.warmFloodLight);
+
+    // 3. 4-Lite Audience Blinders along front truss (chorus hits & drops).
+    [-4.2, -1.6, 1.6, 4.2].forEach((bx) => {
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.22), housingMat);
+      pod.position.set(bx, 9.95, -4.38);
+      const faceMat = new THREE.MeshBasicMaterial({ color: 0xfff0c4, transparent: true, opacity: 0.12 });
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.32), faceMat);
+      face.position.set(0, 0, -0.115);
+      face.rotation.y = Math.PI;
+      const flareMat = new THREE.SpriteMaterial({
+        map: glowTex, color: 0xffe49e, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const flare = new THREE.Sprite(flareMat);
+      flare.scale.set(3.2, 3.2, 1);
+      flare.position.set(0, 0, -0.25);
+      pod.add(face, flare);
+      this.scene.add(pod);
+      this.blinders.push({ faceMat, flareMat });
+    });
+
+    // 4. Stage-Lip Cold-Spark Gerb Fountains (6 emitters sharing 180 cascading gold spark particles).
+    this.sparkEmitters = [-4.6, -2.8, -1.4, 1.4, 2.8, 4.6];
+    this.sparkEmitters.forEach((sx) => {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.10, 10), trimMat);
+      cup.position.set(sx, 0.08, -2.32);
+      this.scene.add(cup);
+    });
+    const spCount = 180;
+    const spPos = new Float32Array(spCount * 3);
+    for (let i = 0; i < spCount; i += 1) {
+      spPos[i * 3] = 0; spPos[i * 3 + 1] = -10; spPos[i * 3 + 2] = 0;
+      this.sparkData.push({
+        em: i % this.sparkEmitters.length,
+        x: 0, y: -10, z: -2.32, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.7 + Math.random() * 0.55
+      });
+    }
+    const spGeo = new THREE.BufferGeometry();
+    spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+    this.coldSparkMat = new THREE.PointsMaterial({
+      color: 0xffe49e, size: 0.34, map: glowTex, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    this.coldSparks = new THREE.Points(spGeo, this.coldSparkMat);
+    this.scene.add(this.coldSparks);
+
+    // 5. Warm Floating Bokeh / Firefly Embers (Country / Chill / R&B atmosphere).
+    const emCount = 120;
+    const emPos = new Float32Array(emCount * 3);
+    const rand = seededRand(5150);
+    for (let i = 0; i < emCount; i += 1) {
+      const x = (rand() * 2 - 1) * 14.5;
+      const y = 0.6 + rand() * 8.2;
+      const z = -2.0 - rand() * 16.0;
+      emPos[i * 3] = x; emPos[i * 3 + 1] = y; emPos[i * 3 + 2] = z;
+      this.warmEmberMeta.push({ x, y, z, spd: 0.25 + rand() * 0.45, ph: rand() * Math.PI * 2 });
+    }
+    const emGeo = new THREE.BufferGeometry();
+    emGeo.setAttribute('position', new THREE.BufferAttribute(emPos, 3));
+    this.warmEmberMat = new THREE.PointsMaterial({
+      color: 0xffcf78, size: 0.48, map: glowTex, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    this.warmEmbers = new THREE.Points(emGeo, this.warmEmberMat);
+    this.scene.add(this.warmEmbers);
+
+    // 6. Portal Truss Architectural Uplights inside all 4 mainstage truss towers.
+    const upGeo = new THREE.CylinderGeometry(0.18, 0.24, 10.6, 8, 1, true);
+    [[-6.4, -4.2], [6.4, -4.2], [-6.4, 1.6], [6.4, 1.6]].forEach(([ux, uz]) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38e8ff, map: beamTex, transparent: true, opacity: 0.14,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      const m = new THREE.Mesh(upGeo, mat);
+      m.position.set(ux, 4.7, uz);
+      this.scene.add(m);
+      this.trussUplights.push(mat);
+    });
+  }
+
+  buildStageDancerRisers() {
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x161c28, roughness: 0.36, metalness: 0.72 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4456, roughness: 0.25, metalness: 0.88 });
+    const specs = [
+      { x: -2.95, z: -1.65, col: 0x38e8ff, keyCol: 0xfff0dd, rimCol: 0x38e8ff },
+      { x:  2.95, z: -1.65, col: 0xffcf5c, keyCol: 0xfff4e6, rimCol: 0xff9d42 }
+    ];
+    specs.forEach((sp) => {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.90, 0.96, 0.24, 28), deckMat);
+      base.position.set(sp.x, 0.16, sp.z); // Bottom at y=0.04 (stage deck), top flush at y=0.28!
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.91, 0.025, 8, 32), trimMat);
+      bezel.rotation.x = Math.PI / 2;
+      bezel.position.set(sp.x, 0.275, sp.z);
+      const ledMat = new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.82 });
+      const led = new THREE.Mesh(new THREE.TorusGeometry(0.89, 0.018, 8, 32), ledMat);
+      led.rotation.x = Math.PI / 2;
+      led.position.set(sp.x, 0.282, sp.z);
+      const disc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.86, 28),
+        new THREE.MeshStandardMaterial({ color: 0x101520, roughness: 0.22, metalness: 0.82 })
+      );
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.set(sp.x, 0.281, sp.z);
+      // Dedicated warm key light in front of dancer + colorful back rim light so PBR detail pops!
+      const keyLt = new THREE.PointLight(sp.keyCol, 3.8, 7.5, 1.3);
+      keyLt.position.set(sp.x, 2.35, sp.z - 1.45);
+      const rimLt = new THREE.PointLight(sp.rimCol, 2.6, 6.0, 1.4);
+      rimLt.position.set(sp.x, 2.1, sp.z + 1.15);
+      this.scene.add(base, bezel, led, disc, keyLt, rimLt);
+      this.dancerRisers.push({ ledMat, keyLt, rimLt, x: sp.x, z: sp.z });
+    });
+  }
+
+  pickDancerClip(clips, vibe, mood, isDrop, altIdx = 0) {
+    const has = (name) => clips.find((c) => c.name === name);
+    if (isDrop && has('backflip')) return 'backflip';
+    const sets = {
+      chill: ['idle-a', 'dance-body-roll', 'dance-simple'],
+      country: ['guitar-playing', 'dance-simple', 'dance-body-roll', 'dance-reach-hip'],
+      rnb: ['dance-body-roll', 'dance-reach-hip', 'moonwalk'],
+      hiphop: ['moonwalk', 'dance-reach-hip', 'dance-body-roll', 'dab'],
+      rock: ['guitar-playing', 'dance-arm-pump', 'cheer-two-arms', 'jumping-jacks'],
+      edm: mood === 'peak' || mood === 'hype'
+        ? ['dance-arm-pump', 'dance-charleston', 'cheer-two-arms', 'moonwalk', 'jumping-jacks']
+        : ['dance-simple', 'dance-body-roll', 'dance-charleston', 'dance-reach-hip']
+    };
+    const pool = (sets[vibe] || sets.edm).filter((n) => has(n));
+    if (pool.length) return pool[altIdx % pool.length];
+    return clips[0] ? clips[0].name : null;
+  }
+
+  loadStageDancers() {
+    const loader = new GLTFLoader();
+    const defs = [
+      { url: '/music/dj/models/dancer-left.glb?v=3.2.0', x: -2.95, z: -1.65, rotY: Math.PI + 0.24, height: 1.72, delay: 0 },
+      { url: '/music/dj/models/dancer-right.glb?v=3.2.0', x:  2.95, z: -1.65, rotY: Math.PI - 0.24, height: 1.78, delay: 5.5 }
+    ];
+    defs.forEach((def, idx) => {
+      loader.load(
+        def.url,
+        (gltf) => {
+          const root = gltf.scene;
+          // Normalize scale & ground soles 100% flush on riser top (y = 0.28).
+          root.scale.setScalar(1);
+          root.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(root);
+          const sizeY = Math.max(0.1, box.max.y - box.min.y);
+          const sc = def.height / sizeY;
+          root.scale.setScalar(sc);
+          root.updateMatrixWorld(true);
+          const box2 = new THREE.Box3().setFromObject(root);
+          const footOffset = 0.28 - box2.min.y;
+          root.position.set(def.x, footOffset, def.z);
+          root.rotation.y = def.rotY;
+
+          root.traverse((obj) => {
+            if (obj.isMesh && obj.material) {
+              obj.frustumCulled = false;
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => { if ('envMapIntensity' in m) m.envMapIntensity = 1.25; });
+            }
+          });
+          this.scene.add(root);
+
+          const clips = gltf.animations || [];
+          const mixer = new THREE.AnimationMixer(root);
+          const actions = {};
+          clips.forEach((c) => {
+            const act = mixer.clipAction(c);
+            act.enabled = true;
+            actions[c.name] = act;
+          });
+          const startClip = this.pickDancerClip(clips, 'edm', 'groove', false, idx);
+          const curAct = startClip && actions[startClip] ? actions[startClip] : null;
+          if (curAct) curAct.play();
+
+          this.stageDancers.push({
+            idx, root, mixer, clips, actions,
+            curClip: startClip,
+            curAction: curAct,
+            nextSwitchAt: performance.now() + 9000 + def.delay * 1000,
+            clipCounter: idx,
+            dropActiveUntil: 0,
+            baseY: footOffset
+          });
+          this.dancersLoaded = this.stageDancers.length;
+          this.dancerClips = this.stageDancers.map((d) => d.clips.map((c) => c.name));
+        },
+        undefined,
+        (err) => { console.warn('[DJ Stage] dancer GLB load failed', def.url, err); }
+      );
+    });
+  }
+
+  updateAdvancedFXAndDancers(t, dt, sec, pal) {
+    const mood = t.crowdMood || 'groove';
+    const hype = t.crowdHype !== undefined ? t.crowdHype : 0.35;
+    const isWarmStyle = t.vibe === 'country' || t.vibe === 'chill' || t.vibe === 'rnb';
+    const isDropHit = Boolean(t.lastDropResult);
+    this.showStyle = t.vibe === 'country' ? 'country-warm' : (isWarmStyle ? 'warm-intimate' : (this.laserPower > 0.25 ? 'laser-show' : 'club-wash'));
+
+    // 1. Balanced Precision Laser Show (OFF on country/chill/rnb/wait/paused; tasteful ON on energetic EDM/fast/rock!).
+    const laserQualifies = t.playing && t.dropState !== 'wait' && !isWarmStyle && (
+      (t.vibe === 'edm' && hype >= 0.40) ||
+      (t.bpm >= 122 && hype >= 0.54) ||
+      (t.vibe === 'rock' && hype >= 0.64) ||
+      isDropHit
+    );
+    const targetLaser = laserQualifies
+      ? clamp((0.45 + hype * 0.50 + (isDropHit ? 0.25 : 0)) * (this.reducedFlash ? 0.45 : 1.0), 0, 0.95)
+      : 0;
+    this.laserPower += (targetLaser - this.laserPower) * Math.min(1, dt * (targetLaser > this.laserPower ? 1.4 : 1.6));
+
+    const pattern = Math.floor(sec / 12) % 3;
+    this.precisionLasers.forEach((l) => {
+      const col = l.bank === 2
+        ? (t.dropState === 'build' ? 0xffcf54 : pal.primary)
+        : (l.idx % 2 === 0 ? pal.primary : pal.secondary);
+      l.mat.color.setHex(col);
+      l.mat.opacity = this.laserPower * (0.28 + t.bass * 0.14);
+      l.mesh.visible = this.laserPower > 0.015;
+      if (!l.mesh.visible) return;
+      if (pattern === 0) {
+        // Sweeping overhead ceiling fan sheet.
+        l.mesh.rotation.z = l.u * 1.15 + Math.sin(sec * 0.85 + l.bank * 1.2) * 0.28;
+        l.mesh.rotation.x = 0.62 + Math.cos(sec * 0.55 + l.bank) * 0.16;
+      } else if (pattern === 1) {
+        // Crisscrossing X-beams over crowd.
+        l.mesh.rotation.z = (l.side * -0.45) + l.u * 0.85 + Math.sin(sec * 1.1 + l.idx * 0.2) * 0.18;
+        l.mesh.rotation.x = 0.48 + Math.sin(sec * 0.7 + l.bank) * 0.22;
+      } else {
+        // Rotating prism cone canopy.
+        l.mesh.rotation.z = Math.sin(sec * 0.9 + l.u * 5.0 + l.bank) * 0.75;
+        l.mesh.rotation.x = 0.54 + Math.cos(sec * 0.9 + l.u * 5.0 + l.bank) * 0.24;
+      }
+    });
+
+    // 2. Warm Edison String Lights & Golden Acoustic Flood (cozy bright on Country/Chill/R&B!).
+    const warmTarget = isWarmStyle ? (t.vibe === 'country' ? 1.0 : 0.78) : (0.18 + (1 - this.laserPower) * 0.22);
+    this.warmStringBulbs.forEach((b) => {
+      const flick = 0.88 + Math.sin(sec * 2.1 + b.phase) * 0.12;
+      b.mat.opacity = clamp(warmTarget * flick, 0.14, 1.0);
+      b.haloMat.opacity = clamp(warmTarget * 0.58 * flick, 0.04, 0.68);
+    });
+    if (this.warmFloodLight) {
+      const fTarget = isWarmStyle ? (t.vibe === 'country' ? 28 : 18) : 4;
+      this.warmFloodLight.intensity += (fTarget - this.warmFloodLight.intensity) * Math.min(1, dt * 1.8);
+    }
+
+    // 3. 4-Lite Audience Blinders (chorus swells, rock/country warmth & drop hits).
+    const blindRaw = isDropHit ? 0.95 : (t.playing && (hype >= 0.72 || (t.vibe === 'country' && t.snareHit > 0.6)) ? clamp(t.kickHit * 0.45 + t.snareHit * 0.35 + (isWarmStyle ? 0.2 : 0.05), 0, 0.72) : 0.05);
+    const blindLevel = blindRaw * (this.reducedFlash ? 0.35 : 1.0);
+    this.blinders.forEach((bl) => {
+      bl.faceMat.opacity += (clamp(0.12 + blindLevel * 0.85, 0.1, 0.98) - bl.faceMat.opacity) * Math.min(1, dt * 10);
+      bl.flareMat.opacity += (clamp(blindLevel * 0.65, 0, 0.72) - bl.flareMat.opacity) * Math.min(1, dt * 9);
+    });
+
+    // 4. Cold-Spark Gerb Fountains (drop hits, fire pad, and energetic chorus bursts with cooldown!).
+    if ((isDropHit || t.fireAmount > 0.5) && sec > this.coldSparkCooldown - 10) {
+      this.coldSparkUntil = sec + 3.8;
+      this.coldSparkCooldown = sec + 14.0;
+    } else if (t.playing && hype >= 0.72 && !isWarmStyle && sec > this.coldSparkCooldown) {
+      this.coldSparkUntil = sec + 4.0;
+      this.coldSparkCooldown = sec + 14.0;
+    }
+    if (this.coldSparks) {
+      const emitting = sec < this.coldSparkUntil;
+      const attr = this.coldSparks.geometry.attributes.position;
+      for (let i = 0; i < this.sparkData.length; i += 1) {
+        const s = this.sparkData[i];
+        if (s.life > 0) {
+          s.life -= dt;
+          s.vy -= 9.5 * dt;
+          s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+          if (s.y < 0.05) s.life = 0;
+        } else if (emitting && Math.random() < dt * 7) {
+          s.x = this.sparkEmitters[s.em] + (Math.random() - 0.5) * 0.08;
+          s.y = 0.14;
+          s.z = -2.32 + (Math.random() - 0.5) * 0.08;
+          s.vx = (Math.random() - 0.5) * 1.1;
+          s.vy = 4.6 + Math.random() * 2.8;
+          s.vz = (Math.random() - 0.5) * 0.9;
+          s.life = s.maxLife;
+        } else {
+          s.y = -10;
+        }
+        attr.array[i * 3] = s.x; attr.array[i * 3 + 1] = s.y; attr.array[i * 3 + 2] = s.z;
+      }
+      attr.needsUpdate = true;
+    }
+
+    // 5. Warm Floating Bokeh / Firefly Embers (Country / Chill / R&B).
+    if (this.warmEmbers) {
+      const targetEm = isWarmStyle ? (t.vibe === 'country' ? 0.78 : 0.58) : 0;
+      this.warmEmberMat.opacity += (targetEm - this.warmEmberMat.opacity) * Math.min(1, dt * 1.5);
+      if (this.warmEmberMat.opacity > 0.02) {
+        const attr = this.warmEmbers.geometry.attributes.position;
+        for (let i = 0; i < this.warmEmberMeta.length; i += 1) {
+          const em = this.warmEmberMeta[i];
+          attr.array[i * 3] = em.x + Math.sin(sec * 0.55 + em.ph) * 0.65;
+          attr.array[i * 3 + 1] = 0.5 + ((em.y + sec * em.spd) % 8.4);
+          attr.array[i * 3 + 2] = em.z + Math.cos(sec * 0.4 + em.ph) * 0.35;
+        }
+        attr.needsUpdate = true;
+      }
+    }
+
+    // 6. Truss Architectural Uplights.
+    this.trussUplights.forEach((mat, i) => {
+      mat.color.copy(i % 2 === 0 ? this.curPrimary : this.curSecondary);
+      mat.opacity = clamp((isWarmStyle ? 0.08 : 0.14) + t.snareHit * 0.18 + t.bass * 0.14, 0.06, 0.48);
+    });
+
+    // 7. Illuminated Dancer Risers & High-Detail Rigged GLB Dancers (AnimationMixer + BPM sync!).
+    this.dancerRisers.forEach((r, i) => {
+      r.ledMat.color.copy(i === 0 ? this.curPrimary : this.curSecondary);
+      r.ledMat.opacity = clamp(0.55 + t.bass * 0.35 + t.kickHit * 0.25, 0.45, 1.0);
+      r.rimLt.color.copy(i === 0 ? this.curPrimary : this.curSecondary);
+      r.rimLt.intensity = 2.2 + t.bass * 1.8;
+    });
+
+    const nowMs = performance.now();
+    this.stageDancers.forEach((d) => {
+      d.mixer.timeScale = t.playing ? clamp((t.bpm || 115) / 115, 0.72, 1.32) : 0.25;
+      d.mixer.update(dt);
+
+      let wantClip = null;
+      if (isDropHit && nowMs > d.dropActiveUntil && d.actions.backflip) {
+        d.dropActiveUntil = nowMs + 2600;
+        wantClip = 'backflip';
+        d.nextSwitchAt = nowMs + 2700;
+      } else if (nowMs >= d.nextSwitchAt) {
+        d.clipCounter += 1;
+        wantClip = this.pickDancerClip(d.clips, t.vibe, mood, false, d.clipCounter);
+        d.nextSwitchAt = nowMs + 10500 + d.idx * 2500;
+      }
+      if (wantClip && wantClip !== d.curClip && d.actions[wantClip]) {
+        const nextAct = d.actions[wantClip];
+        nextAct.reset().setEffectiveWeight(1).play();
+        if (d.curAction) d.curAction.crossFadeTo(nextAct, 0.45, false);
+        d.curClip = wantClip;
+        d.curAction = nextAct;
+      }
+    });
   }
 
   buildSkyAndCity() {
@@ -3484,16 +3941,20 @@ export class DJStage3D {
       f.group.rotation.y = Math.cos(sec * 1.1 + f.phase) * 0.22;
     });
 
-    // Volumetric laser choreography adapted to vibe.
-    const speed = t.vibe === 'chill' ? 0.45 : (t.vibe === 'hiphop' ? 0.95 : 1.7);
-    const lAlpha = (t.playing ? (0.14 + t.bass * 0.2 + t.kickHit * 0.16 + (t.dropState === 'wait' ? -0.06 : 0)) : 0.08) * (this.reducedFlash ? 0.45 : 1);
+    // Volumetric moving-head spotlights softened on Country/Chill so warm string lights shine cleanly!
+    const speed = t.vibe === 'country' ? 0.30 : (t.vibe === 'chill' ? 0.42 : (t.vibe === 'hiphop' ? 0.95 : 1.55));
+    const baseSpot = t.vibe === 'country' ? 0.09 : (t.vibe === 'chill' ? 0.11 : 0.13);
+    const lAlpha = (t.playing ? (baseSpot + t.bass * 0.16 + t.kickHit * 0.12 + (t.dropState === 'wait' ? -0.05 : 0)) : 0.06) * (this.reducedFlash ? 0.45 : 1);
     this.laserBeams.forEach((b) => {
-      b.mesh.rotation.z = b.baseX + Math.sin(sec * speed + b.idx * 0.75) * (t.vibe === 'edm' ? 0.65 : 0.35);
-      b.mesh.rotation.x = 0.25 + Math.cos(sec * speed * 0.7 + b.idx * 0.4) * 0.24;
+      b.mesh.rotation.z = b.baseX + Math.sin(sec * speed + b.idx * 0.75) * (t.vibe === 'edm' ? 0.58 : 0.28);
+      b.mesh.rotation.x = 0.25 + Math.cos(sec * speed * 0.7 + b.idx * 0.4) * 0.20;
       b.mat.color.copy(t.dropState === 'wait' || t.dropState === 'build' ? this.tmpColor.setHex(0xffcf54) : (b.idx % 2 === 0 ? this.curPrimary : this.curSecondary));
       b.mat.opacity = Math.max(0.02, lAlpha);
       if (b.lensMat) b.lensMat.color.copy(b.mat.color);
     });
+
+    // Balanced Style/Tempo Light FX + Precision Laser Show + Cold Sparks + High-Detail Rigged Dancers!
+    this.updateAdvancedFXAndDancers(t, dt, sec, pal);
 
     // Flames & CO2.
     this.flameGroups.forEach((fg, idx) => {
@@ -3724,7 +4185,11 @@ export class DJStage3D {
         Number(this.camera.position.y.toFixed(3)),
         Number(this.camera.position.z.toFixed(3))
       ],
-      djTorsoY: this.djTorso ? this.djTorso.position.y : null
+      djTorsoY: this.djTorso ? this.djTorso.position.y : null,
+      dancersLoaded: this.dancersLoaded,
+      dancerClips: this.dancerClips,
+      laserPower: Number(this.laserPower.toFixed(3)),
+      showStyle: this.showStyle
     };
   }
 }

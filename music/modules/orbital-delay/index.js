@@ -13,76 +13,122 @@ export function renderVisual(ctx, w, h, t, params = {}) {
   const orbit = clamp(params.orbit ?? 48, 0, 100) / 100;
   const fb = clamp(params.feedback ?? 44, 0, 85) / 85;
   const shimmer = clamp(params.shimmer ?? 58, 0, 100) / 100;
-  const rms = t.rms || 0.16;
-  const bass = t.bass || 0.2;
-
-  const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 8, w * 0.5, h * 0.5, Math.max(w, h) * 0.68);
-  bg.addColorStop(0, '#291018');
-  bg.addColorStop(0.55, '#0e0712');
-  bg.addColorStop(1, '#04040a');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  const rms = t.rms || 0.18;
+  const bass = t.bass || 0.24;
+  const kick = t.kickHit || 0;
 
   const cx = w * 0.5;
   const cy = h * 0.5;
-  const maxR = Math.min(w, h) * 0.44;
+  const maxR = Math.min(w, h) * 0.45;
+  const bg = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.max(w, h) * 0.72);
+  bg.addColorStop(0, '#321124');
+  bg.addColorStop(0.45, '#12081a');
+  bg.addColorStop(1, '#03030a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
 
-  // Concentric 16-step clock rings + emerald boundary ring.
-  for (let r = 1; r <= 4; r += 1) {
-    ctx.strokeStyle = r === 2 ? 'rgba(94, 245, 195, 0.45)' : 'rgba(255, 145, 110, 0.15)';
-    ctx.lineWidth = r === 2 ? Math.max(1.8, w / 360) : Math.max(1, w / 520);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Swirling cosmic vortex spiral arms.
+  const arms = 4;
+  const armCols = ['#ff7d5e', '#ffd166', '#5ef5c3', '#8cd3ff'];
+  for (let a = 0; a < arms; a += 1) {
     ctx.beginPath();
-    ctx.arc(cx, cy, (maxR * r) / 4, 0, Math.PI * 2);
+    for (let s = 0; s <= 48; s += 1) {
+      const u = s / 48;
+      const r = u * maxR * (1.05 + bass * 0.12);
+      const ang = (a / arms) * Math.PI * 2 + u * (3.2 + orbit * 2.0) - sec * (0.35 + shimmer * 0.28);
+      const px = cx + Math.cos(ang) * r * 1.15;
+      const py = cy + Math.sin(ang) * r * 0.85;
+      if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = armCols[a];
+    ctx.globalAlpha = 0.08 + shimmer * 0.10;
+    ctx.lineWidth = Math.max(10, maxR * 0.12);
+    ctx.stroke();
+    ctx.globalAlpha = 0.28 + rms * 0.22;
+    ctx.lineWidth = Math.max(1.5, w / 460);
     ctx.stroke();
   }
 
-  // 24 orbiting planets grouped into 4 rhythmic delay taps.
-  const planets = 24;
-  const palette = ['#ff7d5e', '#ffd166', '#5ef5c3', '#8cd3ff'];
-  for (let i = 0; i < planets; i += 1) {
-    const ring = i % 4;
-    const speed = (0.35 + ring * 0.24) * (1.5 - orbit * 0.9);
-    const angle = (i / planets) * Math.PI * 2 + sec * speed * (ring % 2 === 0 ? 1 : -1);
-    const amp = t.fft ? t.fft[Math.min(t.fft.length - 1, 2 + i * 7)] / 255 : (0.24 + 0.18 * Math.sin(sec * 2.4 + i));
-    const rad = maxR * (0.26 + ring * 0.22) + amp * maxR * 0.14 * (0.4 + fb);
-    const px = cx + Math.cos(angle) * rad;
-    const py = cy + Math.sin(angle) * rad * 0.9;
-    const col = palette[ring];
-
-    // Orbital strand connecting planet to neighboring grain tap.
-    if (i % 2 === 0) {
-      ctx.strokeStyle = col;
-      ctx.globalAlpha = 0.14 + amp * 0.28 * shimmer;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(px, py);
-      ctx.stroke();
-    }
-
-    const pr = Math.max(2.6, (w / 170) * (1.0 + amp * 2.0 + fb * 0.7));
-    ctx.save();
-    ctx.globalAlpha = 0.55 + amp * 0.45;
-    ctx.fillStyle = col;
-    ctx.shadowColor = col;
-    ctx.shadowBlur = 10 + amp * 16;
+  // Kick-driven expanding gravitational shockwave rings.
+  for (let wv = 0; wv < 4; wv += 1) {
+    const u = ((sec * 0.42 + wv * 0.25) % 1);
+    const rr = u * maxR * 1.18;
+    ctx.strokeStyle = wv % 2 === 0 ? '#5ef5c3' : '#ff9a76';
+    ctx.globalAlpha = (1 - u) * (0.28 + kick * 0.35 + bass * 0.18);
+    ctx.lineWidth = Math.max(1.5, (1 - u) * 4.5);
     ctx.beginPath();
-    ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    ctx.ellipse(cx, cy, rr * 1.12, rr * 0.84, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
-  // Glowing center gravity core (freeze pulse).
-  const coreR = Math.max(7, maxR * (0.14 + bass * 0.08 + rms * 0.04));
-  const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, coreR * 2.1);
-  cg.addColorStop(0, '#fff7dc');
-  cg.addColorStop(0.32, '#ff7d5e');
-  cg.addColorStop(0.68, 'rgba(94, 245, 195, 0.24)');
+  // 40 depth-layered glowing planets with curved velocity trails & constellation filaments.
+  const count = 40;
+  const pts = [];
+  for (let i = 0; i < count; i += 1) {
+    const ring = i % 4;
+    const speed = (0.30 + ring * 0.18) * (1.45 - orbit * 0.85);
+    const dir = ring % 2 === 0 ? 1 : -1;
+    const ang = (i / count) * Math.PI * 2 + sec * speed * dir;
+    const amp = t.fft ? t.fft[Math.min(t.fft.length - 1, 2 + i * 5)] / 255 : (0.25 + 0.15 * Math.sin(sec * 2 + i));
+    const rad = maxR * (0.22 + ring * 0.21) + amp * maxR * (0.09 + fb * 0.08);
+    const px = cx + Math.cos(ang) * rad * 1.14;
+    const py = cy + Math.sin(ang) * rad * 0.82;
+    const depth = 0.55 + 0.45 * Math.sin(ang);
+    const col = armCols[ring];
+    pts.push({ px, py, col, amp, depth, ring, ang, rad, dir });
+
+    // Velocity trail arc.
+    ctx.beginPath();
+    const trailArc = 0.36 * dir * (0.5 + speed);
+    for (let k = 0; k <= 6; k += 1) {
+      const ta = ang - trailArc * (k / 6);
+      const tx = cx + Math.cos(ta) * rad * 1.14;
+      const ty = cy + Math.sin(ta) * rad * 0.82;
+      if (k === 0) ctx.moveTo(tx, ty); else ctx.lineTo(tx, ty);
+    }
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.26 * depth;
+    ctx.lineWidth = Math.max(1.2, 3.2 * depth);
+    ctx.stroke();
+  }
+
+  // Constellation filaments linking neighboring rhythmic taps.
+  ctx.lineWidth = 1;
+  for (let i = 0; i < count; i += 2) {
+    const a = pts[i];
+    const b = pts[(i + 5) % count];
+    ctx.strokeStyle = a.col;
+    ctx.globalAlpha = 0.12 + a.amp * 0.24 * shimmer;
+    ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
+  }
+
+  // Radiant planet cores (fast radial gradient bloom — zero slow shadowBlur!).
+  for (let i = 0; i < count; i += 1) {
+    const p = pts[i];
+    const pr = Math.max(2.6, (w / 220) * (1.1 + p.amp * 1.9 + fb * 0.5) * p.depth);
+    const pg = ctx.createRadialGradient(p.px, p.py, 0.5, p.px, p.py, pr * 2.8);
+    pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.32, p.col); pg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.55 + p.amp * 0.45;
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.arc(p.px, p.py, pr * 2.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Central pulsar singularity core.
+  const coreR = Math.max(10, maxR * (0.14 + bass * 0.08 + kick * 0.06));
+  const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, coreR * 2.8);
+  cg.addColorStop(0, '#ffffff');
+  cg.addColorStop(0.22, '#ffe89c');
+  cg.addColorStop(0.50, 'rgba(255,105,82,0.52)');
+  cg.addColorStop(0.78, 'rgba(94,245,195,0.18)');
   cg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 1;
   ctx.fillStyle = cg;
-  ctx.beginPath();
-  ctx.arc(cx, cy, coreR * 2.1, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, coreR * 2.8, 0, Math.PI * 2); ctx.fill();
+
+  ctx.restore();
 }
 
 export function createInstance(context, options = {}) {

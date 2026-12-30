@@ -5,8 +5,8 @@
    BPM detection, XY Glass build/drop countdown, ECHO/ROLL/SWEEP/SING IT FX,
    live pyro/crowd one-shots, auto-vibe analyzer, and live set PCM WAV recording. */
 
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.1.0';
-import { RadioCatalogLoader } from './radio-loader.js?v=3.1.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.2.0';
+import { RadioCatalogLoader } from './radio-loader.js?v=3.2.0';
 
 const HANDOFF_DB_NAME = 'epstudio-dj-handoff';
 const HANDOFF_DB_VERSION = 1;
@@ -1113,8 +1113,8 @@ export class DJAudioEngine {
     if (!meta) return null;
     if (this.modRegistry.has(id)) return this.modRegistry.get(id);
     const [jsonRes, entry] = await Promise.all([
-      fetch(`/music/modules/${id}/module.json?v=3.1.0`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      import(`/music/modules/${id}/index.js?v=3.1.0`)
+      fetch(`/music/modules/${id}/module.json?v=3.2.0`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      import(`/music/modules/${id}/index.js?v=3.2.0`)
     ]);
     const rec = { meta, manifest: jsonRes, entry };
     this.modRegistry.set(id, rec);
@@ -1753,7 +1753,7 @@ export class DJAudioEngine {
   }
 
   setVibeOverride(vibe) {
-    this.vibeOverride = ['auto', 'rnb', 'edm', 'hiphop', 'rock', 'chill'].includes(vibe) ? vibe : 'auto';
+    this.vibeOverride = ['auto', 'country', 'rnb', 'edm', 'hiphop', 'rock', 'chill'].includes(vibe) ? vibe : 'auto';
   }
 
   pushCallout(text, color = '#61d5ce') {
@@ -2322,16 +2322,21 @@ export class DJAudioEngine {
     let effectiveHype = this.crowdHype;
     if (this.vibeOverride === 'rnb' || this.vibeOverride === 'chill') {
       effectiveHype = Math.min(this.crowdHype, 0.32);
+    } else if (this.vibeOverride === 'country') {
+      effectiveHype = Math.min(this.crowdHype, 0.52);
     } else if (this.vibeOverride === 'edm' || this.vibeOverride === 'rock') {
       effectiveHype = Math.max(this.crowdHype, this.playing ? 0.64 : 0.08);
     }
     effectiveHype = clamp(effectiveHype, 0, 1);
     this.crowdMood = effectiveHype < 0.30 ? 'chill' : (effectiveHype < 0.58 ? 'groove' : (effectiveHype < 0.82 ? 'hype' : 'peak'));
 
-    // Auto-Vibe classifier for lighting palette matched to real acoustic energy + BPM.
+    // Auto-Vibe classifier for lighting palette matched to real acoustic energy + BPM + style hints.
     if (this.trackSource !== 'demo' || this.vibeOverride === 'auto') {
       if (this.playing && rms > 0.04) {
-        if (effectiveHype < 0.32 && this.vocalRatio > 0.42) {
+        const titleAcoustic = /\b(country|acoustic|guitar|folk|nashville|whiskey|boots|highway|heartland|ballad|unplugged)\b/i.test(String(this.trackTitle || ''));
+        if (titleAcoustic || (this.bpm >= 74 && this.bpm <= 122 && this.vocalRatio > 0.48 && this.bassAvg < 0.50 && effectiveHype >= 0.22 && effectiveHype < 0.62 && high < 0.34)) {
+          this.autoVibe = 'country';
+        } else if (effectiveHype < 0.32 && this.vocalRatio > 0.42) {
           this.autoVibe = 'rnb';
         } else if (effectiveHype < 0.38 && this.bpm < 124) {
           this.autoVibe = 'chill';

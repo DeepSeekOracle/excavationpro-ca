@@ -1,9 +1,9 @@
-/* Excavationpro Studio v3.1.1 — Live DJ Show Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.1.1';
-import { DJStage3D } from './stage-3d.js?v=3.1.1';
-import { DJHudArc } from './hud-arc.js?v=3.1.1';
-import { AutoDJDirector } from './auto-dj.js?v=3.1.1';
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.1.1';
+/* Excavationpro Studio v3.2.0 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.2.0';
+import { DJStage3D } from './stage-3d.js?v=3.2.0';
+import { DJHudArc } from './hud-arc.js?v=3.2.0';
+import { AutoDJDirector } from './auto-dj.js?v=3.2.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.2.0';
 
 const $ = (id) => document.getElementById(id);
 

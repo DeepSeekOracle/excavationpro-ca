@@ -1,0 +1,16 @@
+Stage Dancer 3D Models — CC0 1.0 Universal (Public Domain)
+=================================================================
+
+Source repository:
+  https://github.com/mintdotgg/free-animated-3d-characters
+
+Files included:
+  - dancer-left.glb  (anime-gamer-girl.glb, ~18,872 tris, 20 motion clips)
+  - dancer-right.glb (glossy-white-android-robot.glb, ~19,662 tris, 20 motion clips)
+
+License:
+  CC0 1.0 Universal (Public Domain Dedication)
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+"Characters, motions and code are CC0, so you can use them in anything,
+also in what you sell, without credit."

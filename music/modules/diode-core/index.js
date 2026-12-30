@@ -14,54 +14,115 @@ export function renderVisual(ctx, w, h, t, params = {}) {
   const sag = clamp(params.sag ?? 36, 0, 100) / 100;
   const bass = t.bass || 0.28;
   const mid = t.mid || 0.24;
-  const rms = t.rms || 0.16;
-
-  const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-  bg.addColorStop(0, '#2a1c08');
-  bg.addColorStop(0.55, '#120a09');
-  bg.addColorStop(1, '#050408');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  const rms = t.rms || 0.18;
+  const kick = t.kickHit || 0;
 
   const cx = w * 0.5;
   const cy = h * 0.5;
   const maxR = Math.min(w, h) * 0.41;
 
-  // Dual glowing Lissajous hysteresis loops.
-  for (let loop = 0; loop < 2; loop += 1) {
-    ctx.save();
-    ctx.strokeStyle = loop === 0 ? '#ffe478' : '#ff6e54';
-    ctx.shadowColor = ctx.strokeStyle;
-    ctx.shadowBlur = 16 + drive * 16;
-    ctx.lineWidth = Math.max(2.2, w / 230);
-    ctx.globalAlpha = 0.55 + (loop === 0 ? rms : bass) * 0.42;
+  const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w, h) * 0.76);
+  bg.addColorStop(0, '#321c07');
+  bg.addColorStop(0.5, '#13090a');
+  bg.addColorStop(1, '#040307');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Expanding electromagnetic pulse rings.
+  for (let r = 0; r < 3; r += 1) {
+    const u = ((sec * 0.55 + r * 0.33) % 1);
+    ctx.strokeStyle = r % 2 === 0 ? '#ffe478' : '#ff6e54';
+    ctx.globalAlpha = (1 - u) * (0.24 + kick * 0.35 + bass * 0.16);
+    ctx.lineWidth = Math.max(1.5, (1 - u) * 5);
+    ctx.beginPath(); ctx.arc(cx, cy, u * maxR * 1.35, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // 3D-projected rotating harmonic plasma torus knot!
+  const rotY = sec * (0.48 + drive * 0.45);
+  const rotX = sec * 0.28 + sag * 0.6;
+  const cyA = Math.cos(rotY), syA = Math.sin(rotY);
+  const cxA = Math.cos(rotX), sxA = Math.sin(rotX);
+  const fov = maxR * 3.1;
+  ctx.beginPath();
+  const knotSteps = 128;
+  for (let i = 0; i <= knotSteps; i += 1) {
+    const u = (i / knotSteps) * Math.PI * 2;
+    const kr = maxR * (0.56 + 0.22 * Math.cos(3 * u) + bass * 0.08);
+    let x = kr * Math.cos(2 * u);
+    let y = kr * Math.sin(2 * u);
+    let z = maxR * 0.28 * Math.sin(3 * u);
+    let x1 = x * cyA + z * syA, z1 = -x * syA + z * cyA; x = x1; z = z1;
+    let y1 = y * cxA - z * sxA, z2 = y * sxA + z * cxA;
+    const sc = fov / (fov + z2 + maxR * 0.8);
+    const px = cx + x * sc, py = cy + y1 * sc;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = 'rgba(255,110,68,0.28)';
+  ctx.lineWidth = Math.max(9, maxR * 0.085);
+  ctx.stroke();
+  ctx.strokeStyle = '#ffda78';
+  ctx.lineWidth = Math.max(2, maxR * 0.018);
+  ctx.stroke();
+
+  // 3-layer chromatic Lissajous hysteresis loops driven by live timeWave!
+  const loopCols = ['#ffe882', '#ff7152', '#ffd1a8'];
+  for (let loop = 0; loop < 3; loop += 1) {
     ctx.beginPath();
     const steps = 96;
     for (let i = 0; i <= steps; i += 1) {
       const a = (i / steps) * Math.PI * 2;
       const wav = t.timeWave && t.timeWave.length ? t.timeWave[i % t.timeWave.length] * 0.55 : 0;
-      const sx = Math.sin(a * (2 + loop) + sec * (1.2 + drive * 1.4)) * (0.72 + drive * 0.28) + wav * 0.35;
-      const sy = Math.tanh((Math.sin(a * 3 + sec * 0.9 + loop) + sag * 0.45 * Math.cos(a)) * (1.2 + drive * 2.2));
-      const px = cx + sx * maxR * (0.85 + bass * 0.16);
+      const sx = Math.sin(a * (2 + (loop % 2)) + sec * (1.1 + drive * 1.2) + loop * 0.4) * (0.72 + drive * 0.25) + wav * 0.34;
+      const sy = Math.tanh((Math.sin(a * 3 + sec * 0.85 + loop * 1.1) + sag * 0.42 * Math.cos(a)) * (1.2 + drive * 2.0));
+      const px = cx + sx * maxR * (0.86 + bass * 0.14);
       const py = cy + sy * maxR * (0.78 + mid * 0.16);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
+    ctx.strokeStyle = loopCols[loop];
+    ctx.globalAlpha = 0.22 + rms * 0.25;
+    ctx.lineWidth = Math.max(5, w / 220);
     ctx.stroke();
-    ctx.restore();
+    ctx.globalAlpha = 0.78;
+    ctx.lineWidth = Math.max(1.5, w / 480);
+    ctx.stroke();
   }
 
-  // Hot incandescent diode plasma core.
-  const cr = maxR * (0.16 + drive * 0.1 + bass * 0.08);
-  const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, cr * 2.4);
-  cg.addColorStop(0, '#fff9d6');
-  cg.addColorStop(0.35, '#ffe478');
-  cg.addColorStop(0.7, 'rgba(255, 110, 68, 0.32)');
+  // High-voltage jagged electric plasma arcs crackling across the core on kicks/snares!
+  const arcCount = kick > 0.35 || drive > 0.5 ? 4 : 2;
+  for (let ar = 0; ar < arcCount; ar += 1) {
+    const a0 = sec * 2.3 + ar * (Math.PI * 2 / arcCount);
+    const a1 = a0 + 1.8 + Math.sin(sec * 7 + ar) * 0.7;
+    const x0 = cx + Math.cos(a0) * maxR * 0.18, y0 = cy + Math.sin(a0) * maxR * 0.18;
+    const x1 = cx + Math.cos(a1) * maxR * 0.82, y1 = cy + Math.sin(a1) * maxR * 0.82;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    for (let s = 1; s < 8; s += 1) {
+      const f = s / 8;
+      const jit = Math.sin(sec * 42 + s * 7.3 + ar * 13) * maxR * (0.09 + kick * 0.08 + drive * 0.06);
+      ctx.lineTo(x0 + (x1 - x0) * f + jit, y0 + (y1 - y0) * f - jit * 0.7);
+    }
+    ctx.lineTo(x1, y1);
+    ctx.strokeStyle = '#fff9d6';
+    ctx.globalAlpha = 0.45 + kick * 0.45;
+    ctx.lineWidth = Math.max(1.4, w / 520);
+    ctx.stroke();
+  }
+
+  // Incandescent diode plasma core.
+  const cr = maxR * (0.17 + drive * 0.09 + bass * 0.08 + kick * 0.06);
+  const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, cr * 2.6);
+  cg.addColorStop(0, '#ffffff');
+  cg.addColorStop(0.28, '#ffe478');
+  cg.addColorStop(0.62, 'rgba(255,106,58,0.42)');
   cg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 1;
   ctx.fillStyle = cg;
-  ctx.beginPath();
-  ctx.arc(cx, cy, cr * 2.4, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, cr * 2.6, 0, Math.PI * 2); ctx.fill();
+
+  ctx.restore();
 }
 
 export function createInstance(context, options = {}) {
