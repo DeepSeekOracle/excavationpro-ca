@@ -1,10 +1,10 @@
-/* Excavationpro Studio v3.5.0 — Live DJ Show Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.5.0';
-import { DJStage3D } from './stage-3d.js?v=3.5.0';
-import { DJHudArc } from './hud-arc.js?v=3.5.0';
-import { AutoDJDirector } from './auto-dj.js?v=3.5.0';
-import { LygoTvFeed } from './lygo-tv-feed.js?v=3.5.0';
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.5.0';
+/* Excavationpro Studio v3.7.0 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.7.0';
+import { DJStage3D } from './stage-3d.js?v=3.7.0';
+import { DJHudArc } from './hud-arc.js?v=3.7.0';
+import { AutoDJDirector } from './auto-dj.js?v=3.7.0';
+import { LygoTvFeed } from './lygo-tv-feed.js?v=3.7.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.7.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -164,8 +164,8 @@ let curLookPitch = 0;
 let entered = false;
 let lastTelemetry = null;
 let activeDragPad = null;
-const CAM_ORDER = ['stage', 'drone', 'crane', 'rail', 'wide', 'pov', 'module'];
-const CAM_LABELS = { stage: 'Stage', drone: 'Drone', crane: 'Crane', rail: 'Rail', pov: 'POV', wide: 'Wide', module: 'Module' };
+const CAM_ORDER = ['stage', 'band', 'drone', 'crane', 'rail', 'wide', 'pov', 'module'];
+const CAM_LABELS = { stage: 'Stage', band: 'Band', drone: 'Drone', crane: 'Crane', rail: 'Rail', pov: 'POV', wide: 'Wide', module: 'Module' };
 let cameraMode = 'stage';
 let railCollapsed = false;
 
@@ -362,7 +362,11 @@ function syncRecordingUi(payload) {
 function tick() {
   const t = engine.getTelemetry();
   lastTelemetry = t;
-  if (autoDj) autoDj.tick(t);
+  if (autoDj) {
+    autoDj.tick(t);
+    t.showSection = autoDj.section;
+    t.lightingCue = autoDj.lightingCue;
+  }
   if (cameraMode === 'module' && moduleCtx && els.moduleCanvas) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = els.moduleCanvas.width / dpr;
@@ -398,9 +402,12 @@ function tick() {
   // Update minimal top-left DOM HUD gently.
   if (els.vibeBadge) els.vibeBadge.textContent = String(t.vibe).toUpperCase();
   if (els.moodBadge && t.crowdMood) {
-    const mood = String(t.crowdMood).toLowerCase();
-    els.moodBadge.textContent = mood.toUpperCase();
-    els.moodBadge.dataset.mood = mood;
+    const sec = t.showSection;
+    const pillKey = (sec === 'drop' || sec === 'buildup' || sec === 'breakdown')
+      ? (sec === 'buildup' ? 'build' : sec)
+      : String(t.crowdMood).toLowerCase();
+    els.moodBadge.textContent = pillKey.toUpperCase();
+    els.moodBadge.dataset.mood = pillKey;
   }
   const pct = Math.round(t.crowdEnergy * 100);
   if (els.crowdPct) els.crowdPct.textContent = `${pct}%`;
@@ -474,7 +481,14 @@ async function boot() {
     getCameraMode: () => cameraMode,
     onModulePick: (id, mix) => { engine.setVisualModule(id, null, mix).catch(() => {}); },
     onCamPick: (cam) => setCameraMode(cam),
-    onAccent: (pad) => { engine.triggerPad(pad); stage?.triggerHandPad(pad); },
+    onAccent: (pad) => { engine.triggerVisualAccent(pad); },
+    onShowCue: (cue) => {
+      if (!cue) return;
+      if (cue.type === 'auto-drop') {
+        engine.triggerVisualAccent(cue.peak ? 'drop-visual' : 'co2');
+      }
+      stage?.triggerShowCue(cue);
+    },
     onXY: (x, y) => engine.setVisualModuleXY(x, y)
   });
 
@@ -1026,6 +1040,7 @@ window.__EP_DJ_STAGE__ = {
     cameraMode,
     railCollapsed,
     autoDjEnabled: autoDj ? autoDj.enabled : false,
+    showDirector: autoDj ? autoDj.getState() : null,
     visualModule: engine.getVisualModuleState().id,
     meta: engine.getMeta(),
     telemetry: lastTelemetry ? {
@@ -1045,6 +1060,7 @@ window.__EP_DJ_STAGE__ = {
       snarePulseId: lastTelemetry.snarePulseId,
       timeSinceKick: lastTelemetry.timeSinceKick,
       energyAvg: lastTelemetry.energyAvg,
+      waveEnergy: lastTelemetry.waveEnergy,
       crowdEnergy: lastTelemetry.crowdEnergy,
       crowdHype: lastTelemetry.crowdHype,
       crowdMood: lastTelemetry.crowdMood,
@@ -1067,6 +1083,11 @@ window.__EP_DJ_STAGE__ = {
   setGlassPad: (down, x, y) => engine.setGlassPad(down, x, y),
   forceTension: (v) => { engine.tension = v; engine.dropState = 'build'; engine.fx.glassDown = true; },
   triggerDropHit: () => engine.triggerDropHit(),
+  triggerShowCue: (cue) => {
+    if (!cue) return;
+    if (cue.type === 'auto-drop') engine.triggerVisualAccent(cue.peak ? 'drop-visual' : 'co2');
+    stage?.triggerShowCue(cue);
+  },
   setSingIt: (on) => engine.setSingIt(on),
   triggerPad: (id) => { engine.triggerPad(id); stage?.triggerHandPad(id); },
   setFx: (fx, on) => {

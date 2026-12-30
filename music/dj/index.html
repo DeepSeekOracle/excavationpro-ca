@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#070a14">
   <title>Excavationpro Live DJ Stage — 3D Crowd &amp; Festival Booth</title>
   <meta name="description" content="First-person 3D WebGL festival DJ stage connected to Excavationpro Studio. Play your unmuted studio tracks or any audio file live for a reactive 80,000-person crowd.">
-  <link rel="stylesheet" href="/music/dj/dj.css?v=3.5.0">
+  <link rel="stylesheet" href="/music/dj/dj.css?v=3.7.0">
 </head>
 <body>
   <div class="dj-root" id="djRoot">
@@ -242,6 +242,7 @@
             <label for="djCamSelect">Camera</label>
             <select id="djCamSelect">
               <option value="stage" selected>Stage (Full DJ &amp; Rig)</option>
+              <option value="band">Live Band Stage (DJ + Band)</option>
               <option value="drone">Crowd Drone (Orbit Stage)</option>
               <option value="crane">Stage Crane (3/4 Sweep)</option>
               <option value="rail">Front-Row Crowd (Pit)</option>
@@ -314,6 +315,6 @@
     <div class="dj-toast" id="djToast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="/music/dj/dj-main.js?v=3.5.0"></script>
+  <script type="module" src="/music/dj/dj-main.js?v=3.7.0"></script>
 </body>
 </html>

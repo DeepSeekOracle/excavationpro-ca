@@ -105,6 +105,9 @@ html, body {
 .dj-mood-pill[data-mood="groove"] { border-color: rgba(94, 245, 213, 0.48); background: rgba(94, 245, 213, 0.14); color: #7fffe3; }
 .dj-mood-pill[data-mood="hype"] { border-color: rgba(255, 207, 92, 0.58); background: rgba(255, 207, 92, 0.18); color: #ffe08a; }
 .dj-mood-pill[data-mood="peak"] { border-color: rgba(255, 102, 71, 0.68); background: rgba(255, 92, 56, 0.22); color: #ffad96; }
+.dj-mood-pill[data-mood="build"] { border-color: rgba(255, 207, 92, 0.72); background: rgba(255, 196, 61, 0.24); color: #ffe7a1; }
+.dj-mood-pill[data-mood="drop"] { border-color: rgba(56, 232, 255, 0.82); background: rgba(56, 232, 255, 0.26); color: #ffffff; }
+.dj-mood-pill[data-mood="breakdown"] { border-color: rgba(186, 152, 255, 0.58); background: rgba(154, 118, 255, 0.18); color: #dfd0ff; }
 .dj-pill-btn.active {
   border-color: rgba(56, 232, 255, 0.65);
   background: rgba(56, 232, 255, 0.18);

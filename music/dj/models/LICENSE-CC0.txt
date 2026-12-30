@@ -1,16 +1,25 @@
-Stage Dancer 3D Models — CC0 1.0 Universal (Public Domain)
+Stage Dancer, Live Band & Instrument 3D Models — Open Licenses
 =================================================================
 
-Source repository:
-  https://github.com/mintdotgg/free-animated-3d-characters
+1. Stage Dancers & Band Performers — CC0 1.0 Universal (Public Domain)
+   Source: https://github.com/mintdotgg/free-animated-3d-characters
+   - dancer-left.glb   (anime-gamer-girl.glb, ~18,872 tris, 20 motion clips)
+   - dancer-right.glb  (glossy-white-android-robot.glb, ~19,662 tris, 20 motion clips)
+   - band-drummer.glb  (humanoid-robot.glb, ~19,100 tris, 20 motion clips incl. drumming)
+   - band-guitarist.glb (samurai-warrior-character.glb, ~19,434 tris, 20 motion clips incl. guitar-playing)
+   License: CC0 1.0 Universal (Public Domain Dedication)
+   https://creativecommons.org/publicdomain/zero/1.0/
 
-Files included:
-  - dancer-left.glb  (anime-gamer-girl.glb, ~18,872 tris, 20 motion clips)
-  - dancer-right.glb (glossy-white-android-robot.glb, ~19,662 tris, 20 motion clips)
+2. Stage Instruments — CC0 1.0 Universal (Public Domain)
+   Source: https://kernelcad.com/catalog/music/
+   - inst-drum-kit.glb  (drum-kit-concert.glb, 22 individually named meshes)
+   - inst-guitar.glb    (electric-guitar-concert.glb, 8 individually named meshes)
+   - inst-mic-stand.glb (microphone-stand-concert.glb, 9 individually named meshes)
+   License: CC0 1.0 Universal (Public Domain Dedication)
+   https://creativecommons.org/publicdomain/zero/1.0/
 
-License:
-  CC0 1.0 Universal (Public Domain Dedication)
-  https://creativecommons.org/publicdomain/zero/1.0/
-
-"Characters, motions and code are CC0, so you can use them in anything,
-also in what you sell, without credit."
+3. Lead Singer Avatar — MIT License (Three.js Examples)
+   Source: https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/readyplayer.me.glb
+   - band-singer.glb (readyplayer.me.glb, rigged humanoid + mouthOpen/mouthSmile morphs)
+   License: MIT License (Three.js / Ready Player Me sample asset)
+   https://github.com/mrdoob/three.js/blob/dev/LICENSE

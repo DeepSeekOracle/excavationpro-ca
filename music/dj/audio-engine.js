@@ -672,6 +672,7 @@ export class DJAudioEngine {
     this.curKickPunch = 0;
     this.curTimeSinceKick = 99;
     this.curEffectiveHype = 0.08;
+    this.waveEnergy = 0;
 
     // Recording.
     this.recording = false;
@@ -1629,6 +1630,7 @@ export class DJAudioEngine {
     this.lastSnareAt = 0;
     this.lastDrumAt = 0;
     this.dropBoostUntil = 0;
+    this.waveEnergy = 0;
     this.kickWarmupSamples = 12;
   }
 
@@ -2241,6 +2243,23 @@ export class DJAudioEngine {
     this.emit('pad', { id });
   }
 
+  // Silent visual-only FX accents for autonomous Show Director cues (ZERO audio disruption!).
+  triggerVisualAccent(kind = 'co2') {
+    if (kind === 'co2') {
+      this.co2Amount = Math.max(this.co2Amount, 0.88);
+    } else if (kind === 'fire') {
+      this.fireAmount = Math.max(this.fireAmount, 0.78);
+    } else if (kind === 'shockwave') {
+      this.shockwaveAmount = Math.max(this.shockwaveAmount, 0.85);
+    } else if (kind === 'drop-visual') {
+      this.co2Amount = Math.max(this.co2Amount, 0.92);
+      this.shockwaveAmount = Math.max(this.shockwaveAmount, 0.82);
+      if (this.curEffectiveHype >= 0.72) {
+        this.fireAmount = Math.max(this.fireAmount, 0.72);
+      }
+    }
+  }
+
   // ---- Recording ----
   startRecording() {
     if (!this.initialized) return false;
@@ -2532,6 +2551,12 @@ export class DJAudioEngine {
       }
     }
 
+    // Smooth continuous musical waveform envelope (melodic + vocal + percussive energy).
+    const rawWave = (this.playing && this.audioActive > 0.12)
+      ? clamp(rms * 0.52 + bass * 0.22 + vocal * 0.24 + lowMid * 0.18, 0, 1)
+      : 0;
+    this.waveEnergy += (rawWave - this.waveEnergy) * expAlpha(rawWave > this.waveEnergy ? 3.5 : 2.2);
+
     // Strictly beat- & audio-gated crowd physics drives!
     const beatJumpGate = clamp((this.beatPresence - 0.38) / 0.36, 0, 1) * clamp((this.audioActive - 0.20) / 0.28, 0, 1);
     const targetJump = (!this.playing || this.fx.singIt || this.dropState === 'wait' || beatJumpGate <= 0.01)
@@ -2660,6 +2685,9 @@ export class DJAudioEngine {
       snarePulseId: this.snarePulseId,
       timeSinceKick: timeSinceKickSec,
       energyAvg: this.energyAvg,
+      waveEnergy: this.waveEnergy,
+      rmsSlow: this.rmsSlow,
+      rmsMed: this.rmsMed,
       vocalRatio: this.vocalRatio,
       jumpDrive: this.jumpDrive,
       swayDrive: this.swayDrive,
