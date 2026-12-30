@@ -1,9 +1,10 @@
-/* Excavationpro Studio v3.2.2 — Live DJ Show Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.2.2';
-import { DJStage3D } from './stage-3d.js?v=3.2.2';
-import { DJHudArc } from './hud-arc.js?v=3.2.2';
-import { AutoDJDirector } from './auto-dj.js?v=3.2.2';
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.2.2';
+/* Excavationpro Studio v3.3.0 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.3.0';
+import { DJStage3D } from './stage-3d.js?v=3.3.0';
+import { DJHudArc } from './hud-arc.js?v=3.3.0';
+import { AutoDJDirector } from './auto-dj.js?v=3.3.0';
+import { LygoTvFeed } from './lygo-tv-feed.js?v=3.3.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.3.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -81,6 +82,10 @@ const els = {
   padBuildDrop: $('djPadBuildDrop'),
   padSingIt: $('djPadSingIt'),
   vibeSelect: $('djVibeSelect'),
+  screenModeSelect: $('djScreenModeSelect'),
+  nextTvBtn: $('djNextTvBtn'),
+  nextVisBtn: $('djNextVisBtn'),
+  tvStatus: $('djTvStatus'),
   reducedFlashToggle: $('djReducedFlashToggle'),
   recBtn: $('djRecBtn'),
   downloadWavBtn: $('djDownloadWavBtn'),
@@ -120,6 +125,7 @@ const engine = new DJAudioEngine({
 });
 
 let autoDj = null;
+let tvFeed = null;
 let moduleCtx = null;
 let draggingModule = false;
 let lastNonModuleCam = 'stage';
@@ -396,9 +402,28 @@ async function handleAudioFile(file) {
   }
 }
 
+function syncTvUi(tvSt) {
+  if (!els.tvStatus) return;
+  const st = tvSt || (tvFeed ? tvFeed.getState() : null);
+  if (!st) return;
+  const link = '<a href="/sources/" target="_blank" rel="noopener noreferrer">LYGO TV Portal ↗</a>';
+  if (st.active && st.channelTitle) {
+    const safeTitle = String(st.channelTitle).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    els.tvStatus.innerHTML = `ON AIR (Silent): <strong>${safeTitle}</strong> · ${link}`;
+  } else if (st.status === 'tuning' || st.status === 'loading-catalog') {
+    els.tvStatus.innerHTML = `Tuning silent LYGO TV… (${st.poolSize} ch ready) · ${link}`;
+  } else if (st.mode === 'visuals') {
+    els.tvStatus.innerHTML = `Screens: Concert Visualizers Only · ${link}`;
+  } else {
+    els.tvStatus.innerHTML = `Screens: Auto Mix (${st.poolSize ? `${st.poolSize} ch loaded` : 'visuals active'}) · ${link}`;
+  }
+}
+
 async function boot() {
   stage = new DJStage3D(els.stageCanvas, { reducedFlash: false, density: 'high' });
   hud = new DJHudArc(els.hudCanvas);
+  tvFeed = new LygoTvFeed({ mode: 'mix', onChange: (st) => syncTvUi(st) });
+  stage.setTvFeed(tvFeed);
   if (els.moduleCanvas) moduleCtx = els.moduleCanvas.getContext('2d');
   renderModulePills();
   resizeModuleCanvas();
@@ -481,6 +506,7 @@ function bindEvents() {
     entered = true;
     els.startOverlay.hidden = true;
     await engine.init(true);
+    tvFeed?.start();
     if (engine.trackSource === 'radio') {
       await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', startSha: engine.radioCurrentTrack?.sha256 || null, autoPlay: true, fromGesture: true });
     } else {
@@ -502,6 +528,7 @@ function bindEvents() {
     entered = true;
     els.startOverlay.hidden = true;
     await engine.init(true);
+    tvFeed?.start();
     showToast('Tuning into Endless Hugging Face Radio…', 2600);
     await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', startSha: engine.radioCurrentTrack?.sha256 || null, autoPlay: true, fromGesture: true });
     syncMetaUi();
@@ -511,7 +538,7 @@ function bindEvents() {
   // Drawer, Camera, Full-Screen Module & Endless Radio Controls.
   els.controlsTabBtn.addEventListener('click', () => setDrawerOpen(!drawerOpen));
   els.drawerClose.addEventListener('click', () => setDrawerOpen(false));
-  els.playPill.addEventListener('click', async () => { await engine.init(true); entered = true; els.startOverlay.hidden = true; engine.togglePlay(); });
+  els.playPill.addEventListener('click', async () => { await engine.init(true); tvFeed?.start(); entered = true; els.startOverlay.hidden = true; engine.togglePlay(); });
   els.fullscreenBtn.addEventListener('click', toggleFullscreen);
   els.modulePill?.addEventListener('click', () => {
     autoDj?.notifyManualInteraction();
@@ -584,6 +611,7 @@ function bindEvents() {
     entered = true;
     els.startOverlay.hidden = true;
     await engine.init(true);
+    tvFeed?.start();
     showToast('Starting Endless Radio DJ Show…', 2400);
     await engine.startRadioMode({ filter: els.radioFilterSel?.value || 'music', autoPlay: true, fromGesture: true });
     syncMetaUi();
@@ -731,6 +759,26 @@ function bindEvents() {
 
   // Show settings.
   els.vibeSelect.addEventListener('change', (e) => engine.setVibeOverride(e.target.value));
+  els.screenModeSelect?.addEventListener('change', (e) => {
+    const mode = e.target.value;
+    tvFeed?.start();
+    tvFeed?.setMode(mode);
+    showToast(mode === 'tv' ? 'Screens: LYGO TV Live (Silent)' : (mode === 'visuals' ? 'Screens: Visualizers Only' : 'Screens: Auto Mix (Visuals + LYGO TV)'), 2200);
+  });
+  els.nextTvBtn?.addEventListener('click', async () => {
+    tvFeed?.start();
+    if (els.screenModeSelect && els.screenModeSelect.value === 'visuals') els.screenModeSelect.value = 'mix';
+    const ch = await tvFeed?.nextChannel();
+    if (ch) showToast(`Tuning silent TV: ${ch.title}`, 2200);
+  });
+  els.nextVisBtn?.addEventListener('click', () => {
+    if (tvFeed && tvFeed.mode === 'tv') {
+      tvFeed.setMode('mix');
+      if (els.screenModeSelect) els.screenModeSelect.value = 'mix';
+    }
+    const vis = stage?.nextWallVisualizer();
+    if (vis) showToast(`Screen visual: ${vis.name}`, 2000);
+  });
   els.reducedFlashToggle.addEventListener('change', (e) => setReducedFlash(e.target.checked));
 
   // Recording.
@@ -977,6 +1025,9 @@ window.__EP_DJ_STAGE__ = {
   setVisualModule: (id, mix) => engine.setVisualModule(id, null, mix),
   setWallVisualizer: (v) => stage ? stage.setWallVisualizer(v) : null,
   getWallVisualizers: () => stage ? stage.getWallVisualizers() : [],
+  setScreenMode: (m) => { tvFeed?.start(); tvFeed?.setMode(m); if (els.screenModeSelect) els.screenModeSelect.value = m; },
+  nextTvChannel: () => { tvFeed?.start(); return tvFeed?.nextChannel(); },
+  getTvState: () => tvFeed ? tvFeed.getState() : null,
   setMoonPhase: (p) => { if (stage) stage.setMoonPhase(p); },
   triggerFirework: () => { if (stage) stage.spawnFireworkBurst(); },
   setAutoDj: (on) => { if (autoDj) { autoDj.setEnabled(on); if (els.autoDjToggle) els.autoDjToggle.checked = !!on; } },

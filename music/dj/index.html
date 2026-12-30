@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#070a14">
   <title>Excavationpro Live DJ Stage — 3D Crowd &amp; Festival Booth</title>
   <meta name="description" content="First-person 3D WebGL festival DJ stage connected to Excavationpro Studio. Play your unmuted studio tracks or any audio file live for a reactive 80,000-person crowd.">
-  <link rel="stylesheet" href="/music/dj/dj.css?v=3.2.2">
+  <link rel="stylesheet" href="/music/dj/dj.css?v=3.3.0">
 </head>
 <body>
   <div class="dj-root" id="djRoot">
@@ -261,6 +261,19 @@
               <option value="chill">Chill / Sunset Lights</option>
             </select>
           </div>
+          <div class="dj-field-row">
+            <label for="djScreenModeSelect">Screens</label>
+            <select id="djScreenModeSelect">
+              <option value="mix" selected>Auto Mix (Visuals + LYGO TV Silent)</option>
+              <option value="tv">LYGO TV Live Channels (Silent)</option>
+              <option value="visuals">Concert Visualizers Only</option>
+            </select>
+          </div>
+          <div class="dj-btn-row">
+            <button type="button" class="dj-btn sm" id="djNextTvBtn">Next TV Ch</button>
+            <button type="button" class="dj-btn sm" id="djNextVisBtn">Next Visual</button>
+          </div>
+          <p class="dj-status-note" id="djTvStatus">Screens: Auto Mix · <a href="/sources/" target="_blank" rel="noopener noreferrer">LYGO TV Portal ↗</a></p>
           <label class="dj-toggle-row">
             <input type="checkbox" id="djReducedFlashToggle">
             <span>Reduced flashing lights</span>
@@ -284,6 +297,6 @@
     <div class="dj-toast" id="djToast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="/music/dj/dj-main.js?v=3.2.2"></script>
+  <script type="module" src="/music/dj/dj-main.js?v=3.3.0"></script>
 </body>
 </html>

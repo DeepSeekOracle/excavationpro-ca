@@ -1036,6 +1036,9 @@ export class DJStage3D {
     this.lastDropSeen = null;
     this.wallVisIdx = 0;
     this.lastWallTrackKey = '';
+    this.tvFeed = null;
+    this.tvBlend = 0;
+    this.tvState = { mode: 'mix', active: false, channelTitle: '', channelUrl: '', poolSize: 0, status: 'idle', muted: true };
     this.nextRareFireworkAt = performance.now() + 26000 + Math.random() * 24000;
     this.moonStartMs = performance.now();
     this.moonPhaseOffset = 0.26;
@@ -3834,6 +3837,10 @@ export class DJStage3D {
     this.activeModuleMeta = modMeta || null;
   }
 
+  setTvFeed(feed) {
+    this.tvFeed = feed || null;
+  }
+
   triggerHandPad(id) {
     const p = this.padMeshes[id];
     if (!p) return;
@@ -3950,8 +3957,8 @@ export class DJStage3D {
     }
   }
 
-  // ---- Dynamic Canvas Textures (3 Big Concert LED Screens — 8 Rotating Visualizers) ----
-  redrawWalls(t, pal) {
+  // ---- Dynamic Canvas Textures (3 Big Concert LED Screens — 8 Rotating Visualizers + Live Silent LYGO TV) ----
+  redrawWalls(t, pal, tvSnap = null) {
     const ctx = this.wallCtx;
     const W = 768, H = 768;
     const sec = (t.time || 0) * 0.001;
@@ -3977,9 +3984,13 @@ export class DJStage3D {
     const colB = isGold ? '#ff8b3d' : pal.cssSecondary;
     const colC = pal.cssAccent || '#ffffff';
 
+    const hasTvFrame = this.tvBlend > 0.01 && tvSnap && tvSnap.video && tvSnap.video.readyState >= 2 && tvSnap.video.videoWidth > 0;
+    const drawVisualizerBase = !(hasTvFrame && this.tvBlend >= 0.99);
+
     ctx.save();
-    ctx.fillStyle = '#050712';
-    ctx.fillRect(0, 0, W, H);
+    if (drawVisualizerBase) {
+      ctx.fillStyle = '#050712';
+      ctx.fillRect(0, 0, W, H);
 
     if (vis.id === 'neon-prism-tunnel') {
       // 14 depth-projected rotating glowing hexagonal/octagonal tunnel frames + radial kick beams.
@@ -4347,49 +4358,138 @@ export class DJStage3D {
     }
 
     // Crisp translucent center band so track typography reads sharply on EVERY visualizer!
-    const band = ctx.createLinearGradient(0, H * 0.28, 0, H * 0.80);
-    band.addColorStop(0, 'rgba(4,6,14,0)');
-    band.addColorStop(0.28, 'rgba(4,6,14,0.58)');
-    band.addColorStop(0.72, 'rgba(4,6,14,0.62)');
-    band.addColorStop(1, 'rgba(4,6,14,0)');
-    ctx.fillStyle = band;
-    ctx.fillRect(0, H * 0.28, W, H * 0.52);
+      const band = ctx.createLinearGradient(0, H * 0.28, 0, H * 0.80);
+      band.addColorStop(0, 'rgba(4,6,14,0)');
+      band.addColorStop(0.28, 'rgba(4,6,14,0.58)');
+      band.addColorStop(0.72, 'rgba(4,6,14,0.62)');
+      band.addColorStop(1, 'rgba(4,6,14,0)');
+      ctx.fillStyle = band;
+      ctx.fillRect(0, H * 0.28, W, H * 0.52);
 
-    let text = 'LIVE';
-    if (t.dropState === 'wait') text = 'WAIT';
-    else if (t.lastDropResult) text = t.lastDropResult.label;
-    else if (t.singIt) text = 'SING';
-    else if (t.fireAmount > 0.45) text = 'FIRE';
-    else if (t.dropState === 'build') text = 'BUILD';
-    else {
-      const cleanWords = String(t.trackTitle || 'LIVE').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
-      const pick = cleanWords.length > 1 && /^\d+$/.test(cleanWords[0]) ? cleanWords[1] : (cleanWords[0] || 'LIVE');
-      text = pick.slice(0, 10);
-    }
-    const fontSize = text.length <= 5 ? 124 : (text.length <= 7 ? 98 : 80);
-    ctx.font = `900 ${fontSize}px ui-sans-serif, system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = isGold ? '#ffd15c' : pal.cssPrimary;
-    ctx.lineWidth = 10;
-    ctx.strokeText(text, W / 2, H * 0.44);
-    ctx.fillText(text, W / 2, H * 0.44);
+      let text = 'LIVE';
+      if (t.dropState === 'wait') text = 'WAIT';
+      else if (t.lastDropResult) text = t.lastDropResult.label;
+      else if (t.singIt) text = 'SING';
+      else if (t.fireAmount > 0.45) text = 'FIRE';
+      else if (t.dropState === 'build') text = 'BUILD';
+      else {
+        const cleanWords = String(t.trackTitle || 'LIVE').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+        const pick = cleanWords.length > 1 && /^\d+$/.test(cleanWords[0]) ? cleanWords[1] : (cleanWords[0] || 'LIVE');
+        text = pick.slice(0, 10);
+      }
+      const fontSize = text.length <= 5 ? 124 : (text.length <= 7 ? 98 : 80);
+      ctx.font = `900 ${fontSize}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = isGold ? '#ffd15c' : pal.cssPrimary;
+      ctx.lineWidth = 10;
+      ctx.strokeText(text, W / 2, H * 0.44);
+      ctx.fillText(text, W / 2, H * 0.44);
 
-    ctx.font = '800 34px ui-monospace, monospace';
-    ctx.fillStyle = pal.cssAccent;
-    ctx.fillText(`${Math.round(t.bpm)} BPM`, W / 2, H * 0.585);
-    ctx.font = '800 22px ui-monospace, monospace';
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fillText('EXCAVATIONPRO', W / 2, H * 0.66);
-    ctx.font = '700 18px ui-monospace, monospace';
-    ctx.fillStyle = colA;
-    ctx.fillText(`SCREEN · ${vis.name.toUpperCase()}`, W / 2, H * 0.72);
-    if (this.activeModuleMeta && this.activeModuleMeta.name) {
-      ctx.font = '700 16px ui-monospace, monospace';
-      ctx.fillStyle = this.activeModuleMeta.accent || '#38e8ff';
-      ctx.fillText(`FX · ${this.activeModuleMeta.name.toUpperCase()}`, W / 2, H * 0.77);
+      ctx.font = '800 34px ui-monospace, monospace';
+      ctx.fillStyle = pal.cssAccent;
+      ctx.fillText(`${Math.round(t.bpm)} BPM`, W / 2, H * 0.585);
+      ctx.font = '800 22px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillText('EXCAVATIONPRO', W / 2, H * 0.66);
+      ctx.font = '700 18px ui-monospace, monospace';
+      ctx.fillStyle = colA;
+      ctx.fillText(`SCREEN · ${vis.name.toUpperCase()}`, W / 2, H * 0.72);
+      if (this.activeModuleMeta && this.activeModuleMeta.name) {
+        ctx.font = '700 16px ui-monospace, monospace';
+        ctx.fillStyle = this.activeModuleMeta.accent || '#38e8ff';
+        ctx.fillText(`FX · ${this.activeModuleMeta.name.toUpperCase()}`, W / 2, H * 0.77);
+      }
     }
+
+    // Live silent LYGO TV broadcast layer (smooth crossfade with concert framing & bottom broadcast strip!).
+    if (hasTvFrame) {
+      try {
+        const vid = tvSnap.video;
+        const vw = vid.videoWidth;
+        const vh = vid.videoHeight;
+        // Aspect-ratio "cover" crop so 16:9 TV video fills the 768x768 LED walls cleanly.
+        const vAspect = vw / Math.max(1, vh);
+        const cAspect = W / H;
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (vAspect > cAspect) {
+          sw = vh * cAspect;
+          sx = (vw - sw) * 0.5;
+        } else {
+          sh = vw / cAspect;
+          sy = (vh - sh) * 0.5;
+        }
+        ctx.globalAlpha = clamp(this.tvBlend, 0, 1);
+        ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, W, H);
+
+        // Subtle concert-stage vignette blending LED frame into dark festival arena.
+        const vigT = ctx.createLinearGradient(0, 0, 0, 96);
+        vigT.addColorStop(0, 'rgba(4,6,14,0.68)');
+        vigT.addColorStop(1, 'rgba(4,6,14,0)');
+        ctx.fillStyle = vigT;
+        ctx.fillRect(0, 0, W, 96);
+
+        const vigB = ctx.createLinearGradient(0, H - 120, 0, H);
+        vigB.addColorStop(0, 'rgba(4,6,14,0)');
+        vigB.addColorStop(1, 'rgba(4,6,14,0.88)');
+        ctx.fillStyle = vigB;
+        ctx.fillRect(0, H - 120, W, 120);
+
+        // Beat-reactive glowing outer border around the TV screen.
+        ctx.strokeStyle = isGold ? '#ffcf54' : colA;
+        ctx.lineWidth = 8 + t.kickHit * 8;
+        ctx.strokeRect(4, 4, W - 8, H - 8);
+
+        // Sleek bottom broadcast strip: ● LYGO TV | Channel Title | SILENT | Song & BPM.
+        const barY = H - 72;
+        ctx.fillStyle = 'rgba(5, 9, 20, 0.84)';
+        ctx.fillRect(14, barY, W - 28, 56);
+        ctx.strokeStyle = colA;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(14, barY, W - 28, 56);
+
+        // Glowing LIVE pill.
+        ctx.fillStyle = '#ff3b5c';
+        ctx.beginPath(); ctx.arc(38, barY + 28, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 18px ui-monospace, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('LYGO TV', 54, barY + 28);
+
+        const chName = String(tvSnap.channel?.title || 'LIVE CHANNEL').slice(0, 26);
+        ctx.fillStyle = colC;
+        ctx.font = '700 18px ui-sans-serif, system-ui, sans-serif';
+        ctx.fillText(`|  ${chName}`, 144, barY + 28);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(200,225,255,0.85)';
+        ctx.font = '700 14px ui-monospace, monospace';
+        const trackShort = String(t.trackTitle || 'LIVE').slice(0, 14).toUpperCase();
+        ctx.fillText(`SILENT · ${trackShort} · ${Math.round(t.bpm)} BPM`, W - 28, barY + 28);
+
+        // Preserve urgent gameplay cues cleanly over live TV without hiding the music video.
+        const cueWord = t.dropState === 'wait'
+          ? 'WAIT'
+          : (t.lastDropResult
+            ? t.lastDropResult.label
+            : (t.singIt ? 'SING' : (t.fireAmount > 0.45 ? 'FIRE' : (t.dropState === 'build' ? 'BUILD' : ''))));
+        if (cueWord) {
+          ctx.textAlign = 'center';
+          ctx.font = '900 118px ui-sans-serif, system-ui, sans-serif';
+          ctx.strokeStyle = isGold ? '#ffd15c' : pal.cssPrimary;
+          ctx.lineWidth = 10;
+          ctx.strokeText(cueWord, W / 2, H * 0.44);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(cueWord, W / 2, H * 0.44);
+        }
+        ctx.globalAlpha = 1;
+      } catch (e) {
+        this.tvBlend = 0;
+      }
+    }
+
     ctx.restore();
     this.wallTex.needsUpdate = true;
   }
@@ -5237,10 +5337,27 @@ export class DJStage3D {
       }
     }
 
-    // Throttled high-DPI CanvasTexture updates (smooth & fast!).
-    if (t.time - this.lastWallRedraw > 42) {
+    // Tick silent LYGO TV screen feed & smoothly crossfade between visualizers & live TV.
+    const tvSnap = this.tvFeed ? this.tvFeed.tick(performance.now()) : null;
+    const tvTarget = tvSnap && tvSnap.active ? 1 : 0;
+    this.tvBlend += (tvTarget - this.tvBlend) * Math.min(1, dt * 0.9);
+    if (tvSnap) {
+      this.tvState = {
+        mode: tvSnap.mode,
+        active: Boolean(tvSnap.active),
+        channelTitle: tvSnap.channel ? tvSnap.channel.title : '',
+        channelUrl: tvSnap.channel ? tvSnap.channel.url : '',
+        poolSize: tvSnap.poolSize || 0,
+        status: tvSnap.status || 'idle',
+        muted: true
+      };
+    }
+
+    // Throttled high-DPI CanvasTexture updates (faster ~29 fps while live TV video is active!).
+    const wallThrottle = this.tvBlend > 0.02 ? 34 : 42;
+    if (t.time - this.lastWallRedraw > wallThrottle) {
       this.lastWallRedraw = t.time;
-      this.redrawWalls(t, pal);
+      this.redrawWalls(t, pal, tvSnap);
     }
     if (t.time - this.lastScreenRedraw > 34) {
       this.lastScreenRedraw = t.time;
@@ -5281,6 +5398,14 @@ export class DJStage3D {
       moonVisibility: Number(this.moonVisibility.toFixed(3)),
       moonCycleSeconds: MOON_CYCLE_SECONDS,
       dancerRiserCoords: this.dancerRisers.map((r) => [r.x, r.z]),
+      tvMode: this.tvState.mode,
+      tvActive: this.tvState.active,
+      tvBlend: Number(this.tvBlend.toFixed(3)),
+      tvChannelTitle: this.tvState.channelTitle,
+      tvChannelUrl: this.tvState.channelUrl,
+      tvPoolSize: this.tvState.poolSize,
+      tvStatus: this.tvState.status,
+      tvMuted: this.tvState.muted,
       laserPower: Number(this.laserPower.toFixed(3)),
       showStyle: this.showStyle
     };
