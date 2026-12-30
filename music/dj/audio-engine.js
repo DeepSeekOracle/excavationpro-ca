@@ -620,24 +620,31 @@ export class DJAudioEngine {
     this.fftData = null;
     this.timeData = null;
     this.prevBass = 0;
+    this.prevKickBand = 0;
     this.prevHigh = 0;
+    this.kickBaseline = 0.08;
+    this.highBaseline = 0.05;
     this.kickHit = 0;
     this.snareHit = 0;
-    this.energyAvg = 0.25;
-    this.bassAvg = 0.2;
-    this.vocalRatio = 0.3;
-    this.rmsSlow = 0.14;
-    this.rmsMed = 0.18;
-    this.percEnergy = 0.15;
-    this.bassModAvg = 0.12;
-    this.crowdHype = 0.35;
-    this.crowdMood = 'groove';
-    this.grooveDrive = 0.55;
+    this.kickPulseId = 0;
+    this.snarePulseId = 0;
+    this.audioActive = 0;
+    this.beatPresence = 0;
+    this.energyAvg = 0.05;
+    this.bassAvg = 0.06;
+    this.vocalRatio = 0.25;
+    this.rmsSlow = 0.05;
+    this.rmsMed = 0.04;
+    this.percEnergy = 0.02;
+    this.bassModAvg = 0.02;
+    this.crowdHype = 0.08;
+    this.crowdMood = 'chill';
+    this.grooveDrive = 0.04;
     this.beatIntervals = [];
     this.lastBeatOnsetAt = 0;
     this.jumpDrive = 0;
-    this.swayDrive = 0.55;
-    this.lighterDrive = 0.2;
+    this.swayDrive = 0.08;
+    this.lighterDrive = 0.04;
     this.dropBoostUntil = 0;
     this.lastKickAt = 0;
     this.lastSnareAt = 0;
@@ -645,11 +652,26 @@ export class DJAudioEngine {
     this.barBeat = 1;
     this.beatPhase = 0;
     this.onsetHistory = [];
+    this.percOnsetHistory = [];
+    this.lastDrumAt = 0;
     this.tapTimes = [];
     this.bandMeters = [0, 0, 0, 0];
     this.rollTimer = null;
     this.riserTimer = null;
+    this.analysisTimer = null;
+    this.lastAnalysisTime = performance.now();
+    this.kickWarmupSamples = 12;
     this.lastFrameTime = performance.now();
+    this.curSub = 0;
+    this.curKickBand = 0;
+    this.curBass = 0;
+    this.curLowMid = 0;
+    this.curVocal = 0;
+    this.curHigh = 0;
+    this.curRms = 0;
+    this.curKickPunch = 0;
+    this.curTimeSinceKick = 99;
+    this.curEffectiveHype = 0.08;
 
     // Recording.
     this.recording = false;
@@ -893,6 +915,12 @@ export class DJAudioEngine {
 
     this.updateEchoTimes();
     this.initialized = true;
+    if (!this.analysisTimer) {
+      this.lastAnalysisTime = performance.now();
+      this.analysisTimer = window.setInterval(() => {
+        if (this.initialized && this.analyser) this.sampleAudioAnalysis();
+      }, 40);
+    }
     if (fromGesture) await this.resumeContext(400);
   }
 
@@ -964,6 +992,89 @@ export class DJAudioEngine {
     this.updateEchoTimes();
     this.emit('track-loaded', this.getMeta());
     if (autoPlay || wasPlaying) this.play();
+    return this.getMeta();
+  }
+
+  async loadSyntheticTestBuffer(kind = 'silence') {
+    await this.init();
+    if (kind === 'edm-beat') {
+      return this.loadDemo('knock', true);
+    }
+    const sr = this.ctx.sampleRate || 48000;
+    const durSec = 6.0;
+    const len = Math.floor(sr * durSec);
+    const buf = this.ctx.createBuffer(2, len, sr);
+    const chL = buf.getChannelData(0);
+    const chR = buf.getChannelData(1);
+
+    let title = 'TEST SILENCE';
+    let subtitle = 'Synthetic Silence Signal';
+    let bpm = 120;
+    if (kind === 'pad') {
+      title = 'TEST BEATLESS PAD';
+      subtitle = 'Synthetic Loud Ambient Pad (No Drums)';
+      bpm = 128;
+      // Mathematically C1-continuous integer-cycle 12s looping pad: zero loop wrap transient!
+      const padDurSec = 12.0;
+      const padLen = Math.floor(sr * padDurSec);
+      const padBuf = this.ctx.createBuffer(2, padLen, sr);
+      const pL = padBuf.getChannelData(0);
+      const pR = padBuf.getChannelData(1);
+      const freqs = [220, 277, 330, 440];
+      for (let i = 0; i < padLen; i += 1) {
+        const t = i / sr;
+        const env = 0.94 + 0.06 * Math.sin(2 * Math.PI * (1 / 6) * t);
+        const bassPad = Math.sin(2 * Math.PI * 85 * t) * 0.11;
+        let chord = 0;
+        for (let k = 0; k < freqs.length; k += 1) {
+          chord += Math.sin(2 * Math.PI * freqs[k] * t + k * 0.4) * 0.045;
+        }
+        pL[i] = (bassPad + chord + Math.sin(2 * Math.PI * 221 * t) * 0.03) * env;
+        pR[i] = (bassPad + chord + Math.sin(2 * Math.PI * 331 * t) * 0.03) * env;
+      }
+      this.pause();
+      this.stopRadioDecks();
+      this.mixBuffer = padBuf;
+      this.mixPeaks = computeTriBandPeaks(padBuf, 320);
+      this.stemBuffers = [];
+      this.studioTrackNames = [];
+      this.trackTitle = title;
+      this.trackSubtitle = subtitle;
+      this.trackSource = 'test';
+      this.trackSourceId = `test-${kind}`;
+      this.bpm = bpm;
+      this.detectedBpm = bpm;
+      this.duration = padBuf.duration;
+      this.songOffset = 0;
+      this.mixerMode = 'isolator';
+      this.channelLabels = ['LOW', 'DRUMS', 'VOCAL', 'AIR'];
+      this.resetFxState();
+      this.updateEchoTimes();
+      this.emit('track-loaded', this.getMeta());
+      this.play();
+      return this.getMeta();
+    }
+
+    this.pause();
+    this.stopRadioDecks();
+    this.mixBuffer = buf;
+    this.mixPeaks = computeTriBandPeaks(buf, 320);
+    this.stemBuffers = [];
+    this.studioTrackNames = [];
+    this.trackTitle = title;
+    this.trackSubtitle = subtitle;
+    this.trackSource = 'test';
+    this.trackSourceId = `test-${kind}`;
+    this.bpm = bpm;
+    this.detectedBpm = bpm;
+    this.duration = buf.duration;
+    this.songOffset = 0;
+    this.mixerMode = 'isolator';
+    this.channelLabels = ['LOW', 'DRUMS', 'VOCAL', 'AIR'];
+    this.resetFxState();
+    this.updateEchoTimes();
+    this.emit('track-loaded', this.getMeta());
+    this.play();
     return this.getMeta();
   }
 
@@ -1495,15 +1606,30 @@ export class DJAudioEngine {
   }
 
   resetEnergyTracker() {
-    this.rmsSlow = 0.16;
-    this.rmsMed = 0.16;
-    this.bassAvg = 0.2;
-    this.bassModAvg = 0.12;
-    this.percEnergy = 0.15;
-    this.crowdHype = 0.28;
+    this.rmsSlow = 0.05;
+    this.rmsMed = 0.04;
+    this.bassAvg = 0.06;
+    this.bassModAvg = 0.02;
+    this.percEnergy = 0.02;
+    this.crowdHype = 0.08;
+    this.beatPresence = 0;
+    this.audioActive = 0;
+    this.jumpDrive = 0;
+    this.grooveDrive = 0.04;
+    this.kickBaseline = 0.08;
+    this.highBaseline = 0.05;
+    this.prevKickBand = 0;
+    this.prevBass = 0;
+    this.prevHigh = 0;
     this.onsetHistory = [];
+    this.percOnsetHistory = [];
     this.beatIntervals = [];
     this.lastBeatOnsetAt = 0;
+    this.lastKickAt = 0;
+    this.lastSnareAt = 0;
+    this.lastDrumAt = 0;
+    this.dropBoostUntil = 0;
+    this.kickWarmupSamples = 12;
   }
 
   resetFxState() {
@@ -1878,6 +2004,12 @@ export class DJAudioEngine {
     this.co2Amount = Math.max(this.co2Amount, 0.9);
     this.shockwaveAmount = 1.0;
     this.dropBoostUntil = nowPerf + 5200;
+    this.kickPulseId += 1;
+    this.lastKickAt = nowPerf;
+    this.lastDrumAt = nowPerf;
+    this.onsetHistory.push(nowPerf);
+    this.percOnsetHistory.push(nowPerf);
+    this.beatPresence = Math.max(this.beatPresence, 0.92);
     this.lastDropResult = { label, km, time: nowPerf, perfect };
 
     const now = this.ctx.currentTime;
@@ -2035,6 +2167,11 @@ export class DJAudioEngine {
     if (id === 'kick') {
       this.playImpactBoom(0.85);
       this.kickHit = 1;
+      this.kickPulseId += 1;
+      this.lastKickAt = performance.now();
+      this.lastDrumAt = this.lastKickAt;
+      this.onsetHistory.push(this.lastKickAt);
+      this.percOnsetHistory.push(this.lastKickAt);
       this.shockwaveAmount = Math.max(this.shockwaveAmount, 0.55);
       this.pushCallout('KICK', '#e4ae61');
     } else if (id === 'snare') {
@@ -2044,6 +2181,10 @@ export class DJAudioEngine {
       const g = this.ctx.createGain(); g.gain.setValueAtTime(0.55, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
       s.connect(bp); bp.connect(g); g.connect(this.oneShotBus); s.start(now); s.stop(now + 0.18);
       this.snareHit = 1;
+      this.snarePulseId += 1;
+      this.lastSnareAt = performance.now();
+      this.lastDrumAt = this.lastSnareAt;
+      this.percOnsetHistory.push(this.lastSnareAt);
       this.pushCallout('SNARE', '#61d5ce');
     } else if (id === 'crowd') {
       this.playCrowdSwell(1.0);
@@ -2162,85 +2303,276 @@ export class DJAudioEngine {
     return true;
   }
 
+  // ---- FPS-Independent 25 Hz Audio Onset & Energy Analyzer ----
+  sampleAudioAnalysis() {
+    if (!this.initialized || !this.analyser || !this.fftData || !this.timeData) return;
+    const nowPerf = performance.now();
+    const aDt = clamp((nowPerf - this.lastAnalysisTime) / 1000, 0.005, 0.25);
+    this.lastAnalysisTime = nowPerf;
+    const expAlpha = (rate) => 1 - Math.exp(-rate * aDt);
+
+    this.analyser.getByteFrequencyData(this.fftData);
+    this.analyser.getFloatTimeDomainData(this.timeData);
+    const binHz = this.ctx.sampleRate / this.analyser.fftSize;
+    const bandAvg = (hz0, hz1) => {
+      const i0 = Math.max(0, Math.floor(hz0 / binHz));
+      const i1 = Math.min(this.fftData.length - 1, Math.ceil(hz1 / binHz));
+      let sum = 0;
+      let cnt = 0;
+      for (let i = i0; i <= i1; i += 1) { sum += this.fftData[i]; cnt += 1; }
+      return cnt ? (sum / cnt) / 255 : 0;
+    };
+    const sub = bandAvg(20, 80);
+    const kickBand = bandAvg(40, 155);
+    const bass = bandAvg(60, 200);
+    const lowMid = bandAvg(200, 750);
+    const vocal = bandAvg(750, 3200);
+    const high = bandAvg(3800, 12000);
+    let sq = 0;
+    for (let i = 0; i < this.timeData.length; i += 1) sq += this.timeData[i] * this.timeData[i];
+    const rms = clamp(Math.sqrt(sq / this.timeData.length) * 2.3, 0, 1);
+
+    this.curSub = sub;
+    this.curKickBand = kickBand;
+    this.curBass = bass;
+    this.curLowMid = lowMid;
+    this.curVocal = vocal;
+    this.curHigh = high;
+    this.curRms = rms;
+
+    // Update per-channel meters.
+    for (let c = 0; c < 4; c += 1) {
+      this.chAnalysers[c].getFloatTimeDomainData(this.chTimeBufs[c]);
+      let s = 0;
+      const arr = this.chTimeBufs[c];
+      for (let j = 0; j < arr.length; j += 1) s += arr[j] * arr[j];
+      const lvl = clamp(Math.sqrt(s / arr.length) * 3.1, 0, 1);
+      this.bandMeters[c] = lvl > this.bandMeters[c] ? lvl : this.bandMeters[c] * 0.86 + lvl * 0.14;
+    }
+
+    // Sweep LFO modulation.
+    if (this.fx.sweep && this.sweepFilter) {
+      const lfo = 0.5 + 0.5 * Math.sin((nowPerf / 1000) * (this.bpm / 60) * Math.PI * 0.8);
+      this.sweepFilter.frequency.setTargetAtTime(220 + lfo * 3400, this.ctx.currentTime, 0.02);
+    }
+
+    // Real audio activity gate (silence / paused / very quiet intros -> 0).
+    const rawAudioActive = (this.playing && rms > 0.028) ? clamp((rms - 0.024) / 0.055, 0, 1) : 0;
+    this.audioActive += (rawAudioActive - this.audioActive) * expAlpha(rawAudioActive > this.audioActive ? 8.0 : 4.5);
+
+    // Dual-band transient-only onset detection at steady 25 Hz (rejects flat pads, sustained bass drones, & silence).
+    if (this.kickWarmupSamples > 0) {
+      if (this.playing && rms > 0.028) this.kickWarmupSamples -= 1;
+      this.kickBaseline = kickBand;
+      this.highBaseline = high;
+      this.prevKickBand = kickBand;
+      this.prevBass = bass;
+      this.prevHigh = high;
+      this.kickHit *= Math.pow(0.015, aDt);
+      this.snareHit *= Math.pow(0.02, aDt);
+    } else {
+      this.kickBaseline += (kickBand - this.kickBaseline) * expAlpha(1.15);
+      this.highBaseline += (high - this.highBaseline) * expAlpha(1.15);
+      const kickFlux = kickBand - this.prevKickBand;
+      this.prevKickBand = this.prevKickBand * 0.50 + kickBand * 0.50;
+      const bassFlux = bass - this.prevBass;
+      this.prevBass = this.prevBass * 0.58 + bass * 0.42;
+      const kickAboveBase = kickBand - this.kickBaseline;
+      if (
+        this.playing &&
+        rms > 0.045 &&
+        (kickFlux > 0.040 || bassFlux > 0.046) &&
+        kickBand > Math.max(0.18, this.kickBaseline * 1.18) &&
+        kickAboveBase > 0.036 &&
+        nowPerf - this.lastKickAt > 185
+      ) {
+        this.kickHit = 1.0;
+        this.kickPulseId += 1;
+        if (this.lastBeatOnsetAt > 0) {
+          const ioi = nowPerf - this.lastBeatOnsetAt;
+          if (ioi >= 340 && ioi <= 950) {
+            this.beatIntervals.push(ioi);
+            if (this.beatIntervals.length > 12) this.beatIntervals.shift();
+            if (this.trackSource === 'radio' && !(this.radioCurrentTrack && this.radioCurrentTrack.bpmHint) && this.beatIntervals.length >= 6) {
+              const sorted = this.beatIntervals.slice().sort((a, b) => a - b);
+              const med = sorted[Math.floor(sorted.length / 2)];
+              const liveBpm = clamp(Math.round(60000 / med), 68, 172);
+              this.bpm += (liveBpm - this.bpm) * 0.18;
+            }
+          }
+        }
+        this.lastBeatOnsetAt = nowPerf;
+        this.lastKickAt = nowPerf;
+        this.lastDrumAt = nowPerf;
+        this.onsetHistory.push(nowPerf);
+        this.percOnsetHistory.push(nowPerf);
+      } else {
+        this.kickHit *= Math.pow(0.015, aDt);
+      }
+
+      const highFlux = high - this.prevHigh;
+      this.prevHigh = this.prevHigh * 0.58 + high * 0.42;
+      const highAboveBase = high - this.highBaseline;
+      if (
+        this.playing &&
+        rms > 0.045 &&
+        highFlux > 0.048 &&
+        high > Math.max(0.12, this.highBaseline * 1.24) &&
+        highAboveBase > 0.026 &&
+        nowPerf - this.lastSnareAt > 165
+      ) {
+        this.snareHit = 1.0;
+        this.snarePulseId += 1;
+        this.lastSnareAt = nowPerf;
+        this.lastDrumAt = nowPerf;
+        this.percOnsetHistory.push(nowPerf);
+      } else {
+        this.snareHit *= Math.pow(0.02, aDt);
+      }
+    }
+    this.onsetHistory = this.onsetHistory.filter((t) => nowPerf - t < 3200);
+    this.percOnsetHistory = this.percOnsetHistory.filter((t) => nowPerf - t < 3200);
+
+    // Crowd energy dynamics.
+    if (this.playing) {
+      const songLift = 0.56 + rms * 0.34 + bass * 0.14;
+      this.crowdTarget += (songLift - this.crowdTarget) * expAlpha(0.45);
+    } else {
+      this.crowdTarget += (0.45 - this.crowdTarget) * expAlpha(0.6);
+    }
+    this.crowdEnergy += (this.crowdTarget - this.crowdEnergy) * expAlpha(2.5);
+
+    // Real-time musical energy, onset density & crowd mood analyzer.
+    const instEnergy = clamp(rms * 0.72 + bass * 0.28, 0, 1);
+    this.energyAvg += (instEnergy - this.energyAvg) * expAlpha(1.2);
+    this.bassAvg += (bass - this.bassAvg) * expAlpha(1.8);
+    this.rmsSlow += (rms - this.rmsSlow) * expAlpha(0.16);
+    this.rmsMed += (rms - this.rmsMed) * expAlpha(1.5);
+    const curKickFlux = kickBand - this.kickBaseline;
+    this.percEnergy += (clamp(this.snareHit * 0.65 + high * 0.7, 0, 1) - this.percEnergy) * expAlpha(1.3);
+    this.bassModAvg += (clamp(Math.max(0, curKickFlux) * 4.5 + this.kickHit * 0.55, 0, 1) - this.bassModAvg) * expAlpha(1.4);
+    this.curKickPunch = clamp((kickBand - this.kickBaseline * 1.12) * 3.8, 0, 1);
+    const rawVocalRatio = vocal / (bass + high + 0.08);
+    this.vocalRatio += (clamp(rawVocalRatio, 0, 1.5) - this.vocalRatio) * expAlpha(1.6);
+    this.curTimeSinceKick = this.lastKickAt > 0 ? (nowPerf - this.lastKickAt) / 1000 : 99;
+    const timeSinceDrumSec = this.lastDrumAt > 0 ? (nowPerf - this.lastDrumAt) / 1000 : 99;
+    const drumsPerSec = this.percOnsetHistory.length / 3.2;
+    const inDropBoost = nowPerf < this.dropBoostUntil;
+
+    const rhythmLocked = this.percOnsetHistory.length >= 2 && timeSinceDrumSec < 1.65 && drumsPerSec >= 0.55;
+    const targetBeatPresence = (!this.playing || this.audioActive < 0.22)
+      ? 0
+      : (inDropBoost && this.audioActive > 0.32
+        ? 1.0
+        : (rhythmLocked
+          ? clamp(0.45 + (drumsPerSec - 0.50) * 0.32 + clamp((this.bassModAvg - 0.04) * 1.8, 0, 0.32), 0, 1)
+          : 0));
+    this.beatPresence += (targetBeatPresence - this.beatPresence) * expAlpha(targetBeatPresence > this.beatPresence ? 4.8 : 4.2);
+
+    const rmsNorm = clamp((this.rmsMed - 0.05) / 0.24, 0, 1);
+    const bassNorm = clamp((this.bassAvg - 0.12) / 0.34, 0, 1);
+    const densityNorm = clamp((drumsPerSec - 0.55) / 1.80, 0, 1);
+    const bpmNorm = clamp((this.bpm - 90) / 48, 0, 1);
+    const punchNorm = clamp(((this.bassModAvg + this.percEnergy) * 0.5 - 0.04) / 0.24, 0, 1);
+    let rawHype =
+      this.beatPresence < 0.22
+        ? clamp(rmsNorm * 0.20 + bassNorm * 0.06, 0, 0.24)
+        : clamp(
+            0.22 * rmsNorm +
+            0.18 * bassNorm +
+            0.28 * densityNorm +
+            0.16 * punchNorm +
+            0.24 * bpmNorm,
+            0,
+            1
+          ) * (0.58 + 0.42 * this.beatPresence);
+    if (this.vocalRatio > 0.52 && this.bassAvg < 0.42 && (this.bpm < 118 || this.beatPresence < 0.52)) rawHype *= 0.68;
+    if (this.bpm <= 104 && this.bassAvg < 0.46) rawHype *= 0.75;
+    rawHype += clamp((this.rmsMed - this.rmsSlow) * 1.2, -0.10, 0.18) * this.beatPresence;
+    rawHype = clamp(rawHype, 0, 1);
+    if (!this.playing || this.dropState === 'wait' || this.fx.singIt || this.audioActive < 0.15) {
+      rawHype = 0.06;
+    } else if (inDropBoost && this.audioActive > 0.32) {
+      rawHype = Math.max(rawHype, 0.94);
+    }
+    this.crowdHype += (rawHype - this.crowdHype) * expAlpha(rawHype > this.crowdHype ? 3.2 : 3.0);
+
+    let effectiveHype = this.crowdHype;
+    if (this.vibeOverride === 'rnb' || this.vibeOverride === 'chill') {
+      effectiveHype = Math.min(this.crowdHype, 0.30);
+    } else if (this.vibeOverride === 'country') {
+      effectiveHype = Math.min(this.crowdHype, 0.48);
+    } else if (this.vibeOverride === 'edm' || this.vibeOverride === 'rock') {
+      effectiveHype = (this.audioActive > 0.25 && this.beatPresence > 0.35)
+        ? clamp(this.crowdHype * 1.18 + 0.14 * this.beatPresence, 0, 1)
+        : Math.min(this.crowdHype, 0.26);
+    }
+    this.curEffectiveHype = clamp(effectiveHype, 0, 1);
+    this.crowdMood = this.curEffectiveHype < 0.30 ? 'chill' : (this.curEffectiveHype < 0.58 ? 'groove' : (this.curEffectiveHype < 0.82 ? 'hype' : 'peak'));
+
+    // Auto-Vibe classifier for lighting palette.
+    if (this.trackSource !== 'demo' || this.vibeOverride === 'auto') {
+      if (this.playing && rms > 0.04) {
+        const titleAcoustic = /\b(country|acoustic|guitar|folk|nashville|whiskey|boots|highway|heartland|ballad|unplugged)\b/i.test(String(this.trackTitle || ''));
+        if (titleAcoustic || (this.bpm >= 74 && this.bpm <= 122 && this.vocalRatio > 0.48 && this.bassAvg < 0.50 && this.curEffectiveHype >= 0.22 && this.curEffectiveHype < 0.62 && high < 0.34)) {
+          this.autoVibe = 'country';
+        } else if (this.curEffectiveHype < 0.32 && this.vocalRatio > 0.42) {
+          this.autoVibe = 'rnb';
+        } else if (this.curEffectiveHype < 0.38 && this.bpm < 124) {
+          this.autoVibe = 'chill';
+        } else if (this.bpm >= 124 && this.curEffectiveHype >= 0.54) {
+          this.autoVibe = 'edm';
+        } else if (this.bpm >= 106 && this.bpm <= 136 && vocal > 0.26 && high > 0.2 && this.curEffectiveHype >= 0.46 && this.trackSource !== 'demo') {
+          this.autoVibe = 'rock';
+        } else if (this.bpm >= 80 && this.bpm <= 116 && bass >= 0.18) {
+          this.autoVibe = 'hiphop';
+        } else {
+          this.autoVibe = this.curEffectiveHype >= 0.52 ? 'edm' : 'chill';
+        }
+      }
+    }
+
+    // Strictly beat- & audio-gated crowd physics drives!
+    const beatJumpGate = clamp((this.beatPresence - 0.38) / 0.36, 0, 1) * clamp((this.audioActive - 0.20) / 0.28, 0, 1);
+    const targetJump = (!this.playing || this.fx.singIt || this.dropState === 'wait' || beatJumpGate <= 0.01)
+      ? 0
+      : (inDropBoost ? 0.98 * this.audioActive : (this.curEffectiveHype < 0.42 ? 0 : clamp(0.24 + ((this.curEffectiveHype - 0.42) / 0.38) * 0.76, 0, 1) * beatJumpGate));
+    const targetGroove = (!this.playing || this.dropState === 'wait' || this.audioActive < 0.12)
+      ? 0
+      : this.audioActive * (0.08 + this.beatPresence * (0.28 + clamp(this.curEffectiveHype * 0.78, 0, 0.64)));
+    const targetSway = (!this.playing || this.audioActive < 0.10)
+      ? 0.06
+      : clamp(1.02 - this.curEffectiveHype * 0.85, 0.22, 1.0) * (0.25 + this.audioActive * 0.75);
+    const targetLighters = this.fx.singIt
+      ? 0.95
+      : (this.audioActive < 0.16 ? 0.02 : clamp(0.86 - this.curEffectiveHype * 1.35, 0.03, 0.86) * clamp(this.audioActive * 1.4, 0, 1));
+
+    this.jumpDrive += (targetJump - this.jumpDrive) * expAlpha(targetJump > this.jumpDrive ? 4.8 : 5.2);
+    this.grooveDrive += (targetGroove - this.grooveDrive) * expAlpha(3.4);
+    this.swayDrive += (targetSway - this.swayDrive) * expAlpha(2.5);
+    this.lighterDrive += (targetLighters - this.lighterDrive) * expAlpha(1.9);
+  }
+
   // ---- 60 FPS Telemetry & Auto-Vibe Classifier ----
   getTelemetry() {
     const nowPerf = performance.now();
-    const dt = clamp((nowPerf - this.lastFrameTime) / 1000, 0.001, 0.1);
+    const elapsedSec = (nowPerf - this.lastFrameTime) / 1000;
+    const dt = clamp(elapsedSec, 0.001, 0.1);
     this.lastFrameTime = nowPerf;
 
-    let sub = 0, bass = 0, lowMid = 0, vocal = 0, high = 0, rms = 0;
-    if (this.initialized && this.analyser && this.fftData && this.timeData) {
-      this.analyser.getByteFrequencyData(this.fftData);
-      this.analyser.getFloatTimeDomainData(this.timeData);
-      const binHz = this.ctx.sampleRate / this.analyser.fftSize;
-      const bandAvg = (hz0, hz1) => {
-        const i0 = Math.max(0, Math.floor(hz0 / binHz));
-        const i1 = Math.min(this.fftData.length - 1, Math.ceil(hz1 / binHz));
-        let sum = 0;
-        let cnt = 0;
-        for (let i = i0; i <= i1; i += 1) { sum += this.fftData[i]; cnt += 1; }
-        return cnt ? (sum / cnt) / 255 : 0;
-      };
-      sub = bandAvg(20, 80);
-      bass = bandAvg(60, 200);
-      lowMid = bandAvg(200, 750);
-      vocal = bandAvg(750, 3200);
-      high = bandAvg(3800, 12000);
-      let sq = 0;
-      for (let i = 0; i < this.timeData.length; i += 1) sq += this.timeData[i] * this.timeData[i];
-      rms = clamp(Math.sqrt(sq / this.timeData.length) * 2.3, 0, 1);
-
-      // Update per-channel meters.
-      for (let c = 0; c < 4; c += 1) {
-        this.chAnalysers[c].getFloatTimeDomainData(this.chTimeBufs[c]);
-        let s = 0;
-        const arr = this.chTimeBufs[c];
-        for (let j = 0; j < arr.length; j += 1) s += arr[j] * arr[j];
-        const lvl = clamp(Math.sqrt(s / arr.length) * 3.1, 0, 1);
-        this.bandMeters[c] = lvl > this.bandMeters[c] ? lvl : this.bandMeters[c] * 0.86 + lvl * 0.14;
-      }
-
-      // Sweep LFO modulation.
-      if (this.fx.sweep && this.sweepFilter) {
-        const lfo = 0.5 + 0.5 * Math.sin((nowPerf / 1000) * (this.bpm / 60) * Math.PI * 0.8);
-        this.sweepFilter.frequency.setTargetAtTime(220 + lfo * 3400, this.ctx.currentTime, 0.02);
-      }
+    if (this.initialized && this.analyser && nowPerf - this.lastAnalysisTime >= 30) {
+      this.sampleAudioAnalysis();
     }
-
-    // Spectral-flux transient detection & live IOI tempo tracking for untagged Radio tracks.
-    const bassFlux = bass - this.prevBass;
-    this.prevBass = this.prevBass * 0.65 + bass * 0.35;
-    if (bassFlux > 0.045 && bass > 0.22 && nowPerf - this.lastKickAt > 180) {
-      this.kickHit = 1.0;
-      if (this.lastBeatOnsetAt > 0) {
-        const ioi = nowPerf - this.lastBeatOnsetAt;
-        if (ioi >= 340 && ioi <= 950) {
-          this.beatIntervals.push(ioi);
-          if (this.beatIntervals.length > 12) this.beatIntervals.shift();
-          if (this.trackSource === 'radio' && !(this.radioCurrentTrack && this.radioCurrentTrack.bpmHint) && this.beatIntervals.length >= 6) {
-            const sorted = this.beatIntervals.slice().sort((a, b) => a - b);
-            const med = sorted[Math.floor(sorted.length / 2)];
-            const liveBpm = clamp(Math.round(60000 / med), 68, 172);
-            this.bpm += (liveBpm - this.bpm) * 0.18;
-          }
-        }
-      }
-      this.lastBeatOnsetAt = nowPerf;
-      this.lastKickAt = nowPerf;
-      this.onsetHistory.push(nowPerf);
-    } else {
-      this.kickHit *= Math.pow(0.015, dt);
-    }
-
-    const highFlux = high - this.prevHigh;
-    this.prevHigh = this.prevHigh * 0.62 + high * 0.38;
-    if (highFlux > 0.065 && high > 0.16 && nowPerf - this.lastSnareAt > 160) {
-      this.snareHit = 1.0;
-      this.lastSnareAt = nowPerf;
-    } else {
-      this.snareHit *= Math.pow(0.02, dt);
-    }
-    this.onsetHistory = this.onsetHistory.filter((t) => nowPerf - t < 4000);
+    const sub = this.curSub;
+    const bass = this.curBass;
+    const lowMid = this.curLowMid;
+    const vocal = this.curVocal;
+    const high = this.curHigh;
+    const rms = this.curRms;
+    const kickPunch = this.curKickPunch;
+    const timeSinceKickSec = this.curTimeSinceKick;
+    const effectiveHype = this.curEffectiveHype;
+    const activeVibe = this.vibeOverride === 'auto' ? this.autoVibe : this.vibeOverride;
 
     // Beat clock from song position & BPM.
     const pos = this.getSongPosition();
@@ -2278,93 +2610,6 @@ export class DJAudioEngine {
     this.co2Amount = Math.max(0, this.co2Amount - dt * 0.72);
     this.shockwaveAmount = Math.max(0, this.shockwaveAmount - dt * 1.45);
     this.singItGlow += ((this.fx.singIt ? 1 : 0) - this.singItGlow) * Math.min(1, dt * 5.0);
-
-    // Crowd energy dynamics (responds to BOTH song RMS and DJ performance!).
-    if (this.playing) {
-      const songLift = 0.56 + rms * 0.34 + bass * 0.14;
-      this.crowdTarget += (songLift - this.crowdTarget) * Math.min(1, dt * 0.45);
-    } else {
-      this.crowdTarget += (0.45 - this.crowdTarget) * Math.min(1, dt * 0.6);
-    }
-    this.crowdEnergy += (this.crowdTarget - this.crowdEnergy) * Math.min(1, dt * 2.5);
-
-    // Real-time musical energy, onset density & crowd mood analyzer (works on ANY song!).
-    const instEnergy = clamp(rms * 0.72 + bass * 0.28, 0, 1);
-    this.energyAvg += (instEnergy - this.energyAvg) * Math.min(1, dt * 0.85);
-    this.bassAvg += (bass - this.bassAvg) * Math.min(1, dt * 1.1);
-    this.rmsSlow += (rms - this.rmsSlow) * Math.min(1, dt * 0.10);
-    this.rmsMed += (rms - this.rmsMed) * Math.min(1, dt * 0.68);
-    this.percEnergy += (clamp(this.snareHit * 0.65 + high * 0.7, 0, 1) - this.percEnergy) * Math.min(1, dt * 0.9);
-    this.bassModAvg += (clamp(Math.abs(bassFlux) * 4.0 + this.kickHit * 0.5, 0, 1) - this.bassModAvg) * Math.min(1, dt * 0.9);
-    const kickPunch = clamp((bass - this.bassAvg * 1.08) * 3.4, 0, 1);
-    const rawVocalRatio = vocal / (bass + high + 0.08);
-    this.vocalRatio += (clamp(rawVocalRatio, 0, 1.5) - this.vocalRatio) * Math.min(1, dt * 1.4);
-    const beatsPerSec = this.onsetHistory.length / 4.0;
-    const inDropBoost = nowPerf < this.dropBoostUntil;
-
-    let rawHype =
-      clamp((this.rmsMed - 0.07) / 0.30, 0, 1) * 0.30 +
-      clamp((this.bassAvg - 0.16) / 0.42, 0, 1) * 0.25 +
-      clamp((beatsPerSec - 0.30) / 1.45, 0, 1) * 0.20 +
-      clamp(((this.bassModAvg + this.percEnergy) * 0.5 - 0.08) / 0.30, 0, 1) * 0.15 +
-      clamp((this.bpm - 88) / 52, 0, 1) * clamp((this.rmsMed - 0.08) / 0.18, 0, 1) * 0.18;
-    if (this.vocalRatio > 0.48 && this.bassAvg < 0.44) rawHype *= 0.62;
-    if (this.bpm <= 104 && this.bassAvg < 0.48) rawHype *= 0.72;
-    rawHype += clamp((this.rmsMed - this.rmsSlow) * 1.6, -0.14, 0.22);
-    rawHype = clamp(rawHype, 0, 1);
-    if (!this.playing || this.dropState === 'wait' || this.fx.singIt) {
-      rawHype = 0.08;
-    } else if (inDropBoost) {
-      rawHype = Math.max(rawHype, 0.94);
-    }
-    this.crowdHype += (rawHype - this.crowdHype) * Math.min(1, dt * (rawHype > this.crowdHype ? 1.6 : 0.9));
-
-    let effectiveHype = this.crowdHype;
-    if (this.vibeOverride === 'rnb' || this.vibeOverride === 'chill') {
-      effectiveHype = Math.min(this.crowdHype, 0.32);
-    } else if (this.vibeOverride === 'country') {
-      effectiveHype = Math.min(this.crowdHype, 0.52);
-    } else if (this.vibeOverride === 'edm' || this.vibeOverride === 'rock') {
-      effectiveHype = Math.max(this.crowdHype, this.playing ? 0.64 : 0.08);
-    }
-    effectiveHype = clamp(effectiveHype, 0, 1);
-    this.crowdMood = effectiveHype < 0.30 ? 'chill' : (effectiveHype < 0.58 ? 'groove' : (effectiveHype < 0.82 ? 'hype' : 'peak'));
-
-    // Auto-Vibe classifier for lighting palette matched to real acoustic energy + BPM + style hints.
-    if (this.trackSource !== 'demo' || this.vibeOverride === 'auto') {
-      if (this.playing && rms > 0.04) {
-        const titleAcoustic = /\b(country|acoustic|guitar|folk|nashville|whiskey|boots|highway|heartland|ballad|unplugged)\b/i.test(String(this.trackTitle || ''));
-        if (titleAcoustic || (this.bpm >= 74 && this.bpm <= 122 && this.vocalRatio > 0.48 && this.bassAvg < 0.50 && effectiveHype >= 0.22 && effectiveHype < 0.62 && high < 0.34)) {
-          this.autoVibe = 'country';
-        } else if (effectiveHype < 0.32 && this.vocalRatio > 0.42) {
-          this.autoVibe = 'rnb';
-        } else if (effectiveHype < 0.38 && this.bpm < 124) {
-          this.autoVibe = 'chill';
-        } else if (this.bpm >= 124 && effectiveHype >= 0.54) {
-          this.autoVibe = 'edm';
-        } else if (this.bpm >= 106 && this.bpm <= 136 && vocal > 0.26 && high > 0.2 && effectiveHype >= 0.46 && this.trackSource !== 'demo') {
-          this.autoVibe = 'rock';
-        } else if (this.bpm >= 80 && this.bpm <= 116 && bass >= 0.18) {
-          this.autoVibe = 'hiphop';
-        } else {
-          this.autoVibe = effectiveHype >= 0.52 ? 'edm' : 'chill';
-        }
-      }
-    }
-    const activeVibe = this.vibeOverride === 'auto' ? this.autoVibe : this.vibeOverride;
-
-    // Smooth expressive crowd physics drives straight from effectiveHype!
-    const targetJump = (!this.playing || this.fx.singIt || this.dropState === 'wait')
-      ? 0
-      : (inDropBoost ? 0.98 : (effectiveHype < 0.42 ? 0 : clamp(0.15 + ((effectiveHype - 0.42) / 0.46) * 0.85, 0, 1)));
-    const targetGroove = (!this.playing || this.dropState === 'wait') ? 0.12 : (0.22 + clamp(effectiveHype * 1.35, 0, 0.78));
-    const targetSway = clamp(1.05 - effectiveHype * 0.95, 0.18, 1.0);
-    const targetLighters = this.fx.singIt ? 0.95 : clamp(0.88 - effectiveHype * 1.35, 0.04, 0.86);
-
-    this.jumpDrive += (targetJump - this.jumpDrive) * Math.min(1, dt * (targetJump > this.jumpDrive ? 4.5 : 2.2));
-    this.grooveDrive += (targetGroove - this.grooveDrive) * Math.min(1, dt * 3.0);
-    this.swayDrive += (targetSway - this.swayDrive) * Math.min(1, dt * 2.4);
-    this.lighterDrive += (targetLighters - this.lighterDrive) * Math.min(1, dt * 1.8);
 
     // Endless Radio pre-buffer + automatic smooth DJ crossfade into next song!
     if (this.radioMode && this.playing && this.trackSource === 'radio') {
@@ -2409,6 +2654,11 @@ export class DJAudioEngine {
       kickHit: this.kickHit,
       snareHit: this.snareHit,
       kickPunch,
+      audioActive: this.audioActive,
+      beatPresence: this.beatPresence,
+      kickPulseId: this.kickPulseId,
+      snarePulseId: this.snarePulseId,
+      timeSinceKick: timeSinceKickSec,
       energyAvg: this.energyAvg,
       vocalRatio: this.vocalRatio,
       jumpDrive: this.jumpDrive,

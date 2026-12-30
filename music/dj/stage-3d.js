@@ -515,6 +515,54 @@ function mergeNonIndexedGeos(geos) {
   return merged;
 }
 
+function mergeColoredGeos(partSpecs) {
+  const parts = partSpecs.map(({ geo, color }) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (!g.attributes.normal) g.computeVertexNormals();
+    geo.dispose();
+    return { g, color: color || [1, 1, 1] };
+  });
+  let totalVerts = 0;
+  for (const p of parts) totalVerts += p.g.attributes.position.count;
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const col = new Float32Array(totalVerts * 3);
+  let off = 0;
+  for (const { g, color } of parts) {
+    const pArr = g.attributes.position.array;
+    const nArr = g.attributes.normal.array;
+    pos.set(pArr, off);
+    norm.set(nArr, off);
+    const cr = color[0], cg = color[1], cb = color[2];
+    for (let i = 0; i < pArr.length; i += 3) {
+      col[off + i] = cr;
+      col[off + i + 1] = cg;
+      col[off + i + 2] = cb;
+    }
+    off += pArr.length;
+    g.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return merged;
+}
+
+function makeLimbGeo(a, b, r0, r1, segs = 5) {
+  const va = new THREE.Vector3(a[0], a[1], a[2]);
+  const vb = new THREE.Vector3(b[0], b[1], b[2]);
+  const dir = new THREE.Vector3().subVectors(vb, va);
+  const len = Math.max(0.01, dir.length());
+  dir.normalize();
+  const geo = new THREE.CylinderGeometry(r1, r0, len, segs);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  geo.applyQuaternion(q);
+  const mid = new THREE.Vector3().addVectors(va, vb).multiplyScalar(0.5);
+  geo.translate(mid.x, mid.y, mid.z);
+  return geo;
+}
+
 function mergeTexturedGeos(geos) {
   const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g.clone()));
   let totalVerts = 0;
@@ -577,86 +625,111 @@ function createFemaleTorsoGeo(segments = 14) {
 }
 
 function createMaleSilhouetteGeo(handsUp = false) {
-  const legL = new THREE.CylinderGeometry(0.068, 0.056, 0.62, 6);
-  legL.translate(-0.08, -0.31, 0);
-  const legR = new THREE.CylinderGeometry(0.068, 0.056, 0.62, 6);
-  legR.translate(0.08, -0.31, 0);
+  const pantsCol = [0.24, 0.27, 0.35];
+  const soleCol = [0.78, 0.80, 0.86];
+  const shirtCol = [1.0, 1.0, 1.0];
+  const skinCol = [0.96, 0.84, 0.75];
+  const hairCol = [0.22, 0.18, 0.17];
+
+  const legL = new THREE.CylinderGeometry(0.068, 0.056, 0.58, 6);
+  legL.translate(-0.08, -0.30, 0);
+  const legR = new THREE.CylinderGeometry(0.068, 0.056, 0.58, 6);
+  legR.translate(0.08, -0.30, 0);
+  const shoeL = new THREE.BoxGeometry(0.095, 0.055, 0.155);
+  shoeL.translate(-0.08, -0.60, 0.028);
+  const shoeR = new THREE.BoxGeometry(0.095, 0.055, 0.155);
+  shoeR.translate(0.08, -0.60, 0.028);
   const t = createMaleTorsoGeo(8);
   const h = new THREE.SphereGeometry(0.112, 7, 5);
-  h.scale(0.92, 1.1, 0.96);
+  h.scale(0.92, 1.09, 0.96);
   h.translate(0, 0.77, 0);
-  const parts = [legL, legR, t, h];
+  const hairCap = new THREE.SphereGeometry(0.116, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  hairCap.scale(0.94, 1.08, 1.0);
+  hairCap.translate(0, 0.79, -0.01);
+
+  const specs = [
+    { geo: legL, color: pantsCol },
+    { geo: legR, color: pantsCol },
+    { geo: shoeL, color: soleCol },
+    { geo: shoeR, color: soleCol },
+    { geo: t, color: shirtCol },
+    { geo: h, color: skinCol },
+    { geo: hairCap, color: hairCol }
+  ];
   [-1, 1].forEach((side) => {
-    if (handsUp) {
-      const upper = new THREE.CylinderGeometry(0.042, 0.036, 0.30, 5);
-      upper.rotateZ(side * -0.45);
-      upper.rotateX(-0.22);
-      upper.translate(side * 0.255, 0.63, 0.04);
-      const fore = new THREE.CylinderGeometry(0.035, 0.028, 0.29, 5);
-      fore.rotateZ(side * -0.14);
-      fore.rotateX(-0.18);
-      fore.translate(side * 0.325, 0.89, 0.09);
-      const hand = new THREE.SphereGeometry(0.036, 5, 4);
-      hand.translate(side * 0.34, 1.04, 0.12);
-      parts.push(upper, fore, hand);
-    } else {
-      const upper = new THREE.CylinderGeometry(0.044, 0.038, 0.27, 5);
-      upper.rotateZ(side * 0.20);
-      upper.rotateX(-0.22);
-      upper.translate(side * 0.235, 0.38, 0.03);
-      const fore = new THREE.CylinderGeometry(0.034, 0.028, 0.24, 5);
-      fore.rotateZ(side * -0.16);
-      fore.rotateX(-1.12);
-      fore.translate(side * 0.24, 0.30, 0.16);
-      parts.push(upper, fore);
-    }
+    const sh = [side * 0.21, 0.50, 0.01];
+    const el = handsUp ? [side * 0.28, 0.72, 0.03] : [side * 0.24, 0.27, 0.02];
+    const ha = handsUp ? [side * 0.31, 0.98, 0.06] : [side * 0.21, 0.07, 0.08];
+    const shoulder = new THREE.SphereGeometry(0.044, 5, 4);
+    shoulder.translate(sh[0], sh[1], sh[2]);
+    const upper = makeLimbGeo(sh, el, 0.042, 0.035, 5);
+    const fore = makeLimbGeo(el, ha, 0.034, 0.026, 5);
+    const hand = new THREE.SphereGeometry(0.034, 5, 4);
+    hand.translate(ha[0], ha[1], ha[2]);
+    specs.push(
+      { geo: shoulder, color: shirtCol },
+      { geo: upper, color: shirtCol },
+      { geo: fore, color: skinCol },
+      { geo: hand, color: skinCol }
+    );
   });
-  const m = mergeNonIndexedGeos(parts);
-  parts.forEach((g) => g.dispose());
-  return m;
+  return mergeColoredGeos(specs);
 }
 
 function createFemaleSilhouetteGeo(handsUp = false) {
-  const legL = new THREE.CylinderGeometry(0.06, 0.048, 0.60, 6);
-  legL.translate(-0.072, -0.30, 0);
-  const legR = new THREE.CylinderGeometry(0.06, 0.048, 0.60, 6);
-  legR.translate(0.072, -0.30, 0);
+  const pantsCol = [0.24, 0.27, 0.35];
+  const soleCol = [0.78, 0.80, 0.86];
+  const shirtCol = [1.0, 1.0, 1.0];
+  const skinCol = [0.96, 0.84, 0.75];
+  const hairCol = [0.22, 0.18, 0.17];
+
+  const legL = new THREE.CylinderGeometry(0.06, 0.048, 0.56, 6);
+  legL.translate(-0.072, -0.29, 0);
+  const legR = new THREE.CylinderGeometry(0.06, 0.048, 0.56, 6);
+  legR.translate(0.072, -0.29, 0);
+  const shoeL = new THREE.BoxGeometry(0.084, 0.050, 0.145);
+  shoeL.translate(-0.072, -0.58, 0.026);
+  const shoeR = new THREE.BoxGeometry(0.084, 0.050, 0.145);
+  shoeR.translate(0.072, -0.58, 0.026);
   const t = createFemaleTorsoGeo(8);
   const h = new THREE.SphereGeometry(0.105, 7, 5);
   h.scale(0.90, 1.08, 0.95);
   h.translate(0, 0.74, 0);
-  const hairBack = new THREE.CylinderGeometry(0.11, 0.155, 0.32, 6);
-  hairBack.scale(1.08, 1.0, 0.58);
-  hairBack.translate(0, 0.62, -0.055);
-  const parts = [legL, legR, t, h, hairBack];
+  const hairCrown = new THREE.SphereGeometry(0.11, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  hairCrown.scale(0.94, 1.08, 1.02);
+  hairCrown.translate(0, 0.76, -0.012);
+  const hairBack = new THREE.CylinderGeometry(0.108, 0.148, 0.34, 6);
+  hairBack.scale(1.06, 1.0, 0.56);
+  hairBack.translate(0, 0.61, -0.058);
+
+  const specs = [
+    { geo: legL, color: pantsCol },
+    { geo: legR, color: pantsCol },
+    { geo: shoeL, color: soleCol },
+    { geo: shoeR, color: soleCol },
+    { geo: t, color: shirtCol },
+    { geo: h, color: skinCol },
+    { geo: hairCrown, color: hairCol },
+    { geo: hairBack, color: hairCol }
+  ];
   [-1, 1].forEach((side) => {
-    if (handsUp) {
-      const upper = new THREE.CylinderGeometry(0.034, 0.029, 0.28, 5);
-      upper.rotateZ(side * -0.42);
-      upper.rotateX(-0.22);
-      upper.translate(side * 0.215, 0.60, 0.04);
-      const fore = new THREE.CylinderGeometry(0.028, 0.022, 0.27, 5);
-      fore.rotateZ(side * -0.10);
-      fore.rotateX(-0.18);
-      fore.translate(side * 0.275, 0.85, 0.09);
-      const hand = new THREE.SphereGeometry(0.03, 5, 4);
-      hand.translate(side * 0.285, 0.99, 0.115);
-      parts.push(upper, fore, hand);
-    } else {
-      const upper = new THREE.CylinderGeometry(0.036, 0.030, 0.25, 5);
-      upper.rotateZ(side * 0.18);
-      upper.rotateX(-0.20);
-      upper.translate(side * 0.19, 0.36, 0.03);
-      const fore = new THREE.CylinderGeometry(0.028, 0.022, 0.22, 5);
-      fore.rotateZ(side * -0.18);
-      fore.rotateX(-1.12);
-      fore.translate(side * 0.195, 0.29, 0.15);
-      parts.push(upper, fore);
-    }
+    const sh = [side * 0.165, 0.47, 0.01];
+    const el = handsUp ? [side * 0.23, 0.68, 0.03] : [side * 0.195, 0.25, 0.02];
+    const ha = handsUp ? [side * 0.26, 0.92, 0.06] : [side * 0.17, 0.08, 0.07];
+    const shoulder = new THREE.SphereGeometry(0.036, 5, 4);
+    shoulder.translate(sh[0], sh[1], sh[2]);
+    const upper = makeLimbGeo(sh, el, 0.035, 0.028, 5);
+    const fore = makeLimbGeo(el, ha, 0.028, 0.021, 5);
+    const hand = new THREE.SphereGeometry(0.028, 5, 4);
+    hand.translate(ha[0], ha[1], ha[2]);
+    specs.push(
+      { geo: shoulder, color: shirtCol },
+      { geo: upper, color: shirtCol },
+      { geo: fore, color: skinCol },
+      { geo: hand, color: skinCol }
+    );
   });
-  const m = mergeNonIndexedGeos(parts);
-  parts.forEach((g) => g.dispose());
-  return m;
+  return mergeColoredGeos(specs);
 }
 
 const CAMERA_PRESETS = {
@@ -1027,6 +1100,21 @@ export class DJStage3D {
     this.co2Columns = [];
     this.flags = [];
     this.frontFans = [];
+    this.midPairs = [];
+    this.midMat = null;
+    this.crowdWristbandMat = null;
+    this.midActiveScale = 1.0;
+    this.midHandsUpRatio = 0.04;
+    this.midJumpAge = 99;
+    this.midJumpAmp = 0;
+    this.lastCrowdKickId = 0;
+    this.lastCrowdSnareId = 0;
+    this.crowdBeatImpulse = 0;
+    this.crowdSnareImpulse = 0;
+    this.lastMaxFrontJumpY = 0;
+    this.lastAvgFrontJumpY = 0;
+    this.lastMaxMidJumpY = 0;
+    this.lastFrontArmsCrossed = 0;
     this.fireworks = [];
     this.confetti = null;
     this.confettiData = [];
@@ -2654,22 +2742,28 @@ export class DJStage3D {
     const handGeo = new THREE.SphereGeometry(0.033, 8, 6);
     handGeo.scale(0.9, 1.15, 0.72);
     const glassGeo = new THREE.BoxGeometry(0.118, 0.026, 0.02);
-    const noseGeo = new THREE.ConeGeometry(0.015, 0.034, 5);
+    const noseGeo = new THREE.ConeGeometry(0.014, 0.032, 5);
     noseGeo.rotateX(Math.PI / 2);
-    const eyeGeo = new THREE.SphereGeometry(0.012, 6, 5);
-    const browGeo = new THREE.BoxGeometry(0.028, 0.007, 0.01);
-    const earGeo = new THREE.SphereGeometry(0.020, 6, 5);
+    const eyeGeo = new THREE.SphereGeometry(0.0092, 6, 5);
+    const browGeo = new THREE.BoxGeometry(0.026, 0.006, 0.01);
+    const earGeo = new THREE.SphereGeometry(0.019, 6, 5);
     const phoneBodyGeo = new THREE.BoxGeometry(0.056, 0.098, 0.012);
     const phoneGlowGeo = new THREE.PlaneGeometry(0.048, 0.086);
+    const wristbandGeo = new THREE.TorusGeometry(0.036, 0.009, 5, 10);
+    wristbandGeo.rotateX(Math.PI / 2);
+    const hoodGeo = new THREE.SphereGeometry(0.115, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    hoodGeo.scale(1.06, 0.65, 0.82);
 
     const lighterBodyMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd8, metalness: 0.85, roughness: 0.25 });
     const lighterOuterMat = new THREE.MeshBasicMaterial({ color: 0xff7b1f, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
     const lighterInnerMat = new THREE.MeshBasicMaterial({ color: 0xfff3b8, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x10131d, roughness: 0.12, metalness: 0.9 });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x131118 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x261d18 });
     const phoneCaseMat = new THREE.MeshStandardMaterial({ color: 0x161b26, roughness: 0.3, metalness: 0.7 });
+    this.crowdWristbandMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.92 });
+    const pantsPalette = [0x2a354a, 0x212430, 0x181b22, 0x31382d, 0x3c342e];
 
-    // Shared merged static leg geometries (cuts 360+ draw calls across 90 front-row fans!).
+    // Shared vertex-colored merged leg geometries: distinct pants + dark sneaker upper + crisp off-white sole in 1 draw call!
     const buildMergedLegGeo = (isFem) => {
       const calf = new THREE.CylinderGeometry(isFem ? 0.06 : 0.068, isFem ? 0.048 : 0.056, 0.64, 7);
       calf.translate(0, -0.32, 0);
@@ -2677,13 +2771,18 @@ export class DJStage3D {
       shoe.translate(0, -0.64, 0.032);
       const sole = new THREE.BoxGeometry(isFem ? 0.092 : 0.104, 0.022, 0.188);
       sole.translate(0, -0.675, 0.032);
-      return mergeNonIndexedGeos([calf, shoe, sole]);
+      return mergeColoredGeos([
+        { geo: calf, color: [0.85, 0.88, 0.96] },
+        { geo: shoe, color: [0.22, 0.24, 0.30] },
+        { geo: sole, color: [1.0, 1.0, 1.0] }
+      ]);
     };
     const maleLegGeo = buildMergedLegGeo(false);
     const femaleLegGeo = buildMergedLegGeo(true);
 
     // Tier 1: 90 sculpted male & female front-row fans in 3 staggered rows facing the DJ (+Z).
     const frontCount = 90;
+    const danceStyles = ['fistpump', 'clap', 'sway', 'twohand'];
     for (let i = 0; i < frontCount; i += 1) {
       const row = Math.floor(i / 30);
       const idx = i % 30;
@@ -2699,12 +2798,14 @@ export class DJStage3D {
         : maleWardrobe[Math.floor(rand() * maleWardrobe.length)];
       const skCol = skinColors[Math.floor(rand() * skinColors.length)];
       const hCol = hairColors[Math.floor(rand() * hairColors.length)];
+      const pCol = pantsPalette[Math.floor(rand() * pantsPalette.length)];
       const clothMat = new THREE.MeshStandardMaterial({ color: sCol, roughness: 0.72, metalness: isFemale ? 0.12 : 0.04 });
-      const skinMat = new THREE.MeshStandardMaterial({ color: skCol, roughness: 0.62 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: skCol, roughness: 0.58 });
       const hairMat = new THREE.MeshStandardMaterial({ color: hCol, roughness: 0.88 });
-      const pantsMat = new THREE.MeshStandardMaterial({ color: isFemale ? 0x1a2030 : 0x1b1e28, roughness: 0.85 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: pCol, vertexColors: true, roughness: 0.82 });
+      const pelvisMat = new THREE.MeshStandardMaterial({ color: pCol, roughness: 0.85 });
 
-      // Merged lower legs + shoes + soles (1 mesh per leg instead of 3!).
+      // Merged lower legs + dark shoes + white soles (1 mesh per leg, 3 distinct colors!).
       const legGeo = isFemale ? femaleLegGeo : maleLegGeo;
       const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(isFemale ? -0.072 : -0.082, 0, 0);
       const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(isFemale ? 0.072 : 0.082, 0, 0);
@@ -2716,12 +2817,12 @@ export class DJStage3D {
 
       const torso = new THREE.Mesh(isFemale ? femaleTorsoGeo : maleTorsoGeo, clothMat);
       bodyPivot.add(torso);
-      const pelvis = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.145 : 0.14, 8, 6), pantsMat);
+      const pelvis = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.145 : 0.14, 8, 6), pelvisMat);
       pelvis.scale.set(1.08, 0.68, 0.74);
       pelvis.position.set(0, -0.01, 0);
       bodyPivot.add(pelvis);
 
-      // Collar trim on nearest row only (saves 60 draw calls on rear rows with identical silhouette!).
+      // Collar trim + draped hoodie hood on ~30% of nearest row fans!
       if (row === 0) {
         const collarRing = new THREE.Mesh(
           new THREE.TorusGeometry(isFemale ? 0.068 : 0.08, 0.012, 6, 12),
@@ -2731,6 +2832,12 @@ export class DJStage3D {
         collarRing.position.set(0, isFemale ? 0.56 : 0.585, 0.008);
         collarRing.material.color.setHex(sCol).offsetHSL(0, 0, 0.14);
         bodyPivot.add(collarRing);
+        if (rand() < 0.30) {
+          const hood = new THREE.Mesh(hoodGeo, clothMat);
+          hood.position.set(0, isFemale ? 0.52 : 0.545, -0.082);
+          hood.rotation.x = -0.35;
+          bodyPivot.add(hood);
+        }
       }
 
       // Head group with natural sculpted face (micro features on row 0, crisp clean silhouette behind!).
@@ -2751,16 +2858,16 @@ export class DJStage3D {
       }
       if (rand() < 0.14) {
         const shades = new THREE.Mesh(glassGeo, glassMat);
-        shades.position.set(0, 0.016, 0.10);
+        shades.position.set(0, 0.015, 0.098);
         headGroup.add(shades);
       } else {
         [-1, 1].forEach((side) => {
           const eye = new THREE.Mesh(eyeGeo, eyeMat);
-          eye.position.set(side * 0.036, 0.016, 0.096);
+          eye.position.set(side * 0.034, 0.013, 0.094);
           headGroup.add(eye);
           if (row === 0) {
             const brow = new THREE.Mesh(browGeo, hairMat);
-            brow.position.set(side * 0.036, 0.036, 0.096);
+            brow.position.set(side * 0.034, 0.034, 0.095);
             headGroup.add(brow);
           }
         });
@@ -2859,6 +2966,13 @@ export class DJStage3D {
       const armL = makeRigArm(-1);
       const armR = makeRigArm(1);
 
+      // Subtle glowing festival LED wristband on ~30% of row 0-1 fans!
+      if (row <= 1 && rand() < 0.30) {
+        const wb = new THREE.Mesh(wristbandGeo, this.crowdWristbandMat);
+        wb.position.set(0, -0.19, 0);
+        armR.el.add(wb);
+      }
+
       // Popping flickering lighter (~34%) OR glowing smartphone screen (~22% of remaining fans)!
       let lighter = null;
       let phone = null;
@@ -2906,47 +3020,89 @@ export class DJStage3D {
         baseY, baseRotY: g.rotation.y, x, z,
         phase: rand() * Math.PI * 2,
         waveSeed: rand(),
-        swayAmp: 0.095 + rand() * 0.075,
+        swayAmp: 0.085 + rand() * 0.065,
         armBias: rand(),
+        danceStyle: danceStyles[i % danceStyles.length],
+        jumpProb: 0.35 + rand() * 0.65,
+        reactionDelay: rand() * 0.06,
+        pendingJumpAt: -1,
+        pendingJumpVel: 0,
+        jumpY: 0,
+        jumpVel: 0,
         currentJump: 0,
         armRaiseL: 0,
         armRaiseR: 0
       });
     }
 
-    // Tier 2: 4-Mesh Sculpted Male & Female Mid-Field Instanced Crowds (~2,200 fans with REAL arms!).
+    // Tier 2: Disjoint Reverse-Index Male & Female Mid-Field Instanced Crowds (zero overlap/gaps, vertex-colored!).
     const mult = this.density === 'ultra' ? 1.3 : (this.density === 'medium' ? 0.6 : 1.0);
-    const perGroup = Math.round(550 * mult);
-    this.midCount = perGroup * 4;
-    const midMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84, metalness: 0.08 });
-    this.midGroups = [
-      { mesh: new THREE.InstancedMesh(createMaleSilhouetteGeo(false), midMat, perGroup), data: [], handsUp: false, pal: maleWardrobe.concat(midColors.slice(0, 4)) },
-      { mesh: new THREE.InstancedMesh(createMaleSilhouetteGeo(true),  midMat, perGroup), data: [], handsUp: true,  pal: maleWardrobe.concat(midColors.slice(0, 4)) },
-      { mesh: new THREE.InstancedMesh(createFemaleSilhouetteGeo(false), midMat, perGroup), data: [], handsUp: false, pal: femaleWardrobe.concat(midColors.slice(4, 8)) },
-      { mesh: new THREE.InstancedMesh(createFemaleSilhouetteGeo(true),  midMat, perGroup), data: [], handsUp: true,  pal: femaleWardrobe.concat(midColors.slice(4, 8)) }
-    ];
-    this.midGroups.forEach((grp) => {
-      grp.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      for (let i = 0; i < perGroup; i += 1) {
+    const perGender = Math.round(980 * mult);
+    this.midCount = perGender * 2;
+    this.midMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.74,
+      metalness: 0.08,
+      emissive: new THREE.Color(0x181c2c),
+      emissiveIntensity: 0.10
+    });
+    const maleUpGeo = createMaleSilhouetteGeo(true);
+    const maleDownGeo = createMaleSilhouetteGeo(false);
+    const femUpGeo = createFemaleSilhouetteGeo(true);
+    const femDownGeo = createFemaleSilhouetteGeo(false);
+
+    const buildMidPair = (upGeo, downGeo, pal) => {
+      const upMesh = new THREE.InstancedMesh(upGeo, this.midMat, perGender);
+      const downMesh = new THREE.InstancedMesh(downGeo, this.midMat, perGender);
+      upMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      downMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const slots = [];
+      for (let i = 0; i < perGender; i += 1) {
         const z = -6.6 - Math.pow(rand(), 0.76) * 36;
         const halfSpan = 9.5 + Math.abs(z) * 0.72;
         const x = (rand() * 2 - 1) * halfSpan;
         const dist = Math.hypot(x, z);
         const facingY = Math.atan2(-x, -1.2 - z) + (rand() - 0.5) * 0.25;
         const y = -0.18 + Math.min(0.16, Math.abs(z) * 0.004) + (rand() - 0.5) * 0.08;
-        grp.data.push({ x, y, z, dist, facingY, phase: rand() * Math.PI * 2, scale: 0.86 + rand() * 0.28, sway: 0.11 + rand() * 0.09 });
-        const depthFade = clamp(1 - Math.abs(z) / 56, 0.30, 0.84);
-        this.tmpColor.setHex(grp.pal[Math.floor(rand() * grp.pal.length)]).multiplyScalar(depthFade * 0.9);
-        grp.mesh.setColorAt(i, this.tmpColor);
-        this.dummy.position.set(x, y, z);
-        this.dummy.rotation.set(0, facingY, 0);
-        this.dummy.scale.setScalar(1);
-        this.dummy.updateMatrix();
-        grp.mesh.setMatrixAt(i, this.dummy.matrix);
+        const scale = 0.86 + rand() * 0.28;
+        const depthFade = clamp(1 - Math.abs(z) / 56, 0.36, 0.94);
+        const hex = pal[Math.floor(rand() * pal.length)];
+        slots.push({ x, y, z, dist, facingY, phase: rand() * Math.PI * 2, scale, sway: 0.09 + rand() * 0.075, hex, depthFade });
       }
-      grp.mesh.instanceColor.needsUpdate = true;
-      this.scene.add(grp.mesh);
-    });
+      // Assign colors: upMesh uses slots[0..N-1], downMesh uses EXACT reverse slots[N-1..0]!
+      for (let i = 0; i < perGender; i += 1) {
+        const sUp = slots[i];
+        this.tmpColor.setHex(sUp.hex).multiplyScalar(sUp.depthFade);
+        upMesh.setColorAt(i, this.tmpColor);
+        this.dummy.position.set(sUp.x, sUp.y, sUp.z);
+        this.dummy.rotation.set(0, sUp.facingY, 0);
+        this.dummy.scale.setScalar(sUp.scale);
+        this.dummy.updateMatrix();
+        upMesh.setMatrixAt(i, this.dummy.matrix);
+
+        const sDn = slots[perGender - 1 - i];
+        this.tmpColor.setHex(sDn.hex).multiplyScalar(sDn.depthFade);
+        downMesh.setColorAt(i, this.tmpColor);
+        this.dummy.position.set(sDn.x, sDn.y, sDn.z);
+        this.dummy.rotation.set(0, sDn.facingY, 0);
+        this.dummy.scale.setScalar(sDn.scale);
+        this.dummy.updateMatrix();
+        downMesh.setMatrixAt(i, this.dummy.matrix);
+      }
+      upMesh.instanceColor.needsUpdate = true;
+      downMesh.instanceColor.needsUpdate = true;
+      const initK = Math.max(1, Math.round(perGender * this.midHandsUpRatio));
+      upMesh.count = initK;
+      downMesh.count = perGender - initK;
+      this.scene.add(upMesh, downMesh);
+      return { upMesh, downMesh, slots, N: perGender };
+    };
+
+    this.midPairs = [
+      buildMidPair(maleUpGeo, maleDownGeo, maleWardrobe.concat(midColors.slice(0, 4))),
+      buildMidPair(femUpGeo, femDownGeo, femaleWardrobe.concat(midColors.slice(4, 8)))
+    ];
 
     // Dedicated Mid-Field Popping Warm Lighters layer (randomly twinkle & sway during R&B/chill!).
     this.lighterPointCount = Math.round(420 * mult);
@@ -3897,9 +4053,13 @@ export class DJStage3D {
     this.frontFans.forEach((f) => {
       if (f.row === 2) f.group.visible = !isEco;
     });
-    if (this.midGroups) {
-      this.midGroups.forEach((grp) => {
-        grp.mesh.count = isEco ? Math.max(40, Math.round(grp.data.length * 0.45)) : grp.data.length;
+    this.midActiveScale = isEco ? 0.45 : 1.0;
+    if (this.midPairs && this.midPairs.length) {
+      this.midPairs.forEach((pair) => {
+        const activeN = Math.max(40, Math.round(pair.N * this.midActiveScale));
+        const k = clamp(Math.round(activeN * this.midHandsUpRatio), 0, activeN);
+        pair.upMesh.count = k;
+        pair.downMesh.count = activeN - k;
       });
     }
     if (this.crowdColorPoints && this.lightCount) {
@@ -5070,103 +5230,194 @@ export class DJStage3D {
       this.djBackGlowLight.intensity = 1.4 + t.bass * 0.8 + t.kickHit * 0.5;
     }
 
-    // Expressive 4-mood music-driven front-row crowd choreography (CHILL / GROOVE / HYPE / PEAK)!
-    const crowdHype = t.crowdHype !== undefined ? t.crowdHype : 0.35;
-    const grooveDrive = t.grooveDrive !== undefined ? t.grooveDrive : 0.55;
+    // Real beat-gated 4-mood crowd choreography with impulse-driven ballistic jump physics!
+    const audioActive = t.audioActive !== undefined ? t.audioActive : (t.playing && t.rms > 0.04 ? 1 : 0);
+    const beatPresence = t.beatPresence !== undefined ? t.beatPresence : 0;
+    const crowdHype = t.crowdHype !== undefined ? t.crowdHype : 0.08;
+    const grooveDrive = t.grooveDrive !== undefined ? t.grooveDrive : 0;
     const jumpDrive = t.jumpDrive !== undefined ? t.jumpDrive : 0;
-    const swayDrive = t.swayDrive !== undefined ? t.swayDrive : 0.6;
-    const lighterDrive = t.lighterDrive !== undefined ? t.lighterDrive : 0.2;
+    const swayDrive = t.swayDrive !== undefined ? t.swayDrive : 0.08;
+    const lighterDrive = t.lighterDrive !== undefined ? t.lighterDrive : 0.04;
     const kickEnergy = (t.kickPunch !== undefined ? t.kickPunch : 0) * 0.65 + t.kickHit * 0.55;
     const beatBpmRate = (t.bpm || 100) / 60;
-    const halfWave = Math.sin(sec * beatBpmRate * Math.PI * 0.5);
-    const beatDipRaw = Math.pow(Math.max(0, Math.sin(t.beatPhase * Math.PI)), 1.6);
+    const halfWave = Math.sin(sec * Math.max(0.4, beatBpmRate * 0.5) * Math.PI);
+
+    // Subtle concert stage bounce on mid-field crowd & wristbands.
+    if (this.midMat) {
+      this.midMat.emissive.copy(this.curPrimary).lerp(this.curSecondary, 0.35);
+      this.midMat.emissiveIntensity = clamp(0.06 + audioActive * 0.04 + this.crowdBeatImpulse * 0.05, 0.05, 0.16);
+    }
+    if (this.crowdWristbandMat) {
+      this.crowdWristbandMat.color.copy(this.curPrimary);
+      this.crowdWristbandMat.opacity = clamp(0.55 + audioActive * 0.25 + this.crowdBeatImpulse * 0.22, 0.5, 1.0);
+    }
+
+    // Trigger impulses strictly on NEW real detected kick/snare hits!
+    if (t.playing && t.kickPulseId && t.kickPulseId !== this.lastCrowdKickId) {
+      this.lastCrowdKickId = t.kickPulseId;
+      this.crowdBeatImpulse = clamp(0.65 + (t.kickPunch || 0) * 0.35, 0.65, 1.0);
+      if (beatPresence > 0.36 && jumpDrive > 0.16) {
+        this.frontFans.forEach((f) => {
+          if (f.jumpY < 0.035 && Math.random() < (0.28 + jumpDrive * 0.68) * f.jumpProb) {
+            if (f.reactionDelay < 0.022) {
+              f.jumpVel = (1.75 + Math.random() * 0.60) * (0.55 + jumpDrive * 0.52);
+              f.pendingJumpAt = -1;
+            } else {
+              f.pendingJumpAt = sec + f.reactionDelay;
+              f.pendingJumpVel = (1.65 + Math.random() * 0.65) * (0.52 + jumpDrive * 0.56);
+            }
+          }
+        });
+        this.midJumpAge = 0;
+        this.midJumpAmp = 0.14 + jumpDrive * 0.16;
+      }
+    }
+    if (t.playing && t.snarePulseId && t.snarePulseId !== this.lastCrowdSnareId) {
+      this.lastCrowdSnareId = t.snarePulseId;
+      this.crowdSnareImpulse = 1.0;
+      this.crowdBeatImpulse = Math.max(this.crowdBeatImpulse, 0.42);
+    }
+
+    // Smooth decay of real beat impulses.
+    this.crowdBeatImpulse *= Math.pow(0.008, dt);
+    this.crowdSnareImpulse *= Math.pow(0.006, dt);
+    const beatImpulse = (t.playing && audioActive > 0.12) ? this.crowdBeatImpulse : 0;
+    const snareImpulse = (t.playing && audioActive > 0.12) ? this.crowdSnareImpulse : 0;
+
+    let maxFrontJumpY = 0;
+    let sumFrontJumpY = 0;
+    let armsCrossed = 0;
 
     this.frontFans.forEach((f) => {
-      // Clear jumps during HYPE/PEAK; planted feet during CHILL/GROOVE!
-      const targetHop = (t.playing && jumpDrive > 0.16)
-        ? Math.max(0, Math.sin(t.beatPhase * Math.PI * 2 + f.phase * 0.25)) * 0.24 * jumpDrive + kickEnergy * 0.09 * jumpDrive
-        : 0;
-      f.currentJump += (targetHop - f.currentJump) * Math.min(1, dt * (targetHop > f.currentJump ? 15 : 8));
-      f.group.position.y = f.baseY + f.currentJump;
+      // Cancel pending jumps immediately if music stopped or beat dropped out!
+      if (!t.playing || jumpDrive < 0.12 || beatPresence < 0.28) {
+        f.pendingJumpAt = -1;
+      } else if (f.pendingJumpAt >= 0 && sec >= f.pendingJumpAt) {
+        f.jumpVel = f.pendingJumpVel;
+        f.pendingJumpAt = -1;
+      }
 
-      // Grounded rhythmic knee-dip & hip bounce in the pocket (clearly alive even with ZERO jumping!).
-      const beatPulse = t.playing ? (beatDipRaw * 0.72 + kickEnergy * 0.42) : 0;
-      const kneeDip = beatPulse * (0.045 + grooveDrive * 0.048) * (jumpDrive > 0.45 ? 0.55 : 1.0);
+      // Real ballistic gravity arc (g = 11.8 m/s^2) — ZERO blind Math.sin(beatPhase) hopping!
+      if (f.jumpY > 0 || f.jumpVel > 0) {
+        f.jumpVel -= 11.8 * dt;
+        f.jumpY += f.jumpVel * dt;
+        if (f.jumpY <= 0) { f.jumpY = 0; f.jumpVel = 0; }
+      }
+      f.currentJump = f.jumpY;
+      f.group.position.y = f.baseY + f.jumpY;
+      if (f.jumpY > maxFrontJumpY) maxFrontJumpY = f.jumpY;
+      sumFrontJumpY += f.jumpY;
+
+      // Grounded knee-dip & hip bounce gated strictly by REAL kick/snare impulse & grooveDrive!
+      const beatPulse = (beatImpulse * 0.82 + snareImpulse * 0.42) * clamp(audioActive, 0, 1);
+      const kneeDip = beatPulse * (0.042 + grooveDrive * 0.048) * (jumpDrive > 0.45 ? 0.55 : 1.0);
       f.bodyPivot.position.y = -kneeDip;
-      const kneeFlex = kneeDip * 1.45;
+      const kneeFlex = kneeDip * 1.4;
       f.legL.rotation.x = kneeFlex;
       f.legR.rotation.x = kneeFlex;
 
-      // Readable full-body side-to-side sway & organic shoulder twist synced to tempo!
-      const swayPhase = sec * Math.max(0.75, beatBpmRate * 0.9) + f.phase;
-      const sway = Math.sin(swayPhase) * f.swayAmp * (0.45 + swayDrive * 0.85 + grooveDrive * 0.25);
-      f.group.position.x = f.x + sway * 0.9;
-      f.bodyPivot.rotation.z = sway * 1.15;
-      f.bodyPivot.rotation.y = Math.sin(swayPhase * 0.7 + f.waveSeed * 4) * (0.08 + grooveDrive * 0.14);
-      f.bodyPivot.rotation.x = 0.05 + beatPulse * 0.09 * grooveDrive;
+      // Subtle idle breathing when quiet/silent; smooth sway synced when audio is audible!
+      const breath = Math.sin(sec * 1.45 + f.phase) * 0.012;
+      const swayPhase = sec * Math.max(0.72, Math.min(1.8, beatBpmRate * 0.78)) + f.phase;
+      const swayScale = audioActive < 0.12 ? 0.08 : (0.30 + swayDrive * 0.82 + grooveDrive * 0.22);
+      const sway = Math.sin(swayPhase) * f.swayAmp * swayScale;
+      f.group.position.x = f.x + sway * 0.85;
+      f.bodyPivot.rotation.z = sway * 1.05;
+      f.bodyPivot.rotation.y = audioActive < 0.12
+        ? Math.sin(sec * 0.35 + f.phase) * 0.04
+        : Math.sin(swayPhase * 0.65 + f.waveSeed * 4) * (0.06 + grooveDrive * 0.12);
+      f.bodyPivot.rotation.x = 0.03 + breath + beatPulse * 0.085 * grooveDrive;
 
-      // Crisp on-beat head-nod!
-      f.headGroup.rotation.x = 0.04 + (t.playing ? (beatDipRaw * 0.15 + t.snareHit * 0.14 + kickEnergy * 0.12) * (0.35 + grooveDrive * 0.65) : 0);
-      f.headGroup.rotation.z = -sway * 0.55;
-      f.headGroup.rotation.y = Math.sin(sec * 0.8 + f.phase) * 0.12;
+      // Crisp on-beat head-nod ONLY when real beats occur!
+      f.headGroup.rotation.x = 0.03 + (beatImpulse * 0.14 + snareImpulse * 0.12) * grooveDrive;
+      f.headGroup.rotation.z = -sway * 0.48;
+      f.headGroup.rotation.y = Math.sin(sec * 0.55 + f.phase) * (audioActive < 0.12 ? 0.14 : 0.10);
 
-      // Organic popping flickering lighter OR glowing phone screen during CHILL/SING IT!
+      // Organic popping flickering lighter OR glowing phone screen during audible CHILL/SING IT!
       let lighterOn = false;
       let lighterGlow = 0;
       let phoneOn = false;
-      if (f.lighter && lighterDrive > 0.12) {
+      if (f.lighter && lighterDrive > 0.14) {
         const wave = Math.sin(sec * f.lighter.speed + f.lighter.seed) + Math.sin(sec * f.lighter.speed * 0.37 + f.lighter.seed * 1.7) * 0.6;
         const threshold = 1.38 - lighterDrive * 1.32;
         if (wave > threshold) {
           lighterOn = true;
           lighterGlow = clamp((wave - threshold) * 2.4, 0, 1);
         }
-      } else if (f.phone && lighterDrive > 0.16) {
+      } else if (f.phone && lighterDrive > 0.18) {
         const pWave = Math.sin(sec * f.phone.speed + f.phone.seed);
         if (pWave > (1.05 - lighterDrive * 1.18)) phoneOn = true;
       }
 
-      // Expressive 4-mood arm poses!
+      // Expressive pose selection across silence / chill / groove / hype / peak!
       let wantRaiseL = 0;
       let wantRaiseR = 0;
-      let grooveChestPump = false;
+      let clapPose = false;
       if (lighterOn || phoneOn) {
-        wantRaiseR = 0.96;
+        wantRaiseR = 0.94;
       } else if (t.singIt) {
-        wantRaiseR = f.waveSeed > 0.2 ? 0.96 : 0.35;
-        wantRaiseL = f.waveSeed > 0.68 ? 0.88 : 0.15;
-      } else if (crowdHype >= 0.82 || (t.lastDropResult && jumpDrive > 0.3)) {
-        // PEAK: 90%+ throw BOTH hands high!
-        wantRaiseL = f.waveSeed < 0.92 ? 0.96 : 0.45;
-        wantRaiseR = f.waveSeed < 0.95 ? 0.98 : 0.50;
-      } else if (crowdHype >= 0.58) {
-        // HYPE: ~72% arms raised pumping!
-        if (f.armBias < 0.72) { wantRaiseL = 0.90; wantRaiseR = 0.92; }
-        else { grooveChestPump = true; wantRaiseR = 0.55; }
-      } else if (crowdHype >= 0.30) {
-        // GROOVE: rhythmic chest bounce + ~40% pumping one arm on beats!
-        grooveChestPump = true;
-        if (f.armBias < 0.42) wantRaiseR = 0.86;
-        if (f.armBias < 0.16) wantRaiseL = 0.78;
-      } else if (t.playing && f.waveSeed > 0.52) {
-        // CHILL: slow graceful single-hand waves!
-        if (Math.sin(sec * 0.48 + f.phase) > 0.05) wantRaiseR = 0.88;
+        wantRaiseR = f.waveSeed > 0.2 ? 0.94 : 0.35;
+        wantRaiseL = f.waveSeed > 0.68 ? 0.86 : 0.12;
+      } else if (!t.playing || audioActive < 0.14) {
+        // Silence / paused / quiet intro: relaxed hands down at sides!
+        wantRaiseL = 0;
+        wantRaiseR = 0;
+      } else if (beatPresence >= 0.36 && (crowdHype >= 0.80 || (t.lastDropResult && jumpDrive > 0.3))) {
+        // PEAK: 90%+ throw BOTH hands high in a wide V!
+        wantRaiseL = f.waveSeed < 0.92 ? 0.96 : 0.40;
+        wantRaiseR = f.waveSeed < 0.95 ? 0.98 : 0.45;
+      } else if (beatPresence >= 0.32 && crowdHype >= 0.56) {
+        // HYPE: varied two-hand, fist-pump & clap poses!
+        if (f.danceStyle === 'twohand' || f.armBias < 0.55) { wantRaiseL = 0.92; wantRaiseR = 0.94; }
+        else if (f.danceStyle === 'fistpump') { wantRaiseR = 0.94; wantRaiseL = 0.15; }
+        else { clapPose = true; }
+      } else if (beatPresence >= 0.26 && crowdHype >= 0.30) {
+        // GROOVE: rhythmic clapping & single-arm pumping!
+        if (f.danceStyle === 'clap') clapPose = true;
+        else if (f.danceStyle === 'fistpump' && f.armBias < 0.55) wantRaiseR = 0.86;
+        else if (f.danceStyle === 'twohand' && f.armBias < 0.28) { wantRaiseL = 0.78; wantRaiseR = 0.80; }
+      } else if (f.waveSeed > 0.62 && Math.sin(sec * 0.45 + f.phase) > 0.18) {
+        // CHILL / Beatless audible vocal: occasional slow graceful single-hand sway!
+        wantRaiseR = 0.82;
       }
 
-      f.armRaiseL += (wantRaiseL - f.armRaiseL) * Math.min(1, dt * 5.5);
-      f.armRaiseR += (wantRaiseR - f.armRaiseR) * Math.min(1, dt * 5.5);
+      f.armRaiseL += (wantRaiseL - f.armRaiseL) * Math.min(1, dt * 7.5);
+      f.armRaiseR += (wantRaiseR - f.armRaiseR) * Math.min(1, dt * 7.5);
 
-      const waveSwing = Math.sin(sec * (crowdHype < 0.32 ? 1.85 : 3.8) + f.phase);
-      const pumpBob = t.playing ? Math.sin(t.beatPhase * Math.PI * 2 + f.phase * 0.1) * (0.20 + grooveDrive * 0.16) : 0;
-      const chestBend = grooveChestPump ? (-0.95 - beatDipRaw * 0.25) : -0.35;
+      // Fixed Euler Z signs for downward-hanging upperArmGeo under Three.js 'XYZ':
+      //   armL (x < 0): NEGATIVE rotation.z opens OUTWARD (-X) away from the face!
+      //   armR (x > 0): POSITIVE rotation.z opens OUTWARD (+X) away from the face!
+      // Plus natural elbow tuck during mid-lift so hands travel cleanly up past the chest (zero T-pose!).
+      const waveSwing = Math.sin(sec * (crowdHype < 0.32 ? 1.7 : 3.4) + f.phase);
+      const pumpPulse = (beatImpulse * 0.85 + snareImpulse * 0.45) * (crowdHype > 0.4 ? 1 : 0.4);
+      const clapPulse = clapPose ? snareImpulse * 0.12 : 0;
 
-      f.armL.sh.rotation.x = -0.18 - f.armRaiseL * (2.32 + (crowdHype > 0.5 ? pumpBob : 0));
-      f.armL.sh.rotation.z = 0.16 + f.armRaiseL * 0.24 + (f.armRaiseL > 0.35 ? waveSwing * 0.22 : 0);
-      f.armL.el.rotation.x = f.armRaiseL > 0.45 ? (-0.28 + pumpBob * 0.35) : chestBend;
+      if (clapPose && f.armRaiseL < 0.25 && f.armRaiseR < 0.25) {
+        f.armL.sh.rotation.x = -0.82;
+        f.armL.sh.rotation.z = -0.14 - clapPulse;
+        f.armL.el.rotation.x = -1.15;
+        f.armR.sh.rotation.x = -0.82;
+        f.armR.sh.rotation.z = 0.14 + clapPulse;
+        f.armR.el.rotation.x = -1.15;
+      } else {
+        const liftBendL = -Math.sin(clamp(f.armRaiseL, 0, 1) * Math.PI) * 1.15;
+        const liftBendR = -Math.sin(clamp(f.armRaiseR, 0, 1) * Math.PI) * 1.15;
+        f.armL.sh.rotation.x = -0.10 - f.armRaiseL * (2.72 + pumpPulse * 0.18);
+        f.armL.sh.rotation.z = -0.08 - f.armRaiseL * (0.16 + Math.max(0, waveSwing * 0.09));
+        f.armL.el.rotation.x = (f.armRaiseL > 0.72 ? (-0.16 + pumpPulse * 0.18) : -0.30) + liftBendL;
 
-      f.armR.sh.rotation.x = -0.18 - f.armRaiseR * ((lighterOn || phoneOn) ? 2.60 : (2.34 + (crowdHype > 0.5 ? pumpBob : 0)));
-      f.armR.sh.rotation.z = -0.16 - f.armRaiseR * ((lighterOn || phoneOn) ? 0.12 : 0.24) + (f.armRaiseR > 0.35 ? ((lighterOn || phoneOn) ? halfWave * 0.18 : -waveSwing * 0.22) : 0);
-      f.armR.el.rotation.x = (lighterOn || phoneOn) ? -0.22 : (f.armRaiseR > 0.45 ? (-0.28 - pumpBob * 0.35) : chestBend);
+        const rRaiseAngle = (lighterOn || phoneOn) ? 2.80 : (2.72 + pumpPulse * 0.18);
+        const rSpread = (lighterOn || phoneOn)
+          ? (0.14 + Math.abs(halfWave) * 0.08)
+          : (0.16 + Math.max(0, -waveSwing * 0.09));
+        f.armR.sh.rotation.x = -0.10 - f.armRaiseR * rRaiseAngle;
+        f.armR.sh.rotation.z = 0.08 + f.armRaiseR * rSpread;
+        f.armR.el.rotation.x = ((lighterOn || phoneOn) ? -0.14 : (f.armRaiseR > 0.72 ? (-0.16 + pumpPulse * 0.18) : -0.30)) + liftBendR;
+      }
+
+      if ((f.armRaiseL > 0.5 && f.armL.sh.rotation.z >= 0) || (f.armRaiseR > 0.5 && f.armR.sh.rotation.z <= 0)) {
+        armsCrossed += 1;
+      }
 
       if (f.lighter) {
         f.lighter.group.visible = lighterOn && f.armRaiseR > 0.52;
@@ -5184,34 +5435,67 @@ export class DJStage3D {
       }
     });
 
-    // 4-Mesh Sculpted Mid-Field Crowd (ocean-wave sway + beat knee-dip + hype jumps + arms-up wave!).
+    this.lastMaxFrontJumpY = maxFrontJumpY;
+    this.lastAvgFrontJumpY = this.frontFans.length ? (sumFrontJumpY / this.frontFans.length) : 0;
+    this.lastFrontArmsCrossed = armsCrossed;
+
+    // Disjoint Reverse-Index Mid-Field Instanced Crowd (constant tris, zero overlap, ballistic kick ripple!).
+    let targetHandsUp = 0.02;
+    if (!t.playing || audioActive < 0.14) targetHandsUp = 0.02;
+    else if (t.singIt) targetHandsUp = 0.86;
+    else if (beatPresence < 0.30) targetHandsUp = 0.05;
+    else if (crowdHype < 0.35) targetHandsUp = 0.10;
+    else if (crowdHype < 0.58) targetHandsUp = 0.28;
+    else if (crowdHype < 0.80) targetHandsUp = 0.62;
+    else targetHandsUp = 0.90;
+    this.midHandsUpRatio += (targetHandsUp - this.midHandsUpRatio) * Math.min(0.45, Math.max(dt, 0.016) * 3.0);
+
+    this.midJumpAge += dt;
     const swRadius = (1 - t.shockwaveAmount) * 44;
-    this.midGroups.forEach((grp) => {
-      const { mesh, data, handsUp } = grp;
-      for (let i = 0; i < data.length; i += 1) {
-        const d = data[i];
-        const wavePh = sec * Math.max(0.75, beatBpmRate * 0.88) + d.phase;
-        const swayX = Math.sin(wavePh) * d.sway * (0.45 + swayDrive * 0.85 + grooveDrive * 0.35);
-        const grooveDip = t.playing ? (beatDipRaw * grooveDrive) : 0;
+    let maxMidJumpY = 0;
+    const midSwayScale = audioActive < 0.12 ? 0.08 : (0.30 + swayDrive * 0.85 + grooveDrive * 0.28);
+
+    this.midPairs.forEach((pair) => {
+      const { upMesh, downMesh, slots, N } = pair;
+      const activeN = Math.max(40, Math.round(N * this.midActiveScale));
+      const k = clamp(Math.round(activeN * this.midHandsUpRatio), 0, activeN);
+      const dnCount = activeN - k;
+      upMesh.count = k;
+      downMesh.count = dnCount;
+
+      const updateOne = (mesh, idx, d, isUp) => {
+        const wavePh = sec * Math.max(0.72, Math.min(1.8, beatBpmRate * 0.78)) + d.phase;
+        const swayX = Math.sin(wavePh) * d.sway * midSwayScale;
+        const grooveDip = beatImpulse * grooveDrive;
         let hop = 0;
-        if (t.playing && jumpDrive > 0.18) {
-          const multJump = handsUp ? 1.15 : 0.88;
-          hop = Math.max(0, Math.sin(t.beatPhase * Math.PI * 2 + d.phase * 0.4)) * 0.28 * jumpDrive * multJump;
+        if (t.playing && this.midJumpAge < 0.42 && this.midJumpAmp > 0.01 && jumpDrive > 0.14) {
+          const localT = this.midJumpAge - (d.dist * 0.0022 + (d.phase % 0.06));
+          if (localT > 0 && localT < 0.30) {
+            hop = Math.sin((localT / 0.30) * Math.PI) * this.midJumpAmp * (isUp ? 1.1 : 0.82);
+          }
         }
         if (t.shockwaveAmount > 0.05) {
           const ring = Math.exp(-Math.pow((d.dist - swRadius) * 0.25, 2));
           hop += ring * 0.48 * t.shockwaveAmount;
         }
-        const scaleY = d.scale * (1 - grooveDip * (jumpDrive > 0.3 ? 0.04 : 0.075));
-        const leanX = handsUp ? (Math.sin(wavePh * 1.1) * 0.12 + kickEnergy * 0.08 * grooveDrive) : (grooveDip * 0.06);
+        if (hop > maxMidJumpY) maxMidJumpY = hop;
+        const scaleY = d.scale * (1 - grooveDip * (jumpDrive > 0.3 ? 0.04 : 0.072));
+        const leanX = isUp
+          ? (Math.sin(wavePh * 1.1) * 0.08 * clamp(audioActive, 0.1, 1) + beatImpulse * 0.07 * grooveDrive)
+          : (grooveDip * 0.05);
         this.dummy.position.set(d.x + swayX, d.y + hop, d.z);
-        this.dummy.rotation.set(leanX, d.facingY, swayX * 1.05);
+        this.dummy.rotation.set(leanX, d.facingY, swayX * 0.95);
         this.dummy.scale.set(d.scale, scaleY, d.scale);
         this.dummy.updateMatrix();
-        mesh.setMatrixAt(i, this.dummy.matrix);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
+        mesh.setMatrixAt(idx, this.dummy.matrix);
+      };
+
+      for (let i = 0; i < k; i += 1) updateOne(upMesh, i, slots[i], true);
+      for (let i = 0; i < dnCount; i += 1) updateOne(downMesh, i, slots[N - 1 - i], false);
+      upMesh.instanceMatrix.needsUpdate = true;
+      downMesh.instanceMatrix.needsUpdate = true;
     });
+    this.lastMaxMidJumpY = maxMidJumpY;
 
     // Mid-field popping warm amber lighters (random organic twinkle & sway!).
     if (this.midLightersPoints) {
@@ -5520,6 +5804,12 @@ export class DJStage3D {
       crowdMidCount: this.midCount,
       crowdFrontCount: this.frontFans.length,
       crowdLightCount: this.lightCount,
+      maxFrontJumpY: Number(this.lastMaxFrontJumpY.toFixed(4)),
+      avgFrontJumpY: Number(this.lastAvgFrontJumpY.toFixed(4)),
+      maxMidJumpY: Number(this.lastMaxMidJumpY.toFixed(4)),
+      midHandsUpRatio: Number(this.midHandsUpRatio.toFixed(3)),
+      crowdBeatImpulse: Number(this.crowdBeatImpulse.toFixed(3)),
+      frontArmsCrossedCount: this.lastFrontArmsCrossed,
       cameraFov: this.camera.fov,
       cameraMode: this.cameraMode,
       cameraPos: [

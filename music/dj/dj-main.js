@@ -1,10 +1,10 @@
-/* Excavationpro Studio v3.4.0 — Live DJ Show Controller */
-import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.4.0';
-import { DJStage3D } from './stage-3d.js?v=3.4.0';
-import { DJHudArc } from './hud-arc.js?v=3.4.0';
-import { AutoDJDirector } from './auto-dj.js?v=3.4.0';
-import { LygoTvFeed } from './lygo-tv-feed.js?v=3.4.0';
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.4.0';
+/* Excavationpro Studio v3.5.0 — Live DJ Show Controller */
+import { DJAudioEngine, DEMO_TRACKS } from './audio-engine.js?v=3.5.0';
+import { DJStage3D } from './stage-3d.js?v=3.5.0';
+import { DJHudArc } from './hud-arc.js?v=3.5.0';
+import { AutoDJDirector } from './auto-dj.js?v=3.5.0';
+import { LygoTvFeed } from './lygo-tv-feed.js?v=3.5.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.5.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1039,6 +1039,11 @@ window.__EP_DJ_STAGE__ = {
       swayDrive: lastTelemetry.swayDrive,
       lighterDrive: lastTelemetry.lighterDrive,
       kickPunch: lastTelemetry.kickPunch,
+      audioActive: lastTelemetry.audioActive,
+      beatPresence: lastTelemetry.beatPresence,
+      kickPulseId: lastTelemetry.kickPulseId,
+      snarePulseId: lastTelemetry.snarePulseId,
+      timeSinceKick: lastTelemetry.timeSinceKick,
       energyAvg: lastTelemetry.energyAvg,
       crowdEnergy: lastTelemetry.crowdEnergy,
       crowdHype: lastTelemetry.crowdHype,
@@ -1058,6 +1063,7 @@ window.__EP_DJ_STAGE__ = {
   }),
   enter: async () => { if (!entered) { await engine.init(true); entered = true; els.startOverlay.hidden = true; engine.play(); } },
   loadDemo: (id) => engine.loadDemo(id, true),
+  loadTestSignal: (kind) => engine.loadSyntheticTestBuffer(kind),
   setGlassPad: (down, x, y) => engine.setGlassPad(down, x, y),
   forceTension: (v) => { engine.tension = v; engine.dropState = 'build'; engine.fx.glassDown = true; },
   triggerDropHit: () => engine.triggerDropHit(),
