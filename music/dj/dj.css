@@ -864,18 +864,19 @@ html, body {
     top: auto;
     bottom: 12px;
     transform: none;
-    width: 88px;
+    width: 84px;
   }
   .dj-action-rail.collapsed {
     width: 44px;
     padding: 5px;
   }
-  .dj-hud-tl { top: 44px; left: 10px; }
-  .dj-hud-tr { top: 8px; right: 8px; left: 8px; justify-content: flex-end; gap: 5px; }
-  .dj-pill-btn { height: 28px; padding: 0 9px; font-size: 11px; }
+  .dj-hud-tl { top: 44px; left: 8px; max-width: calc(100vw - 16px); }
+  .dj-hud-tr { top: 6px; right: 4px; left: 4px; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+  .dj-pill-btn { height: 24px; padding: 0 6px; font-size: 9.8px; }
   .dj-pill-btn kbd { display: none; }
-  .dj-track-title { font-size: 12px; }
+  .dj-track-title { font-size: 11.5px; max-width: 68vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dj-crowd-bar { width: 84px; }
-  .dj-now-banner { left: 10px; bottom: 58px; padding: 7px 11px; max-width: 74vw; }
+  .dj-drawer { width: min(320px, calc(100vw - 12px)); max-width: calc(100vw - 12px); }
+  .dj-now-banner { left: 10px; bottom: 62px; padding: 7px 11px; max-width: 74vw; }
   .dj-toast { top: auto; bottom: 14px; font-size: 11px; }
 }

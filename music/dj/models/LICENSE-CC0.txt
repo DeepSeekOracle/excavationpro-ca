@@ -19,7 +19,7 @@ Stage Dancer, Live Band & Instrument 3D Models — Open Licenses
    https://creativecommons.org/publicdomain/zero/1.0/
 
 3. Lead Singer Avatar — MIT License (Three.js Examples)
-   Source: https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/readyplayer.me.glb
-   - band-singer.glb (readyplayer.me.glb, rigged humanoid + mouthOpen/mouthSmile morphs)
-   License: MIT License (Three.js / Ready Player Me sample asset)
+   Source: https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/Michelle.glb
+   - band-singer.glb (Michelle.glb, rigged Mixamo humanoid + SambaDance/TPose)
+   License: MIT License (Three.js official sample asset)
    https://github.com/mrdoob/three.js/blob/dev/LICENSE

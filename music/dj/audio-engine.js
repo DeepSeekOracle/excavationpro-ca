@@ -5,8 +5,8 @@
    BPM detection, XY Glass build/drop countdown, ECHO/ROLL/SWEEP/SING IT FX,
    live pyro/crowd one-shots, auto-vibe analyzer, and live set PCM WAV recording. */
 
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.2.0';
-import { RadioCatalogLoader } from './radio-loader.js?v=3.2.0';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.8.0';
+import { RadioCatalogLoader } from './radio-loader.js?v=3.8.0';
 
 const HANDOFF_DB_NAME = 'epstudio-dj-handoff';
 const HANDOFF_DB_VERSION = 1;

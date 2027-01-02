@@ -1,11 +1,11 @@
-/* Excavationpro Studio v3.6.0 — Autonomous Festival Show Director
+/* Excavationpro Studio v3.8.0 — Autonomous Festival Show Director
    Classifies real-time musical sections (intro, chill, breakdown, groove,
    buildup, drop, peak), fires pure-visual auto-drops with zero audio
    disruption, runs a 5-cue lighting program, cuts cameras cleanly on musical
    downbeats, rotates visual FX modules per track, and glides XY parameters.
    Defers gracefully whenever the user manually touches any control. */
 
-import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.7.1';
+import { VISUAL_FX_CATALOG } from '../modules/_shared/fx-visual-core.js?v=3.8.0';
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
